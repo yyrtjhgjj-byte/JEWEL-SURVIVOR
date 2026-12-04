@@ -136,8 +136,8 @@ const HUBS = {
     const open = checkUpperShop();
     return [
       { id: 'workshop', f: 'コイン → 永続強化', en: 'WORKSHOP', jp: '工房', c: '#ffd24a', wide: true, icon: img(shopIcon('might', 120)), s: `最大 ${maxed(SHOP, save.upgrades)} / ${SHOP.length}`, go: () => showShop(false) },
-      { id: 'masterworks', f: 'コイン → さらに上の強化', en: 'MASTERWORKS', jp: '上位工房', c: '#b45cff', icon: img(shopIcon('crit', 96)), locked: !open,
-        s: open ? `最大 ${maxed(UPPER_SHOP, save.upgrades2 || {})} / ${UPPER_SHOP.length}` : '工房の強化をすべて最大にすると解放', go: () => showShop(true) },
+      { id: 'masterworks', f: 'コイン → 上位強化・機能解放', en: 'MASTERWORKS', jp: '上位工房', c: '#b45cff', icon: img(shopIcon('crit', 96)), locked: !open,
+        s: open ? `最大 ${maxed(UPPER_SHOP, save.upgrades2 || {})} / ${UPPER_SHOP.length}` : '工房の全強化を最大にすると解放', go: () => showShop(true) },
       { id: 'exchange', f: 'ジェムダスト → 原石・覚醒', en: 'EXCHANGE', jp: '交換所・覚醒', c: '#ff9f1c', icon: glyph('✦'), s: `ジェムダスト ${fmt(save.dust || 0)}`, go: () => showExchange(() => showHub('power')) },
     ];
   } },

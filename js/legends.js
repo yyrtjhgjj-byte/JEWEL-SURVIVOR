@@ -111,10 +111,10 @@ export function openLegend(id, back, afterShow) {
         <div><span>宝石</span><b>${wbr(L.stone)}</b></div>
         <div class="w"><span>カット</span><b>${wbr(L.cut)}</b></div>
         <div class="w"><span>色</span><b>${wbr(L.color)}</b></div>
-        <div class="w"><span>今ある場所</span><b>${L.home}</b></div>
+        <div class="w"><span>所蔵</span><b>${L.home}</b></div>
         ${L.value ? `<div class="w"><span>値打ち</span><b>${L.value}</b></div>` : ''}
       </div>
-      <div class="lgd-purse"><div class="lgd-prog" id="lgp"></div><div id="lgw"></div><div class="lg-note">値段は、当時の額を今のドルに直したもの</div></div>
+      <div class="lgd-purse"><div class="lgd-prog" id="lgp"></div><div id="lgw"></div><div class="lg-note">価格は当時の取引額を現在の米ドルに換算</div></div>
       <div class="lg-steps" id="lgs"></div>
     </div>`);
   show(node);

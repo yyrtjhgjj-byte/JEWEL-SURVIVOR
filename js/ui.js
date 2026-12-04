@@ -329,16 +329,16 @@ function showHowTo() {
 
 // 画面を初めて開いたときだけ出す、ひとことの吹き出し（そこで何をして、何がうれしいか）。出したら見た印を付け、押すと閉じる
 const HINTS = {
-  workshop: 'コインで強化すると、これからのランがずっと強くなります。',
-  masterworks: '工房をすべて最大にすると開く、さらに上の強化です。',
-  mining: 'コインで原石を掘ります。原石は「研磨」で宝石になります。',
-  exchange: '掘るたびに貯まるジェムダストを、原石や覚醒と交換できます。',
-  polish: '原石を磨くと宝石が手に入り、その宝石の練度が上がって、ランが少し強くなります。',
-  collection: '磨いた宝石の一覧です。押すと練度とボーナス、実在の宝石の話が見られます。',
-  beasts: '同じ宝石 10 個で百獣を召喚・強化すると、ランがずっと強くなります。',
-  auction: '良い宝石や原石の詰め合わせを、コインで競り落とせます。ランを終えるたびに新しい回が開きます。',
-  slot: 'コインを賭けて回します。コインのほか、ジェムダストや原石も出ます。',
-  legends: '実在の名石を、来歴どおりの工程を払って作ります。完成するごとに与ダメージ +5%。',
+  workshop: 'コインで永続強化。すべてのランに反映されます。',
+  masterworks: '工房の全強化を最大にすると開く上位強化です。',
+  mining: 'コインで原石を採掘。原石は「研磨」で宝石になります。',
+  exchange: '採掘で貯まるジェムダストを原石や覚醒と交換できます。',
+  polish: '原石を磨いて宝石を入手。練度で永続ボーナス獲得。',
+  collection: '磨いた宝石の一覧。練度と鉱物データを確認できます。',
+  beasts: '同じ宝石 10 個で百獣を召喚・強化し、永続ボーナスを得ます。',
+  auction: '高品質な宝石や原石を競り落とせます。ランごとに開催が更新。',
+  slot: 'コインを賭けて回転。コイン・ダスト・秘石を獲得できます。',
+  legends: '実在の名石を来歴どおりに再現。完成ごとに与ダメージ +5%。',
 };
 export function firstHint(node, key) {
   const text = HINTS[key];
@@ -424,7 +424,7 @@ export function showTitle() {
       <div class="logo" aria-label="JEWEL SURVIVOR"><div class="l1">${chars('JEWEL')}</div><div class="l2">${chars('SURVIVOR')}</div></div>
       <div class="title-hero">
         <div class="th-gem"><img src="${gemIcon(cid, 160)}" alt=""></div>
-        <div class="word"><b>${g.jp}</b><small>${g.en} / <i>${g.word}</i></small></div>
+        <div class="word"><b>${g.jp}</b><small><span>${g.en}</span><i>${g.word}</i></small></div>
       </div>
       <div class="title-menu">
         <button class="btn big primary" id="t-play">START</button>
@@ -1012,7 +1012,7 @@ export function showShop(upper = false) {
   checkUpperShop();
   const node = el(`
     <div class="screen" data-nav="power">
-      ${upper ? topbar('MASTERWORKS', '上位工房', undefined, 'workshop#upper') : topbar('WORKSHOP', '工房 — 永続強化', undefined, 'workshop')}
+      ${upper ? topbar('MASTERWORKS', '上位工房', undefined, 'workshop#upper') : topbar('WORKSHOP', '工房', undefined, 'workshop')}
       <div class="lrows" id="list"></div>
       <div class="refund-row"><button class="btn small" id="refund"></button>${upper ? '<span>最大まで上げた強化は ON／OFF を切り替えられます</span>' : ''}</div>
     </div>`);
@@ -1076,7 +1076,7 @@ export function showShop(upper = false) {
     const body = () => {
       const lv = up[it.id] || 0, max = lv >= it.max, cost = max ? 0 : costOf(it, lv);
       return `<div class="sht-head"><img class="sht-ico" src="${shopIcon(it.id, 96)}" alt=""><div><div class="sht-name">${it.name}</div><div class="sht-sub">LV ${lv} / ${it.max}</div>${lvPips(lv, it.max)}</div></div>
-        <div class="sht-body"><div class="sht-kv"><span>今の効果</span><b>${shopEffect(it, lv)}</b></div>
+        <div class="sht-body"><div class="sht-kv"><span>現在の効果</span><b>${shopEffect(it, lv)}</b></div>
           ${max ? '' : `<div class="sht-kv"><span>次のレベル</span><b class="up">${shopEffect(it, lv + 1)}</b></div>`}
           ${it.max > 1 ? `<div class="sht-note">1 レベルごとに ${it.t}</div>` : ''}</div>
         <div class="sht-acts">${max && !upper ? '' : max ? `<button class="btn big primary" data-sact>${upOff[it.id] ? 'ON にする' : 'OFF にする'}</button>`
@@ -2096,9 +2096,9 @@ export function levelUp(g, done) {
     <div class="screen dim lvl-screen">
       <div class="rays-clip"><div class="rays"></div></div>
       ${helpBtn('levelup', 'corner')}
-      <div class="big-title prism-text">LEVEL UP</div>
-      <div class="sub-title"><b>LV ${g.level - g.pendingLevels}</b>　${g.chaos && g.curModal && g.curModal.pick ? `強化を選択（${g.curModal.pick} / ${CHAOS}）` : '強化を1つ選択'}</div>
-      <div class="lvl-order">良い順 ${RARITY_ORDER}</div>
+      <div class="big-title">LEVEL UP</div>
+      <div class="sub-title"><b>LV ${g.level - g.pendingLevels}</b><span>${g.chaos && g.curModal && g.curModal.pick ? `強化を選択（${g.curModal.pick} / ${CHAOS}）` : '強化を1つ選択'}</span></div>
+      <div class="lvl-order"><span>希少度</span>${RARITY_ORDER}</div>
       <div class="cards" id="cards"></div>
       <div class="lvl-actions"><button class="btn small" id="reroll"></button><button class="btn small" id="skip"></button><button class="btn small" id="banish"></button>${g.stats.autoPick > 0 ? '<button class="btn small auto-btn" id="auto">AUTO</button>' : ''}</div>
       <div class="banish-hint">除外する候補をタップ（このランでは二度と出なくなります）</div>
