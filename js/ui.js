@@ -331,13 +331,13 @@ function showHowTo() {
 const HINTS = {
   workshop: 'コインで永続強化。すべてのランに反映されます。',
   masterworks: '工房の全強化を最大にすると開く上位強化です。',
-  mining: 'コインで原石を採掘。原石は「研磨」で宝石になります。',
-  exchange: '採掘で貯まるジェムダストを原石や覚醒と交換できます。',
+  mining: 'コインで原石を採掘。「研磨」で宝石になります。',
+  exchange: 'ジェムダストを原石や覚醒と交換できます。',
   polish: '原石を磨いて宝石を入手。練度で永続ボーナス獲得。',
   collection: '磨いた宝石の一覧。練度と鉱物データを確認できます。',
-  beasts: '同じ宝石 10 個で百獣を召喚・強化し、永続ボーナスを得ます。',
-  auction: '高品質な宝石や原石を競り落とせます。ランごとに開催が更新。',
-  slot: 'コインを賭けて回転。コイン・ダスト・秘石を獲得できます。',
+  beasts: '同じ宝石 10 個で百獣を召喚・強化できます。',
+  auction: '高品質な宝石や原石を競り落とせます。毎回更新。',
+  slot: 'コインを賭けて回転。コイン・ダスト・秘石を獲得。',
   legends: '実在の名石を来歴どおりに再現。完成ごとに与ダメージ +5%。',
 };
 export function firstHint(node, key) {
@@ -2454,7 +2454,7 @@ function loadRow(g, kind, it) {
 }
 export function pauseMenu(g, onResume, onQuit) {
   const node = el(`
-    <div class="screen dim" style="justify-content:center;gap:14px">
+    <div class="screen dim pause-screen">
       ${helpBtn('@', 'corner')}
       <div class="big-title" style="animation:none;color:#fff">PAUSED</div>
       <div class="panel" style="text-align:center">

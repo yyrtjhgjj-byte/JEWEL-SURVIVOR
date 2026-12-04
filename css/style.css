@@ -2683,14 +2683,25 @@ html.lite .sl-marquee::before, html.lite .sl-marquee::after { animation: none; }
   border-radius: 0;
   clip-path: none;
   padding: 3px;
+  gap: 2px;
   border: 1px solid var(--line2);
   background: var(--panel);
+  max-width: 100%;
 }
 .tab {
   border-radius: 0;
   clip-path: none;
   color: var(--muted);
   font-weight: 600;
+}
+@media (max-width: 400px) {
+  .tabs:not(.sub) { width: 100%; }
+  .tabs:not(.sub) .tab {
+    flex: 1 1 auto;
+    padding: 7px 5px;
+    font-size: 11.5px;
+    text-align: center;
+  }
 }
 .tab.on {
   background: var(--text);
@@ -3054,3 +3065,64 @@ html.lite .sl-marquee::before, html.lite .sl-marquee::after { animation: none; }
 .rrank .rk-bar, .rrank .rk-bar i { border-radius: 0; }
 .lday { border-radius: 0; }
 .lday.today { box-shadow: inset 0 0 0 1px var(--gold); }
+
+/* ---------- 全画面・SE実機（375×667 / Safari 555px）向け堅牢化 ---------- */
+/* ボタン・見出し・アクション帯が縦 flex 内で押し潰されて文字が切れるのを防ぐ */
+.btn, .big-title, .sub-title, .rbtns, .lvl-actions, .lvl-order, .banish-hint { flex-shrink: 0; }
+
+/* ステージ開始・勝利バナーも旧虹グラデを廃し、光学ホワイトへ統一（FEVER のみ虹を維持） */
+.banner.start, .banner.victory {
+  background: linear-gradient(180deg, #ffffff 0%, #f5f7fc 62%, #cdd7ea 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 2px 14px rgba(240, 194, 82, 0.28));
+  animation: bannerIn 2.2s cubic-bezier(.2,1.2,.4,1) forwards;
+}
+
+/* コレクション詳細：練度ドットをモース硬度と同じ四角ゲージへ統一 */
+.mpips i { border-radius: 0; width: 7px; height: 10px; background: rgba(255, 255, 255, 0.12); }
+.mpips i.on { background: var(--gold); box-shadow: none; }
+
+/* ポーズ画面：安全な中央寄せ（溢れても上端 PAUSED が切れず、RESUME が絶対に潰れない） */
+.pause-screen { justify-content: flex-start; gap: 12px; }
+.pause-screen::before, .pause-screen::after { content: ''; flex: none; height: 0; }
+.pause-screen::before { margin-top: auto; }
+.pause-screen::after { margin-bottom: auto; }
+.pause-screen .panel { flex-shrink: 0; }
+.pause-screen .pl-list { max-height: min(36vh, 224px); }
+
+@media (max-height: 700px) {
+  /* SE（667px / Safari 555px）ポーズ画面を1画面に余裕で収める */
+  .pause-screen { gap: 8px; padding-top: calc(var(--safe-t) + 8px); padding-bottom: calc(var(--safe-b) + 10px); }
+  .pause-screen .big-title { font-size: 30px; }
+  .pause-screen .panel { padding: 9px 11px; }
+  .pause-screen .pl-list { max-height: min(29vh, 166px); margin: 4px 0 2px; gap: 3px; }
+  .pause-screen .pl-row { padding: 4px 7px; }
+  .pause-screen .pause-elems { margin: 5px 0 2px; gap: 4px; }
+  .pause-screen .pause-elems span { font-size: 11.5px; padding: 1px 6px; }
+  .pause-screen .hint { font-size: 11px; margin-top: 2px; }
+  .pause-screen .btn.big { font-size: 18px; padding: 11px 30px; }
+  .pause-screen .rbtns { gap: 6px; }
+  .pause-screen .rbtns .btn { padding: 8px 13px; font-size: 13px; }
+
+  /* SE レベルアップ画面：3枚＋HP回復＋REROLL/SKIP/BANISH を底切れなく収める */
+  .lvl-screen { gap: 5px; padding-top: calc(var(--safe-t) + 8px); padding-bottom: calc(var(--safe-b) + 10px); }
+  .lvl-screen .big-title { font-size: min(9vw, 28px); }
+  .lvl-screen .sub-title { font-size: 11.5px; }
+  .lvl-screen .lvl-order { font-size: 10.5px; }
+  .lvl-screen .cards { gap: 6px; margin-top: 2px; }
+  .lvl-screen .card { padding: 7px 10px; gap: 9px; }
+  .lvl-screen .card img { width: 46px; height: 46px; }
+  .lvl-screen .card .cname { font-size: 14.5px; }
+  .lvl-screen .card .ctags { margin: 2px 0 1px; }
+  .lvl-screen .card .cdesc { font-size: 11.5px; line-height: 1.38; margin-top: 1px; }
+  .lvl-screen .card .cword { font-size: 10px; margin-top: 2px; }
+  .lvl-screen .card.slim { padding: 7px 12px; }
+  .lvl-screen .lvl-actions { margin-top: 2px; gap: 6px; }
+  .lvl-screen .lvl-actions .btn.small { padding: 6px 10px; font-size: 11px; }
+
+  /* SE 採掘画面：EXCHANGE ボタンが下部ナビに被らないよう祭壇を少し締める */
+  .gacha-screen { gap: 8px; }
+  .gacha-screen .altar { width: 172px; height: 172px; margin: 2px 0; }
+}
