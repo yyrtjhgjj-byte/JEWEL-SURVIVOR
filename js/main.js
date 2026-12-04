@@ -7,11 +7,11 @@ import { Input } from './input.js';
 import { audio } from './audio.js';
 import { save, persist } from './save.js';
 import { checkPast } from './rebirth.js';
-import { ACHIEVEMENTS, GEMS, WEAPON_IDS, ENEMIES, SHOP, UPPER_SHOP, shopCost } from './data.js';
+import { ACHIEVEMENTS, GEMS, ENEMIES, SHOP, UPPER_SHOP, shopCost } from './data.js';
 import { ARTIFACTS } from './artifacts.js';
 import { STAGES, STAGE_BY_ID, stageTag, rushStep } from './stages.js';
-import { gemSprite, starSprite, backgroundTile, clearEnemySprites } from './render.js';
-import { TAU, rand, pick, preloadImages } from './util.js';
+import { starSprite, clearEnemySprites } from './render.js';
+import { preloadImages } from './util.js';
 import { paintMedals } from './medal-art.js';
 import * as UI from './ui.js';
 import { addRankExp, runExp, settleRank } from './rank.js';
@@ -52,7 +52,6 @@ window.addEventListener('click', unlock);
 window.addEventListener('keydown', unlock);
 
 // ------------------------------------------------------------------ タイトル背景
-const titleGems = [];
 function resizeCanvas() {
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   canvas.width = Math.round(innerWidth * dpr);
@@ -64,65 +63,29 @@ window.addEventListener('orientationchange', () => setTimeout(resizeCanvas, 200)
 resizeCanvas();
 
 let titleT = 0;
-let titlePattern = null; // 背景の模様（毎フレーム作り直さない）
 function renderTitle(dt) {
   titleT += dt;
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   const W = innerWidth, H = innerHeight;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.fillStyle = '#06060b';
+  ctx.fillStyle = '#07080c';
   ctx.fillRect(0, 0, W, H);
-  // グリッド
-  ctx.globalAlpha = 0.8;
-  ctx.fillStyle = titlePattern || (titlePattern = ctx.createPattern(backgroundTile(), 'repeat'));
-  ctx.save();
-  ctx.translate(0, (titleT * 12) % 256);
-  ctx.fillRect(0, -256, W, H + 256);
-  ctx.restore();
-  ctx.globalAlpha = 1;
-  // 中央の ぼんやりした光
-  const cg = ctx.createRadialGradient(W / 2, H * 0.42, 0, W / 2, H * 0.42, Math.max(W, H) * 0.6);
-  cg.addColorStop(0, 'rgba(110,60,200,0.28)');
-  cg.addColorStop(0.5, 'rgba(40,20,90,0.12)');
-  cg.addColorStop(1, 'rgba(0,0,0,0)');
+  // 画面奥のわずかな光学グラデーション（UIと宝石を邪魔しない静かな地）
+  const cg = ctx.createRadialGradient(W / 2, H * 0.36, 0, W / 2, H * 0.36, Math.max(W, H) * 0.58);
+  cg.addColorStop(0, 'rgba(72, 86, 130, 0.14)');
+  cg.addColorStop(0.55, 'rgba(18, 22, 36, 0.06)');
+  cg.addColorStop(1, 'rgba(0, 0, 0, 0)');
   ctx.fillStyle = cg;
   ctx.fillRect(0, 0, W, H);
-  // 漂うジュエル
-  while (titleGems.length < 16) {
-    titleGems.push({
-      x: rand(W), y: titleGems.length < 10 ? rand(H) : H + 40, s: rand(14, 40), v: rand(12, 40), r: rand(TAU), vr: rand(-1, 1),
-      id: pick(WEAPON_IDS),
-    });
-  }
-  for (const t of titleGems) {
-    t.y -= t.v * dt;
-    t.r += t.vr * dt;
-    if (t.y < -60) { t.y = H + 60; t.x = rand(W); t.id = pick(WEAPON_IDS); }
-    const x = t.x + Math.sin(titleT * 0.7 + t.s) * 10;
-    const depth = t.s / 40;
-    const col = GEMS[t.id].rainbow ? '#e0d0ff' : GEMS[t.id].color;
-    ctx.globalCompositeOperation = 'lighter';
-    ctx.globalAlpha = 0.35 * depth;
-    const glow = starSprite(col);
-    ctx.drawImage(glow, x - t.s * 1.6, t.y - t.s * 1.6, t.s * 3.2, t.s * 3.2);
-    ctx.globalCompositeOperation = 'source-over';
-    const spr = gemSprite(t.id, 32);
-    const L = spr.logical * (t.s / 32);
-    ctx.save();
-    ctx.translate(x, t.y);
-    ctx.rotate(Math.sin(t.r) * 0.4);
-    ctx.globalAlpha = 0.35 + 0.55 * depth;
-    ctx.drawImage(spr, -L / 2, -L / 2, L, L);
-    ctx.restore();
-  }
-  // 光の粒
+  // 極微細な光の粒子（背景ノイズにならない控えめな瞬き）
   ctx.globalCompositeOperation = 'lighter';
-  for (let i = 0; i < 26; i++) {
-    const x = (Math.sin(i * 12.3 + titleT * 0.13) * 0.5 + 0.5) * W;
-    const y = (Math.cos(i * 7.1 + titleT * 0.09) * 0.5 + 0.5) * H;
-    const s = 3 + (Math.sin(titleT * 2 + i * 1.7) * 0.5 + 0.5) * 7;
-    ctx.globalAlpha = 0.6;
-    ctx.drawImage(starSprite(i % 3 ? '#ffffff' : '#c9a4ff'), x - s, y - s, s * 2, s * 2);
+  for (let i = 0; i < 18; i++) {
+    const x = (Math.sin(i * 12.3 + titleT * 0.08) * 0.5 + 0.5) * W;
+    const y = (Math.cos(i * 7.1 + titleT * 0.05) * 0.5 + 0.5) * H;
+    const pulse = 0.25 + (Math.sin(titleT * 1.4 + i * 1.9) * 0.5 + 0.5) * 0.55;
+    const s = 1.6 + pulse * 2.2;
+    ctx.globalAlpha = 0.22 * pulse;
+    ctx.drawImage(starSprite(i % 4 ? '#dfe8ff' : '#9fb8ff'), x - s, y - s, s * 2, s * 2);
   }
   ctx.globalAlpha = 1;
   ctx.globalCompositeOperation = 'source-over';

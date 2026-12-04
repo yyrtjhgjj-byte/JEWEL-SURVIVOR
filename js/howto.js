@@ -12,7 +12,7 @@ import { beastIcon } from './beasts.js';
 import { BREAK_TIME, RUSH_GAP } from './game.js';
 
 // レア度・品質の色の並び（良い順）。遊び方とレベルアップ画面で使う
-export const RARITY_ORDER = `<span class="rar-order"><b class="prism-text">虹</b>→<b style="color:#ffd24a">金</b>→<b style="color:#c78bff">紫</b>→<b style="color:#7fd0ff">青</b>→<b style="color:#7dffb0">緑</b>→<b style="color:#e8e6f2">白</b></span>`;
+export const RARITY_ORDER = `<span class="rar-order"><b class="prism-text">虹</b> › <b style="color:#f0c252">金</b> › <b style="color:#c792ff">紫</b> › <b style="color:#7fd0ff">青</b> › <b style="color:#5be0a4">緑</b> › <b style="color:#e8e6f2">白</b></span>`;
 
 // 属性ごとの効果と、その属性の宝石
 function elementList() {
@@ -106,7 +106,7 @@ export function helpTopics() {
         ], note: '使える回数は工房で増やせます。' },
         { h: 'オートコレクト', p: 'ON の間はレベルアップの画面を出さずに、カードの色の良い順（同じ色なら無作為）に自動で選びます。「HP 25% 回復」は選びません。宝箱も画面を出さずに、拾ったその場で開けて、中の強化とコインをすぐに受け取ります（受け取ったものは自機の上に出ます）。進化の画面も出さず、進化したウェポンの名前を自機の上に出します。BOSS モードでも使え、ボスを倒したあとの BOSS TREASURE をその場で開けます。ラン中はポーズ画面で ON／OFF を切り替えられ、ランを始めるときは OFF です。' },
         { h: 'カードの印', rows: [
-          [null, 'N〜UR', `右上の記号はおいしさの目安です。色は良い順に ${RARITY_ORDER}。`],
+          [null, 'N〜UR', `右上の記号は強化の希少度を示します。希少度：${RARITY_ORDER}。`],
           [null, 'LUCKY ×2', '一度に 2 レベル上がります。'],
           [null, '進化素材', '持っているウェポンの進化に使うチャームです。'],
           [null, '図鑑未登録', '初めて見るウェポン・チャームです。'],
@@ -390,7 +390,7 @@ export function helpTopics() {
     },
     legends: {
       en: 'LEGENDS', jp: '伝説の宝石', icon: () => gemIcon('emerald'),
-      lead: '実在の名石を、来歴どおりの工程を 1 つずつ払って作ります。値段は 1 コイン = 1 ドルで、その工程に当時かかった額を、今のドルに直したものです（説明の中の額は当時のまま）。第3章をすべてクリアすると開きます。',
+      lead: '実在の名石を、来歴どおりの工程を 1 つずつ払って再現します。価格は 1 コイン = 1 ドルで、当時の取引額を現在の米ドルに換算したものです（説明内の金額は当時のまま）。第3章をすべてクリアすると解放されます。',
       parts: [
         { h: '作り方', steps: ['名石を選ぶ', 'いちばん上のまだの工程で「コインで払う」か「会社の資金で払う」を押す', '最後の工程まで払うと完成'],
           note: '記録が見つからない工程は「推定」の額です。100 万コイン以上の工程は、2 回押すと払います。' },
