@@ -158,6 +158,9 @@ function addWbr(root) {
     }
   }
 }
+// 説明文の文節の切れ目（ひらがなの並びのあと、漢字・カタカナが始まる手前）に改行位置を入れる。
+// CSS の keep-all と組み合わせ、「落｜雷」のように熟語の途中で折れないようにする
+const phrase = (t) => String(t).replace(/([ぁ-ゖ]+)(?=[^ぁ-ゖー、。，．」』）)\s・…—])/g, '$1<wbr>');
 function setupWordBreaks() {
   const mo = new MutationObserver((list) => {
     for (const m of list) for (const n of m.addedNodes) {
@@ -1405,8 +1408,8 @@ export function showZukan(tab = save.tabs.zukan, ch = save.tabs.zukanCh) {
       const card = el(`<div class="zitem gemcard ${seen ? 'tap' : 'unk'}" style="--ec:${elemColor(w.gem)}">
         <div class="gem-ped"><img src="${gemIcon(w.gem, 96)}"></div>
         <div><div class="zname">${g.jp}<span class="en">${g.en}</span></div>${wordTag(w.gem)}
-          <div class="ztext"><b>${seen ? w.name : '???'}</b> — ${seen ? w.desc : '未発見'}</div>
-          <div class="ztext">${seen ? g.lore : ''}</div>
+          <div class="ztext"><b>${seen ? w.name : '???'}</b> — ${seen ? phrase(w.desc) : '未発見'}</div>
+          <div class="ztext">${seen ? phrase(g.lore) : ''}</div>
           <div class="zevo">EVOLUTION：${evoSeen ? w.evo.name : '???'}<span class="nw">（Lv${WEAPON_MAX} ＋ ${GEMS[w.evo.with].jp}）</span></div>
         </div></div>`);
       // 見たことのある武器は、押すとくわしいページを開く
@@ -1422,8 +1425,8 @@ export function showZukan(tab = save.tabs.zukan, ch = save.tabs.zukanCh) {
       const card = el(`<div class="zitem gemcard ${seen ? 'tap' : 'unk'}" style="--ec:${elemColor(p.gem)}">
         <div class="gem-ped"><img src="${gemIcon(p.gem, 96)}"></div>
         <div><div class="zname">${g.jp}<span class="en">${g.en}</span></div>${wordTag(p.gem)}
-          <div class="ztext">${seen ? `${p.t}（最大Lv${p.max}）` : '未発見'}</div>
-          <div class="ztext">${seen ? g.lore || '' : ''}</div>
+          <div class="ztext">${seen ? `${phrase(p.t)}（最大Lv${p.max}）` : '未発見'}</div>
+          <div class="ztext">${seen ? phrase(g.lore || '') : ''}</div>
           ${evoFor.length ? `<div class="zevo">進化素材：${evoFor.map((n) => `<span class="nw">${n}</span>`).join(' ／ ')}</div>` : ''}
         </div></div>`);
       if (seen) card.onclick = () => { audio.tap(); openSpec('charm', id); };
@@ -1570,7 +1573,7 @@ function monsterDetail(id, icon) {
     <div class="panel mon-detail ${e.boss ? 'boss' : ''}" style="--mc:${e.tint || e.color || '#7a64a8'}">
       <div class="mon-art big"><img src="${icon}"></div>
       <div class="zname">${e.name}${e.kana ? `<span class="en">${e.kana}</span>` : ''}${e.boss ? '<span class="rarbadge r-SSR">BOSS</span>' : ''}</div>
-      <div class="ztext">${e.desc}</div>
+      <div class="ztext">${phrase(e.desc)}</div>
       <div class="ztext muted">撃破数 <b style="color:#fff">${fmt(save.kills[id] || 0)}</b></div>
       <button class="btn" id="ok">閉じる</button>
     </div></div>`);
