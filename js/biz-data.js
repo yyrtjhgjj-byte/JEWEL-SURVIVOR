@@ -172,19 +172,19 @@ export const FIND_WORDS = ['星', '雫', '炎', '月', '光', '心', '夜明け'
 // hint はまだ見つけていないときの手がかり、d は見つけたときの説明（どちらも実際の話）
 export const ROUTE = { yield: 1.12, up: 0.1 };
 export const ROUTES = [
-  { id: 'ratna', mine: 'ratnapura', fac: 'ratnapura', name: '宝石の町', hint: 'スリランカの石は、掘った町で磨く', d: 'ラトナプラはシンハラ語で「宝石の町」。掘った石は町の工房で磨かれる' },
-  { id: 'burma', mine: 'mogok', fac: 'chanthaburi', name: '紅玉の道', hint: 'ミャンマーのルビーは、国境を越えて加熱の名所へ', d: 'モゴックのルビーの多くは、タイのチャンタブリーで加熱され、取引される' },
-  { id: 'moza', mine: 'montepuez', fac: 'chanthaburi', name: 'インド洋を渡る紅', hint: 'モザンビークのルビーも、行き先は同じ', d: 'モンテプエスのルビーは、タイの業者が買い付けて加熱することが多い' },
-  { id: 'mada', mine: 'ilakaka', fac: 'chanthaburi', name: 'サファイア・ラッシュ', hint: 'マダガスカルの町に集まる買い付け人は、どこから来たか', d: 'イラカカの採掘ラッシュには、タイやスリランカの買い付け人が押し寄せた' },
-  { id: 'zambia', mine: 'kafubu', fac: 'jaipur', name: '緑の都', hint: 'ザンビアのエメラルドは、インドの宝石の都へ', d: 'カフブのエメラルドの原石は、ジャイプルで磨かれるものが多い' },
-  { id: 'welo', mine: 'welo', fac: 'jaipur', name: '高原の遊色', hint: 'エチオピアのオパールは、エメラルドと同じ町で', d: 'ウェロのオパールの多くは、ジャイプルの工房で磨かれる' },
-  { id: 'surat', mine: 'jwaneng', fac: 'surat', name: 'ダイヤモンドの川', hint: 'ボツワナのダイヤは、世界のダイヤの大半を磨く町へ', d: '世界のダイヤモンドのおよそ 9 割は、インドのスーラトで研磨される' },
-  { id: 'sight', mine: 'gaborone', fac: 'surat', name: 'サイトホルダー', hint: 'ハボローネの箱を開けるのは、どこの職人か', d: 'サイトで原石の箱を買う業者の多くは、スーラトに工房を持つ' },
-  { id: 'arctic', mine: 'diavik', fac: 'antwerp', name: '北極の光', hint: 'カナダのダイヤは、ダイヤの都の熟練の手で', d: 'ディアヴィクの原石は、アントワープを通して世界へ売られてきた' },
-  { id: 'coral', mine: 'tosa', fac: 'torre', name: '血赤の海路', hint: '土佐の赤いサンゴは、地中海のサンゴ彫りの町へ', d: '土佐の血赤サンゴは、イタリアのトッレ・デル・グレコの彫刻師に珍重された' },
-  { id: 'amber', mine: 'gdansk', fac: 'gdansk', name: '琥珀の都', hint: 'バルト海の琥珀は、港町でそのまま', d: 'グダニスクは「琥珀の都」と呼ばれ、琥珀の工房が集まる' },
-  { id: 'idar', mine: 'minas', fac: 'idar', name: '海を渡った研磨師', hint: 'ブラジルの石と、ドイツの石の町の縁', d: 'イーダー・オーバーシュタインの研磨業は、ブラジルから届く石で大きくなった' },
-  { id: 'kofu', mine: 'minas', fac: 'kofu', name: '水晶の町', hint: '日本の水晶の町も、ブラジルの石を待っていた', d: '甲府の水晶研磨は、地元の水晶が尽きたあと、ブラジルの原石で続いた' },
+  { id: 'ratna', mine: 'ratnapura', fac: 'ratnapura', name: '宝石の町', hint: 'スリランカ産サファイアは採掘地内の工房で研磨される', d: 'ラトナプラはシンハラ語で「宝石の町」。採掘から研磨まで同じ町で完結する。' },
+  { id: 'burma', mine: 'mogok', fac: 'chanthaburi', name: '紅玉の道', hint: 'ミャンマー産ルビーの主要な加熱・取引拠点（タイ）', d: 'モゴック産ルビーの多くは隣国タイのチャンタブリーへ運ばれ、加熱処理と研磨を経て流通する。' },
+  { id: 'moza', mine: 'montepuez', fac: 'chanthaburi', name: 'インド洋の紅', hint: 'モザンビーク産ルビーを買い付け加熱処理するアジアの集積地', d: 'モンテプエス産ルビーはタイのバイヤーが現地で買い付け、チャンタブリーで仕上げる流通網が定着している。' },
+  { id: 'mada', mine: 'ilakaka', fac: 'chanthaburi', name: 'サファイア・ラッシュ', hint: 'マダガスカル鉱山へ買い付けが集まった東南アジアの集積地', d: '1990年代末のイラカカ鉱山発見時、チャンタブリーを中心としたタイの業者が大挙して買い付けに入った。' },
+  { id: 'zambia', mine: 'kafubu', fac: 'jaipur', name: '翠の都', hint: 'ザンビア産エメラルド原石が運ばれるインドの色石研磨都市', d: 'カフブ鉱山で採れるエメラルド原石は、色石研磨の一大拠点ジャイプルで多くがカットされる。' },
+  { id: 'welo', mine: 'welo', fac: 'jaipur', name: '高原の遊色', hint: 'エチオピア産オパールの主要研磨拠点（インド）', d: 'ウェロ産オパールは原石のままインドへ輸出され、ジャイプルの工房で仕上げられる。' },
+  { id: 'surat', mine: 'jwaneng', fac: 'surat', name: 'ダイヤモンドの川', hint: '世界のダイヤ原石の大半を研磨するインドの都市', d: '世界のダイヤモンドの約 9 割はインド西部のスーラトで研磨され、ボツワナ産の原石も多くがここへ運ばれる。' },
+  { id: 'sight', mine: 'gaborone', fac: 'surat', name: 'サイトホルダー', hint: 'ボツワナの原石販売会から原石が送られる研磨都市', d: 'ハボローネのサイトで原石を購入する認定業者の多くは、スーラトに大規模な研磨工場を構えている。' },
+  { id: 'arctic', mine: 'diavik', fac: 'antwerp', name: '北極の光', hint: 'カナダ極北産ダイヤ原石が集まるベルギーの取引都市', d: '北極圏ディアヴィク鉱山の高品質原石は、ダイヤモンド取引の首都アントワープへ送られ世界へ流通する。' },
+  { id: 'coral', mine: 'tosa', fac: 'torre', name: '血赤の海路', hint: '土佐産赤サンゴを彫刻する南イタリアの港町', d: '土佐沖の血赤サンゴは、ナポリ近郊トッレ・デル・グレコの珊瑚彫刻師に最高級素材として珍重されてきた。' },
+  { id: 'amber', mine: 'gdansk', fac: 'gdansk', name: '琥珀の都', hint: 'バルト海産琥珀の採掘・加工が集中するポーランドの港町', d: 'バルト海に面したグダニスクは古くから「琥珀の都」と呼ばれ、加工工房と取引所が軒を連ねる。' },
+  { id: 'idar', mine: 'minas', fac: 'idar', name: '海を渡った研磨師', hint: 'ブラジル産色石の伝統的な輸入・研磨都市（ドイツ）', d: 'ドイツのイーダー・オーバーシュタインは、ブラジル移民が送り続けた色石原石によって世界屈指の研磨都市へ発展した。' },
+  { id: 'kofu', mine: 'minas', fac: 'kofu', name: '水晶の都', hint: 'ブラジル産原石の輸入で発展した日本の宝飾研磨地', d: '山梨県甲府市は地元産水晶の枯渇後、ブラジル産原石の輸入加工によって国内随一の宝石研磨産地を築いた。' },
 ];
 
 // 来客（直営店の VIP）：every 次の来客までの時間（時間）の幅、keep 待ってくれる時間（時間）、
@@ -192,10 +192,10 @@ export const ROUTES = [
 // 客の種類：budget 相場に対する予算の幅（画面に出す。本当の予算はこの中のどこか）、g 求める品質の下限、gems 好きな石（なければ店の好みから）
 export const VIP = { every: [3, 6], keep: 8, want: [3, 6], asks: [1.6, 2.2, 2.8, 3.6] };
 export const VIP_KINDS = [
-  { id: 'royal', name: '王室の使い', budget: [2.4, 3.8], g: 3 },
+  { id: 'royal', name: '王室の使者', budget: [2.4, 3.8], g: 3 },
   { id: 'star', name: '映画スター', budget: [2, 3], g: 2 },
-  { id: 'couple', name: '婚約したふたり', budget: [1.6, 2.3], g: 2, gems: ['diamond', 'ruby', 'sapphire', 'emerald'] },
-  { id: 'collector', name: '老コレクター', budget: [2, 3.2], g: 3 },
+  { id: 'couple', name: 'ブライダル客', budget: [1.6, 2.3], g: 2, gems: ['diamond', 'ruby', 'sapphire', 'emerald'] },
+  { id: 'collector', name: '収集家', budget: [2, 3.2], g: 3 },
   { id: 'tycoon', name: '大富豪', budget: [2.6, 4], g: 1 },
-  { id: 'founder', name: '若い起業家', budget: [1.7, 2.5], g: 1 },
+  { id: 'founder', name: '実業家', budget: [1.7, 2.5], g: 1 },
 ];
