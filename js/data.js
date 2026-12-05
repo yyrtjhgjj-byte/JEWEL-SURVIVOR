@@ -1,7 +1,9 @@
 // =====================================================================
 //  ジュエルのデータ
 // =====================================================================
-import { MINES as BIZ_MINES, SHOPS as BIZ_SHOPS } from './biz-data.js';
+// 経営の実績は、放置型に作り直したあとの会社（biz.js の v100 以降）だけで判定する
+const bizOf = (s) => (s.biz && s.biz.v >= 100 ? s.biz : null);
+const bizStat = (s, k) => { const b = bizOf(s); return (b && b.stat && b.stat[k]) || 0; };
 import { STAGE_BY_ID } from './stages.js';
 import { LEGENDS, legendsDone } from './legends-data.js';
 
@@ -528,7 +530,7 @@ export const CHARACTERS = {
   moonstone: { weapon: 'moonstone', perk: '攻撃範囲 +7% / 回収範囲 +20%', stats: { area: 0.07, magnet: 0.2 }, unlock: 'STAGE 4 の最終ボスを倒す' },
   obsidian: { weapon: 'obsidian', perk: '攻撃力 +12% / アーマー +1', stats: { might: 0.12, armor: 1 }, unlock: 'STAGE 5 の最終ボスを倒す' },
   pectolite: { weapon: 'pectolite', perk: '回収範囲 +25% / 最大HP +10', stats: { magnet: 0.25, maxHp: 10 }, unlock: 'STAGE 6 の最終ボスを倒す' },
-  amethyst: { weapon: 'amethyst', perk: '攻撃力 +10% / クリティカル威力 +25%', stats: { might: 0.1, critDmg: 0.25 }, unlock: '経営で鉱区を2つ持つ' },
+  amethyst: { weapon: 'amethyst', perk: '攻撃力 +10% / クリティカル威力 +25%', stats: { might: 0.1, critDmg: 0.25 }, unlock: '経営で鉱山を2つ持つ' },
 };
 export const CHAR_IDS = Object.keys(CHARACTERS);
 
@@ -893,27 +895,27 @@ export const ACHIEVEMENTS = [
   { id: 'backroom', m: 2, meta: true, name: 'マスターワークス', t: '上位工房を解放する', coins: 3000, check: (r, s) => s.upperShop },
   { id: 'backroomMax', m: 3, meta: true, name: 'マスターワークス・コンプリート', t: '上位工房の強化をすべて最大にする', coins: 10000, check: (r, s) => UPPER_SHOP.every((it) => ((s.upgrades2 || {})[it.id] || 0) >= it.max) },
   // 経営
-  { id: 'biz1', m: 0, meta: true, name: 'ファースト・クレーム', t: '経営で鉱区を手に入れる', coins: 300, check: (r, s) => s.biz && Object.keys(s.biz.mines).length >= 1 },
-  { id: 'biz2mine', m: 1, meta: true, name: 'ツイン・クレーム', t: '経営で鉱区を2つ持つ', coins: 500, unlock: 'amethyst', check: (r, s) => s.biz && Object.keys(s.biz.mines).length >= 2 },
-  { id: 'bizFactory', m: 0, meta: true, name: 'カッティング・ハウス', t: '経営で工場を手に入れる', coins: 500, check: (r, s) => s.biz && Object.keys(s.biz.factories).length >= 1 },
-  { id: 'bizShop', m: 1, meta: true, name: 'ブティック・オープン', t: '経営で直営店を出す', coins: 1000, check: (r, s) => s.biz && Object.keys(s.biz.shops || {}).length >= 1 },
-  { id: 'bizBoss', m: 1, meta: true, name: 'マネジメント', t: '経営で人を雇う', coins: 500, check: (r, s) => s.biz && ['mines', 'factories', 'shops'].some((t) => Object.values(s.biz[t] || {}).some((o) => o.boss)) },
-  { id: 'bizCert', m: 1, meta: true, name: 'ペディグリー', t: '経営で石に鑑定書を付ける', coins: 1000, check: (r, s) => s.biz && ((s.biz.stat || {}).cert || 0) > 0 },
-  { id: 'bizOrder', m: 1, meta: true, name: 'オン・オーダー', t: '経営で注文を納める', coins: 1000, check: (r, s) => s.biz && ((s.biz.stat || {}).order || 0) >= 1 },
-  { id: 'bizOrder30', m: 2, meta: true, name: 'プリファード・サプライヤー', t: '経営で注文を30件納める', coins: 5000, check: (r, s) => s.biz && ((s.biz.stat || {}).order || 0) >= 30 },
-  { id: 'bizAuction', m: 1, meta: true, name: 'ゴーイング・ゴーン', t: '経営のオークションで石が落札される', coins: 2000, check: (r, s) => s.biz && ((s.biz.stat || {}).auction || 0) >= 1 },
-  { id: 'bizSight', m: 2, meta: true, name: 'サイトホルダー', t: '経営のサイトでダイヤの原石の箱を買う', coins: 3000, check: (r, s) => s.biz && ((s.biz.stat || {}).sight || 0) >= 1 },
-  { id: 'bizAllMines', m: 2, meta: true, name: 'グローバル・クレーム', t: '経営ですべての鉱区を手に入れる', coins: 10000, check: (r, s) => s.biz && Object.keys(BIZ_MINES).every((id) => s.biz.mines[id]) },
-  { id: 'bizAllShops', m: 2, meta: true, name: 'ワールド・ブティック', t: '経営ですべての直営店を出す', coins: 10000, check: (r, s) => s.biz && Object.keys(BIZ_SHOPS).every((id) => (s.biz.shops || {})[id]) },
-  { id: 'bizFind', m: 1, meta: true, name: 'ネームド・ストーン', t: '経営で名石を見つける', coins: 500, check: (r, s) => s.biz && ((s.biz.stat || {}).finds || 0) >= 1 },
-  { id: 'bizVault10', m: 2, meta: true, name: 'トレジャリー', t: '経営の宝物庫に名石を10飾る', coins: 3000, check: (r, s) => s.biz && (s.biz.vault || []).length >= 10 },
-  { id: 'bizPolishSS', m: 2, meta: true, name: 'マスターピース', t: '経営の名石を SS 品質に磨き上げる', coins: 3000, check: (r, s) => s.biz && (s.biz.vault || []).concat(s.biz.finds || []).some((f) => !f.raw && f.score != null && f.g >= 4) },
-  { id: 'bizDeal10', m: 1, meta: true, name: 'ディールメーカー', t: '経営の案件に10回答える', coins: 1000, check: (r, s) => s.biz && ((s.biz.stat || {}).deals || 0) >= 10 },
-  { id: 'bizDiv', m: 0, meta: true, name: 'ディビデンド', t: '経営の配当を受け取る', coins: 200, check: (r, s) => s.biz && s.biz.divTotal >= 1 },
-  { id: 'bizRank3', m: 1, meta: true, name: 'ジュエル・マーチャント', t: '会社のランクを「宝石商」にする', coins: 1000, check: (r, s) => s.biz && s.biz.rank >= 3 },
-  { id: 'bizRank5', m: 2, meta: true, name: 'トレーディング・ハウス', t: '会社のランクを「宝石商社」にする', coins: 5000, check: (r, s) => s.biz && s.biz.rank >= 5 },
-  { id: 'bizRank7', m: 3, meta: true, name: 'ジュエル・ダイナスティ', t: '会社のランクを「宝石財閥」にする', coins: 20000, check: (r, s) => s.biz && s.biz.rank >= 7 },
-  { id: 'bizDiv100k', m: 2, meta: true, name: 'シェアホルダー', t: '経営の配当で累計10万コインを受け取る', coins: 5000, check: (r, s) => s.biz && s.biz.divTotal >= 1e5 },
+  { id: 'biz1', m: 0, meta: true, name: 'ファースト・クレーム', t: '経営で鉱山を開く', coins: 300, check: (r, s) => bizStat(s, 'maxMines') >= 1 },
+  { id: 'biz2mine', m: 1, meta: true, name: 'ツイン・クレーム', t: '経営で鉱山を2つ持つ', coins: 500, unlock: 'amethyst', check: (r, s) => bizStat(s, 'maxMines') >= 2 },
+  { id: 'bizFactory', m: 0, meta: true, name: 'カッティング・ハウス', t: '経営で提携工場を選び直す', coins: 500, check: (r, s) => bizStat(s, 'refac') >= 1 },
+  { id: 'bizShop', m: 1, meta: true, name: 'ブティック・オープン', t: '経営で直営店を出す', coins: 1000, check: (r, s) => bizStat(s, 'maxShops') >= 1 },
+  { id: 'bizBoss', m: 1, meta: true, name: 'マネジメント', t: '経営で自動のレベル上げを開く', coins: 500, check: (r, s) => !!bizOf(s) && bizOf(s).stars >= 1 },
+  { id: 'bizCert', m: 1, meta: true, name: 'ペディグリー', t: '経営で名ルートを見つける', coins: 1000, check: (r, s) => !!bizOf(s) && Object.keys(bizOf(s).routes || {}).length >= 1 },
+  { id: 'bizOrder', m: 1, meta: true, name: 'オン・オーダー', t: '経営で来客と商談をまとめる', coins: 1000, check: (r, s) => bizStat(s, 'vip') >= 1 },
+  { id: 'bizOrder30', m: 2, meta: true, name: 'プリファード・サプライヤー', t: '経営で来客と商談を30回まとめる', coins: 5000, check: (r, s) => bizStat(s, 'vip') >= 30 },
+  { id: 'bizAuction', m: 1, meta: true, name: 'ゴーイング・ゴーン', t: '経営のオークションで石が落札される', coins: 2000, check: (r, s) => bizStat(s, 'auction') >= 1 },
+  { id: 'bizSight', m: 2, meta: true, name: 'サイトホルダー', t: '経営でジュワネングの鉱山を開く', coins: 3000, check: (r, s) => bizStat(s, 'maxMines') >= 28 },
+  { id: 'bizAllMines', m: 2, meta: true, name: 'グローバル・クレーム', t: '経営ですべての鉱山を開く', coins: 10000, check: (r, s) => bizStat(s, 'maxMines') >= 29 },
+  { id: 'bizAllShops', m: 2, meta: true, name: 'ワールド・ブティック', t: '経営ですべての直営店を出す', coins: 10000, check: (r, s) => bizStat(s, 'maxShops') >= 8 },
+  { id: 'bizFind', m: 1, meta: true, name: 'ネームド・ストーン', t: '経営で名石を見つける', coins: 500, check: (r, s) => bizStat(s, 'finds') >= 1 },
+  { id: 'bizVault10', m: 2, meta: true, name: 'トレジャリー', t: '経営の宝物庫に名石を10飾る', coins: 3000, check: (r, s) => !!bizOf(s) && (bizOf(s).vault || []).length >= 10 },
+  { id: 'bizPolishSS', m: 2, meta: true, name: 'マスターピース', t: '経営の名石を SS 品質に磨き上げる', coins: 3000, check: (r, s) => !!bizOf(s) && (bizOf(s).vault || []).concat(bizOf(s).finds || []).some((f) => !f.raw && f.score != null && f.g >= 4) },
+  { id: 'bizDeal10', m: 1, meta: true, name: 'ディールメーカー', t: '経営で再上場を3回する', coins: 1000, check: (r, s) => !!bizOf(s) && bizOf(s).ipos >= 3 },
+  { id: 'bizDiv', m: 0, meta: true, name: 'ディビデンド', t: '経営の配当を受け取る', coins: 200, check: (r, s) => !!bizOf(s) && bizOf(s).divTotal >= 1 },
+  { id: 'bizRank3', m: 1, meta: true, name: 'ジュエル・マーチャント', t: '会社のランクを「宝石商」にする', coins: 1000, check: (r, s) => !!bizOf(s) && bizOf(s).rank >= 3 },
+  { id: 'bizRank5', m: 2, meta: true, name: 'トレーディング・ハウス', t: '会社のランクを「宝石商社」にする', coins: 5000, check: (r, s) => !!bizOf(s) && bizOf(s).rank >= 5 },
+  { id: 'bizRank7', m: 3, meta: true, name: 'ジュエル・ダイナスティ', t: '会社のランクを「宝石財閥」にする', coins: 20000, check: (r, s) => !!bizOf(s) && bizOf(s).rank >= 7 },
+  { id: 'bizDiv100k', m: 2, meta: true, name: 'シェアホルダー', t: '経営の配当で累計10万コインを受け取る', coins: 5000, check: (r, s) => !!bizOf(s) && bizOf(s).divTotal >= 1e5 },
   // やり込み
   { id: 'allchars', m: 2, meta: true, name: 'オールスター', t: 'すべてのジュエルを解放する', coins: 5000, check: (r, s) => CHAR_IDS.every((id) => s.unlocked[id]) },
   { id: 'rank20', m: 1, meta: true, name: 'グラス・ハート', t: 'ユーザーランク20到達', coins: 1500, check: (r, s) => s.rank && s.rank.lv >= 20 },

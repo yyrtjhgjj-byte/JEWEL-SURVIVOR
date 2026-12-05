@@ -6,6 +6,7 @@ import { refreshLot } from './auction.js';
 import { Input } from './input.js';
 import { audio } from './audio.js';
 import { save, persist } from './save.js';
+import { isBiz2, fromOld, runBoost } from './biz.js';
 import { checkPast } from './rebirth.js';
 import { ACHIEVEMENTS, GEMS, ENEMIES, SHOP, UPPER_SHOP, shopCost } from './data.js';
 import { ARTIFACTS } from './artifacts.js';
@@ -274,6 +275,8 @@ function settleRun(res, cleared) {
   save.coins += coinsEarned;
   save.totalCoins += coinsEarned;
   save.stats.runCoins = (save.stats.runCoins || 0) + coinsEarned;
+  // 経営：ランを終えると、しばらく会社の稼ぎが 2 倍（アプリを閉じていても続く）
+  if (save.biz && isBiz2(save.biz)) runBoost(save.biz, Date.now());
   save.stats.kills += res.kills;
   if (cleared) save.stats.clears++;
   for (const [k, v] of Object.entries(res.killsByType)) save.kills[k] = (save.kills[k] || 0) + v;
@@ -381,6 +384,9 @@ window.addEventListener('keydown', (e) => {
 
 // 旧バージョンのセーブの移行。起動時と、バックアップの読み込み時に行う。工房の返金額（上位工房の入れ替えの分）を返す
 function migrateSave() {
+  // 経営を放置型に作り直した：古い会社は、ランク・名石と宝物庫・名ルート・配当と伝説の宝石の記録を引き継ぎ、
+  // 施設と在庫はランクに見合う最初の資金に変える
+  if (save.biz && !isBiz2(save.biz)) { save.biz = fromOld(save.biz, Date.now()); persist(); }
   // ジュエル・アトリエ（自分で作る宝石）を外したので、作った宝石の記録を消す
   if ('myGems' in save || 'myHome' in save) { delete save.myGems; delete save.myHome; persist(); }
   // 経営の配当の上限に使う「ランで得たコインの累計」：記録を始める前のセーブは、累計のコインで代える

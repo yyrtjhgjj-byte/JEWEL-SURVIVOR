@@ -20,7 +20,7 @@ export function legendState(id) {
 // 会社の資金（経営）：伝説の宝石に使える額（コイン換算）。経営を始めていなければ null
 function company() {
   const st = save.biz;
-  if (!st) return null;
+  if (!st || !B.isBiz2(st)) return null;
   B.catchUp(st, Date.now());
   return { st, avail: B.legendAvail(st, avgRunCoins()) };
 }
@@ -45,7 +45,7 @@ function refundStep(L, rec) {
   const st = legendState(L.id);
   st.paid -= rec.cost;
   if (rec.src === 'biz') {
-    if (save.biz) B.refundLegend(save.biz, rec.usd, rec.cost);
+    if (save.biz && B.isBiz2(save.biz)) B.refundLegend(save.biz, rec.cost, avgRunCoins());
     st.paidBiz = Math.max(0, (st.paidBiz || 0) - rec.cost);
     st.usd = Math.max(0, (st.usd || 0) - rec.usd);
   } else save.coins += rec.cost;

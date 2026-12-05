@@ -9,6 +9,7 @@ import { BEAST_COST } from './beasts.js';
 import { EXCHANGE } from './data.js';
 import { STAGES } from './stages.js';
 import { fmt } from './util.js';
+import { isBiz2, refundLegend } from './biz.js';
 import { audio } from './audio.js';
 import { show, el, $, topbar, coinPill, showTitle, banner, exportBackup, getApp } from './ui.js';
 
@@ -86,7 +87,9 @@ export function mergeLives(P, N) {
   const back = (x) => {
     if (!x) return;
     R.coins += Math.max(0, num(x.paid) - num(x.paidBiz));
-    if (R.biz && num(x.usd) > 0) { R.biz.cash = num(R.biz.cash) + num(x.usd); R.biz.legendPaid = Math.max(0, num(R.biz.legendPaid) - num(x.paidBiz)); }
+    // 会社の資金で払った分は、今の率でコインの分を会社へ戻す（古い形の会社は払った $ をそのまま戻す。起動時に引き継がれる）
+    if (R.biz && isBiz2(R.biz) && num(x.paidBiz) > 0) refundLegend(R.biz, num(x.paidBiz), num(R.stats && R.stats.runs) ? num(R.stats.runCoins) / R.stats.runs : 0);
+    else if (R.biz && num(x.usd) > 0) { R.biz.cash = num(R.biz.cash) + num(x.usd); R.biz.legendPaid = Math.max(0, num(R.biz.legendPaid) - num(x.paidBiz)); }
     else R.coins += num(x.paidBiz);
   };
   R.legends = clone(PL);

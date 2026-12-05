@@ -46,7 +46,6 @@ const BASE = process.env.BASE || 'http://localhost:8123';
     persist();
     // いくつかの画面を一度開いて、その画面が作るデータ（経営・オークション・スロット・伝説）を入れる
     (await import('/js/biz-ui.js')).showBiz();
-    if (s.biz) s.biz.tut = -1;
     (await import('/js/slot.js')).showSlot(() => {});
     (await import('/js/legends.js')).openLegend('kohinoor', () => {});
     (await import('/js/atelier-ui.js')).showAtelier('auction');
