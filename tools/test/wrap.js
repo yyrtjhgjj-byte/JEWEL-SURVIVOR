@@ -90,29 +90,17 @@ async function fullSave(p) {
     const S = await import('/js/stages.js');
     const all = (ids) => Object.fromEntries(ids.map((id) => [id, true]));
     const B = await import('/js/biz.js');
-    const BD = await import('/js/biz-data.js');
     const sv = JSON.parse(localStorage.getItem('jewel-survivor-save-v1') || '{}');
     sv.coins = 999999;
-    // 経営：全部の施設を持ち、在庫と輸送中の荷がある状態
-    const now = Date.now(), st = B.newBiz(now - 6 * 3600e3);
-    st.rank = 7; st.cash = 9e12;
-    for (const id in BD.MINES) { B.buyMine(st, id); for (let i = 0; i < 3; i++) B.upgradeMine(st, id); }
-    for (const id in BD.FACTORIES) { B.buyFactory(st, id); for (let i = 0; i < 4; i++) B.upgradeFactory(st, id); B.hireBoss(st, 'factory', id); }
-    for (const id in BD.MINES) B.hireBoss(st, 'mine', id);
-    for (const id in BD.SHOPS) { B.buyShop(st, id); B.hireBoss(st, 'shop', id); }
+    // 経営：鉱山 12・直営店 3 の会社。名石（磨いた石と原石）・宝物庫・来客・留守中のまとめが出る状態
+    const now = Date.now(), st = B.newBiz2(now - 6 * 3600e3);
+    st.rank = 4; st.stars = 12; st.starBest = 12; st.cash = 1e15; st.total = 2e14; st.run = 5e13;
+    for (const id of B.MINE_IDS.slice(0, 12)) { B.openMine(st, id, B.partners(st, id)[0].fac, now - 6 * 3600e3); B.levelUp(st, id, 60); }
+    for (const id of B.SHOP_IDS.slice(0, 3)) B.buyShop(st, id);
     B.catchUp(st, now - 3600e3);
-    for (const id in st.mines) B.ship(st, id, BD.MINES[id].mix.diamond ? 'surat' : 'idar', now - 3600e3);
-    B.catchUp(st, now - 600e3);
-    for (const id in st.mines) B.ship(st, id, 'kofu', now - 600e3);
-    B.catchUp(st, now);
-    for (const k of Object.keys(st.stock).filter((k) => B.parseKey(k).g >= 3).slice(0, 3)) B.consign(st, 'geneva', k, now);
-    for (const k of Object.keys(st.stock).filter((k) => B.labOk(k)).slice(0, 3)) B.sendLab(st, 'lucerne', k, now);
-    B.buySight(st, 'gaborone', now);
-    // 名石：宝物庫にいくつかと、決めていない 1 つ（長い地名で折り返しを確かめる）。留守中のまとめも出す
     st.vault.push({ id: 9001, gem: 'tourmaline', mine: 'batalha', ct: 3.21, g: 4, name: 'サン・ジョゼ・ダ・バターリャの夜明け', t: now }, { id: 9002, gem: 'alexandrite', mine: 'minas', ct: 2.4, g: 3, name: 'ミナスジェライスの瞳', t: now });
     st.finds.push({ id: 9003, gem: 'diamond', mine: 'jwaneng', ct: 4.2, g: 4, name: 'ジュワネングの王冠', t: now }, { id: 9004, gem: 'tourmaline', mine: 'batalha', raw: 18.4, name: 'サン・ジョゼ・ダ・バターリャの女王', t: now });
-    st.deal = { id: 9005, k: 'offer', gem: 'emerald', ct: 1234.5, q: 0.3, price: 4.2e6, fid: 'idar', p: 'muzo', t: now, until: now + 20 * 3600e3, seen: false };
-    st.tut = -1;
+    st.vip = { id: 9005, shop: B.SHOP_IDS[1], kind: 'collector', gem: 'ruby', budget: 2.5, t: now, until: now + 8 * 3600e3, seen: false };
     st.away = B.awayMark(st, now - 5 * 3600e3);
     sv.biz = st;
     sv.unlocked = all(D.CHAR_IDS);
@@ -178,28 +166,15 @@ async function fullSave(p) {
       await p.click('#h-mining'); await check('gacha');
       if (await p.$('#gex')) { await p.click('#gex'); await check('exchange'); await p.evaluate(() => document.querySelector('#xok, #xd')?.click()); }
       await back();
-      // 経営（地図のピンから各施設のシート）
-      await nav('biz'); await check('biz');
-      // 留守中のまとめと名石の板（あれば中身を確かめて閉じる）
-      for (let i = 0; i < 4 && (await p.$('#bzmodal:not([hidden])')); i++) { await check('biz-modal#' + i); await p.evaluate(() => document.querySelector('#bzmodal [data-m="next"], #bzmodal [data-m="later"], #bzmodal [data-m="dlater"]')?.click()); }
-      // 新しいセーブではチュートリアルが出る（吹き出しを確かめてから閉じる）
-      if (await p.$('#bztut')) { await check('biz-tutorial'); await p.click('.tut-skip'); }
-      await p.evaluate(() => document.querySelector('#bzmk')?.click());
-      await check('biz-market');
-      await p.evaluate(() => document.querySelector('[data-act="mtab"][data-t="all"]')?.click());
-      await check('biz-market-all');
-      await p.evaluate(() => document.querySelector('.bz-sheet [data-act="close"]')?.click());
-      for (const id of ['tokyo', 'ratnapura', 'minas', 'jaipur', 'chanthaburi', 'gdansk', 'paris', 'geneva', 'carlsbad', 'gaborone', 'tucson', 'newyork']) {
-        await p.evaluate((id) => document.querySelector(`.bzpin[data-p="${id}"]`)?.click(), id);
-        await check('biz-' + id);
-        // 施設の種類のタブ（本社なら会社・在庫のタブも）を順に押す。押すとタブの数が変わることがある
-        for (let i = 0; i < 6; i++) {
-          if (!(await p.evaluate((i) => { const b = document.querySelectorAll('.bz-sheet .bs-tabs button')[i]; if (b) b.click(); return !!b; }, i))) break;
-          await check(`biz-${id}-tab#${i}`);
-        }
-        await p.evaluate(() => document.querySelector('.bz-sheet [data-act="pickShelf"], .bz-sheet [data-act="pickShip"], .bz-sheet [data-act="pickConsign"]')?.click());
-        await check(`biz-${id}-pick`);
-        await p.evaluate(() => document.querySelector('.bz-sheet [data-act="close"]')?.click());
+      // 経営（留守中のまとめ → 3 つのタブ → 地図の印とシート）
+      await nav('biz'); await check('biz-away');
+      await p.evaluate(() => document.querySelector('.sht-over [data-close]')?.click()); await p.waitForTimeout(300);
+      await check('biz');
+      for (const t of ['net', 'ipo', 'mines']) { await p.evaluate((t) => document.querySelector(`.bx-tabs [data-tab="${t}"]`)?.click(), t); await check('biz-' + t); }
+      for (const [k, sel] of [['find', '.bx-pin:not(.vip)'], ['vip', '.bx-pin.vip'], ['partner', '.bx-fac']]) {
+        await p.evaluate((sel) => document.querySelector(sel)?.click(), sel);
+        await p.waitForTimeout(300); await check('biz-sheet-' + k);
+        await p.evaluate(() => document.querySelector('.sht-over [data-close]')?.click()); await p.waitForTimeout(300);
       }
       await nav('archive'); await check('hub-archive');
       await p.click('#h-library'); await clickAll('.tabs button', 'zukan'); await back();

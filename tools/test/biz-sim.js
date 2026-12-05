@@ -1,132 +1,162 @@
-// 経営のバランスを、決まった遊び方で回して確かめる（ブラウザ不要）
-// 使い方：node tools/test/biz-sim.js [日数=30] [確認の間隔（分）=45] [1 ランの平均コイン=1500]（OFF=lab,auction などで仕組みを外す）
-// 遊び方：起きている 16 時間は間隔ごとに開いて、出荷・注文・出品・鑑定・サイト・棚に並べる・売却・いちばん得な買い物・人を雇う。寝ている 8 時間は放置。毎日配当を受け取る
+// 経営（js/biz.js）の時間割を、決まった遊び方で回して確かめる（ブラウザ不要。1 つの遊び方で数秒）
+// 使い方：node tools/test/biz-sim.js [日数=50] [1 ランの平均コイン=1500] [遊び方=active,casual,daily,tapper]
+//   OFF=route,shop,star,auto,vip,boost  その仕組みを外して比べる
+//   SET='{"costK":4.8}'                 js/biz.js の B2 の値を上書きして試す
+//   CSV=<ファイル>                       1 時間ごとの稼ぎ・ランク・★・鉱山の数を書き出す
+//   QUIET=1                             時間割の表を省いて、合否だけ出す
 (async () => {
-  const B = await import('../../js/biz.js');
+  const Z = await import('../../js/biz.js');
   const D = await import('../../js/biz-data.js');
-  const DAYS = +(process.argv[2] || 30), GAP = +(process.argv[3] || 45), AVG = +(process.argv[4] || 1500);
-  // OFF=lab,auction,order,sight,shop で、その仕組みを使わない遊び方にする（効き方を比べる）
+  const fs = require('fs');
+  const DAYS = +(process.argv[2] || 50), AVG = +(process.argv[3] || 1500);
+  const WANT = (process.argv[4] || 'active,casual,daily,tapper').split(',');
   const OFF = (process.env.OFF || '').split(',');
-  const H = 3600e3;
-  let now = Date.UTC(2026, 0, 1, 7);
-  const st = B.newBiz(now);
-  const log = [];
-  let coins = 0, lastRank = 1;
-  const rankAt = {};
-  // 鉱区が出す価値（$/時）と工場の処理量の合計
-  const mineEarn = () => Object.keys(st.mines).reduce((s, id) => s + D.TIER.earn[D.MINES[id].r] * (D.MINES[id].e || 1) * D.MINE_LV[st.mines[id].lv - 1].out * (st.mines[id].reserve > 1 ? 1 : 0), 0);
-  const factWork = (pred) => Object.keys(st.factories).filter(pred || (() => true)).reduce((s, id) => s + B.factCap(st, id), 0);
-  const hasDiamond = () => Object.keys(st.mines).some((id) => D.MINES[id].mix.diamond);
-  function options() {
-    const o = [];
-    const earn = mineEarn(), work = factWork((id) => !D.FACTORIES[id].only), dwork = factWork((id) => D.FACTORIES[id].only);
-    const needFactory = earn > work * 0.9;
-    for (const id in D.MINES) {
-      const M = D.MINES[id];
-      if (M.r > st.rank) continue;
-      const gain = D.TIER.earn[M.r] * (M.e || 1);
-      if (!st.mines[id]) o.push({ cost: B.minePrice(id), gain: gain * (needFactory ? 0.4 : 1), act: () => B.buyMine(st, id), what: 'mine ' + id });
-      else {
-        const m = st.mines[id];
-        const c = B.mineUpCost(st, id);
-        if (c) o.push({ cost: c, gain: gain * (D.MINE_LV[m.lv].out - D.MINE_LV[m.lv - 1].out) * (needFactory ? 0.4 : 1), act: () => B.upgradeMine(st, id), what: 'mineup ' + id });
-        if (m.reserve < B.mineBaseOut(id) * 24 * 5) o.push({ cost: B.exploreCost(st, id), gain: gain * 3, act: () => B.explore(st, id), what: 'explore ' + id });
+  if (process.env.SET) Object.assign(Z.B2, JSON.parse(process.env.SET));
+  if (OFF.includes('route')) Z.B2.routeMul = Z.B2.specMul;
+  if (OFF.includes('shop')) Z.B2.shopMul = Z.B2.shopMul.map(() => 1);
+  if (OFF.includes('auto')) Z.B2.auto = { lv: 1e9, shop: 1e9, mine: 1e9, off: 1e9 };
+  const S = 1000, M = 60e3, H = 3600e3, DAY = 24 * H;
+  const T0 = Date.UTC(2026, 0, 1, 0);
+
+  // 遊び方：開く時刻（起動からの ms）・開いている長さ（ms）・1 秒に押す回数（taps。tapAll なら開いている間ずっと、なければ最初の 2 分だけ）・
+  // run その前に本編のランを終えたか。guess は提携工場の選び方（right 名ルートを当てる／learn 最初は得意な工場、2 日目から名ルートへ選び直す／spec 得意な工場だけ）
+  const PROFILES = {
+    active: { name: 'よく開く人', guess: 'right', s: () => { const L = [[0, 15 * M, 3]]; for (let h = 2; h < 14; h += 2) L.push([h * H, 5 * M]); for (let d = 1; d < DAYS; d++) for (const h of [8, 12, 18, 22]) L.push([d * DAY + h * H, 5 * M, 0, h === 18]); return L; } },
+    casual: { name: 'ゆっくりの人', guess: 'learn', s: () => { const L = [[0, 10 * M, 3]]; for (let d = 0; d < DAYS; d++) for (const h of [9, 21]) if (d || h > 0) L.push([d * DAY + h * H, 3 * M, 0, h === 21]); return L; } },
+    daily: { name: '1 日 1 回の人', guess: 'spec', s: () => { const L = [[0, 10 * M, 3]]; for (let d = 0; d < DAYS; d++) L.push([d * DAY + 21 * H, 3 * M, 0, true]); return L; } },
+    tapper: { name: 'ずっと連打する人', guess: 'right', tapAll: true, s: () => { const L = [[0, 15 * M, 6]]; for (let h = 2; h < 14; h += 2) L.push([h * H, 5 * M, 6]); for (let d = 1; d < DAYS; d++) for (const h of [8, 12, 18, 22]) L.push([d * DAY + h * H, 5 * M, 6]); return L; } },
+  };
+
+  const fmtT = (ms) => (ms < H ? `${(ms / M).toFixed(1)} 分` : ms < 2 * DAY ? `${(ms / H).toFixed(1)} 時間` : `${(ms / DAY).toFixed(1)} 日`);
+  const today = (t) => new Date(t).toISOString().slice(0, 10);
+  const csv = [];
+
+  function play(key) {
+    const P = PROFILES[key];
+    const st = Z.newBiz2(T0);
+    const ev = {};
+    const at = (t) => t - T0;
+    const mark = (k, t) => { if (!(k in ev)) ev[k] = at(t); };
+    // 提携工場の選び方
+    const facFor = (s, id) => {
+      const L = Z.partners(s, id);
+      const route = L.find((p) => Z.routeOf(id, p.fac));
+      if (route && P.guess === 'right') return route.fac;
+      const known = L.filter((p) => p.mul != null).sort((a, b) => b.mul - a.mul)[0];
+      return known ? known.fac : L.length ? L[0].fac : null;
+    };
+    // 起動から 10 分より後に、開いている間の稼ぎ（放置の分）とタップの分
+    let tapIn = 0, idleIn = 0, divMax = 0, legMax = 0, lastHist = 0;
+    const check = (t) => {
+      const n = Object.keys(st.mines).length;
+      if (n >= 1) mark('鉱山 1 つ', t);
+      if (n >= 2) mark('鉱山 2 つ', t);
+      if (n >= 3) mark('鉱山 3 つ', t);
+      if (Object.values(st.mines).some((m) => m.lv >= 10)) mark('最初の節目（Lv10）', t);
+      if (Object.keys(st.shops).length) mark('最初の市場（直営店）', t);
+      for (let r = 2; r <= st.rank; r++) mark(`ランク ${r}「${D.RANKS[r - 1].name}」`, t);
+      if (st.ipos >= 1) mark('最初の再上場', t);
+      if (st.ipos >= 3) mark('再上場 3 回目', t);
+      for (const [k, v] of Object.entries(Z.B2.auto)) if (st.stars >= v) mark(`★${v} 自動化（${{ lv: 'レベル上げ', shop: '直営店', mine: '新しい鉱山', off: '留守 +4 時間' }[k]}）`, t);
+      if (st.stat.maxMines >= 29) mark('鉱山 29 すべて', t);
+      if (st.vault.length >= 10) mark('宝物庫 10', t);
+      if (st.stat.finds >= 1) mark('最初の名石', t);
+      while (at(t) - lastHist >= H) { lastHist += H; csv.push([key, (lastHist / DAY).toFixed(3), Z.rate(st).toExponential(3), st.rank, st.stars, Object.keys(st.mines).length, st.total.toExponential(3)].join(',')); }
+    };
+    // 留守：上限で捨てる分を先に飛ばしてから 10 分ずつ進める（出来事の時刻を細かく取るため）
+    const away = (t) => {
+      const cap = Z.offCap(st);
+      if (t - st.last > cap) { st.lost += t - st.last - cap; st.last = t - cap; }
+      const startDay = st.last;
+      let x = st.last;
+      while (x < t) { x = Math.min(t, x + 10 * M); Z.catchUp(st, x); check(x); }
+      return startDay;
+    };
+    // その日に稼いだ $ を、稼いだ時点の率でコインに直した額（配当の上限の何倍か）
+    let dayEarn = { d: '', x: 0 };
+    for (const [t, len, taps, run] of P.s()) {
+      const now = T0 + t;
+      const before = st.total;
+      away(now);
+      const d0 = today(now);
+      if (dayEarn.d !== d0) dayEarn = { d: d0, x: 0 };
+      dayEarn.x += (st.total - before) / (Math.max(Z.rate(st), 1) * Z.B2.divH * 3600);
+      legMax = Math.max(legMax, dayEarn.x);
+      if (run && !OFF.includes('boost')) Z.runBoost(st, now);
+      for (let x = 0; x < len; x += 5 * S) {
+        const tt = now + x;
+        const b0 = st.total;
+        Z.catchUp(st, tt);
+        const b1 = st.total;
+        if (taps && (P.tapAll || x < 120 * S)) for (let k = 0; k < taps * 5; k++) Z.tap(st);
+        if (at(tt) >= 10 * M) { idleIn += b1 - b0; tapIn += st.total - b1; }
+        // 選び直し（learn は 2 日目から、名ルートを当てに行く）
+        if (P.guess === 'learn' && t >= DAY) for (const id in st.mines) {
+          const r = Z.partners(st, id).find((p) => Z.routeOf(id, p.fac));
+          if (r && st.mines[id].fac !== r.fac && st.cash >= Z.refacCost(st, id) * 4) Z.setPartner(st, id, r.fac, tt);
+        }
+        Z.autoBuy(st, tt, { lv: true, shop: true, mine: true, fac: facFor });
+        if (st.vip && !OFF.includes('vip')) {
+          const r = Z.vipAsk(st, D.VIP.asks[1], tt);
+          if (r && r.r === 'counter') Z.vipAnswer(st, true, tt);
+        }
+        for (const f of st.finds.slice()) {
+          if (f.raw) { const sc = 0.5 + 0.45 * ((f.id * 7919) % 100) / 100; Z.polishFind(st, f.id, sc, sc > 0.9 ? 4 : sc > 0.8 ? 3 : sc > 0.65 ? 2 : 1); }
+        }
+        for (const f of st.finds.slice()) if (f.g >= 2 && !Z.vaultFull(st)) Z.keepFind(st, f.id); else Z.sellFind(st, f.id);
+        // 再上場：★ が今の 1.6 倍以上になり、今回が 20 時間を超えたら
+        const g = Z.starGain(st);
+        if (!OFF.includes('star') && g >= 1 && st.stars + g >= Math.max(1.6 * st.stars, 1) && tt - st.runStart > 20 * H) {
+          // 再上場の前に配当を受け取る（資金が消えるため）
+          Z.payDividend(st, AVG, today(tt));
+          const run = st.run, gain = Z.ipo(st, tt);
+          mark(`再上場 ${st.ipos} 回目（今回の稼ぎ ${run.toExponential(1)} → ★+${gain}、計 ★${st.stars}）`, tt);
+        }
+        check(tt);
       }
+      // 配当（1 日の上限）。伝説の宝石に回せる額が 1 日の稼ぎで上限の何倍か
+      const d = today(now + len);
+      Z.payDividend(st, AVG, d);
+      divMax = Math.max(divMax, st.div.paid / Z.divCap(st, AVG));
     }
-    for (const id in D.FACTORIES) {
-      const F = D.FACTORIES[id];
-      if (F.r > st.rank) continue;
-      const dia = !!F.only;
-      if (dia && !hasDiamond()) continue;
-      // 工場 1 つで増える売り上げの見積もり（処理量に、原石の品質の平均ぶん約 0.6 を掛ける）
-      const w = D.TIER.earn[F.r] * 1.6 * 0.6 * (F.cap || 1);
-      const want = dia ? 1.5 : needFactory ? 1.5 : 0.3;
-      if (!st.factories[id]) o.push({ cost: B.factPrice(id), gain: w * want, act: () => B.buyFactory(st, id), what: 'fact ' + id });
-      else {
-        const f = st.factories[id];
-        const c = B.factUpCost(st, id);
-        if (c) o.push({ cost: c, gain: w * (D.FACT_LV[f.lv].cap - D.FACT_LV[f.lv - 1].cap) * want, act: () => B.upgradeFactory(st, id), what: 'factup ' + id });
-        const cc = B.crewCost(st, id);
-        if (cc) o.push({ cost: cc, gain: work * 0.1, act: () => B.hireCrew(st, id), what: 'crew ' + id });
-      }
-    }
-    // 直営店：卸との差（相場の約 85%）が増える売り上げ
-    for (const id in D.SHOPS) {
-      if (D.SHOPS[id].r > st.rank) continue;
-      const sh = st.shops[id];
-      if (!sh) o.push({ cost: B.shopPrice(id), gain: B.shopCapAt(id, 1) * 0.85, act: () => B.buyShop(st, id), what: 'shop ' + id });
-      else {
-        const c = B.shopUpCost(st, id);
-        if (c) o.push({ cost: c, gain: (B.shopCapAt(id, sh.lv + 1) - B.shopCapAt(id, sh.lv)) * 0.85, act: () => B.upgradeShop(st, id), what: 'shopup ' + id });
-      }
-    }
-    return o.filter((x) => x.cost > 0).sort((a, b) => b.gain / b.cost - a.gain / a.cost);
+    const tapShare = idleIn > 0 ? tapIn / idleIn : 0;
+    return { st, ev, tapShare, divMax, legMax };
   }
-  function visit() {
-    B.catchUp(st, now);
-    // 出荷：磨ける工場のうち待ちが一番少ないところへ
-    for (const id in st.mines) {
-      const fs = Object.keys(st.factories).filter((f) => Object.keys(st.mines[id].store).some((k) => B.canCut(f, k.split('|')[0])));
-      // 名ルートのある工場を先に（見つけていなくても、知っている人なら選ぶ）。あとは待ちが少ない順
-      const load = (f) => B.queueWork(st.factories[f]) / B.factCap(st, f) - (!OFF.includes('route') && B.routeOf(id, f) ? 1 : 0);
-      if (fs.length) { fs.sort((a, b) => load(a) - load(b)); B.ship(st, id, fs[0], now); }
-      if (B.storeTotal(st.mines[id]) > 0 && !fs.length) B.sellRough(st, id);
+
+  const R = {};
+  for (const k of WANT) {
+    const t0 = Date.now();
+    R[k] = play(k);
+    const { st, ev } = R[k];
+    if (!process.env.QUIET) {
+      console.log(`== ${PROFILES[k].name}（${k}）  計算 ${((Date.now() - t0) / 1000).toFixed(1)} 秒`);
+      for (const [name, t] of Object.entries(ev).sort((a, b) => a[1] - b[1])) console.log(`  ${fmtT(t).padStart(10)}  ${name}`);
+      console.log(`  ${DAYS} 日後：ランク ${st.rank} ★${st.stars} 再上場 ${st.ipos} 回 鉱山 ${Object.keys(st.mines).length}（最多 ${st.stat.maxMines}） 名ルート ${Object.keys(st.routes).length}/${Z.ROUTES2.length} 名石 ${st.stat.finds}（宝物庫 ${st.vault.length}） 来客 ${st.stat.vip} 選び直し ${st.stat.refac} 配当 ${st.divTotal.toLocaleString()} コイン`);
     }
-    // 名石：原石は精度 70%（品質 A）で磨き、宝物庫に 10 個までは飾り、それ以上はオークションに出す
-    for (const f of [...st.finds]) {
-      if (f.raw) B.polishFind(st, f.id, 0.7, 2);
-      if (st.vault.length < 10) B.keepFind(st, f.id); else B.sellFind(st, f.id);
-    }
-    // 案件：落盤は資金に余裕があれば直し、ほかは受ける
-    if (st.deal && !OFF.includes('deal')) B.resolveDeal(st, st.deal.k !== 'cavein' || st.cash > st.deal.cost * 3, now);
-    // 来客：いちばん値打ちのある在庫を、2 番目の言い値で。言い返されたら受ける
-    if (st.vip && !OFF.includes('vip')) {
-      const ks = B.vipLots(st, st.vip).sort((a, b) => B.lotValue(st, b, st.stock[b]) - B.lotValue(st, a, st.stock[a]));
-      if (ks.length) { const r = B.vipAsk(st, ks[0], D.VIP.asks[1], now); if (r && r.r === 'counter') B.vipAnswer(st, true, now); }
-    }
-    // 注文を納め、品質 S 以上をオークションへ、A 以上を鑑定へ
-    if (!OFF.includes('order')) for (const o of [...st.orders.list]) B.deliver(st, o.id, now);
-    if (!OFF.includes('auction')) for (const id in D.AUCTIONS) if (B.aucOpen(st, id)) for (const k of Object.keys(st.stock)) if (B.parseKey(k).g >= D.AUCTIONS[id].min) B.consign(st, id, k, now);
-    const lab = Object.keys(D.LABS).reverse().find((id) => B.labOpen(st, id));
-    if (lab && !OFF.includes('lab')) for (const k of Object.keys(st.stock)) if (B.labOk(k)) B.sendLab(st, lab, k, now);
-    // サイト：資金に余裕があれば箱を買い、ダイヤを磨ける工場へ
-    const dfac = Object.keys(st.factories).find((f) => B.canCut(f, 'diamond'));
-    if (dfac && !OFF.includes('sight') && B.sightReady(st, 'gaborone', now) && st.cash > B.sightPrice(st, 'gaborone') * 3) { B.buySight(st, 'gaborone', now); B.ship(st, 'gaborone', dfac, now); }
-    // 直営店の棚に並べてから、残りを卸す
-    if (!OFF.includes('shop')) for (const id in st.shops) B.autoShelf(st, id);
-    for (const k of Object.keys(st.stock)) { const b = B.bestExchange(st, (ex) => B.sellPrice(st, k, ex)); B.sellLot(st, k, b.id); }
-    // 人を雇う：資金の 5% 以下で雇えるなら雇う（鉱山長と店長）
-    if (st.rank >= D.STAFF.r) {
-      for (const id in st.mines) if (!st.mines[id].boss && B.staffCost('mine', id) < st.cash * 0.05) B.hireBoss(st, 'mine', id);
-      for (const id in st.shops) if (!st.shops[id].boss && B.staffCost('shop', id) < st.cash * 0.05) B.hireBoss(st, 'shop', id);
-    }
-    // 買い物：手間賃の分を少し残して、得な順に
-    for (let i = 0; i < 20; i++) {
-      const o = options()[0];
-      if (!o || st.cash - o.cost < mineEarn() * 0.15) break;
-      if (!o.act()) break;
-      log.push(`d${((now - Date.UTC(2026, 0, 1, 7)) / 864e5).toFixed(2)} ${o.what} $${Math.round(o.cost)}`);
-    }
-    B.updateRank(st);
-    if (st.rank !== lastRank) { rankAt[st.rank] = ((now - Date.UTC(2026, 0, 1, 7)) / 864e5).toFixed(2); lastRank = st.rank; }
   }
-  // 最初：ラトナプラの鉱区と工場
-  B.buyMine(st, 'ratnapura'); B.buyFactory(st, 'ratnapura');
-  const rows = [];
-  for (let d = 0; d < DAYS; d++) {
-    const day = 'd' + d;
-    for (let m = 0; m < 16 * 60; m += GAP) { now += GAP * 60e3; visit(); }
-    coins += B.payDividend(st, AVG, day);
-    const v = B.companyValue(st);
-    const bl = Object.keys(st.brand).map((g) => B.brandLv(st, g)).sort((x, y) => y - x).slice(0, 4).join('');
-    rows.push(`brand ${bl.padEnd(4)} routes ${String(Object.keys(st.routes).length).padStart(2)}  day ${String(d + 1).padStart(2)}  rank ${st.rank} ${D.RANKS[st.rank - 1].name.padEnd(5, '　')}  value $${(v / 1e6).toFixed(2)}M  cash $${(st.cash / 1e6).toFixed(2)}M  mines ${Object.keys(st.mines).length} facts ${Object.keys(st.factories).length}  earn/h $${(mineEarn() / 1e3).toFixed(0)}K  div ${st.div.paid}/${B.divCap(st, AVG)}  coins ${coins}`);
-    now += 8 * H;
+
+  // 合否
+  const out = [];
+  const ok = (cond, text) => out.push(`${cond ? 'OK  ' : 'NG  '}${text}`);
+  const ev = (k, n) => (R[k] ? R[k].ev[n] : undefined);
+  const day = (k, n) => (ev(k, n) == null ? Infinity : ev(k, n) / DAY);
+  for (const k of ['active', 'casual'].filter((x) => R[x])) {
+    const nm = PROFILES[k].name;
+    const f = ['鉱山 3 つ', '最初の節目（Lv10）', '最初の市場（直営店）'].map((n) => ev(k, n));
+    ok(f.every((x) => x != null && x <= 5 * M), `${nm}：5 分で鉱山 3 つ・最初の節目・最初の市場（${f.map((x) => (x == null ? '-' : fmtT(x))).join('・')}）`);
+    const r7 = day(k, `ランク 7「${D.RANKS[6].name}」`);
+    ok(r7 >= 21 && r7 <= 35, `${nm}：いちばん上のランクが 21〜35 日（${r7.toFixed(1)} 日）`);
+    const all = day(k, '鉱山 29 すべて');
+    ok(Math.abs(all - r7) <= 7, `${nm}：鉱山 29 すべてがランク 7 の前後 7 日以内（${all.toFixed(1)} 日）`);
+    const i1 = day(k, '最初の再上場');
+    ok(i1 >= 0.75 && i1 <= 2.5, `${nm}：最初の再上場が 1〜2 日目（${i1.toFixed(2)} 日）`);
   }
-  console.log(rows.join('\n'));
-  console.log('rank reached (day):', JSON.stringify(rankAt));
-  const shops = Object.entries(st.shops).map(([id, sh]) => `${id} Lv${sh.lv} $${(sh.sales / 1e6).toFixed(1)}M`).join(', ');
-  console.log('stat:', JSON.stringify(st.stat));
-  console.log('routes:', Object.keys(st.routes).join(','), ' brand:', Object.keys(st.brand).map((g) => `${g}:${B.brandLv(st, g)}(${Math.round(st.brand[g])})`).sort().join(' '));
-  console.log('shops:', shops || 'none', ' bosses:', Object.values(st.mines).filter((m) => m.boss).length, 'mines', Object.values(st.shops).filter((m) => m.boss).length, 'shops');
-  if (process.env.LOG) console.log(log.slice(0, +process.env.LOG).join('\n'));
+  if (R.tapper) ok(R.tapper.tapShare <= 0.05, `開いている間ずっと連打しても、10 分以降はタップの稼ぎが放置の 5% 以下（${(R.tapper.tapShare * 100).toFixed(1)}%）`);
+  for (const k of Object.keys(R)) {
+    ok(R[k].divMax <= 1 + 1e-9, `${PROFILES[k].name}：1 日の配当が上限以内（最大で上限の ${(R[k].divMax * 100).toFixed(0)}%）`);
+    ok(R[k].legMax <= 6, `${PROFILES[k].name}：1 日に稼ぐ $ をコインに直すと、配当の上限の 6 倍以内（伝説の宝石の支払いの天井。最大 ${R[k].legMax.toFixed(1)} 倍）`);
+  }
+  console.log('\n' + out.join('\n'));
+  if (process.env.CSV) fs.writeFileSync(process.env.CSV, 'profile,day,rate,rank,stars,mines,total\n' + csv.join('\n') + '\n');
+  process.exitCode = out.some((l) => l.startsWith('NG')) ? 1 : 0;
 })();
