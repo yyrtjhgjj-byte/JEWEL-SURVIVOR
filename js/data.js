@@ -55,7 +55,7 @@ export const GEMS = {
     lore: '幸福と調和の翠玉。足元に咲く光の野が闇を蝕む。',
   },
   rhodochrosite: {
-    jp: 'ロードクロサイト', en: 'RHODOCHROSITE', word: '情熱', kana: 'じょうねつ',
+    jp: 'インカローズ', en: 'INCA ROSE', word: '情熱', kana: 'じょうねつ',
     color: '#ff5f8a', light: '#ffc6d6', dark: '#9c1f45', cut: 'round',
     lore: '情熱のインカローズ。進む先のすべてを焼き尽くす。',
   },
@@ -119,7 +119,7 @@ export const GEMS = {
   // 敵のスプライトにも使う（color は暗いので、自機の光や画面の縁取りは glow を使う）
   obsidian: { jp: 'オブシディアン', en: 'OBSIDIAN', word: '不屈', kana: 'ふくつ', color: '#3a2350', light: '#9b6fd0', dark: '#0d0414', glow: '#a77be0', cut: 'round',
     lore: '溶岩が一瞬で凍りついた黒曜の刃。深い闇の中でも、決して折れない。' },
-  pectolite: { jp: 'ペクトライト', en: 'PECTOLITE', word: '平和', kana: 'へいわ', color: '#4cc3e8', light: '#d6f6ff', dark: '#13698f', cut: 'cabOval',
+  pectolite: { jp: 'ラリマー', en: 'LARIMAR', word: '平和', kana: 'へいわ', color: '#4cc3e8', light: '#d6f6ff', dark: '#13698f', cut: 'cabOval',
     lore: '平和の曹灰針石。カリブの海の色をした石からイルカが跳ね、癒しのしずくを散らす。' },
   amethyst: { jp: 'アメジスト', en: 'AMETHYST', word: '誠実', kana: 'せいじつ', color: '#9b5de5', light: '#e4ccff', dark: '#3f1470', cut: 'oval',
     lore: '誠実の紫水晶。一度狙った敵に結晶を撃ち込み続け、育ちきったところで砕く。' },

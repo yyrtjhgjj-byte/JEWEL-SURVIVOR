@@ -6,7 +6,7 @@
 import { save, persist, avgRunCoins } from './save.js';
 import { audio } from './audio.js';
 import { fmt, todayStr, setHTML } from './util.js';
-import { show, el, $, coinPill, refreshCoinPill, haptic, getApp, toast, gemColor, openSheet, firstHint, helpBtn } from './ui.js';
+import { show, el, $, coinPill, refreshCoinPill, haptic, getApp, toast, gemColor, openSheet, helpBtn } from './ui.js';
 import { gemIcon, coinIcon, roughIcon } from './render.js';
 import { mountLiveGem } from './gem-gl.js';
 import { GEMS } from './data.js';
@@ -49,12 +49,19 @@ const mmss = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Ma
 const gemName = (g) => (GEMS[g] ? GEMS[g].jp : g);
 const facName = (f) => PLACES[f].name;
 const shopName = (id) => (SHOPS[id].name ? `${PLACES[id].name}・${SHOPS[id].name}` : PLACES[id].name);
-// 地図の市場の小さな英字の名前
+// 地図の市場の小さな英字の名前と表示位置の微調整（欧州の重なり防止）
 const SHOP_EN = { tokyo: 'TOKYO', hongkong: 'HONG KONG', singapore: 'SINGAPORE', shanghai: 'SHANGHAI', dubai: 'DUBAI', newyork: 'NEW YORK', london: 'LONDON', paris: 'PARIS' };
+const SHOP_OFF = { london: [-14, -7], paris: [-10, 13], hongkong: [12, 12], shanghai: [14, -7], singapore: [0, 13] };
 const legendsOpen = () => STAGES.filter((x) => x.chapter === 3).every((x) => (save.stages[x.id] || {}).cleared);
-const AUTO_TXT = { lv: '鉱山のレベルを自動で上げる', shop: '直営店を自動で出す', mine: '新しい鉱山を自動で開く（前に選んだ工場と組む）', off: `留守の上限 +${B.B2.offPlus} 時間` };
+const AUTO_TXT = { lv: '鉱山を自動強化', shop: '直営店を自動出店', mine: '新鉱山を自動開鉱（前回工場を継承）', off: `放置上限 +${B.B2.offPlus} 時間` };
 const BUY_MODES = ['1', 'next', 'max'];
 const BUY_LABEL = { 1: '×1', next: 'NEXT', max: 'MAX' };
+const BIZ_FLOW = [
+  ['鉱山を開く', '地図タップや自動収益で資金を貯め、鉱山を開いてレベルを上げます。Lv 10・25・50…の節目で稼ぎが大きく伸びます。'],
+  ['提携工場を選ぶ', '原石を磨く工場を選びます。会社のランクが上がると選べる工場が増え、名ルートが合うと稼ぎが ×3 になります。'],
+  ['直営店を広げる', '「市場・名ルート」タブで世界の都市へ出店すると、1 店ごとに会社全体の稼ぎが乗算で伸びます。'],
+  ['再上場と本編配当', '「上場・本編」タブで資金を本編コインへ配当できます。再上場して ★ を得ると自動化が段階解放されます。'],
+];
 
 // ---------------------------------------------------------------- 画面
 let ui = null;
@@ -88,6 +95,7 @@ export function showBiz() {
       <div class="bx-hud-r"><span>鉱山 <b id="bxmc"></b></span><span>直営店 <b id="bxsc"></b></span></div>
       <div class="bx-hud-l">TAP <b id="bxtap"></b></div>
     </div>
+    <div class="bx-guide" id="bxguide" hidden></div>
     <div class="bx-ctrl">
       <div class="bx-tabs">
         <button data-tab="mines">鉱山</button>
@@ -104,16 +112,22 @@ export function showBiz() {
   $('#bxmap', node).prepend(mapCv);
   ui = {
     node, st, tab: tabs.biz || 'mines', buy: tabs.bizBuy || '1', coins: save.coins, lastSave: now, lastTick: performance.now(),
-    parts: [], rings: [], pops: [], acc: {}, cacheKey: '', W: 0, H: 0, dpr: 1, frame: 0,
+    parts: [], rings: [], pops: [], popAt: {}, acc: {}, cacheKey: '', W: 0, H: 0, dpr: 1, frame: 0,
     down: null, ipoArm: 0, tier: st.cash >= 1000 ? Math.floor(Math.log10(st.cash) / 3) : 0, rank: st.rank, sheetOpen: false,
   };
   if (!['mines', 'net', 'ipo'].includes(ui.tab)) ui.tab = 'mines';
   if (!BUY_MODES.includes(ui.buy)) ui.buy = '1';
   syncTabs();
   renderTop();
+  renderGuide();
   renderDeck();
   bindInput();
-  firstHint(node, 'biz');
+  const seenHints = save.seen.hints || (save.seen.hints = {});
+  if (!seenHints.biz && !Object.keys(st.mines).length) {
+    seenHints.biz = true;
+    persist();
+    introSheet();
+  }
   // 留守中のまとめ（15 分以上空けて、何か起きていたとき）
   if (mark && !first) {
     const a = B.awaySince(st, mark, now);
@@ -123,6 +137,32 @@ export function showBiz() {
   newsCheck();
   requestAnimationFrame(frame);
   setTimeout(tick, 1000);
+}
+
+// 初回ガイド：5 段階の軽い目標バー（終わったら自動で消える）
+function guideStep(st) {
+  if (st.guided) return null;
+  const mines = Object.values(st.mines);
+  const maxLv = mines.reduce((m, x) => Math.max(m, x.lv), 0);
+  if (!mines.length) return { n: 1, txt: '地図をタップし $20 で鉱山を開こう' };
+  if (maxLv < 10) return { n: 2, txt: '鉱山を Lv 10 まで上げて節目ボーナス（×2）を発動しよう' };
+  if (mines.length < 2) return { n: 3, txt: '2 つ目の鉱山を開いて稼ぎを広げよう' };
+  if (!Object.keys(st.shops).length) return { n: 4, txt: '「市場・名ルート」タブで最初の直営店を出そう' };
+  if (!st.divTotal && !st.ipos) return { n: 5, txt: '「上場・本編」タブで配当・名石・再上場を確認しよう' };
+  st.guided = true;
+  return null;
+}
+function renderGuide() {
+  const g = guideStep(ui.st), box = $('#bxguide', ui.node);
+  if (!box) return;
+  box.hidden = !g;
+  if (!g) return;
+  setHTML(box, `<span class="bx-gstep">STEP ${g.n}/5</span><span class="bx-gtxt">${g.txt}</span><button class="bx-gbtn" data-g="intro">流れ</button><button class="bx-gx" data-g="skip" aria-label="閉じる">✕</button>`);
+}
+function introSheet() {
+  sheet(`<div class="bx-bt">BUSINESS GUIDE</div><h3 class="bx-ititle">経営の進め方</h3>
+    <div class="bx-intro">${BIZ_FLOW.map(([h, p], i) => `<div class="bx-istep"><i>${i + 1}</i><div><b>${h}</b><p>${p}</p></div></div>`).join('')}</div>
+    <div class="sht-acts"><button class="btn primary" data-close>はじめる</button></div>`);
 }
 
 // 1 秒ごと：時間を進め、デッキと地図のピンを描き直す
@@ -148,6 +188,7 @@ function afterChange(acted) {
     metaAch();
   }
   renderTop();
+  renderGuide();
   renderDeck();
   renderPins();
   if (acted) { persist(); refreshNav(); metaAch(); }
@@ -248,8 +289,8 @@ function minesHTML() {
     rows.push(`<div class="bx-card bx-mine new${ok ? ' can' : ''}${lock ? ' locked' : ''}" style="--mc:${gemColor(gem)}">
       <img class="bx-ic" src="${gemIcon(gem)}" alt="">
       <div class="bx-body">
-        <div class="bx-h"><b class="bx-nm">${gemName(gem)}</b><span class="bx-pl">${PLACES[id].name}（${PLACES[id].country}）</span></div>
-        <div class="bx-s"><span class="bx-lock">${lock || '工場と組んで開く'}</span></div>
+        <div class="bx-h"><b class="bx-nm">${gemName(gem)}</b><span class="bx-pl">${PLACES[id].name}</span></div>
+        <div class="bx-s"><span class="bx-lock">${lock || '提携工場を選んで開鉱'}</span></div>
       </div>
       ${lock ? `<span class="bx-buy"><small>開く</small><b>${usd(cost)}</b></span>` : `<button class="bx-buy${ok ? ' ok' : ''}" data-act="fac" data-id="${id}"><small>開く</small><b>${usd(cost)}</b></button>`}
     </div>`);
@@ -285,7 +326,7 @@ function netHTML() {
     </div>`));
   return `<div class="bx-sec"><span>MARKETS</span><b>直営店</b><em>${Object.keys(st.shops).length} / ${B.SHOP_IDS.length}</em></div>${shops.join('')}
     <div class="bx-sec"><span>GOLDEN ROUTES</span><b>名ルート</b><em>${found.length} / ${B.ROUTES2.length}</em></div>${routes.join('')}
-    ${rest > 0 ? `<div class="bx-note">ほかに名ルートが ${rest} 本あります</div>` : ''}`;
+    ${rest > 0 ? `<div class="bx-note">未開放の名ルート：あと ${rest} 本</div>` : ''}`;
 }
 const SHOP_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 8.5h13l-1 11.5h-11z"/><path d="M9 8.5V7a3 3 0 0 1 6 0v1.5"/></svg>';
 
@@ -330,8 +371,8 @@ function ipoHTML() {
     <div class="bx-box gold">
       <div class="bx-bt">MAIN GAME</div><h3>本編とのつながり</h3>
       <div class="bx-kv"><span>今日の配当</span><b>${fmt(cap - left)} / ${fmt(cap)} コイン</b></div>
-      ${pay > 0 ? `<button class="btn primary bx-wide" data-act="div">配当を受け取る<span class="sub">＋${fmt(pay)} コイン</span></button>` : `<button class="btn bx-wide" disabled>${left ? `あと ${usd(Math.max(0, rate - st.cash))} で受け取れる` : '今日の分は受け取りました'}</button>`}
-      <div class="bx-kv"><span>ランの後押し</span><b>${boost ? `稼ぎ ×${B.B2.runMul}・のこり ${mmss(st.boost - now)}` : `ランを終えると ${B.B2.runMin} 分 ×${B.B2.runMul}`}</b></div>
+      ${pay > 0 ? `<button class="btn primary bx-wide" data-act="div">配当を受け取る<span class="sub">＋${fmt(pay)} コイン</span></button>` : `<button class="btn bx-wide" disabled>${left ? `配当まで あと ${usd(Math.max(0, rate - st.cash))}` : '本日の配当 受取済'}</button>`}
+      <div class="bx-kv"><span>ランブースト</span><b>${boost ? `稼ぎ ×${B.B2.runMul}・残り ${mmss(st.boost - now)}` : `ラン完了で ${B.B2.runMin} 分間 ×${B.B2.runMul}`}</b></div>
       <div class="bx-kv"><span>出資</span><b>1 コイン = ${usd(B.investRate(st, avg))}</b></div>
       <div class="bx-row3">${[100, 1000, 10000].map((c) => `<button class="btn small" data-act="invest" data-n="${c}" ${save.coins >= c ? '' : 'disabled'}><span class="nw"><img class="bx-ci" src="${coinIcon(24)}" alt="">${fmt(c)}</span><span class="sub">＋${usd(c * B.investRate(st, avg))}</span></button>`).join('')}</div>
       ${legend}
@@ -352,14 +393,13 @@ function ipoHTML() {
     </div>`;
 }
 
-// ---------------------------------------------------------------- 地図のピン（名石・来客）
+// ---------------------------------------------------------------- 地図の通知ドック（名石・来客：左上の空き海域に配置しアジアの鉱山を隠さない）
 function renderPins() {
   const st = ui.st, box = $('#bxpins', ui.node);
-  if (!ui.W) return;
+  if (!box) return;
   const pins = [];
-  const at = (pid) => `left:${Math.max(64, Math.min(ui.W - 64, sx(PLACES[pid].lon))).toFixed(0)}px;top:${Math.max(18, Math.min(ui.H - 20, sy(PLACES[pid].lat))).toFixed(0)}px`;
-  if (st.finds.length) { const f = st.finds[0]; pins.push(`<button class="bx-pin" data-act="find" data-id="${f.id}" style="${at(f.mine)}">◆ 名石${st.finds.length > 1 ? ` ×${st.finds.length}` : ''}</button>`); }
-  if (st.vip) pins.push(`<button class="bx-pin vip" data-act="vip" style="${at(st.vip.shop)}">♛ ${B.vipKind(st.vip).name}</button>`);
+  if (st.finds.length) { const f = st.finds[0]; pins.push(`<button class="bx-pin" data-act="find" data-id="${f.id}">◆ 名石${st.finds.length > 1 ? ` ×${st.finds.length}` : ''}</button>`); }
+  if (st.vip) pins.push(`<button class="bx-pin vip" data-act="vip">♛ ${B.vipKind(st.vip).name}</button>`);
   setHTML(box, pins.join(''));
 }
 
@@ -368,8 +408,17 @@ function renderPins() {
 function bindInput() {
   const n = ui.node, deck = $('#bxdeck', n);
   for (const b of n.querySelectorAll('.bx-tabs button')) b.onclick = () => {
-    audio.tap(); ui.tab = b.dataset.tab; save.tabs.biz = ui.tab; ui.ipoArm = 0; syncTabs(); renderDeck(); deck.scrollTop = 0;
+    audio.tap(); ui.tab = b.dataset.tab; save.tabs.biz = ui.tab; ui.ipoArm = 0;
+    if (ui.tab === 'ipo' && !ui.st.guided && Object.keys(ui.st.shops).length) { ui.st.guided = true; renderGuide(); persist(); }
+    syncTabs(); renderDeck(); deck.scrollTop = 0;
   };
+  $('#bxguide', n).addEventListener('click', (e) => {
+    const b = e.target.closest('[data-g]');
+    if (!b) return;
+    audio.tap();
+    if (b.dataset.g === 'intro') introSheet();
+    else { ui.st.guided = true; renderGuide(); persist(); }
+  });
   $('#bxmode', n).onclick = () => {
     audio.tap(); ui.buy = BUY_MODES[(BUY_MODES.indexOf(ui.buy) + 1) % BUY_MODES.length]; save.tabs.bizBuy = ui.buy; syncTabs(); renderDeck();
   };
@@ -492,16 +541,26 @@ function partnerSheet(id) {
   const route = B.ROUTES2.find((r) => r.mine === id);
   const render = () => {
     const L = B.partners(st, id).sort((a, b) => (b.mul == null ? 9 : b.mul) - (a.mul == null ? 9 : a.mul));
+    const locked = Object.keys(FACTORIES)
+      .filter((f) => FACTORIES[f].r > st.rank && B.canCut(f, gem))
+      .sort((a, b) => FACTORIES[a].r - FACTORIES[b].r);
     const cost = m ? B.refacCost(st, id) : B.lvCost(st, id, 1);
+    const routeR = route ? FACTORIES[route.fac].r : 0;
+    const hintHead = routeR > st.rank ? `名ルートの手がかり（ランク ${routeR}「${RANKS[routeR - 1].name}」の工場で達成可能）` : '名ルートの手がかり（合う工場を選ぶと稼ぎ ×3）';
     return `<div class="sht-head"><img class="sht-ico" src="${gemIcon(gem)}" alt=""><div><div class="sht-name">${gemName(gem)}</div><div class="sht-sub">${PLACES[id].name}（${PLACES[id].country}）</div></div></div>
-      ${route && !st.routes[route.id] ? `<div class="bx-hint"><b>手がかり</b>${route.hint}</div>` : ''}
+      <div class="bx-phead"><b>提携する研磨工場を選択</b><small>原石を磨いて出荷する工場を選びます。会社のランクが上がると工場が増えます。</small></div>
+      ${route && !st.routes[route.id] ? `<div class="bx-hint"><b>${hintHead}</b>${route.hint}</div>` : ''}
       <div class="bx-plist">${L.map((p) => {
         const cur = m && m.fac === p.fac;
         const tag = p.mul == null ? '?' : `×${p.mul}`;
         const why = p.route ? '名ルート' : p.mul == null ? '' : p.mul > 1 ? '得意な石' : '';
-        return `<button class="bx-prow${cur ? ' cur' : ''}${p.route ? ' route' : ''}" data-s="pick" data-f="${p.fac}" ${cur ? 'disabled' : ''}><span><b>${facName(p.fac)}</b><small>${PLACES[p.fac].country}${why ? `・${why}` : ''}</small></span><em>${tag}</em></button>`;
+        return `<button class="bx-prow${cur ? ' cur' : ''}${p.route ? ' route' : ''}" data-s="pick" data-f="${p.fac}" ${cur ? 'disabled' : ''}><span><b>${facName(p.fac)}</b><small>${PLACES[p.fac].country}${why ? `・${why}` : ''}${cur ? '・現在提携中' : ''}</small></span><em>${tag}</em></button>`;
       }).join('')}</div>
-      <div class="sht-note">${m ? `選び直しの手数料 ${usd(cost)}（この鉱山の稼ぎ ${B.B2.refacMin} 分ぶん）` : `開く値段 ${usd(cost)}`}</div>`;
+      ${locked.length ? `<div class="bx-psec">今後のランクで増える工場</div><div class="bx-plist">${locked.map((f) => {
+        const r = FACTORIES[f].r;
+        return `<div class="bx-prow locked"><span><b>${facName(f)}</b><small>${PLACES[f].country}</small></span><em>🔒 R${r} ${RANKS[r - 1].name}</em></div>`;
+      }).join('')}</div>` : ''}
+      <div class="sht-note">${m ? `選び直しの手数料 ${usd(cost)}（この鉱山の稼ぎ ${B.B2.refacMin} 分ぶん）` : `開鉱コスト ${usd(cost)}`}</div>`;
   };
   sheet(render(), (k, b, wrap, close) => {
     if (k !== 'pick') return;
@@ -639,7 +698,7 @@ function vipSheet() {
       return `${head}<div class="bx-say">「×${v.counter.m.toFixed(2)} なら買いましょう」<b>+${usd(B.vipValue(st, v.counter.m))}</b></div>
         <div class="sht-acts"><button class="btn primary" data-s="yes">売る</button><button class="btn" data-s="no">断る</button></div>`;
     }
-    return `${head}<div class="sht-note">言い値 × 今の稼ぎ ${B.B2.vipMin} 分ぶんで売れます。予算を少し超えると言い返され、超えすぎると帰ります</div>
+    return `${head}<div class="sht-note">提示倍率 × 稼ぎ ${B.B2.vipMin} 分分で取引。予算を少し超えると交渉、大きく超えると破談になります。</div>
       <div class="bx-asks">${VIP.asks.map((a) => { const o = vipOdds(K, a); return `<button class="btn" data-s="ask" data-a="${a}"><b>×${a}</b><span class="sub">+${usd(B.vipValue(st, a))}</span><span class="sub">即決 ${Math.round(o.sold * 100)}%${o.left > 0.005 ? `・帰る ${Math.round(o.left * 100)}%` : ''}</span></button>`; }).join('')}</div>
       <div class="sht-acts"><button class="btn" data-close>あとで（あと ${minf((v.until - clock()) / 60e3)}）</button></div>`;
   };
@@ -733,14 +792,14 @@ function drawCache(boost) {
     c.fillRect(-2.6, -2.6, 5.2, 5.2); c.strokeRect(-2.6, -2.6, 5.2, 5.2);
     c.restore();
   }
-  // 直営店：金の四角と英字
+  // 直営店：金の四角と英字（重なり防止オフセット付き）
   c.font = '600 7.5px "JetBrains Mono", monospace';
   c.textAlign = 'center';
   for (const mk of markets) {
-    const p = at(mk);
+    const p = at(mk), off = SHOP_OFF[mk] || [0, 13];
     c.fillStyle = '#f0c252'; c.fillRect(p.x - 2.2, p.y - 2.2, 4.4, 4.4);
     c.strokeStyle = 'rgba(240,194,82,0.45)'; c.lineWidth = 0.8; c.strokeRect(p.x - 4.5, p.y - 4.5, 9, 9);
-    c.fillStyle = 'rgba(242,244,248,0.72)'; c.fillText(SHOP_EN[mk] || '', p.x, p.y + 13);
+    c.fillStyle = 'rgba(242,244,248,0.72)'; c.fillText(SHOP_EN[mk] || '', p.x + off[0], p.y + off[1]);
   }
 }
 // 光の粒を 1 つ出す（鉱山 id から、提携工場へ）
@@ -786,13 +845,19 @@ function frame(t) {
       if (p.stage === 1) {
         // 工場で一瞬光って、直営店へ渡す
         ui.rings.push({ x: p.A.p1.x, y: p.A.p1.y, c: p.c, r: 1.2, max: 7, a: 0.55 });
-        p.A = arc(p.fac, markets[Math.floor(Math.random() * markets.length)], 0.2);
+        const mk = markets[Math.floor(Math.random() * markets.length)];
+        p.A = arc(p.fac, mk, 0.2);
+        p.mk = mk;
         p.t = 0; p.stage = 2; p.sp *= 1.15;
         continue;
       }
       ui.rings.push({ x: p.A.p1.x, y: p.A.p1.y, c: p.c, r: 1.5, max: boost ? 16 : 12, a: 0.82 });
       if (boost) ui.rings.push({ x: p.A.p1.x, y: p.A.p1.y, c: '#f0c252', r: 4, max: 20, a: 0.5 });
-      if (!ui.lite && ui.pops.length < 8 && Math.random() < 0.3) ui.pops.push({ x: p.A.p1.x + (Math.random() - 0.5) * 14, y: p.A.p1.y - 5, c: p.c, t: '+' + usd(p.val), a: 0.96, vy: -17 });
+      const mkKey = p.mk || 'tokyo';
+      if (!ui.lite && ui.pops.length < 8 && t - (ui.popAt[mkKey] || 0) > 780) {
+        ui.popAt[mkKey] = t;
+        ui.pops.push({ x: p.A.p1.x + (Math.random() - 0.5) * 10, y: p.A.p1.y - 6, c: p.c, t: '+' + usd(p.val), a: 0.96, vy: -17 });
+      }
       ui.parts.splice(i, 1);
       continue;
     }

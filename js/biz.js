@@ -112,7 +112,8 @@ export function lvAfford(st, id) {
 export const mineOpen = (st, id) => MINES[id].r <= st.rank && (MINE_I[id] === 0 || !!st.mines[MINE_IDS[MINE_I[id] - 1]]);
 
 // ---------------------------------------------------------------- 提携工場と名ルート
-const canCut = (fid, gem) => (FACTORIES[fid].only ? FACTORIES[fid].only.includes(gem) : gem !== 'diamond');
+// その工場でその宝石を磨けるか（ダイヤは専用の工場だけ）
+export const canCut = (fid, gem) => (FACTORIES[fid].only ? FACTORIES[fid].only.includes(gem) : gem !== 'diamond');
 export const routeOf = (mine, fac) => ROUTES2.find((r) => r.mine === mine && r.fac === fac) || null;
 export const facMulOf = (mine, fac) => (!fac ? 1 : routeOf(mine, fac) ? B2.routeMul : FACTORIES[fac].spec.includes(mainGem(mine)) ? B2.specMul : 1);
 // 鉱山 id と組める工場（会社のランクで開いていて、その石を磨ける）。mul は見つけていない名ルートなら null（画面では ? にする）
