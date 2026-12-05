@@ -98,7 +98,7 @@ function payTable(bet) {
     return `<div class="sl-prow"><span class="sl-p3">${symHTML(s.id).repeat(3)}</span><b>${what}</b></div>`;
   });
   rows.push(`<div class="sl-prow"><span class="sl-p3">${symHTML('jp').repeat(3)}</span><b>ジャックポット</b></div>`);
-  rows.push(`<div class="sl-prow"><span class="sl-p3">${symHTML('star').repeat(3)}</span><b>どこでも 3 つでフィーバー</b></div>`);
+  rows.push(`<div class="sl-prow"><span class="sl-p3">${symHTML('star').repeat(3)}</span><b>盤面に 3 つでフィーバー</b></div>`);
   return rows.join('');
 }
 const coinTag = () => `<img class="sl-ci" src="${coinIcon(40)}" alt="">`;
@@ -139,8 +139,8 @@ export function showSlot(back) {
         <div class="sl-bets" id="slbets">${SLOT_BETS.map((b, i) => `<button class="btn small sl-bet" data-i="${i}">${b >= 1e6 ? `${b / 1e6}M` : `${b / 1e3}K`}</button>`).join('')}</div>
         <div class="sl-go"><button class="btn small sl-ten" id="slten">10 回</button><button class="btn big primary" id="slgo">SPIN</button></div>
       </div>
-      <div class="panel sl-pay"><div class="sl-ph">払い戻し（1 列に 3 つ。横 3 本・斜め 2 本）</div><div id="slpay"></div>
-        <p class="sl-note">フィーバーは ${SLOT_FEVER.spins} 回ただで回せて、払い戻しが ${SLOT_FEVER.mul} 倍。ジャックポットは積み立て × 賭け金 ÷ ${fmt(SLOT_BETS[SLOT_BETS.length - 1])}（いちばん高い賭けで全額）と秘石。</p></div>
+      <div class="panel sl-pay"><div class="sl-ph">配当表（3 つ揃い：横 3・斜め 2 ライン）</div><div id="slpay"></div>
+        <p class="sl-note">FEVER：無料 ${SLOT_FEVER.spins} 回転・配当 ×${SLOT_FEVER.mul} ／ JP：賭け金比率で積立払出＋秘石（最高額で全額）</p></div>
     </div>`);
   show(node);
   firstHint(node, 'slot');
@@ -160,7 +160,7 @@ export function showSlot(back) {
     });
     const go = $('#slgo', node), ten = $('#slten', node);
     if (st.free > 0) {
-      go.innerHTML = `FEVER<small>のこり ${st.free} 回</small>`;
+      go.innerHTML = `FEVER<small>残り ${st.free} 回</small>`;
       go.disabled = busy;
       ten.disabled = true;
     } else {
