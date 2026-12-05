@@ -334,7 +334,7 @@ const HINTS = {
   mining: 'コインで原石を採掘。「研磨」で宝石になります。',
   exchange: 'ジェムダストを原石や覚醒と交換できます。',
   polish: '原石を磨いて宝石を入手。練度で永続ボーナス獲得。',
-  collection: '磨いた宝石の一覧。練度と鉱物データを確認できます。',
+  collection: '磨いた宝石の一覧。練度と鉱物データを確認。',
   beasts: '同じ宝石 10 個で百獣を召喚・強化できます。',
   auction: '高品質な宝石や原石を競り落とせます。毎回更新。',
   slot: 'コインを賭けて回転。コイン・ダスト・秘石を獲得。',
@@ -1302,11 +1302,11 @@ export function showExchange(onClose) {
       row(t, roughIcon(t, ROUGH[t].color, 72), ROUGH[t].name, `所持 ${save.rough[t] || 0}`, EXCHANGE[t], true);
     }
     // 選べる原石：押すと宝石を選ぶ画面を開き、選んでから交換する
-    html += '<div class="exch-label">選べる原石（中身の宝石を選べる）</div>';
+    html += '<div class="exch-label">指定原石（宝石を指定して交換）</div>';
     for (const t of ROUGH_IDS.slice().reverse()) {
       const have = pickRoughs().filter((x) => x.tier === t).reduce((a, x) => a + x.n, 0);
       acts['p' + t] = { pick: t };
-      row('p' + t, roughIcon(t, ROUGH[t].color, 72), `選べる${ROUGH[t].name}`, `所持 ${have}`, EXCHANGE.pick[t], true);
+      row('p' + t, roughIcon(t, ROUGH[t].color, 72), `指定${ROUGH[t].name}`, `所持 ${have}`, EXCHANGE.pick[t], true);
     }
     html += '<div class="exch-label">覚醒（攻撃力 +5% ／ 最大 5 段階）</div>';
     for (const id of CHAR_IDS) {
@@ -1367,7 +1367,7 @@ function pickRoughDialog(tier, done) {
     persist();
     audio.levelUp();
     haptic();
-    toast(`${GEMS[sel].jp}の${R.name}`, '研磨の画面で磨けます', 'EXCHANGE');
+    toast(`${GEMS[sel].jp}の${R.name}`, '「研磨」タブで磨けます', 'EXCHANGE');
     ov.remove();
     done();
   };
@@ -1725,7 +1725,7 @@ export function showSettings(back, asOverlay, focus) {
         <div class="setting"><span>ダメージ表示</span><button class="switch ${save.settings.dmgNum ? 'on' : ''}" data-k="dmgNum"></button></div>
         <div class="setting"><span>画面の揺れ</span><button class="switch ${save.settings.shake ? 'on' : ''}" data-k="shake"></button></div>
         <div class="setting"><span>振動（iOS 18以降）</span><button class="switch ${save.settings.haptic ? 'on' : ''}" data-k="haptic"></button></div>
-        <div class="setting"><span>軽量化<small>動きを軽くする</small></span><div class="tabs sub qseg" id="qseg">${[['off', 'オフ'], ['lite', '低負荷'], ['ultra', '超低負荷']].map(([k, n]) => `<button class="tab" data-q="${k}">${n}</button>`).join('')}</div></div>
+        <div class="setting"><span>軽量化<small>描画負荷の軽減</small></span><div class="tabs sub qseg" id="qseg">${[['off', 'オフ'], ['lite', '低負荷'], ['ultra', '超低負荷']].map(([k, n]) => `<button class="tab" data-q="${k}">${n}</button>`).join('')}</div></div>
         ${asOverlay ? '' : '<div class="setting"><span>セーブデータ削除</span><button class="btn small" id="reset">RESET</button></div>'}
       </div>
       ${asOverlay ? '' : `<div class="panel backup" id="sec-backup">
@@ -1735,7 +1735,7 @@ export function showSettings(back, asOverlay, focus) {
           <button class="btn small" id="bkin">読み込む</button>
           <input type="file" id="bkfile" accept=".json,application/json,text/plain" hidden>
         </div>
-        <div class="bk-note">書き出したファイルは共有メニューの「"ファイル"に保存」で iCloud Drive に保存できます。</div>
+        <div class="bk-note">共有メニューの「"ファイル"に保存」で保管できます。</div>
       </div>
       <div class="panel backup" id="sec-diag">
         <div class="bk-head"><span>動作の記録</span><small id="dghead"></small></div>
@@ -1744,9 +1744,9 @@ export function showSettings(back, asOverlay, focus) {
           <button class="btn small" id="dgcopy">コピー</button>
           <button class="btn small" id="dgclear">リセット</button>
         </div>
-        <div class="bk-note">アプリが途中で終了したときと、音やウェポンが止まって立て直したときの様子が残ります。</div>
+        <div class="bk-note">異常終了や自動復旧時のログを記録します。</div>
       </div>`}
-      <div class="credit" style="margin-top:14px">Safari の共有メニュー →「ホーム画面に追加」で全画面プレイできます</div>
+      <div class="credit" style="margin-top:14px">Safari 共有 →「ホーム画面に追加」で全画面対応</div>
     </div>`);
   if (asOverlay) screens().appendChild(node); else show(node);
   if (focus && $('#' + focus, node)) node.scrollTop = $('#' + focus, node).offsetTop - 70;
@@ -1783,8 +1783,8 @@ export function showSettings(back, asOverlay, focus) {
     let n = 0;
     reset.onclick = () => {
       n++;
-      if (n === 1) { reset.textContent = '本当に？'; return; }
-      if (n === 2) { reset.textContent = 'もう一度で削除'; return; }
+      if (n === 1) { reset.textContent = '確認'; return; }
+      if (n === 2) { reset.textContent = '再タップで削除'; return; }
       resetSave();
       audio.gameOver();
       showTitle();

@@ -902,9 +902,8 @@ button { font-family: inherit; cursor: pointer; color: inherit; }
 .title-menu .btn { position: relative; }
 .btn .badge { position: absolute; top: 6px; right: 8px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; background: var(--gold); color: #111; font-size: 12px; font-weight: 700; line-height: 20px; box-shadow: 0 0 10px rgba(255,200,60,0.6); }
 .tut-btn { display: block; width: 100%; margin-bottom: 10px; }
-/* まだ一度も開いていないチュートリアルは、枠を虹色に光らせる */
-.tut-btn.fresh { border-color: transparent; background: linear-gradient(180deg, #15131f, #0c0b14) padding-box, var(--prism) border-box; background-size: 100% 100%, 200% 100%; animation: prismBorder 1.6s linear infinite, tutPulse 1.6s ease-in-out infinite; }
-@keyframes tutPulse { 50% { box-shadow: 0 0 22px rgba(255,140,220,0.55), 0 0 40px rgba(120,180,255,0.3); } }
+/* 初回チュートリアルは金アクセントの枠で静かに強調 */
+.tut-btn.fresh { border-color: var(--gold); box-shadow: inset 3px 0 0 var(--gold); color: #ffe7a8; }
 .pol-tip { font-family: var(--font-jp); font-size: 13px; line-height: 1.7; text-align: center; min-height: 3.4em; width: min(340px, 90vw); }
 .pol-tip div { text-wrap: balance; }
 .reveal-screen .tut-now { background: rgba(255,255,255,0.08); border-radius: 6px; }

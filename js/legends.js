@@ -53,7 +53,7 @@ function refundStep(L, rec) {
 // 財布の欄：所持コインと、会社の資金（伝説の宝石に使える額）
 const walletHTML = () => {
   const C = company();
-  return `<div class="lg-wallet"><div><span>所持コイン</span>${coinTag(save.coins)}</div>${C ? `<div><span>会社の資金</span>${coinTag(C.avail)}<small>分</small></div>` : ''}</div>`;
+  return `<div class="lg-wallet"><div><span>所持コイン</span>${coinTag(save.coins)}</div>${C ? `<div><span>会社資金</span>${coinTag(C.avail)}<small>分</small></div>` : ''}</div>`;
 };
 export const legendCardText = () => `完成 ${legendsDone(save)} / ${LEGENDS.length}`;
 const coinTag = (n) => `<span class="lg-coin"><img src="${coinIcon(40)}" alt="">${fmt(n)}</span>`;
@@ -82,7 +82,7 @@ export function showLegends(back) {
           <div class="lg-ct"><div class="lg-en">${L.en}</div><div class="lg-name">${L.name}</div>
             <div class="lg-spec"><b>${wbr(L.stone)}</b>・<wbr>${wbr(L.cut)}・<wbr>${L.ct}&nbsp;ct</div>
             <div class="lg-bar"><i style="width:${(st.step / L.steps.length) * 100}%"></i></div>
-            <div class="lg-left">${st.done ? '<b class="lg-ok">完成</b>' : `工程 ${st.step} / ${L.steps.length}・のこり ${coinTag(left)}`}</div>
+            <div class="lg-left">${st.done ? '<b class="lg-ok">完成</b>' : `工程 ${st.step} / ${L.steps.length}・残り ${coinTag(left)}`}</div>
           </div>
           ${st.done ? '' : `<small class="lg-total">合計 ${fmt(total)}</small>`}
         </button>`;
@@ -112,7 +112,7 @@ export function openLegend(id, back, afterShow) {
         <div class="w"><span>カット</span><b>${wbr(L.cut)}</b></div>
         <div class="w"><span>色</span><b>${wbr(L.color)}</b></div>
         <div class="w"><span>所蔵</span><b>${L.home}</b></div>
-        ${L.value ? `<div class="w"><span>値打ち</span><b>${L.value}</b></div>` : ''}
+        ${L.value ? `<div class="w"><span>評価額</span><b>${L.value}</b></div>` : ''}
       </div>
       <div class="lgd-purse"><div class="lgd-prog" id="lgp"></div><div id="lgw"></div><div class="lg-note">価格は当時の取引額を現在の米ドルに換算</div></div>
       <div class="lg-steps" id="lgs"></div>
@@ -124,7 +124,7 @@ export function openLegend(id, back, afterShow) {
   const render = () => {
     $('#lgw', node).innerHTML = walletHTML();
     const left = L.steps.slice(st.step).reduce((x, y) => x + y.cost, 0);
-    $('#lgp', node).innerHTML = `<div class="lgd-pt"><span>工程</span><b>${st.done ? total : st.step}</b>/ ${total}</div><div class="lgd-seg">${L.steps.map((_, i) => `<i class="${st.done || i < st.step ? 'on' : i === st.step ? 'now' : ''}"></i>`).join('')}</div><div class="lgd-left">${st.done ? '<b>完成</b>' : `のこり ${coinTag(left)}`}</div>`;
+    $('#lgp', node).innerHTML = `<div class="lgd-pt"><span>工程</span><b>${st.done ? total : st.step}</b>/ ${total}</div><div class="lgd-seg">${L.steps.map((_, i) => `<i class="${st.done || i < st.step ? 'on' : i === st.step ? 'now' : ''}"></i>`).join('')}</div><div class="lgd-left">${st.done ? '<b>完成</b>' : `残り ${coinTag(left)}`}</div>`;
     const C = company();
     const box = $('#lgs', node);
     box.innerHTML = L.steps.map((s, i) => {
@@ -132,9 +132,9 @@ export function openLegend(id, back, afterShow) {
       const G = s.game && LEGEND_GAMES[s.game];
       const canC = save.coins >= s.cost, canB = !!C && C.avail >= s.cost;
       const label = G ? `払って${G.jp}` : '払う';
-      const bt = (src, ok, name) => `<button class="btn small ${src === 'coin' ? 'primary' : ''} lg-pay" data-i="${i}" data-src="${src}" ${ok ? '' : 'disabled'}>${armed === `${i}:${src}` ? 'もう一度押すと払う' : `${name}で${label}`}</button>`;
+      const bt = (src, ok, name) => `<button class="btn small ${src === 'coin' ? 'primary' : ''} lg-pay" data-i="${i}" data-src="${src}" ${ok ? '' : 'disabled'}>${armed === `${i}:${src}` ? '再タップで支払う' : `${name}で${label}`}</button>`;
       const btns = !s.cost ? `<button class="btn small primary lg-pay" data-i="${i}" data-src="coin">進める</button>`
-        : `<div class="lg-pays">${bt('coin', canC, 'コイン')}${C ? bt('biz', canB, '会社の資金') : ''}</div>`;
+        : `<div class="lg-pays">${bt('coin', canC, 'コイン')}${C ? bt('biz', canB, '会社資金') : ''}</div>`;
       return `<div class="lg-step ${cls}">
         <div class="lg-y">${s.y || '—'}</div>
         <div class="lg-sb">

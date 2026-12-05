@@ -63,9 +63,8 @@ function reopen(tab) {
 // ---------------------------------------------------------------- 研磨タブ
 function renderPolish(box) {
   box.innerHTML = '';
-  // チュートリアル：一度も開いていなければ枠を虹色に光らせる
-  // 練習のボタンは、使ったあとも同じ大きさ（小さくすると下の行の位置がずれて押し間違える）。まだ使っていないときだけ虹色の枠
-  const tut = el(`<button class="btn tut-btn ${save.seen.polishTut ? '' : 'fresh'}">TUTORIAL<span class="sub">${save.seen.polishTut ? '研磨の練習' : '研磨のチュートリアル'}</span></button>`);
+  // 初回のみ金アクセントで強調（ボタン幅・高さは固定）
+  const tut = el(`<button class="btn tut-btn ${save.seen.polishTut ? '' : 'fresh'}">TUTORIAL<span class="sub">${save.seen.polishTut ? '研磨の練習' : '研磨の練習（原石消費なし）'}</span></button>`);
   tut.onclick = () => {
     audio.select();
     save.seen.polishTut = true;
@@ -94,7 +93,7 @@ function renderPolish(box) {
   // 交換所の選べる原石（中身が決まっている。手で研磨するだけ）
   const picks = pickRoughs();
   if (picks.length) {
-    box.appendChild(el('<div class="label pick-label">選んだ原石</div>'));
+    box.appendChild(el('<div class="label pick-label">指定原石</div>'));
     const pl = el('<div class="lrows"></div>');
     for (const { gem, tier, n } of picks) {
       const R = ROUGH[tier];
@@ -688,7 +687,7 @@ function renderAuction(box, black) {
   const tab = black ? 'auction2' : 'auction';
   const status = (l, i) => (l.state === 'won' ? `<b class="ls won">落札 ${fmt(l.price)}</b>`
     : l.state === 'lost' ? `<b class="ls lost">${R.find((r) => r.id === l.winner).name}が<br>${fmt(l.price)}&nbsp;で落札</b>`
-      : l.state === 'unsold' ? '<b class="ls">流れた</b>' : i === sess.cur ? '<b class="ls now">NOW</b>' : '<b class="ls">これから</b>');
+      : l.state === 'unsold' ? '<b class="ls">不成立</b>' : i === sess.cur ? '<b class="ls now">NOW</b>' : '<b class="ls">待機</b>');
   box.innerHTML = '';
   auctionTabs(box, black);
   box.insertAdjacentHTML('beforeend', `<div class="panel auc-cat ${black ? 'black' : ''}">
@@ -698,13 +697,13 @@ function renderAuction(box, black) {
       <div class="cat-body"><div class="cat-name">${lotName(l, true)}</div><div class="cat-est">予想 ${fmt(r100(l.est * 0.8))} 〜 ${fmt(r100(l.est * 1.3))}</div><div class="rv-tags">${l.state === 'open' ? lotTags(l) : ''}</div></div>
       ${status(l, i)}
     </div>`).join('')}</div>
-    <div class="label" style="margin-top:6px">RIVALS${lot ? `　・　LOT ${sess.cur + 1} への気配` : ''}</div>
+    <div class="label" style="margin-top:6px">RIVALS${lot ? `　・　LOT ${sess.cur + 1} への関心` : ''}</div>
     <div class="seats">${R.map((r) => rivalSeat(sess, lot, r)).join('')}</div>
     <div class="rrow2"><span>所持コイン</span><b>${fmt(save.coins)}</b></div>
-    ${lot ? `<div class="cat-btns"><button class="btn" id="auc-pass">見送る</button>${canJoin(lot) ? '<button class="btn big primary" id="auc-go">競りに参加</button>' : `<button class="btn big auc-short" disabled>コイン不足<span class="sub">${fmt(joinNeed(lot))} コインから参加できます</span></button>`}</div>`
-    : '<div class="at-note" style="text-align:center">この回は終わりました。ランを 1 回終えると、次の回が開かれます</div>'}
+    ${lot ? `<div class="cat-btns"><button class="btn" id="auc-pass">見送る</button>${canJoin(lot) ? '<button class="btn big primary" id="auc-go">競りに参加</button>' : `<button class="btn big auc-short" disabled>コイン不足<span class="sub">参加必要額 ${fmt(joinNeed(lot))}</span></button>`}</div>`
+    : '<div class="at-note" style="text-align:center">この回は終了。ランを 1 回終えると次の回が開きます。</div>'}
   </div>
-  <div class="at-note">ライバルは回ごとに予算を持っていて、落札するたびに財布が減ります。「本命」の品にはお金を惜しみません。見送った品は、ライバルどうしで競り落とします。</div>`);
+  <div class="at-note">ライバルの予算は開催ごとで、落札するたびに減ります。見送った品はライバル間で落札されます。</div>`);
   fitText(box);
   if (!lot) return;
   const go = $('#auc-go', box);
@@ -765,7 +764,7 @@ function startBidding(sess, lot, black) {
       // 大きく競り上げると、上限が近いライバルは気圧されて降りることがある
       for (const r of rivals) {
         if (r.out) continue;
-        if (v >= r.max || (k >= 0.25 && v > r.max * 0.85 && Math.random() < 0.5)) { r.out = true; bubble(r, v >= r.max ? '降りた' : '気圧された…'); }
+        if (v >= r.max || (k >= 0.25 && v > r.max * 0.85 && Math.random() < 0.5)) { r.out = true; bubble(r, v >= r.max ? '降り' : '撤退'); }
         else r.next = Math.min(r.next, rnd(0.4, 1.3));
       }
       renderSeats();
@@ -775,7 +774,7 @@ function startBidding(sess, lot, black) {
     st.price = v; st.leader = who; st.hammer = HAM;
     price.textContent = fmt(v);
     price.classList.remove('bump'); void price.offsetWidth; price.classList.add('bump');
-    if (who === 'you') { lead.textContent = 'あなたが最高額'; lead.style.color = '#5dff9a'; }
+    if (who === 'you') { lead.textContent = '最高額（あなた）'; lead.style.color = '#5dff9a'; }
     else { lead.textContent = `${who.name}が最高額`; lead.style.color = who.color; audio.tap(); }
     renderSeats(); renderBids();
   };
@@ -794,7 +793,7 @@ function startBidding(sess, lot, black) {
       const k = rnd(...r.step);
       const v = r100(st.price * (1 + k));
       // 上限を超えるか、成金は相場を超えると降りやすい
-      if (v > r.max || (r.rash && st.price > lot.est * 0.85 && Math.random() < 0.5)) { r.out = true; bubble(r, '降りた'); renderSeats(); continue; }
+      if (v > r.max || (r.rash && st.price > lot.est * 0.85 && Math.random() < 0.5)) { r.out = true; bubble(r, '降り'); renderSeats(); continue; }
       bubble(r, `+${Math.round(k * 100)}%`);
       place(r, v);
     }
@@ -812,7 +811,7 @@ function startBidding(sess, lot, black) {
     if (st.hammer <= 0 && st.leader) { finish(); return; }
     if (st.hammer <= 0) {
       // 開始価格で誰も入らなければ流れる
-      if (rivals.every((r) => r.out || r.max <= st.price)) { st.over = true; lot.state = 'unsold'; sess.cur++; persist(); showAtelier(tab); toast(`LOT ${sess.cur}`, '入札がなく流れました', 'AUCTION'); return; }
+      if (rivals.every((r) => r.out || r.max <= st.price)) { st.over = true; lot.state = 'unsold'; sess.cur++; persist(); showAtelier(tab); toast(`LOT ${sess.cur}`, '入札なし・不成立', 'AUCTION'); return; }
       st.hammer = HAM;
     }
     requestAnimationFrame(frame);

@@ -189,14 +189,14 @@ const SUM_ROWS = [
   ['コイン', (s) => fmt(num(s.coins))],
   ['宝石', (s) => `${fmt(jewelCount(s))} 個`],
   ['原石', (s) => `${fmt(roughCount(s))} 個`],
-  ['クリアしたステージ', (s) => `${clearCount(s)} / ${STAGES.length}`],
+  ['クリアステージ', (s) => `${clearCount(s)} / ${STAGES.length}`],
   ['実績', (s) => achCount(s)],
   ['ユーザーランク', (s) => num((s.rank || {}).lv) || 1],
 ];
 
 export function rebirthCardText() {
   const P = pastLife();
-  return P ? `転生 ${lifeOf(save).n} 回目` : 'まっさらから遊び直す';
+  return P ? `転生 ${lifeOf(save).n} 周目` : '初期状態から再開';
 }
 
 export function showRebirth(back) {
@@ -209,23 +209,23 @@ export function showRebirth(back) {
     <div class="screen rebirth-screen" data-nav="more">
       ${topbar('REBIRTH', '転生', coinPill(), 'rebirth')}
       ${P ? `
-      <div class="rb-life">転生 <b>${n}</b> 回目</div>
-      <div class="panel rb-panel"><div class="rb-h">前世</div>${rows(P)}</div>
-      <div class="panel rb-panel"><div class="rb-h">前世と合わせると</div>${SUM_ROWS.map(([k, f]) => `<div class="rb-row"><span>${k}</span><b><small>${f(save)} →</small> ${f(R)}</b></div>`).join('')}</div>
-      <p class="rb-note">合わせると、今の人生は終わって前世に戻ります。工房に払ったコインと、百獣に使った宝石も戻して足します。</p>
-      <button class="btn big primary rb-go" id="rb-merge" ${busy ? 'disabled' : ''}>前世と合わせる</button>
-      <button class="btn small rb-again" id="rb-again" ${busy ? 'disabled' : ''}>合わせてから、もう一度転生する</button>`
+      <div class="rb-life">転生 <b>${n}</b> 周目</div>
+      <div class="panel rb-panel"><div class="rb-h">前世データ</div>${rows(P)}</div>
+      <div class="panel rb-panel"><div class="rb-h">統合後の見込み</div>${SUM_ROWS.map(([k, f]) => `<div class="rb-row"><span>${k}</span><b><small>${f(save)} →</small> ${f(R)}</b></div>`).join('')}</div>
+      <p class="rb-note">統合すると現在の周回を終了し、前世データへ合算します。工房の消費コイン・百獣の消費宝石も返還・合算されます。</p>
+      <button class="btn big primary rb-go" id="rb-merge" ${busy ? 'disabled' : ''}>前世と統合する</button>
+      <button class="btn small rb-again" id="rb-again" ${busy ? 'disabled' : ''}>統合して再転生</button>`
       : `
       <div class="panel rb-panel">
-        <p class="rb-lead">今のデータを「前世」としてしまい、まっさらから遊び直します。前世とは、いつでも合わせられます。</p>
-        <div class="rb-h">まっさらに戻るもの</div>
-        <p class="rb-p rb-list">コイン・工房・ステージ・ジュエル・宝石と原石・百獣・実績・図鑑・ユーザーランク など</p>
-        <div class="rb-h">そのまま続くもの</div>
+        <p class="rb-lead">現在のデータを「前世」に退避し、初期状態から再開します。前世とはいつでも統合できます。</p>
+        <div class="rb-h">初期化される項目</div>
+        <p class="rb-p rb-list">コイン・工房・ステージ・ジュエル・宝石と原石・百獣・実績・図鑑・ユーザーランク 等</p>
+        <div class="rb-h">引き継ぐ項目</div>
         <p class="rb-p rb-list">経営・ログインボーナス・設定・スロット</p>
       </div>
-      <div class="panel rb-panel"><div class="rb-h">今のデータ</div>${rows(save)}</div>
+      <div class="panel rb-panel"><div class="rb-h">現在のデータ</div>${rows(save)}</div>
       <button class="btn big primary rb-go" id="rb-go" ${busy ? 'disabled' : ''}>転生する</button>`}
-      ${busy ? '<p class="rb-note">中断したランがあります。先にランを終えてください。</p>' : ''}
+      ${busy ? '<p class="rb-note">中断中のランがあります。先にランを終了してください。</p>' : ''}
     </div>`);
   show(node);
   $('#back', node).onclick = () => { audio.tap(); back(); };
@@ -237,9 +237,9 @@ export function showRebirth(back) {
 
 // 確かめる画面：バックアップの書き出しをすすめ、2 回押すと実行する
 const CONFIRM = {
-  rebirth: { t: '転生する', p: '今のデータを前世としてしまい、まっさらから始めます。', run: rebirth, done: ['REBIRTH', '前世をしまいました'] },
-  merge: { t: '前世と合わせる', p: '前世に今の人生の分を足して、今の人生を終えます。', run: mergePast, done: ['REUNION', '前世と合わせました'] },
-  again: { t: 'もう一度転生する', p: '前世に今の人生の分を足してしまい、また まっさらから始めます。', run: rebirth, done: ['REBIRTH', '前世に足してしまいました'] },
+  rebirth: { t: '転生する', p: '現在のデータを前世へ退避し、初期状態から再開します。', run: rebirth, done: ['REBIRTH', '前世へ退避しました'] },
+  merge: { t: '前世と統合する', p: '前世に現在の周回を合算し、前世データへ戻ります。', run: mergePast, done: ['REUNION', '前世と統合しました'] },
+  again: { t: '再転生する', p: '前世に現在の周回を合算したうえで、初期状態から再開します。', run: rebirth, done: ['REBIRTH', '統合して再転生しました'] },
 };
 function confirmBox(kind, back) {
   const C = CONFIRM[kind];
@@ -247,22 +247,22 @@ function confirmBox(kind, back) {
     <div class="panel rb-confirm">
       <div class="rb-ct">${C.t}</div>
       <p class="rb-p">${C.p}</p>
-      <p class="rb-p muted">念のため、先にバックアップを書き出しておくと安心です。</p>
-      <button class="btn small" id="rb-bk">バックアップを書き出す</button>
+      <p class="rb-p muted">実行前のバックアップ書き出しを推奨します。</p>
+      <button class="btn small" id="rb-bk">バックアップ書き出し</button>
       <button class="btn primary" id="rb-yes">${C.t}</button>
-      <button class="btn small" id="rb-no">やめる</button>
+      <button class="btn small" id="rb-no">キャンセル</button>
     </div></div>`);
   $('#screens').appendChild(ov);
   let armed = false;
-  $('#rb-bk', ov).onclick = async () => { audio.tap(); if (await exportBackup()) $('#rb-bk', ov).textContent = '書き出しました'; };
+  $('#rb-bk', ov).onclick = async () => { audio.tap(); if (await exportBackup()) $('#rb-bk', ov).textContent = '書き出し完了'; };
   $('#rb-no', ov).onclick = () => { audio.tap(); ov.remove(); };
   $('#rb-yes', ov).onclick = () => {
-    if (!armed) { armed = true; audio.tap(); $('#rb-yes', ov).textContent = 'もう一度押すと実行'; return; }
+    if (!armed) { armed = true; audio.tap(); $('#rb-yes', ov).textContent = '再タップで実行'; return; }
     const ok = C.run();
     ov.remove();
     if (!ok) {
       audio.tap();
-      alert('保存できませんでした。端末の空き容量を確認してください。データはそのままです。');
+      alert('保存に失敗しました。端末の空き容量を確認してください（データは変更されていません）。');
       showRebirth(back);
       return;
     }
