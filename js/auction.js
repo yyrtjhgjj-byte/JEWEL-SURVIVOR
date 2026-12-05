@@ -100,10 +100,19 @@ export function settleWithoutYou(sess, lot, black, from = startPrice(lot)) {
   return { rival: top.r, price };
 }
 
+// セーブの開催が欠けていないか（ライバルの財布・品の欲しがり具合・予想価格が揃っているか）。欠けていれば作り直す
+function sessionOk(s, black) {
+  if (!s || s.v !== 2 || !Array.isArray(s.lots) || !s.lots.length || !s.rivals || typeof s.rivals !== 'object') return false;
+  if (!Number.isInteger(s.cur) || s.cur < 0) return false;
+  const rs = rivalsOf(black);
+  if (!rs.every((r) => s.rivals[r.id] && Number.isFinite(s.rivals[r.id].left))) return false;
+  return s.lots.every((l) => l && Number.isFinite(l.est) && l.want && rs.every((r) => Number.isFinite(l.want[r.id])));
+}
+
 export function currentSession(black = false) {
   const k = black ? AUCTION_KINDS.black.key : AUCTION_KINDS.front.key;
   let s = save[k];
-  if (!s || s.v !== 2 || !Array.isArray(s.lots)) s = save[k] = newSession(black);
+  if (!sessionOk(s, black)) s = save[k] = newSession(black);
   // 入札したあとにアプリが終了した品は、ライバルどうしで決まったことにして先へ進める
   const lot = s.lots[s.cur];
   if (lot && lot.state === 'open' && lot.joined) {
