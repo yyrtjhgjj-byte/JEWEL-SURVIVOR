@@ -1,6 +1,6 @@
 // =====================================================================
 //  経営の画面：上の計器（資金・稼ぎ・ランク）、2 段の航路の世界地図（鉱山 → 工場 → 直営店）、
-//  下のデッキ（鉱山／市場・名ルート／上場・本編）。くわしい操作は下から上がるシート（ui.js の openSheet）
+//  下のデッキ（鉱山／市場・航路／財務・名石／上場）。くわしい操作は下から上がるシート（ui.js の openSheet）
 //  仕組みは biz.js、データは biz-data.js、大陸の形は biz-map.js
 // =====================================================================
 import { save, persist, avgRunCoins } from './save.js';
@@ -53,14 +53,14 @@ const shopName = (id) => (SHOPS[id].name ? `${PLACES[id].name}・${SHOPS[id].nam
 const SHOP_EN = { tokyo: 'TOKYO', hongkong: 'HONG KONG', singapore: 'SINGAPORE', shanghai: 'SHANGHAI', dubai: 'DUBAI', newyork: 'NEW YORK', london: 'LONDON', paris: 'PARIS' };
 const SHOP_OFF = { london: [-14, -7], paris: [-10, 13], hongkong: [12, 12], shanghai: [14, -7], singapore: [0, 13] };
 const legendsOpen = () => STAGES.filter((x) => x.chapter === 3).every((x) => (save.stages[x.id] || {}).cleared);
-const AUTO_TXT = { lv: '鉱山を自動強化', shop: '直営店を自動出店', mine: '新鉱山を自動開鉱（前回工場を継承）', off: `放置上限 +${B.B2.offPlus} 時間` };
+const AUTO_TXT = { lv: '鉱山の自動強化', shop: '直営店の自動出店', mine: '新鉱山の自動開鉱（前回工場を継承）', off: `放置上限 +${B.B2.offPlus} 時間` };
 const BUY_MODES = ['1', 'next', 'max'];
 const BUY_LABEL = { 1: '×1', next: 'NEXT', max: 'MAX' };
 const BIZ_FLOW = [
-  ['鉱山を開く', '地図タップや自動収益で資金を貯め、鉱山を開いてレベルを上げます。Lv 10・25・50…の節目で稼ぎが大きく伸びます。'],
-  ['提携工場を選ぶ', '原石を磨く工場を選びます。会社のランクが上がると選べる工場が増え、名ルートが合うと稼ぎが ×3 になります。'],
-  ['直営店を広げる', '「市場・名ルート」タブで世界の都市へ出店すると、1 店ごとに会社全体の稼ぎが乗算で伸びます。'],
-  ['再上場と本編配当', '「上場・本編」タブで資金を本編コインへ配当できます。再上場して ★ を得ると自動化が段階解放されます。'],
+  ['鉱山を開く', '地図タップや収益で資金を貯め、鉱山を開鉱・強化。Lv 10・25・50…の節目で稼ぎが大きく伸びます。'],
+  ['提携工場を選ぶ', '原石を磨く工場を指定。企業ランクの上昇で工場が増え、名ルートが一致すると稼ぎ ×3。'],
+  ['直営店を広げる', '「市場・航路」で各都市へ出店すると、1 店ごとに会社全体の稼ぎが乗算で伸びます。'],
+  ['財務と再上場', '「財務・名石」で配当受取や名石研磨、「上場」で ★ 獲得と自動化解放を行えます。'],
 ];
 
 // ---------------------------------------------------------------- 画面
@@ -99,8 +99,9 @@ export function showBiz() {
     <div class="bx-ctrl">
       <div class="bx-tabs">
         <button data-tab="mines">鉱山</button>
-        <button data-tab="net">市場・名ルート<i class="bx-dot" id="bxdnet"></i></button>
-        <button data-tab="ipo">上場・本編<i class="bx-dot" id="bxdipo"></i></button>
+        <button data-tab="net">市場・航路<i class="bx-dot" id="bxdnet"></i></button>
+        <button data-tab="fin">財務・名石<i class="bx-dot" id="bxdfin"></i></button>
+        <button data-tab="ipo">上場<i class="bx-dot" id="bxdipo"></i></button>
       </div>
       <button class="bx-mode" id="bxmode"></button>
     </div>
@@ -115,7 +116,7 @@ export function showBiz() {
     parts: [], rings: [], pops: [], popAt: {}, acc: {}, cacheKey: '', W: 0, H: 0, dpr: 1, frame: 0,
     down: null, ipoArm: 0, tier: st.cash >= 1000 ? Math.floor(Math.log10(st.cash) / 3) : 0, rank: st.rank, sheetOpen: false,
   };
-  if (!['mines', 'net', 'ipo'].includes(ui.tab)) ui.tab = 'mines';
+  if (!['mines', 'net', 'fin', 'ipo'].includes(ui.tab)) ui.tab = 'mines';
   if (!BUY_MODES.includes(ui.buy)) ui.buy = '1';
   syncTabs();
   renderTop();
@@ -144,11 +145,11 @@ function guideStep(st) {
   if (st.guided) return null;
   const mines = Object.values(st.mines);
   const maxLv = mines.reduce((m, x) => Math.max(m, x.lv), 0);
-  if (!mines.length) return { n: 1, txt: '地図をタップし $20 で鉱山を開こう' };
-  if (maxLv < 10) return { n: 2, txt: '鉱山を Lv 10 まで上げて節目ボーナス（×2）を発動しよう' };
-  if (mines.length < 2) return { n: 3, txt: '2 つ目の鉱山を開いて稼ぎを広げよう' };
-  if (!Object.keys(st.shops).length) return { n: 4, txt: '「市場・名ルート」タブで最初の直営店を出そう' };
-  if (!st.divTotal && !st.ipos) return { n: 5, txt: '「上場・本編」タブで配当・名石・再上場を確認しよう' };
+  if (!mines.length) return { n: 1, txt: '地図タップで $20 貯め、最初の鉱山を開鉱' };
+  if (maxLv < 10) return { n: 2, txt: '鉱山を Lv 10 へ強化（節目 ×2）' };
+  if (mines.length < 2) return { n: 3, txt: '2 つ目の鉱山を開鉱' };
+  if (!Object.keys(st.shops).length) return { n: 4, txt: '「市場・航路」で最初の直営店を出店' };
+  if (!st.divTotal && !st.ipos) return { n: 5, txt: '「財務・名石」で配当・名石を確認' };
   st.guided = true;
   return null;
 }
@@ -183,7 +184,7 @@ function afterChange(acted) {
   const st = ui.st;
   if (st.rank > ui.rank) {
     ui.rank = st.rank;
-    toast(RANKS[st.rank - 1].name, '会社のランクが上がりました', 'RANK UP');
+    toast(RANKS[st.rank - 1].name, '企業ランク上昇', 'RANK UP');
     audio.levelUp();
     metaAch();
   }
@@ -228,7 +229,8 @@ function renderTop() {
   $('#bxtap', n).textContent = `+${usd(Math.max(B.B2.tapMin, B.rate(st) * B.B2.tapFrac))}`;
   const al = B.bizAlerts(st, avgRun(), todayStr());
   $('#bxdnet', n).classList.toggle('on', canBuyNet());
-  $('#bxdipo', n).classList.toggle('on', al.div || al.ipo || al.finds > 0);
+  $('#bxdfin', n).classList.toggle('on', al.div || al.finds > 0);
+  $('#bxdipo', n).classList.toggle('on', al.ipo);
 }
 const canBuyNet = () => B.SHOP_IDS.some((id) => !ui.st.shops[id] && B.shopOpen(ui.st, id) && ui.st.cash >= B.shopCost(id));
 
@@ -241,7 +243,7 @@ function syncTabs() {
 }
 function renderDeck() {
   const d = $('#bxdeck', ui.node);
-  setHTML(d, ui.tab === 'mines' ? minesHTML() : ui.tab === 'net' ? netHTML() : ipoHTML());
+  setHTML(d, ui.tab === 'mines' ? minesHTML() : ui.tab === 'net' ? netHTML() : ui.tab === 'fin' ? finHTML() : ipoHTML());
 }
 
 // 鉱山の一覧：開いた鉱山と、次に開ける 1〜2 か所
@@ -321,28 +323,18 @@ function netHTML() {
       <div class="bx-body"><div class="bx-h"><b class="bx-nm">${r.name}</b><em class="bx-x">×${B.B2.routeMul}</em></div>
       <div class="bx-way">${PLACES[r.mine].name}<i></i>${facName(r.fac)}</div><p class="bx-d">${r.d}</p></div>
     </div>`).concat(hint.map((r) => `<div class="bx-card bx-route" style="--mc:${gemColor(B.mainGem(r.mine))}">
-      <div class="bx-body"><div class="bx-h"><b class="bx-nm">？？？</b><span class="bx-pl">${PLACES[r.mine].name}の${gemName(B.mainGem(r.mine))}</span></div><p class="bx-d">${r.hint}</p></div>
-      ${ui.st.mines[r.mine] ? `<button class="bx-buy" data-act="fac" data-id="${r.mine}"><small>工場を選ぶ</small><b>→</b></button>` : ''}
+      <div class="bx-body"><div class="bx-h"><b class="bx-nm">？？？</b><span class="bx-pl">${PLACES[r.mine].name}・${gemName(B.mainGem(r.mine))}</span></div><p class="bx-d">${r.hint}</p></div>
+      ${ui.st.mines[r.mine] ? `<button class="bx-buy" data-act="fac" data-id="${r.mine}"><small>工場変更</small><b>→</b></button>` : ''}
     </div>`));
   return `<div class="bx-sec"><span>MARKETS</span><b>直営店</b><em>${Object.keys(st.shops).length} / ${B.SHOP_IDS.length}</em></div>${shops.join('')}
     <div class="bx-sec"><span>GOLDEN ROUTES</span><b>名ルート</b><em>${found.length} / ${B.ROUTES2.length}</em></div>${routes.join('')}
-    ${rest > 0 ? `<div class="bx-note">未開放の名ルート：あと ${rest} 本</div>` : ''}`;
+    ${rest > 0 ? `<div class="bx-note">未開放の名ルート：残り ${rest} 件</div>` : ''}`;
 }
 const SHOP_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 8.5h13l-1 11.5h-11z"/><path d="M9 8.5V7a3 3 0 0 1 6 0v1.5"/></svg>';
 
-// 上場（★）・本編とのつなぎ・名石と宝物庫
-function ipoHTML() {
+// 財務・名石（配当・増資・伝説の宝石充当・名石と宝物庫）
+function finHTML() {
   const st = ui.st, now = clock(), avg = avgRun(), today = todayStr();
-  const gain = B.starGain(st);
-  const nextRun = B.B2.starS * Math.pow(10, Math.sqrt((st.starBest + 1) / B.B2.starA));
-  const perks = Object.entries(B.B2.auto).map(([k, need]) => {
-    const on = st.stars >= need, tog = k !== 'off' && on;
-    return `<div class="bx-perk${on ? ' on' : ''}"><b>★${need}</b><span>${AUTO_TXT[k]}</span>${tog ? `<button class="bx-tog${st.auto[k] !== false ? ' on' : ''}" data-act="auto" data-k="${k}">${st.auto[k] !== false ? 'ON' : 'OFF'}</button>` : `<i>${on ? '解放済み' : ''}</i>`}</div>`;
-  }).join('');
-  const armed = ui.ipoArm > performance.now();
-  const ipoBtn = gain >= 1
-    ? `<button class="btn primary bx-wide" data-act="ipo">${armed ? 'もう一度押すと再上場（鉱山と直営店は最初から）' : `再上場する<span class="sub">★+${fmt(gain)}</span>`}</button>`
-    : `<button class="btn bx-wide" disabled>今回の稼ぎ ${usd(nextRun)} で ★+1</button>`;
   const cap = B.divCap(st, avg), left = B.divLeft(st, avg, today), pay = B.divPayable(st, avg, today), rate = B.divRate(st, avg);
   const boost = B.boosted(st, now);
   const legend = legendsOpen() ? (() => {
@@ -354,42 +346,61 @@ function ipoHTML() {
       const c = L.steps[gs.step || 0].cost;
       if (!next || c < next.c) next = { L, c };
     }
-    return `<div class="bx-kv"><span>伝説の宝石</span><b>完成 ${legendsDone(save)} / ${LEGENDS.length}</b></div>
-      <div class="bx-kv"><span>会社の資金で払える額</span><b>${fmt(can)} コイン分</b></div>
-      ${next ? `<div class="bx-kv"><span>次に安い工程（${next.L.name}）</span><b>${fmt(next.c)} コイン</b></div>` : ''}
-      <button class="btn small bx-wide" data-act="legends">伝説の宝石を開く</button>`;
+    return `<div class="bx-subsec">LEGEND FUNDING</div>
+      <div class="bx-kv"><span>伝説の宝石</span><b>完成 ${legendsDone(save)} / ${LEGENDS.length}</b></div>
+      <div class="bx-kv"><span>充当可能額</span><b>${fmt(can)} コイン分</b></div>
+      ${next ? `<div class="bx-kv"><span>最短工程（${next.L.name}）</span><b>${fmt(next.c)} コイン</b></div>` : ''}
+      <button class="btn small bx-wide" data-act="legends">伝説の宝石へ</button>`;
   })() : '';
-  const finds = st.finds.map((f) => `<button class="bx-find" data-act="find" data-id="${f.id}" style="--mc:${gemColor(f.gem)}"><img src="${f.raw ? roughIcon('mystic', gemColor(f.gem), 72) : gemIcon(f.gem)}" alt=""><span><b>${f.name}</b><small>${f.raw ? `原石・${f.raw.toFixed(2)} ct` : `${gemName(f.gem)}・${f.ct.toFixed(2)} ct`}</small></span>${f.raw ? '<em>磨く</em>' : gradeBadge(f.g)}</button>`).join('');
+  const finds = st.finds.map((f) => `<button class="bx-find" data-act="find" data-id="${f.id}" style="--mc:${gemColor(f.gem)}"><img src="${f.raw ? roughIcon('mystic', gemColor(f.gem), 72) : gemIcon(f.gem)}" alt=""><span class="bx-finfo"><b>${f.name}</b><small>${f.raw ? `原石・${f.raw.toFixed(2)} ct` : `${gemName(f.gem)}・${f.ct.toFixed(2)} ct`}</small></span>${f.raw ? '<em>磨く</em>' : gradeBadge(f.g)}</button>`).join('');
   const vault = st.vault.map((f) => `<button class="bx-vitem" data-act="vault" data-id="${f.id}" style="--mc:${gemColor(f.gem)}"><img src="${gemIcon(f.gem)}" alt=""><span>${f.name}</span>${gradeBadge(f.g)}</button>`).join('');
-  return `<div class="bx-box purp">
-      <div class="bx-bt">RE-IPO</div><h3>再上場</h3>
-      <div class="bx-kv"><span>★</span><b>${fmt(st.stars)}（全体 ×${mulf(B.starMul(st))}）</b></div>
-      <div class="bx-kv"><span>今回の稼ぎ</span><b>${usd(st.run)}</b></div>
-      <div class="bx-perks">${perks}</div>
-      ${ipoBtn}
+  return `<div class="bx-box">
+      <div class="bx-bt">DIVIDEND</div><h3>配当</h3>
+      <div class="bx-kv"><span>本日枠</span><b>${fmt(cap - left)} / ${fmt(cap)} コイン</b></div>
+      ${pay > 0 ? `<button class="btn primary bx-wide" data-act="div">配当を受取<span class="sub">＋${fmt(pay)} コイン</span></button>` : `<button class="btn bx-wide" disabled>${left ? `受取まで あと ${usd(Math.max(0, rate - st.cash))}` : '本日分 受取済'}</button>`}
+      <div class="bx-kv bx-divline"><span>ランブースト</span><b>${boost ? `稼働中 ×${B.B2.runMul}・残り ${mmss(st.boost - now)}` : `ラン完了で ${B.B2.runMin} 分間 ×${B.B2.runMul}`}</b></div>
     </div>
-    <div class="bx-box gold">
-      <div class="bx-bt">MAIN GAME</div><h3>本編とのつながり</h3>
-      <div class="bx-kv"><span>今日の配当</span><b>${fmt(cap - left)} / ${fmt(cap)} コイン</b></div>
-      ${pay > 0 ? `<button class="btn primary bx-wide" data-act="div">配当を受け取る<span class="sub">＋${fmt(pay)} コイン</span></button>` : `<button class="btn bx-wide" disabled>${left ? `配当まで あと ${usd(Math.max(0, rate - st.cash))}` : '本日の配当 受取済'}</button>`}
-      <div class="bx-kv"><span>ランブースト</span><b>${boost ? `稼ぎ ×${B.B2.runMul}・残り ${mmss(st.boost - now)}` : `ラン完了で ${B.B2.runMin} 分間 ×${B.B2.runMul}`}</b></div>
-      <div class="bx-kv"><span>出資</span><b>1 コイン = ${usd(B.investRate(st, avg))}</b></div>
+    <div class="bx-box">
+      <div class="bx-bt">CAPITAL</div><h3>増資</h3>
+      <div class="bx-kv"><span>換算レート</span><b>1 コイン = ${usd(B.investRate(st, avg))}</b></div>
       <div class="bx-row3">${[100, 1000, 10000].map((c) => `<button class="btn small" data-act="invest" data-n="${c}" ${save.coins >= c ? '' : 'disabled'}><span class="nw"><img class="bx-ci" src="${coinIcon(24)}" alt="">${fmt(c)}</span><span class="sub">＋${usd(c * B.investRate(st, avg))}</span></button>`).join('')}</div>
       ${legend}
     </div>
-    <div class="bx-box">
-      <div class="bx-bt">FAMOUS FINDS</div><h3>名石と宝物庫</h3>
+    <div class="bx-box gold">
+      <div class="bx-bt">TREASURY</div><h3>名石・宝物庫</h3>
       ${finds ? `<div class="bx-finds">${finds}</div>` : ''}
-      <div class="bx-kv"><span>宝物庫</span><b>${st.vault.length} / ${FIND.vaultCap}・配当の上限 +${Math.round(B.vaultBonus(st) * 100)}%</b></div>
+      <div class="bx-kv"><span>宝物庫</span><b>${st.vault.length} / ${FIND.vaultCap}・配当上限 +${Math.round(B.vaultBonus(st) * 100)}%</b></div>
       ${vault ? `<div class="bx-vault">${vault}</div>` : ''}
+    </div>`;
+}
+
+// 上場（★）・事業記録
+function ipoHTML() {
+  const st = ui.st;
+  const gain = B.starGain(st);
+  const nextRun = B.B2.starS * Math.pow(10, Math.sqrt((st.starBest + 1) / B.B2.starA));
+  const perks = Object.entries(B.B2.auto).map(([k, need]) => {
+    const on = st.stars >= need, tog = k !== 'off' && on;
+    return `<div class="bx-perk${on ? ' on' : ''}"><b>★${need}</b><span>${AUTO_TXT[k]}</span>${tog ? `<button class="bx-tog${st.auto[k] !== false ? ' on' : ''}" data-act="auto" data-k="${k}">${st.auto[k] !== false ? 'ON' : 'OFF'}</button>` : `<i>${on ? '解放済' : ''}</i>`}</div>`;
+  }).join('');
+  const armed = ui.ipoArm > performance.now();
+  const ipoBtn = gain >= 1
+    ? `<button class="btn primary bx-wide" data-act="ipo">${armed ? '再タップで確定（鉱山・直営店を初期化）' : `再上場を実行<span class="sub">★+${fmt(gain)}</span>`}</button>`
+    : `<button class="btn bx-wide" disabled>次 ★+1：今回稼ぎ ${usd(nextRun)}</button>`;
+  return `<div class="bx-box gold">
+      <div class="bx-bt">RE-IPO</div><h3>再上場</h3>
+      <div class="bx-kv"><span>保有 ★</span><b>${fmt(st.stars)}（全体 ×${mulf(B.starMul(st))}）</b></div>
+      <div class="bx-kv"><span>今回稼ぎ</span><b>${usd(st.run)}</b></div>
+      <div class="bx-perks">${perks}</div>
+      ${ipoBtn}
     </div>
     <div class="bx-box">
-      <div class="bx-bt">RECORD</div>
-      <div class="bx-kv"><span>累計の稼ぎ</span><b>${usd(st.total)}</b></div>
-      <div class="bx-kv"><span>留守の上限</span><b>${B.offCap(st) / 3600e3} 時間</b></div>
+      <div class="bx-bt">LEDGER</div><h3>事業記録</h3>
+      <div class="bx-kv"><span>累計稼ぎ</span><b>${usd(st.total)}</b></div>
+      <div class="bx-kv"><span>放置上限</span><b>${B.offCap(st) / 3600e3} 時間</b></div>
       <div class="bx-kv"><span>再上場</span><b>${st.ipos} 回</b></div>
-      <div class="bx-kv"><span>来客との商談</span><b>${st.stat.vip} 回</b></div>
-      <div class="bx-kv"><span>累計の配当</span><b>${fmt(st.divTotal)} コイン</b></div>
+      <div class="bx-kv"><span>商談成立</span><b>${st.stat.vip} 回</b></div>
+      <div class="bx-kv"><span>累計配当</span><b>${fmt(st.divTotal)} コイン</b></div>
     </div>`;
 }
 
@@ -409,7 +420,7 @@ function bindInput() {
   const n = ui.node, deck = $('#bxdeck', n);
   for (const b of n.querySelectorAll('.bx-tabs button')) b.onclick = () => {
     audio.tap(); ui.tab = b.dataset.tab; save.tabs.biz = ui.tab; ui.ipoArm = 0;
-    if (ui.tab === 'ipo' && !ui.st.guided && Object.keys(ui.st.shops).length) { ui.st.guided = true; renderGuide(); persist(); }
+    if ((ui.tab === 'fin' || ui.tab === 'ipo') && !ui.st.guided && Object.keys(ui.st.shops).length) { ui.st.guided = true; renderGuide(); persist(); }
     syncTabs(); renderDeck(); deck.scrollTop = 0;
   };
   $('#bxguide', n).addEventListener('click', (e) => {
@@ -546,21 +557,21 @@ function partnerSheet(id) {
       .sort((a, b) => FACTORIES[a].r - FACTORIES[b].r);
     const cost = m ? B.refacCost(st, id) : B.lvCost(st, id, 1);
     const routeR = route ? FACTORIES[route.fac].r : 0;
-    const hintHead = routeR > st.rank ? `名ルートの手がかり（ランク ${routeR}「${RANKS[routeR - 1].name}」の工場で達成可能）` : '名ルートの手がかり（合う工場を選ぶと稼ぎ ×3）';
+    const hintHead = routeR > st.rank ? `名ルート手がかり（ランク ${routeR}「${RANKS[routeR - 1].name}」で解放）` : '名ルート手がかり（一致で稼ぎ ×3）';
     return `<div class="sht-head"><img class="sht-ico" src="${gemIcon(gem)}" alt=""><div><div class="sht-name">${gemName(gem)}</div><div class="sht-sub">${PLACES[id].name}（${PLACES[id].country}）</div></div></div>
-      <div class="bx-phead"><b>提携する研磨工場を選択</b><small>原石を磨いて出荷する工場を選びます。会社のランクが上がると工場が増えます。</small></div>
+      <div class="bx-phead"><b>提携工場の選択</b><small>原石を磨く工場を指定。企業ランクの上昇で工場が増えます。</small></div>
       ${route && !st.routes[route.id] ? `<div class="bx-hint"><b>${hintHead}</b>${route.hint}</div>` : ''}
       <div class="bx-plist">${L.map((p) => {
         const cur = m && m.fac === p.fac;
         const tag = p.mul == null ? '?' : `×${p.mul}`;
-        const why = p.route ? '名ルート' : p.mul == null ? '' : p.mul > 1 ? '得意な石' : '';
-        return `<button class="bx-prow${cur ? ' cur' : ''}${p.route ? ' route' : ''}" data-s="pick" data-f="${p.fac}" ${cur ? 'disabled' : ''}><span><b>${facName(p.fac)}</b><small>${PLACES[p.fac].country}${why ? `・${why}` : ''}${cur ? '・現在提携中' : ''}</small></span><em>${tag}</em></button>`;
+        const why = p.route ? '名ルート' : p.mul == null ? '' : p.mul > 1 ? '得意分野' : '';
+        return `<button class="bx-prow${cur ? ' cur' : ''}${p.route ? ' route' : ''}" data-s="pick" data-f="${p.fac}" ${cur ? 'disabled' : ''}><span><b>${facName(p.fac)}</b><small>${PLACES[p.fac].country}${why ? `・${why}` : ''}${cur ? '・提携中' : ''}</small></span><em>${tag}</em></button>`;
       }).join('')}</div>
-      ${locked.length ? `<div class="bx-psec">今後のランクで増える工場</div><div class="bx-plist">${locked.map((f) => {
+      ${locked.length ? `<div class="bx-psec">今後のランクで解放</div><div class="bx-plist">${locked.map((f) => {
         const r = FACTORIES[f].r;
         return `<div class="bx-prow locked"><span><b>${facName(f)}</b><small>${PLACES[f].country}</small></span><em>🔒 R${r} ${RANKS[r - 1].name}</em></div>`;
       }).join('')}</div>` : ''}
-      <div class="sht-note">${m ? `選び直しの手数料 ${usd(cost)}（この鉱山の稼ぎ ${B.B2.refacMin} 分ぶん）` : `開鉱コスト ${usd(cost)}`}</div>`;
+      <div class="sht-note">${m ? `変更手数料 ${usd(cost)}（稼ぎ ${B.B2.refacMin} 分ぶん）` : `開鉱コスト ${usd(cost)}`}</div>`;
   };
   sheet(render(), (k, b, wrap, close) => {
     if (k !== 'pick') return;
@@ -606,8 +617,8 @@ function awaySheet(a) {
   const st = ui.st;
   sheet(`<div class="bx-big"><div class="bx-bt">WELCOME BACK</div><b class="bx-bname">${minf(a.gone / 60e3)}</b>
     <div class="bx-bigv">+${usd(a.earned)}</div>
-    ${a.capped ? `<div class="sht-note">進んだのは留守の上限の ${B.offCap(st) / 3600e3} 時間ぶん（会社のランクで伸びます）</div>` : ''}
-    <div class="sht-body">${a.finds ? `<div class="sht-kv"><span>見つかった名石</span><b>${a.finds} 個</b></div>` : ''}${a.vip ? '<div class="sht-kv"><span>来客</span><b>来ています</b></div>' : ''}${a.rank ? `<div class="sht-kv"><span>会社のランク</span><b>${RANKS[a.rank - 1].name}</b></div>` : ''}</div></div>
+    ${a.capped ? `<div class="sht-note">放置上限 ${B.offCap(st) / 3600e3} 時間分まで計上</div>` : ''}
+    <div class="sht-body">${a.finds ? `<div class="sht-kv"><span>発掘名石</span><b>${a.finds} 点</b></div>` : ''}${a.vip ? '<div class="sht-kv"><span>来客</span><b>来店中</b></div>' : ''}${a.rank ? `<div class="sht-kv"><span>企業ランク</span><b>${RANKS[a.rank - 1].name}</b></div>` : ''}</div></div>
     <div class="sht-acts"><button class="btn primary" data-close>OK</button></div>`);
 }
 
@@ -626,13 +637,13 @@ function findSheet(id, from) {
       <b class="bx-bname">${f.name}</b><div class="sht-sub">${P.name}（${P.country}）の${gemName(f.gem)}</div>
       ${f.raw ? `<div class="bx-res">原石 <b>${f.raw.toFixed(2)} ct</b></div>` : `<div class="bx-res">${gradeBadge(f.g)} <b>${f.ct.toFixed(2)} ct</b>${f.score != null ? `・精度 ${Math.round(f.score * 100)}%` : ''}</div>`}</div>`;
     let acts;
-    if (res) acts = `<div class="bx-res">オークションで落札 <b>${usd(res.v)}</b></div><div class="sht-acts"><button class="btn primary" data-close>OK</button></div>`;
-    else if (f.raw) acts = `<div class="sht-acts"><button class="btn primary" data-s="polish">磨く<span class="sub">研磨の精度で品質と大きさが決まる</span></button><button class="btn" data-close>あとで</button></div>`;
+    if (res) acts = `<div class="bx-res">落札額 <b>${usd(res.v)}</b></div><div class="sht-acts"><button class="btn primary" data-close>OK</button></div>`;
+    else if (f.raw) acts = `<div class="sht-acts"><button class="btn primary" data-s="polish">磨く<span class="sub">精度で品質・カラット決定</span></button><button class="btn" data-close>あとで</button></div>`;
     else {
       const v = B.findValue(st, f);
       acts = `<div class="sht-acts">
-        ${from === 'find' ? `<button class="btn primary" data-s="keep" ${B.vaultFull(st) ? 'disabled' : ''}>宝物庫に飾る<span class="sub">${B.vaultFull(st) ? '宝物庫がいっぱい' : `配当の上限 +${Math.round(FIND.vaultBonus * 100)}%`}</span></button>` : ''}
-        <button class="btn" data-s="sell">オークションに出す<span class="sub">${usd(v * FIND.sell[0])}〜${usd(v * FIND.sell[1])}（今の稼ぎで決まる）</span></button>
+        ${from === 'find' ? `<button class="btn primary" data-s="keep" ${B.vaultFull(st) ? 'disabled' : ''}>宝物庫へ収蔵<span class="sub">${B.vaultFull(st) ? '上限到達' : `配当上限 +${Math.round(FIND.vaultBonus * 100)}%`}</span></button>` : ''}
+        <button class="btn" data-s="sell">オークション出品<span class="sub">想定 ${usd(v * FIND.sell[0])}〜${usd(v * FIND.sell[1])}</span></button>
         <button class="btn" data-close>${from === 'find' ? 'あとで' : '閉じる'}</button></div>`;
     }
     return head + acts;
@@ -689,18 +700,18 @@ function vipSheet() {
   let res = null;
   const render = () => {
     const v = st.vip || v0;
-    const head = `<div class="sht-head"><img class="sht-ico" src="${gemIcon(v.gem)}" alt=""><div><div class="sht-name">${K.name}</div><div class="sht-sub">${shopName(v.shop)}・${gemName(v.gem)}を探しています</div></div></div>
-      <div class="sht-kv"><span>予算の目安</span><b>×${K.budget[0]}〜${K.budget[1]}</b></div>`;
+    const head = `<div class="sht-head"><img class="sht-ico" src="${gemIcon(v.gem)}" alt=""><div><div class="sht-name">${K.name}</div><div class="sht-sub">${shopName(v.shop)} ／ ${gemName(v.gem)}を所望</div></div></div>
+      <div class="sht-kv"><span>予算目安</span><b>×${K.budget[0]}〜${K.budget[1]}</b></div>`;
     if (res) {
-      return `${head}<div class="bx-res">${res.r === 'sold' ? `×${res.m.toFixed(2)} で成約 <b>+${usd(res.v)}</b>` : res.no ? '断りました' : '帰ってしまいました'}</div><div class="sht-acts"><button class="btn primary" data-close>OK</button></div>`;
+      return `${head}<div class="bx-res">${res.r === 'sold' ? `×${res.m.toFixed(2)} で成約 <b>+${usd(res.v)}</b>` : res.no ? '辞退しました' : '商談不成立'}</div><div class="sht-acts"><button class="btn primary" data-close>OK</button></div>`;
     }
     if (v.counter) {
-      return `${head}<div class="bx-say">「×${v.counter.m.toFixed(2)} なら買いましょう」<b>+${usd(B.vipValue(st, v.counter.m))}</b></div>
-        <div class="sht-acts"><button class="btn primary" data-s="yes">売る</button><button class="btn" data-s="no">断る</button></div>`;
+      return `${head}<div class="bx-say">提示「×${v.counter.m.toFixed(2)}」<b>+${usd(B.vipValue(st, v.counter.m))}</b></div>
+        <div class="sht-acts"><button class="btn primary" data-s="yes">売却する</button><button class="btn" data-s="no">辞退</button></div>`;
     }
-    return `${head}<div class="sht-note">提示倍率 × 稼ぎ ${B.B2.vipMin} 分分で取引。予算を少し超えると交渉、大きく超えると破談になります。</div>
-      <div class="bx-asks">${VIP.asks.map((a) => { const o = vipOdds(K, a); return `<button class="btn" data-s="ask" data-a="${a}"><b>×${a}</b><span class="sub">+${usd(B.vipValue(st, a))}</span><span class="sub">即決 ${Math.round(o.sold * 100)}%${o.left > 0.005 ? `・帰る ${Math.round(o.left * 100)}%` : ''}</span></button>`; }).join('')}</div>
-      <div class="sht-acts"><button class="btn" data-close>あとで（あと ${minf((v.until - clock()) / 60e3)}）</button></div>`;
+    return `${head}<div class="sht-note">提示倍率 × 稼ぎ ${B.B2.vipMin} 分ぶんで取引。予算超過幅が大きいと不成立。</div>
+      <div class="bx-asks">${VIP.asks.map((a) => { const o = vipOdds(K, a); return `<button class="btn" data-s="ask" data-a="${a}"><b>×${a}</b><span class="sub">+${usd(B.vipValue(st, a))}</span><span class="sub">即決 ${Math.round(o.sold * 100)}%${o.left > 0.005 ? `・不成立 ${Math.round(o.left * 100)}%` : ''}</span></button>`; }).join('')}</div>
+      <div class="sht-acts"><button class="btn" data-close>保留（残り ${minf((v.until - clock()) / 60e3)}）</button></div>`;
   };
   sheet(render(), (k, b, wrap) => {
     if (k === 'init') return;
