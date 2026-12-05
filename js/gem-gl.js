@@ -12,6 +12,16 @@ import { diagNote } from './diag.js';
 
 // 描けなかった理由を動作の記録に残す（同じ理由は 1 分に 1 回まで）
 const glSeen = new Map();
+// 記録に添える様子：開き方（navigate 新しく開いた ／ reload）、表か裏か・切り替わってからの秒数、
+// 描いていた宝石と大きさ（W×H・1 画素の点の数 ss・解像度の倍率 scale）、直前のフレームの間隔 dt
+const NAV = (() => { try { const e = performance.getEntriesByType('navigation')[0]; return e ? e.type : '?'; } catch (_) { return '?'; } })();
+let visAt = performance.now();
+document.addEventListener('visibilitychange', () => { visAt = performance.now(); });
+let drew = null;
+const ctxInfo = () => {
+  const d = drew ? ` id=${drew.id} W=${drew.W}x${drew.H} ss=${drew.ss} scale=${drew.scale} dt=${drew.dt}` : '';
+  return `nav=${NAV} vis=${document.visibilityState}/${Math.round((performance.now() - visAt) / 1000)}s${d}`;
+};
 function glNote(what, msg = '') {
   const key = what + msg;
   const now = Date.now();
@@ -642,7 +652,7 @@ function createRenderer(canvas) {
   canvas.addEventListener('webglcontextcreationerror', (e) => { why = e.statusMessage || ''; });
   canvas.addEventListener('webglcontextlost', (e) => { why = why || e.statusMessage || 'lost'; });
   const gl = canvas.getContext('webgl2', { premultipliedAlpha: true, antialias: false, alpha: true, depth: false, stencil: false, powerPreference: 'low-power' });
-  if (!gl) { glNote('context', why); return null; }
+  if (!gl) { glNote('context', `why=${why} ${ctxInfo()}`); return null; }
   const lost0 = gl.isContextLost();
   const compile = (s, type) => {
     const sh = gl.createShader(type);
@@ -670,7 +680,7 @@ function createRenderer(canvas) {
   } catch (e) {
     console.warn('gem-gl', e);
     if (gl.isContextLost()) {
-      glNote('lost-at-start', `step=${step} ms=${Math.round(performance.now() - t0)} lost0=${lost0 ? 1 : 0} why=${why}`);
+      glNote('lost-at-start', `step=${step} ms=${Math.round(performance.now() - t0)} lost0=${lost0 ? 1 : 0} why=${why} fails=${fails} ${ctxInfo()}`);
       return null;
     }
     shaderBad = true;
@@ -782,10 +792,18 @@ let live = null;
 let broken = false;
 // WebGL を作れなかったとき：少し待ってからもう一度試す（iPhone は一時的に作れないことがある）
 let retryAt = 0, fails = 0;
+// 作れないのが GIVE_UP 回続くか、この起動で LOSS_MAX 回失ったら、次に開くまで画像のままにする
+// （iPhone は GPU が壊れた状態になると作り直しても失うだけで、試し続けると GPU に負担をかけ続けるため）
+const GIVE_UP = 4, LOSS_MAX = 3;
+let losses = 0, gaveUp = false;
+const giveUp = (why) => { gaveUp = true; glNote('give-up', `${why} ${ctxInfo()}`); };
 
 // 失われたら画像に戻し、少し待って作り直す
 function lostLive() {
-  glNote('lost');
+  glNote('lost', ctxInfo());
+  // 裏に回っている間・戻った直後に失うのは iPhone ではふつうのことなので数えない
+  const bg = document.hidden || performance.now() - visAt < 3000;
+  if (!bg && ++losses >= LOSS_MAX) { dropLive(); giveUp(`losses=${losses}`); return; }
   const back = live && live.img;
   const backId = live && live.id;
   const backCtl = live && live.ctl;
@@ -798,6 +816,8 @@ function dropLive() {
   if (live.raf) cancelAnimationFrame(live.raf);
   if (live.img) live.img.hidden = false;
   live.canvas.remove();
+  // 失った WebGL はもう使わない。キャンバスの画素を手放す（失ったあとに戻るかは記録で見る）
+  live.canvas.width = live.canvas.height = 1;
   live = null;
 }
 
@@ -826,9 +846,12 @@ function tick(now) {
   if (L.last) {
     const dt = now - L.last;
     if (dt > 60) { L.slow++; L.fast = 0; } else if (dt < 40) { L.fast++; L.slow = 0; }
-    if (L.slow > 5) { if (L.ss > 1) L.ss = 1; else L.scale = Math.max(0.5, L.scale - 0.15); L.slow = 0; }
-    if (L.fast > 60) { if (L.scale < 1) L.scale = Math.min(1, L.scale + 0.1); else L.ss = 2; L.fast = 0; }
+    // 動いている宝石は 1 画素 1 点のまま（4 点に上げると、iPhone の GPU に重い描画を続けて WebGL を失いやすい）。
+    // フレームの間隔は CPU 側の時間で、GPU が詰まり始めても速く見えるので、画質を上げる判断には使わない
+    if (L.slow > 5) { L.scale = Math.max(0.5, L.scale - 0.15); L.slow = 0; }
+    if (L.fast > 60) { L.scale = Math.min(1, L.scale + 0.1); L.fast = 0; }
   }
+  const dt = L.last ? Math.round(now - L.last) : 0;
   L.last = now;
   const box = L.shown ? L.canvas : L.img;
   const css = box.clientWidth;
@@ -840,12 +863,17 @@ function tick(now) {
     // 鑑賞画面は置き場所いっぱいの長方形に描く
     const v = f || L.ctl.frame(now, true);
     v.o.h = Math.max(48, Math.round((box.clientHeight || css) * k));
-    L.r.draw(W, v.rockT, v.rockS, still ? (L.scale < 1 ? 1 : 2) : L.ss, v.o);
+    // 止まったときだけ 4 点で細かく描く。ただし 1 回で描く点の数が STILL_MAX を超える大きさなら 1 点のまま
+    // （鑑賞画面は大きく、1 回の描画が長すぎると GPU が止まったとみなされて WebGL を失う）
+    const ss = still && L.scale >= 1 && W * v.o.h * 4 <= STILL_MAX ? 2 : 1;
+    drew = { id: L.id, W, H: v.o.h, ss, scale: L.scale, dt };
+    L.r.draw(W, v.rockT, v.rockS, ss, v.o);
     if (still) L.last = 0;
   } else {
     const t = (now - L.t0) / 1000;
     // 出たときは画像と同じ真っ直ぐの向き（0）から揺れ始める。最初に揺れる向きは L.dir（mountLiveGem で決める）
-    L.r.draw(W, 10 * Math.sin(t * 0.9) * L.dir[0], 14 * Math.sin(t * 0.6) * L.dir[1], L.ss);
+    drew = { id: L.id, W, H: W, ss: 1, scale: L.scale, dt };
+    L.r.draw(W, 10 * Math.sin(t * 0.9) * L.dir[0], 14 * Math.sin(t * 0.6) * L.dir[1], 1);
   }
   if (!L.shown) {
     L.shown = true;
@@ -857,8 +885,10 @@ function tick(now) {
 // img（書き出した画像）の宝石を、その場で描く宝石に置き換える。
 // ctl（鑑賞画面）：ctl.frame(now, force) が描く値 { rockT, rockS, o, still } を返す（描かなくてよいときは null。force なら必ず返す）。
 // 別の img に付け直すと外れる
+// 鑑賞画面で止まったときに 4 点で描いてよい、1 回の点の数の上限（約 640×640 画素ぶん）
+const STILL_MAX = 640 * 640 * 4;
 export function mountLiveGem(img, id, ctl = null) {
-  if (broken || !img || !GEM_LOOK[id]) return;
+  if (broken || gaveUp || !img || !GEM_LOOK[id]) return;
   if (!live && performance.now() < retryAt) {
     setTimeout(() => { if (img.isConnected && !live) mountLiveGem(img, id, ctl); }, retryAt - performance.now() + 50);
     return;
@@ -868,12 +898,17 @@ export function mountLiveGem(img, id, ctl = null) {
   if (!live) {
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = 1;
+    // 画面に置いてから WebGL を作る（隠したまま。描けたら tick で画像と入れ替える）
+    canvas.hidden = true;
+    img.after(canvas);
     const r = createRenderer(canvas);
     if (!r) {
+      canvas.remove();
       canvas.width = canvas.height = 1;
       if (shaderBad) { broken = true; return; }
-      // 3 秒・6 秒…と間をあけて（30 秒まで）、画像が画面にある間は試し直す
-      const wait = Math.min(30000, 3000 * 2 ** Math.min(fails++, 4));
+      if (++fails >= GIVE_UP) { giveUp(`fails=${fails}`); return; }
+      // 3 秒・6 秒・12 秒と間をあけて、画像が画面にある間は試し直す
+      const wait = 3000 * 2 ** (fails - 1);
       retryAt = performance.now() + wait;
       setTimeout(() => { if (img.isConnected && !live) mountLiveGem(img, id, ctl); }, wait + 50);
       return;
@@ -881,11 +916,15 @@ export function mountLiveGem(img, id, ctl = null) {
     retryAt = 0;
     fails = 0;
     // iOS は裏に回したときなどに WebGL を失うことがある。そのときは画像に戻し、次に表示するときに作り直す
+    // 失ったあとに iPhone が戻してくれることがあるかを記録で見る（戻っても、もう新しいキャンバスで描いている）
+    let lostAt = 0;
     canvas.addEventListener('webglcontextlost', (e) => {
       e.preventDefault();
+      lostAt = performance.now();
       if (live && live.canvas === canvas) lostLive();
     });
-    live = { canvas, r, img: null, id: null, ctl: null, raf: 0, last: 0, t0: 0, scale: 1, ss: 1, slow: 0, fast: 0, shown: false, dir: [1, 1] };
+    canvas.addEventListener('webglcontextrestored', () => { glNote('restored', `after=${Math.round(performance.now() - lostAt)}ms ${ctxInfo()}`); });
+    live = { canvas, r, img: null, id: null, ctl: null, raf: 0, last: 0, t0: 0, scale: 1, slow: 0, fast: 0, shown: false, dir: [1, 1] };
   }
   if (live.img && live.img !== img) live.img.hidden = false;
   if (live.raf) cancelAnimationFrame(live.raf);
@@ -896,7 +935,7 @@ export function mountLiveGem(img, id, ctl = null) {
   c.hidden = true;
   img.after(c);
   // 鑑賞画面に出入りするときは大きさが大きく変わるので、画質の調整をやり直す
-  if (ctl || live.ctl) { live.scale = 1; live.ss = 1; live.slow = live.fast = 0; }
+  if (ctl || live.ctl) { live.scale = 1; live.slow = live.fast = 0; }
   live.img = img;
   live.id = id;
   live.ctl = ctl;
@@ -909,7 +948,7 @@ export function mountLiveGem(img, id, ctl = null) {
 }
 
 // その場で描く宝石が使えるか（WebGL2 が無い・作れなかった端末では false）
-export const liveGemOk = () => !broken && !shaderBad;
+export const liveGemOk = () => !broken && !shaderBad && !gaveUp;
 
 // ---------------------------------------------------------------- 画像の書き出し（tools/gem-bake.html から使う）
 let baker = null;
