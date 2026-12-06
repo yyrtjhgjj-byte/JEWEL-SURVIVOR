@@ -1306,7 +1306,7 @@ const rankNum = (r) => ({ R: 1, SR: 2, SSR: 3, UR: 4 })[r] || 0;
 function gachaCardHTML(r, big) {
   const R = ROUGH[r.tier];
   const icon = roughIcon(r.tier, R.color, big ? 120 : 72);
-  const name = `${R.name}${r.n > 1 ? ` ×${r.n}` : ''}`;
+  const name = `${big ? R.name : R.short}${r.n > 1 ? ` ×${r.n}` : ''}`;
   if (big) {
     return `<div class="gacha-big"><span class="rarbadge r-${r.rank}" style="font-size:16px;line-height:22px;padding:0 10px">${r.rank}</span><img src="${icon}"><div class="gname">${name}</div>
       <div class="hint">ジェムダスト +${r.dust}</div></div>`;
