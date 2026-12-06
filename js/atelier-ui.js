@@ -637,7 +637,7 @@ function lotArt(lot, size) {
 // fit：カタログの狭い列では、名前を 1 行に収める（単語の途中で折れないよう、入らなければ字を小さくする）
 function lotName(lot, fit = false) {
   const nm = (t) => (fit ? `<span class="fit" data-lines="1"><b>${t}</b></span>` : t);
-  if (lot.kind === 'bundle') return `${nm('原石の詰め合わせ')}<small>${ROUGH_ORDER.filter((t) => lot.rough[t]).map((t) => `<span class="nw">${ROUGH[t].short} ×${lot.rough[t]}</span>`).join('　')}</small>`;
+  if (lot.kind === 'bundle') return `${nm('原石の詰め合わせ')}<small>${ROUGH_ORDER.filter((t) => lot.rough[t]).map((t) => `<span class="nw">${ROUGH[t].short} ×${lot.rough[t]}</span>`).join('')}</small>`;
   const g = GEMS[lot.gem];
   return `${nm(g.jp)}<small>${gradeBadge(lot.grade)} <span class="rv-ct">${lot.ct.toFixed(2)} ct</span></small>`;
 }
@@ -699,7 +699,6 @@ function renderAuction(box, black) {
     </div>`).join('')}</div>
     <div class="label" style="margin-top:6px">RIVALS${lot ? `　・　LOT ${sess.cur + 1} への関心` : ''}</div>
     <div class="seats">${R.map((r) => rivalSeat(sess, lot, r)).join('')}</div>
-    <div class="rrow2"><span>所持コイン</span><b>${fmt(save.coins)}</b></div>
     ${lot ? `<div class="cat-btns"><button class="btn" id="auc-pass">見送る</button>${canJoin(lot) ? '<button class="btn big primary" id="auc-go">競りに参加</button>' : `<button class="btn big auc-short" disabled>コイン不足<span class="sub">参加必要額 ${fmt(joinNeed(lot))}</span></button>`}</div>`
     : '<div class="at-note" style="text-align:center">この回は終了。ランを 1 回終えると次の回が開きます。</div>'}
   </div>

@@ -316,7 +316,7 @@ export function showRank() {
 // ------------------------------------------------------------------ 遊び方
 // 一覧（ひとまわりの流れ ＋ 見出しごとの項目のカード）。カードを押すとその項目を同じ画面で開く
 // HOW TO PLAY の最初に出す項目と、「くわしく」を開いているか（アプリを開いている間だけ覚える）
-const HOWTO_FIRST = ['basics', 'levelup', 'items', 'flow', 'workshop'];
+const HOWTO_FIRST = ['basics', 'levelup', 'gear', 'items', 'flow', 'workshop'];
 let howtoMore = false;
 function showHowTo() {
   const node = el(`
@@ -368,7 +368,7 @@ const HINTS = {
   beasts: '同じ宝石 10 個で百獣を召喚・強化できます。',
   auction: '高品質な宝石や原石を競り落とせます。毎回更新。',
   slot: 'コインを賭けて回転。コイン・ダスト・秘石を獲得。',
-  legends: '実在の名石を来歴どおりに再現。完成ごとに与ダメージ +5%。',
+  legends: '実在の名石を再現。完成ごとに与ダメージ +5%。',
 };
 export function firstHint(node, key) {
   const text = HINTS[key];
@@ -887,7 +887,7 @@ export function showStageSelect() {
         // 群れも HP 無限なら 1 体の HP を選ぶ意味がない
         const fixed = id === 'dummy' ? tc.inf && tc.noBreak : !!tc.crowdInf;
         const cm = trChaos() ? CHAOS : 1, cx = cm > 1 ? ` ×${CHAOS}` : '';
-        const hp = id === 'dummy' ? (tc.inf ? (tc.noBreak ? 'HP ∞' : `HP ∞（ブレイクは STAGE ${tc.stage}${cx} 基準）`) : `HP ${fmt(Math.round(trainDummyHp(tc.stage) * cm))}（STAGE ${tc.stage} の最終ボス${cx || 'と同じ'}）`) : tc.crowdInf ? 'HP ∞' : `HP ${fmt(tc.crowdHp * cm)}（1 体）`;
+        const hp = id === 'dummy' ? (tc.inf ? (tc.noBreak ? 'HP ∞' : `HP ∞ <small class="nw">（STAGE ${tc.stage}${cx} 基準）</small>`) : `HP ${fmt(Math.round(trainDummyHp(tc.stage) * cm))} <small class="nw">（STAGE ${tc.stage} 最終ボス${cx}）</small>`) : tc.crowdInf ? 'HP ∞' : `HP ${fmt(tc.crowdHp * cm)}（1 体）`;
         const card = el(`<div class="stage-card train-card ${on ? 'sel' : ''}" style="--sc:#e8c89a;--sg:rgba(232,200,154,0.35)">
           <div class="st-head"><span class="st-no">TARGET</span></div>
           <div class="st-name">${name}</div>
@@ -2342,9 +2342,9 @@ export function chest(g, big, done, plus = 0) {
   haptic();
   const node = el(`
     <div class="screen dim chest-screen">
+      <div class="rays-clip"><div class="chest-beam" id="beam"></div></div>
       <div class="chest-msg"><div class="big-title prism-text" style="font-size:min(10vw,44px)">${big ? 'BOSS TREASURE' : 'TREASURE'}</div><div class="chest-n" id="cn"></div></div>
       <div class="chest-stage">
-        <div class="chest-beam" id="beam"></div>
         <div class="chest" id="chest"><div class="body"><div class="band"></div></div><div class="lid"><div class="band"></div></div><div class="rim"></div><img class="lock" src="${gemIcon('ruby', 72)}"></div>
       </div>
       <div class="slots" id="cslots"></div>
@@ -2607,13 +2607,13 @@ export function results(res, cleared, extra) {
       <div class="rcoins">${coinIco}<span id="rc">+0</span></div>
       ${extra.rankUp ? `<div class="rrank" id="rrank" style="--rk:${rankColor(extra.rankUp.from.lv)}"><span class="rk-l">RANK <b id="rkl">${extra.rankUp.from.lv}</b></span><div class="rk-bar"><i style="width:${(extra.rankUp.from.xp / rankNeed(extra.rankUp.from.lv)) * 100}%"></i></div><span class="rk-e">+${fmt(extra.rankUp.exp)} EXP</span></div>` : ''}
       ${roughResultHTML(res.roughGot)}
+      <div class="panel newach hidden" id="ach"></div>
+      <div class="panel" id="dmg"><div class="label" style="margin-bottom:4px">DAMAGE BY WEAPON</div></div>
       <div class="rbtns res-btns">
         <button class="btn big primary" id="again">RETRY</button>
         <button class="btn" id="stage">STAGE</button>
         <button class="btn" id="home">TITLE</button>
       </div>
-      <div class="panel newach hidden" id="ach"></div>
-      <div class="panel" id="dmg" style="margin-bottom:20px"><div class="label" style="margin-bottom:4px">DAMAGE BY WEAPON</div></div>
     </div>`);
   show(node);
   guard($('.rbtns', node), 1500);
@@ -2664,5 +2664,5 @@ export function results(res, cleared, extra) {
   })();
 }
 
-export { clearScreens, show, el, $, topbar, gemColor, wordTag, refreshCoinPill, guard, wait, countUp };
+export { clearScreens, show, el, $, topbar, gemColor, wordTag, phrase, refreshCoinPill, guard, wait, countUp };
 export const getApp = () => app;
