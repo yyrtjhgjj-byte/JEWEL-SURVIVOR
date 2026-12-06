@@ -120,6 +120,33 @@ export function fitText(root) {
     }
   }
 }
+// 1 行で収まらない文字だけ minPx まで自動で文字サイズを縮めて … の途切れを防ぐ（WeakMap で再計測を省く）
+const fitLineCache = new WeakMap();
+export function fitLine(root, sel, minPx = 10) {
+  for (const e of root.querySelectorAll(sel)) {
+    const cw = e.clientWidth;
+    if (!cw) continue;
+    const key = `${e.textContent}|${cw}`;
+    const prev = fitLineCache.get(e);
+    if (prev && prev.key === key) {
+      if (prev.fs) e.style.fontSize = prev.fs;
+      continue;
+    }
+    e.style.fontSize = '';
+    if (e.scrollWidth <= cw + 1) {
+      fitLineCache.set(e, { key, fs: '' });
+      continue;
+    }
+    let fs = parseFloat(getComputedStyle(e).fontSize);
+    fs = Math.max(minPx, Math.floor(fs * (cw / e.scrollWidth) * 2) / 2);
+    e.style.fontSize = fs + 'px';
+    while (fs > minPx && e.scrollWidth > cw + 1) {
+      fs -= 0.5;
+      e.style.fontSize = fs + 'px';
+    }
+    fitLineCache.set(e, { key, fs: e.style.fontSize });
+  }
+}
 
 let app = null;
 export function initUI(a) {
@@ -1106,6 +1133,8 @@ export function showShop(upper = false) {
           <div class="lr-line"><span class="lr-val">${shopEffectNext(it, lv)}</span></div></div>
         ${btnHTML(it, lv)}</div>`;
     }).join(''));
+    fitLine(list, '.lr-name', 10.5);
+    fitLine(list, '.lr-val', 9.5);
   };
   list.addEventListener('click', (e) => {
     const row = e.target.closest('.lrow');
@@ -1535,7 +1564,7 @@ export function showZukan(tab = save.tabs.zukan, ch = save.tabs.zukanCh) {
       if (f.sort === 'medal') list = list.map((a, i) => [a, i]).sort((x, y) => y[0].m - x[0].m || x[1] - y[1]).map((x) => x[0]);
       else if (f.sort === 'coin') list = list.map((a, i) => [a, i]).sort((x, y) => y[0].coins - x[0].coins || x[1] - y[1]).map((x) => x[0]);
       if (!list.length) { items.innerHTML = '<div class="ach-none">該当する実績はありません</div>'; return; }
-      if (f.sort !== 'def') { items.innerHTML = `<div class="lrows">${list.map(row).join('')}</div>`; return; }
+      if (f.sort !== 'def') { items.innerHTML = `<div class="lrows">${list.map(row).join('')}</div>`; fitLine(items, '.ar-name', 10.5); fitLine(items, '.ar-t', 9.5); return; }
       let html = '', g = null;
       for (const a of list) {
         if (groupOf[a.id] !== g) {
@@ -1546,6 +1575,8 @@ export function showZukan(tab = save.tabs.zukan, ch = save.tabs.zukanCh) {
         html += row(a);
       }
       items.innerHTML = html + '</div>';
+      fitLine(items, '.ar-name', 10.5);
+      fitLine(items, '.ar-t', 9.5);
     };
     items.addEventListener('click', (e) => {
       const b = e.target.closest('.arow');
