@@ -6,7 +6,7 @@ import { GEMS, WEAPONS, PASSIVES, CHARACTERS, LIMIT_BREAK, WEAPON_MAX, charmLbTe
 import { ELEMENTS, elemOf } from './elements.js';
 import { MASTERY_BONUS, statText } from './atelier.js';
 import { gemIcon } from './render.js';
-import { el, $, topbar, gemColor, wordTag } from './ui.js';
+import { el, $, topbar, gemColor, wordTag, phrase } from './ui.js';
 import { save } from './save.js';
 import { audio } from './audio.js';
 
@@ -412,18 +412,17 @@ export function openSpec(kind, id) {
   const isW = kind === 'weapon';
   const gem = isW ? WEAPONS[id].gem : PASSIVES[id].gem;
   const g = GEMS[gem];
-  const head = isW
-    ? `<b>${WEAPONS[id].name}</b> — ${WEAPONS[id].desc}`
-    : `<b>${PASSIVES[id].t}</b>（最大 Lv${PASSIVES[id].max}）`;
+  const title = isW ? WEAPONS[id].name : PASSIVES[id].t;
+  const sub = isW ? phrase(WEAPONS[id].desc) : `最大 Lv${PASSIVES[id].max}`;
   const node = el(`
-    <div class="screen spec-page" style="--c:${gemColor(gem)}">
+    <div class="screen spec-page" style="--c:${gemColor(gem)};--acc:${gemColor(gem)}">
       ${topbar(g.en, g.jp, null, 'records#library')}
       <div class="sp-body">
         <div class="sp-head">
           <img src="${gemIcon(gem, 96)}" alt="">
-          <div><div class="sp-name">${g.jp}<span class="en">${g.en}</span></div>${wordTag(gem)}<p class="sp-lead">${head}</p></div>
+          <div class="sp-meta"><div class="sp-name">${title}</div>${wordTag(gem)}<p class="sp-lead">${sub}</p></div>
         </div>
-        ${g.lore ? `<p class="sp-lore">${g.lore}</p>` : ''}
+        ${g.lore ? `<p class="sp-lore">${phrase(g.lore)}</p>` : ''}
         ${isW ? weaponBody(id) : charmBody(id)}
       </div>
     </div>`);

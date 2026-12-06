@@ -3102,7 +3102,140 @@ html.lite .sl-marquee::before, html.lite .sl-marquee::after { animation: none; }
   .lvl-screen .lvl-actions { margin-top: 2px; gap: 6px; }
   .lvl-screen .lvl-actions .btn.small { padding: 6px 10px; font-size: 11px; }
 
-  /* SE 採掘画面：EXCHANGE ボタンが下部ナビに被らないよう祭壇を少し締める */
-  .gacha-screen { gap: 8px; }
-  .gacha-screen .altar { width: 172px; height: 172px; margin: 2px 0; }
+  /* SE 採掘画面：祭壇とボタンを締めて確率表まで下部ナビの上に収める */
+  .gacha-screen { gap: 7px; }
+  .gacha-screen .altar { width: 124px; height: 124px; margin: 0; }
+  .gacha-screen .altar .ring { inset: 6px; }
+  .gacha-screen .altar .ring.r2 { inset: 24px; }
+  .gacha-screen .altar .core { width: 76px; height: 76px; }
 }
+
+/* ---------- パトロール一括磨き（UI 4.0 残骸・崩れ・被り解消） ---------- */
+/* 1. オークション：ボタン帯を不透明＋細線で締め、3品＋ライバルを余裕で収める */
+.auc-cat { gap: 6px; }
+.cat-lots { gap: 4px; }
+.cat-lot { padding: 5px 8px; gap: 8px; background: rgba(10, 11, 18, 0.72); }
+.cat-lot.cur {
+  border-color: rgba(240, 194, 82, 0.55);
+  background: linear-gradient(90deg, rgba(240, 194, 82, 0.1), transparent 58%), rgba(10, 11, 18, 0.78);
+  box-shadow: inset 3px 0 0 var(--gold);
+}
+.ls.now { text-shadow: none; }
+.lot-art { width: 46px; height: 46px; }
+.cat-name small, .auc-name small { gap: 3px 10px; }
+.seat { padding: 5px 4px 4px; gap: 2px; }
+.seat-face { width: 30px; height: 30px; box-shadow: inset 0 1px 2px rgba(255, 255, 255, 0.35), inset 0 -2px 3px rgba(0, 0, 0, 0.5); }
+.seat-face b { font-size: 14px; }
+.cat-btns, .auc-cat.black .cat-btns {
+  margin: 4px -14px -12px;
+  padding: 8px 14px calc(var(--safe-b) + 8px);
+  bottom: calc(-1 * (var(--safe-b) + 10px));
+  border-radius: 0;
+  border-top: 1px solid var(--line);
+  background: #0d0f17;
+}
+.cat-btns .btn.big { padding: 11px 10px; font-size: 16px; }
+
+/* 2. 採掘：×1 と ×10 を 2 列グリッドで揃え、×100 は全幅、確率表をコンパクトに */
+#gbtns {
+  display: grid;
+  grid-template-columns: 1fr 1.65fr;
+  gap: 8px;
+  width: 100%;
+  max-width: 520px;
+}
+#gbtns .btn { width: 100%; min-width: 0; padding: 10px 8px; }
+#gbtns .btn .sub { font-size: 10.5px; }
+#gbtns .g100 { grid-column: 1 / -1; }
+.gacha-screen .dust-btn { width: 100%; max-width: 520px; padding: 10px 12px; }
+.gacha-screen .odds { width: 100%; max-width: 520px; padding: 7px 10px; line-height: 1.55; font-size: 10.5px; }
+.gcard { box-shadow: none; }
+.gcard.r-UR { box-shadow: none; }
+
+/* 3. 旧ネオン発光・テキスト影・宝箱の横はみ出しを解消 */
+.beast-cell.ready {
+  box-shadow: none;
+  border-color: color-mix(in srgb, var(--c) 65%, transparent);
+}
+.big-title, .big-title.lose, .pause-screen .big-title, .result-head .big-title {
+  filter: none;
+  text-shadow: none;
+}
+.big-title.lose { color: #f08898; }
+.chest-coins { text-shadow: none; }
+.chest-screen > .rays-clip .chest-beam { top: 44%; }
+
+/* 4. 武器・チャーム詳細（gem-spec.js）とトレーニングカードの UI 4.0 化＋折り返し改善 */
+.sp-head, .sp-sec {
+  --bc: var(--line2);
+  border-radius: 0;
+  border: 1px solid var(--bc);
+  background-color: var(--panel);
+  background-image: linear-gradient(-45deg, var(--bc) 0 6.8px, transparent 7.2px);
+  background-origin: border-box;
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%);
+}
+.sp-head { box-shadow: inset 3px 0 0 var(--c); }
+.sp-head img { filter: none; }
+.sp-meta { flex: 1; min-width: 0; }
+.sp-lead, .sp-lore { word-break: keep-all; text-wrap: pretty; }
+.sp-lore { font-family: var(--font-jp); font-size: 12.5px; line-height: 1.65; color: #c7c4dc; margin: 0 2px; }
+.sp-sec h3 {
+  display: flex; align-items: center; gap: 7px;
+  color: var(--text); font-size: 13px; letter-spacing: 0.04em;
+}
+.sp-sec h3::before {
+  content: ''; width: 6px; height: 6px; flex: none;
+  background: var(--c); transform: rotate(45deg);
+}
+.train-card {
+  --bc: var(--line2);
+  border-radius: 0;
+  border: 1px solid var(--bc);
+  background-color: var(--panel);
+  background-image: linear-gradient(-45deg, var(--bc) 0 6.8px, transparent 7.2px);
+  background-origin: border-box;
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%);
+}
+.train-card.sel { --bc: rgba(232, 200, 154, 0.72); }
+.tr-hp span small { color: var(--muted); font-size: 11px; font-weight: 500; }
+
+/* 5. ポーズ装備リスト境界＋リザルト下端ドック整理 */
+.pause-screen .pl-list {
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--line);
+}
+@media (max-height: 700px) {
+  .pause-screen .pl-list { max-height: min(33vh, 198px); }
+}
+.result-screen .res-btns {
+  margin-top: 6px;
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+  background: #05060b;
+}
+
+/* 6. 交換所・宝石詳細のモーダル下端が透けないように */
+.exch { width: min(440px, 100%); max-height: 88vh; }
+.pfoot {
+  background: #0d0f17;
+  border-top: 1px solid var(--line);
+  margin: 4px -16px -14px;
+  padding: 10px 16px 12px;
+}
+
+/* 7. ジュークボックス：旧ネオン発光を消し、FEVER ボタンをくっきり固定 */
+.jb-disc { box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.16); }
+.jb-row.on {
+  border-color: color-mix(in srgb, var(--c) 75%, transparent);
+  background: color-mix(in srgb, var(--c) 11%, var(--panel));
+  box-shadow: none;
+}
+.jb-list { padding-bottom: 54px; }
+.jb-fever {
+  background: #0d0f17;
+  border-color: var(--line2);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.8);
+}
+.jb-fever.on { box-shadow: 0 4px 12px rgba(0, 0, 0, 0.8); animation: none; }
+
