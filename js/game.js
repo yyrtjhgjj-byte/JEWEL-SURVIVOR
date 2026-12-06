@@ -559,7 +559,7 @@ export class Game {
       if (this.healShow >= 1) {
         const v = Math.floor(this.healShow);
         this.healShow -= v;
-        this.fx.text(this.player.x + rand(-8, 8), this.player.y - 26, '+' + v, { size: 15, color: '#5dff9a', life: 0.7 });
+        this.fx.text(this.player.x + rand(-8, 8), this.player.y - 26, '+' + v, { size: 15, color: '#5dff9a', life: 0.7, pri: true });
         if (this.artSet.has('grail')) {
           // 回復量に応じた衝撃波
           const R = (90 + Math.min(60, v * 2)) * areaEff(this.stats.area);
@@ -846,7 +846,9 @@ export class Game {
       for (const e of this.enemies) if (e.alive && e.trainDummy) n++;
       for (; n < 40; n++) {
         const a = rand(TAU), d = rand(60, 260);
-        this.trainSpawn('dummy_s', p.x + Math.cos(a) * d, p.y + Math.sin(a) * d, (this.train.crowdHp || 1500) * this.trainHpMul);
+        const e = this.trainSpawn('dummy_s', p.x + Math.cos(a) * d, p.y + Math.sin(a) * d, (this.train.crowdHp || 1500) * this.trainHpMul);
+        // 群れの HP 無限：倒れず、与えたダメージは全部数える
+        if (e) e.infHp = !!this.train.crowdInf;
       }
     } else if (!this.enemies.some((e) => e.alive && e.trainDummy)) {
       // 木人：倒すと少しおいて同じ場所に立ち直る
@@ -2019,7 +2021,7 @@ export class Game {
     this.hurt += dmg;
     if (!o.ignoreIT) p.iT = 0.45;
     p.hurtT = 0.3;
-    this.fx.text(p.x, p.y - 22, '-' + dmg, { size: o.silent ? 13 : 17, color: '#ff4d6d', life: 0.6 });
+    this.fx.text(p.x, p.y - 22, '-' + dmg, { size: o.silent ? 13 : 17, color: '#ff4d6d', life: 0.6, pri: true });
     if (!o.silent) {
       this.fx.shake(5);
       audio.hurt();
