@@ -143,7 +143,7 @@ async function fullSave(p) {
       await p.click('#t-play'); await clickAll('.char-cell', 'select');
       await p.evaluate(() => document.querySelector('.char-cell:not(.locked)')?.click());
       await p.click('#go'); await check('stage');
-      if (mode === 'full') { await p.evaluate(() => document.querySelector('#artsel')?.click()); await check('art-pick'); await p.evaluate(() => document.querySelector('#anone')?.click()); }
+      if (mode === 'full') { await p.evaluate(() => document.querySelector('#stg-opt-btn')?.click()); await p.waitForTimeout(300); await check('stage-opts'); await p.evaluate(() => document.querySelector('#artsel')?.click()); await check('art-pick'); await p.evaluate(() => document.querySelector('#anone')?.click()); await p.evaluate(() => document.querySelector('.sht-over [data-close]')?.click()); await p.waitForTimeout(300); }
       await back(); await back();
       // 下のメニューから各カテゴリのハブへ（menu.js）
       const nav = async (c) => { await p.click('#nav-' + c); await p.waitForTimeout(250); };

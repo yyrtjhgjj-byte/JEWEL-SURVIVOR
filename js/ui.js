@@ -620,7 +620,8 @@ export function showStageSelect() {
       <div class="tabs" id="chtabs" style="align-self:stretch"></div>
       <div class="stage-list" id="list"></div>
       <div class="panel" id="opts"></div>
-      <div class="dock">
+      <div class="dock stg-dock">
+        <button class="stg-bar" id="stg-opt-btn" type="button" style="display:none"></button>
         <button class="btn big primary" id="go">DEPLOY</button>
       </div>
     </div>`);
@@ -656,10 +657,11 @@ export function showStageSelect() {
       ${two ? `<div class="toggle-row art-row" style="margin-bottom:10px"><span>ARTIFACT 2<small>${artB ? `${artB.no}　${artB.name}` : '持ち込まない'}</small></span>
         <button class="btn small" id="artsel2" ${arts.length > 1 ? '' : 'disabled'}>${artB ? '変更' : '選ぶ'}</button></div>` : ''}`;
   };
-  const artWire = (again) => {
+  const artWire = (again, root = node) => {
     const arts = unlockedArtifacts();
-    $('#artsel', node).onclick = () => { audio.tap(); pickArtifact(arts.filter((x) => x !== save.artSel2), (id) => { save.artSel = id; persist(); again(); }, true); };
-    const a2 = $('#artsel2', node);
+    const a1 = $('#artsel', root);
+    if (a1) a1.onclick = () => { audio.tap(); pickArtifact(arts.filter((x) => x !== save.artSel2), (id) => { save.artSel = id; persist(); again(); }, true); };
+    const a2 = $('#artsel2', root);
     if (a2) a2.onclick = () => { audio.tap(); pickArtifact(arts.filter((x) => x !== save.artSel), (id) => { save.artSel2 = id; persist(); again(); }, true); };
   };
   // BOSS モードの最高記録と、1 周のボスの数
@@ -830,33 +832,76 @@ export function showStageSelect() {
     return c;
   };
   const renderOpts = () => {
-    if (ch === 'train') { renderTrain(); return; }
-    if (ch === 'boss') { renderRush(); return; }
+    const optsBox = $('#opts', node);
+    const bar = $('#stg-opt-btn', node);
+    if (ch === 'train') { optsBox.style.display = ''; bar.style.display = 'none'; renderTrain(); return; }
+    if (ch === 'boss') { optsBox.style.display = ''; bar.style.display = 'none'; renderRush(); return; }
+    optsBox.style.display = 'none';
+    optsBox.innerHTML = '';
     $('#go', node).disabled = false;
     const rec = stageRec(sel);
+    const arts = unlockedArtifacts();
+    if (!rec.cleared && !arts.length) { bar.style.display = 'none'; return; }
+    bar.style.display = '';
     const maxHeat = rec.cleared ? Math.min(HEAT_MAX, (rec.heat ?? 0) + 1) : 0;
     // HEAT はステージごとに覚える（上限の低いステージを見ただけで、別のステージの選択が下がらないように）
     const hs = save.heatSels || (save.heatSels = {});
     const h = Math.min(maxHeat, hs[sel] ?? 0);
-    const m = heatMods(h);
-    const coinMul = 1 + (0.3 + 0.06 * upperLv('heatCoin')) * h;
-    setHTML($('#opts', node), `${artHTML()}
-      <div class="toggle-row"><span>HEAT<small>${rec.cleared ? `敵HP ×${m.hp.toFixed(2)} ／ 敵攻撃 ×${m.dmg.toFixed(2)} ／ 獲得コイン ×${coinMul.toFixed(1)}` : 'このステージをクリアすると解放'}</small></span>
-        <div class="heat-ctl"><button class="iconbtn" id="hm" ${h <= 0 ? 'disabled' : ''}>−</button><b class="heat-val h${h}">${h}</b><button class="iconbtn" id="hp" ${h >= maxHeat ? 'disabled' : ''}>＋</button></div></div>
-      ${rec.cleared ? `<div class="toggle-row" style="margin-top:10px"><span>ENDLESS<small>最終ボス撃破後も続行（敵が際限なく強化）</small></span><button class="switch ${save.endless ? 'on' : ''}" id="en"></button></div>
-      <div class="toggle-row" style="margin-top:10px"><span>HYPER<small>自機・敵の移動速度 ×1.65、敵弾 ×1.2、獲得コイン ×1.5</small></span><button class="switch ${save.hyper ? 'on' : ''}" id="hy"></button></div>
-      <div class="toggle-row" style="margin-top:10px"><span>HURRY<small>ステージの時間が 2 倍速で進む</small></span><button class="switch ${save.hurry ? 'on' : ''}" id="hu"></button></div>` : ''}
-      ${rec.cleared && chaosOpen() ? `<div class="toggle-row" style="margin-top:10px"><span>CHAOS<small>全装備で開始<br>強化・宝箱・敵の強さ ×${CHAOS}${chaosNote(sel)}</small></span><button class="switch ${save.chaos ? 'on' : ''}" id="ch"></button></div>` : ''}`);
-    const hm = $('#hm', node), hp = $('#hp', node);
-    hm.onclick = () => { hs[sel] = Math.max(0, h - 1); audio.tap(); persist(); renderOpts(); };
-    hp.onclick = () => { hs[sel] = Math.min(maxHeat, h + 1); audio.tap(); persist(); renderOpts(); };
-    artWire(renderOpts);
-    const en = $('#en', node);
-    if (en) en.onclick = () => { save.endless = !save.endless; en.classList.toggle('on', save.endless); audio.tap(); persist(); };
-    for (const [id, k] of [['#hy', 'hyper'], ['#hu', 'hurry'], ['#ch', 'chaos']]) {
-      const b = $(id, node);
-      if (b) b.onclick = () => { save[k] = !save[k]; b.classList.toggle('on', save[k]); audio.tap(); persist(); };
+    if (save.artSel && !arts.includes(save.artSel)) save.artSel = null;
+    if (save.artSel2 && (!arts.includes(save.artSel2) || save.artSel2 === save.artSel)) save.artSel2 = null;
+    const artNames = [save.artSel, upperLv('art2') > 0 ? save.artSel2 : null].filter(Boolean).map((id) => ARTIFACT_BY_ID[id]?.name).filter(Boolean);
+    const chips = [];
+    if (artNames.length) chips.push(`<span class="sb-c art">${artNames.join('・')}</span>`);
+    else if (arts.length) chips.push('<span class="sb-c muted">秘宝 なし</span>');
+    if (rec.cleared) {
+      chips.push(`<span class="sb-c ${h > 0 ? 'heat' : 'muted'}">HEAT ${h}</span>`);
+      if (save.endless) chips.push('<span class="sb-c on">ENDLESS</span>');
+      if (save.hyper) chips.push('<span class="sb-c on">HYPER</span>');
+      if (save.hurry) chips.push('<span class="sb-c on">HURRY</span>');
+      if (chaosOpen() && save.chaos) chips.push('<span class="sb-c chaos">CHAOS</span>');
+    } else if (!chips.length) {
+      chips.push('<span class="sb-c muted">出撃設定なし</span>');
     }
+    setHTML(bar, `<span class="sb-chips">${chips.join('')}</span><span class="sb-go">設定 ›</span>`);
+    bar.onclick = () => {
+      audio.tap();
+      openStageOptsSheet();
+    };
+  };
+  // 通常ステージの出撃設定シート（秘宝・HEAT・各モード）
+  const openStageOptsSheet = () => {
+    const st = STAGE_BY_ID[sel];
+    openSheet(`<div class="sht-head"><div class="sht-t"><b>出撃設定</b><div class="sht-sub">${stageTag(st)}　${st.name}</div></div></div>
+      <div class="sht-body" id="stg-sht-body"></div>
+      <div class="sht-acts"><button class="btn" data-close>閉じる</button></div>`, (sh) => {
+      const draw = () => {
+        const rec = stageRec(sel);
+        const maxHeat = rec.cleared ? Math.min(HEAT_MAX, (rec.heat ?? 0) + 1) : 0;
+        const hs = save.heatSels || (save.heatSels = {});
+        const h = Math.min(maxHeat, hs[sel] ?? 0);
+        const m = heatMods(h);
+        const coinMul = 1 + (0.3 + 0.06 * upperLv('heatCoin')) * h;
+        const body = $('#stg-sht-body', sh);
+        setHTML(body, `${artHTML()}
+          <div class="toggle-row"><span>HEAT<small>${rec.cleared ? `敵HP ×${m.hp.toFixed(2)} ／ 敵攻撃 ×${m.dmg.toFixed(2)} ／ 獲得コイン ×${coinMul.toFixed(1)}` : 'このステージをクリアすると解放'}</small></span>
+            <div class="heat-ctl"><button class="iconbtn" id="hm" ${h <= 0 ? 'disabled' : ''}>−</button><b class="heat-val h${h}">${h}</b><button class="iconbtn" id="hp" ${h >= maxHeat ? 'disabled' : ''}>＋</button></div></div>
+          ${rec.cleared ? `<div class="toggle-row" style="margin-top:10px"><span>ENDLESS<small>最終ボス撃破後も続行（敵が際限なく強化）</small></span><button class="switch ${save.endless ? 'on' : ''}" id="en"></button></div>
+          <div class="toggle-row" style="margin-top:10px"><span>HYPER<small>自機・敵の移動速度 ×1.65、敵弾 ×1.2、獲得コイン ×1.5</small></span><button class="switch ${save.hyper ? 'on' : ''}" id="hy"></button></div>
+          <div class="toggle-row" style="margin-top:10px"><span>HURRY<small>ステージの時間が 2 倍速で進む</small></span><button class="switch ${save.hurry ? 'on' : ''}" id="hu"></button></div>` : ''}
+          ${rec.cleared && chaosOpen() ? `<div class="toggle-row" style="margin-top:10px"><span>CHAOS<small>全装備で開始<br>強化・宝箱・敵の強さ ×${CHAOS}${chaosNote(sel)}</small></span><button class="switch ${save.chaos ? 'on' : ''}" id="ch"></button></div>` : ''}`);
+        const sync = () => { persist(); draw(); renderOpts(); };
+        $('#hm', body).onclick = () => { hs[sel] = Math.max(0, h - 1); audio.tap(); sync(); };
+        $('#hp', body).onclick = () => { hs[sel] = Math.min(maxHeat, h + 1); audio.tap(); sync(); };
+        artWire(sync, body);
+        const en = $('#en', body);
+        if (en) en.onclick = () => { save.endless = !save.endless; audio.tap(); sync(); };
+        for (const [id, k] of [['#hy', 'hyper'], ['#hu', 'hurry'], ['#ch', 'chaos']]) {
+          const b = $(id, body);
+          if (b) b.onclick = () => { save[k] = !save[k]; audio.tap(); sync(); };
+        }
+      };
+      draw();
+    });
   };
   // カードを選ぶ：作り直さずに選択の枠だけ付け替える（作り直すと風景の背景がちらつく）
   const markSel = (card) => list.querySelectorAll('.stage-card').forEach((c) => c.classList.toggle('sel', c === card));
