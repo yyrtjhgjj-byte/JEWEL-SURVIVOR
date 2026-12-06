@@ -6,7 +6,7 @@
 import { save, persist, avgRunCoins } from './save.js';
 import { audio } from './audio.js';
 import { fmt, todayStr, setHTML } from './util.js';
-import { show, el, $, coinPill, refreshCoinPill, haptic, getApp, toast, gemColor, openSheet, helpBtn } from './ui.js';
+import { show, el, $, coinPill, refreshCoinPill, haptic, getApp, toast, gemColor, openSheet, helpBtn, fitLine } from './ui.js';
 import { gemIcon, coinIcon, roughIcon } from './render.js';
 import { mountLiveGem } from './gem-gl.js';
 import { GEMS } from './data.js';
@@ -244,6 +244,7 @@ function syncTabs() {
 function renderDeck() {
   const d = $('#bxdeck', ui.node);
   setHTML(d, ui.tab === 'mines' ? minesHTML() : ui.tab === 'net' ? netHTML() : ui.tab === 'fin' ? finHTML() : ipoHTML());
+  fitLine(d, '.bx-nm, .bx-pl, .bx-fac span, .bx-finfo b', 9.5);
 }
 
 // 鉱山の一覧：開いた鉱山と、次に開ける 1〜2 か所
@@ -277,8 +278,9 @@ function minesHTML() {
     return `<div class="bx-card bx-mine${ok ? ' can' : ''}${p >= 75 ? ' near' : ''}${id === top && owned.length > 1 ? ' top' : ''}" style="--mc:${gemColor(gem)}">
       <img class="bx-ic" src="${gemIcon(gem)}" alt="">
       <div class="bx-body">
-        <div class="bx-h"><b class="bx-nm">${gemName(gem)}</b><i class="bx-topm">TOP</i><span class="bx-pl">${PLACES[id].name}</span><span class="bx-lv">Lv ${m.lv}</span></div>
-        <div class="bx-s"><button class="bx-fac${fm >= B.B2.routeMul ? ' route' : ''}" data-act="fac" data-id="${id}"><span>→ ${facName(m.fac)}</span><em>×${fm}</em></button><b>+${usd(r)}/秒<small>${share < 1 && r > 0 ? '<1' : share}%</small></b></div>
+        <div class="bx-h"><b class="bx-nm">${gemName(gem)}</b><i class="bx-topm">TOP</i><span class="bx-lv">Lv ${m.lv}</span></div>
+        <div class="bx-s"><span class="bx-pl">${PLACES[id].name}</span><b>+${usd(r)}/秒<small>${share < 1 && r > 0 ? '<1' : share}%</small></b></div>
+        <div class="bx-f"><button class="bx-fac${fm >= B.B2.routeMul ? ' route' : ''}" data-act="fac" data-id="${id}"><span>→ ${facName(m.fac)}</span><em>×${fm}</em></button></div>
         <div class="bx-ms"><span>次の節目 Lv ${nm}</span><b>${msx ? `稼ぎ ×${msx}` : ''}</b></div>
         <div class="bx-bar"><i style="width:${p.toFixed(1)}%"></i></div>
       </div>
@@ -291,7 +293,8 @@ function minesHTML() {
     rows.push(`<div class="bx-card bx-mine new${ok ? ' can' : ''}${lock ? ' locked' : ''}" style="--mc:${gemColor(gem)}">
       <img class="bx-ic" src="${gemIcon(gem)}" alt="">
       <div class="bx-body">
-        <div class="bx-h"><b class="bx-nm">${gemName(gem)}</b><span class="bx-pl">${PLACES[id].name}</span></div>
+        <div class="bx-h"><b class="bx-nm">${gemName(gem)}</b></div>
+        <div class="bx-s"><span class="bx-pl">${PLACES[id].name}</span></div>
         <div class="bx-s"><span class="bx-lock">${lock || '提携工場を選んで開鉱'}</span></div>
       </div>
       ${lock ? `<span class="bx-buy"><small>開く</small><b>${usd(cost)}</b></span>` : `<button class="bx-buy${ok ? ' ok' : ''}" data-act="fac" data-id="${id}"><small>開く</small><b>${usd(cost)}</b></button>`}
