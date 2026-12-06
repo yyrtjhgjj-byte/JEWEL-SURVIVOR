@@ -66,19 +66,22 @@ export class FX {
   }
 
   // ----- テキスト
-  text(x, y, str, { color = '#fff', size = 16, stroke = 'rgba(0,0,0,0.75)', life = 0.7, vy = -60, crit = false, rainbow = false, pop = 1 } = {}) {
+  // pri：自機の被弾と回復の数字。数の上限に達していても必ず出し、ほかの数字に押し出されない
+  text(x, y, str, { color = '#fff', size = 16, stroke = 'rgba(0,0,0,0.75)', life = 0.7, vy = -60, crit = false, rainbow = false, pop = 1, pri = false } = {}) {
     if (!save.settings.dmgNum && !crit && !rainbow && typeof str === 'number') return;
     // 超低負荷モードではダメージ・回復の数字を出さない（文字の知らせだけ）
     if (this.ultra && typeof str === 'number') return;
     if (this.texts.length >= (this.ultra ? 6 : this.lite ? 20 : MAX_TEXTS)) {
-      // クリティカルじゃない ふるい すうじを すてる
-      const idx = this.texts.findIndex((t) => !t.crit && !t.rainbow);
+      // 古いふつうの数字から捨てる。自機の数字なら、クリティカルなどを捨ててでも出す
+      let idx = this.texts.findIndex((t) => !t.pri && !t.crit && !t.rainbow);
+      // （全部が自機の数字なら、いちばん古いものを捨てて数の上限は守る）
+      if (idx < 0 && pri) idx = Math.max(0, this.texts.findIndex((t) => !t.pri));
       if (idx >= 0) this.texts.splice(idx, 1);
       else return;
     }
     this.texts.push({
       x: x + rand(-6, 6), y, str: typeof str === 'number' ? fmtShort(str) : str,
-      color, size, stroke, life, max: life, vy, crit, rainbow, pop,
+      color, size, stroke, life, max: life, vy, crit, rainbow, pop, pri,
     });
   }
 
