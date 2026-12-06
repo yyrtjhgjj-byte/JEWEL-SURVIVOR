@@ -1958,7 +1958,7 @@ export function hud(g) {
     const b = g.boss;
     H.bossBreak.style.transform = `scaleX(${b.breakT > 0 ? b.breakT / BREAK_TIME : Math.min(1, b.breakG || 0)})`;
     H.boss.classList.toggle('broken', b.breakT > 0);
-    H.boss.classList.toggle('near', !(b.breakT > 0) && (b.breakNear || 0) >= 1.5);
+    H.boss.classList.toggle('near', !(b.breakT > 0) && !(b.breakLock > 0) && (b.breakNear || 0) >= 1.5);
   }
 }
 export function bossBar(e) {
