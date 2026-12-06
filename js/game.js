@@ -105,6 +105,8 @@ const BREAK_GROW = 1.5;
 const BREAK_EASE = 0.85;
 // ブレイクでダウンしている秒数
 export const BREAK_TIME = 3;
+// ダウンが明けてから、ゲージがたまり始めるまでの秒数（早く倒せるほどブレイクの回数が減る。ずっとダウンしているように見えないように）
+const BREAK_LOCK = 10;
 // 相手がいなくても決まった間隔で弾を出すウェポン（weaponWatch で見張る）
 const STEADY = new Set(['ruby', 'diamond']);
 // トレーニングの木人の HP：STAGE n の最終ボスと同じ（ヒート 0）
@@ -1081,6 +1083,7 @@ export class Game {
     for (const e of this.enemies) {
       if (!e.alive) { removed++; continue; }
       e.flash -= dt;
+      if (e.breakLock > 0 && !stop && !(e.breakT > 0)) e.breakLock -= dt;
       if (stop && e.invulnT > 0) e.invulnT -= dt; // 時間停止中も無敵時間は進める
       if (e.prop) {
         if (Math.hypot(e.x - p.x, e.y - p.y) > this.viewR * 2.5) { e.alive = false; }
@@ -1656,18 +1659,20 @@ export class Game {
     const p = this.player;
     const d = Math.max(0, Math.hypot(e.x - p.x, e.y - p.y) - e.r);
     const f = d <= 70 ? 2 : d >= 320 ? 0.4 : 2 - ((d - 70) / 250) * 1.6;
-    e.breakG = (e.breakG || 0) + (dealt / (e.maxHp * BREAK_NEED * (e.breakNeed || 1))) * f * BREAK_EASE * earthBreak(this) * (1 + this.stats.breakUp);
     e.breakNear = f;
+    if (e.breakLock > 0) return;
+    e.breakG = (e.breakG || 0) + (dealt / (e.maxHp * BREAK_NEED * (e.breakNeed || 1))) * f * BREAK_EASE * earthBreak(this) * (1 + this.stats.breakUp);
     if (e.breakG >= 1) this.bossBreak(e);
   }
   bossBreak(e) {
     if (e.trainDummy && this.trainStat) {
       this.trainStat.lastBreak = this.time - (e.trainBreakFrom ?? e.trainT0);
-      e.trainBreakFrom = this.time + BREAK_TIME;
+      e.trainBreakFrom = this.time + BREAK_TIME + BREAK_LOCK; // 待ち時間を除いて、ゲージがたまるまでの秒数を出す
     }
     e.breakG = 0;
     e.breakNeed = (e.breakNeed || 1) * BREAK_GROW; // 次のブレイクは少し遠くなる
     e.breakT = BREAK_TIME;
+    e.breakLock = BREAK_LOCK;
     e.dash = 0;
     e.windup = 0;
     e.charging = false;
@@ -2505,7 +2510,7 @@ export class Game {
       hp: p.hp, modals: modals.map((m) => ({ type: m.type, big: !!m.big, ...(m.plus ? { plus: m.plus } : {}), ...(m.pick ? { pick: m.pick } : {}) })),
       nextEndlessBoss: this.nextEndlessBoss, nextEndlessEvent: this.nextEndlessEvent, lodestoneNext: this.lodestoneNext, hopeNext: this.hopeNext,
       endlessBoss: this.endlessBoss || null, cleared: this.cleared, hurt: this.hurt, rushKills: this.rushKills, rushNextT: this.rushNextT, rushFrom: this.rushFrom,
-      bossList: this.enemies.filter((e) => e.alive && e.boss && e.ai !== 'piper' && !e.shareTo).map((e) => ({ type: e.type, hp: e.hp, maxHp: e.maxHp, artChest: !!e.artChest, breakNeed: e.breakNeed || 1, woke: !!e.azWoke })),
+      bossList: this.enemies.filter((e) => e.alive && e.boss && e.ai !== 'piper' && !e.shareTo).map((e) => ({ type: e.type, hp: e.hp, maxHp: e.maxHp, artChest: !!e.artChest, breakNeed: e.breakNeed || 1, breakLock: e.breakLock || 0, woke: !!e.azWoke })),
     };
   }
   restore(s) {
@@ -2538,7 +2543,7 @@ export class Game {
     for (const b of s.bossList || []) {
       const a = -Math.PI / 2 + rand(-0.5, 0.5);
       const e = this.spawnEnemy(b.type, p.x + Math.cos(a) * this.viewR * 0.8, p.y + Math.sin(a) * this.viewR * 0.8);
-      e.maxHp = b.maxHp; e.hp = b.hp; e.artChest = b.artChest; e.breakNeed = b.breakNeed; e.atkT = 2; e.atk2 = 5;
+      e.maxHp = b.maxHp; e.hp = b.hp; e.artChest = b.artChest; e.breakNeed = b.breakNeed; e.breakLock = b.breakLock || 0; e.atkT = 2; e.atk2 = 5;
       // BOSS モード：攻撃力の時間の伸び（rushDirector と同じ）。周回の倍率は spawnEnemy で掛かる
       const rev = this.rush && this.rushOrder.find((o) => o.enemy === b.type);
       if (rev) e.dmg *= 1 + Math.min(rev.t / TIME_SCALE, 900) / 600;
