@@ -2147,7 +2147,6 @@ export class Game {
         const v = Math.max(1, Math.round(pk.value * this.stats.greed));
         this.coins += v;
         audio.coin();
-        this.fx.text(p.x + rand(-10, 10), p.y - 26, '+' + v, { size: 14, color: '#ffd23d', life: 0.5, vy: -80 });
         this.hooks.coinPop();
         break;
       }
