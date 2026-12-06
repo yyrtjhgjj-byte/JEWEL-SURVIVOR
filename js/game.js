@@ -2110,13 +2110,15 @@ export class Game {
       const dx = p.x - pk.x, dy = p.y - pk.y;
       const d2 = dx * dx + dy * dy;
       const isChest = pk.kind === 'chest' || pk.kind === 'bigchest';
+      // BOSS モードのコインは、散らばるのが見えるように少し置いてから、どこにあっても飛んでくる（宝箱はその場で開くので、コインもそろえる）
+      const rushPull = this.rush && pk.kind === 'coin';
       // 宝箱と原石が水晶柱の中に埋まって取れなくならないよう押し出す
       if (isChest || pk.kind === 'rough') this.hazards.collide(pk, 12);
       // 遠くに取り残したコイン・回復などは消す（エンドレスで溜まり続けないように）
-      if (!isChest && pk.kind !== 'rough' && pk.kind !== 'xp' && d2 > farItem2) continue;
+      if (!isChest && !rushPull && pk.kind !== 'rough' && pk.kind !== 'xp' && d2 > farItem2) continue;
       // ペクトライトのしずくは、出たところが見えるように少し長く地面に残してから吸い寄せる
       // 上位工房「宝箱の自動回収」：落ちたところが見えるように少し置いてから、どこにあっても飛んでくる
-      if (isChest ? autoChest && pk.t > 0.8 : pk.t > (pk.kind === 'dew' ? 0.7 : 0.25) && (d2 < mR2 || pk.vac)) {
+      if (isChest ? autoChest && pk.t > 0.8 : rushPull ? pk.t > 0.6 : pk.t > (pk.kind === 'dew' ? 0.7 : 0.25) && (d2 < mR2 || pk.vac)) {
         pk.vac = true;
         const d = Math.sqrt(d2) || 1;
         pk.sp = (pk.sp || 120) + 900 * dt;
