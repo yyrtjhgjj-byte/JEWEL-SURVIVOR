@@ -1,0 +1,28 @@
+# デバッグ用 URL パラメータとファズテストの手引き
+
+対象：`main.js` の `DEBUG`・`tools/test/fuzz-*.js`・`boss-resume.js`・`settle.js`（ふだん使うテストコマンドは `CLAUDE.md` §7 を参照）
+
+デバッグ用の URL パラメータ（main.js の DEBUG）：
+
+| パラメータ | 内容 |
+|---|---|
+| `auto=ruby` | すぐ開始（ジュエルの id） |
+| `bot` | 自動プレイ。結果は `window.__lastResult` |
+| `speed=8` / `norender` | 早送り / 描画なし |
+| `t=300` | 開始時刻（それより前のボスは出ない） |
+| `god` | 無敵 |
+| `build=ruby,amber:evo` | 武器を Lv8（対応チャーム付き）で持たせる。`:evo` を末尾に付けると全部進化済み。`all` で先頭から枠いっぱい |
+| `rush=ruby,opal/topaz/7` | BOSS モード（武器/チャーム/CHECKPOINT の開始位置） |
+| `stage=` / `heat=` / `endless` / `hyper` / `hurry` / `chaos` / `art=grail` / `cam=0.8` | ステージ・各モード・秘宝・カメラ倍率 |
+
+`window.__game` でゲームの状態を直接操作できる（`g.addWeapon(id)`、`g.modalQueue.push({type:'level'})`、`g.startFever()` など）。`window.__save` はセーブ。
+
+動かして不具合を探す道具（「コードの精査」を頼まれたとき。例外・NaN・食い違いを拾う。全部で 1〜2 時間かかるので、裏で回す）：
+
+```sh
+PAR=4 node tools/test/fuzz-run.js ruby:wastes opal:void:chaos,heat20 garnet:finale1:rush   # ランの総当たり（ジュエル:ステージ:旗。途中保存 → 再開もはさむ。旗はファイルの先頭）
+node tools/test/boss-resume.js [void …]            # 最終ボス戦の途中で中断 → 再開 → 撃破 → クリアまで（全ステージ。通常と ENDLESS）
+node tools/test/settle.js                          # 中断・再開・精算でコインが二重に入らないか（実際の再読み込み）
+STEPS=1500 PAGES=2 MODE=rich node tools/test/fuzz-ui.js   # 画面のでたらめ操作（MODE：new・rich・full・play・wild。POOR=1 で所持金を少なく）
+node tools/test/fuzz-save.js                       # 古いセーブの再現（項目を 1 つずつ欠けさせて読み込み、全画面と短いランを通す）
+```
