@@ -510,24 +510,27 @@ button { font-family: inherit; cursor: pointer; color: inherit; }
   font-family: var(--font); font-size: min(7vw, 30px); font-weight: 700; color: #fff; text-align: center; padding: 0 12px;
   letter-spacing: 0.12em; white-space: nowrap;
   text-shadow: 0 0 18px rgba(190,140,255,0.9), 0 0 3px rgba(0,0,0,0.9);
-  animation: bannerIn 1.9s cubic-bezier(.2,1.2,.4,1) forwards;
+  animation: bannerIn 0.27s cubic-bezier(.2,1.2,.4,1) backwards;
 }
 .banner.long { white-space: normal; font-size: min(5.4vw, 22px); letter-spacing: 0.08em; max-width: 100%; box-sizing: border-box; line-height: 1.3; }
 .banner small { display: block; font-family: var(--font-jp); font-size: min(0.45em, 14px); letter-spacing: 0.3em; color: #cfcbe6; font-weight: 500; font-style: normal;
   white-space: normal; word-break: normal; overflow-wrap: normal; } /* 大きいバナー（FEVER）でも説明文が画面からはみ出さないように */
+/* 動きは「出てくる」と「消える」の 2 つに分け、読んでいる間は何も動かさない（動いている間は iPhone が文字を別の板に描いて重ね、
+   その板が半端な位置にあると文字全体がにじむ。どの位置になるかは文字の幅で変わるので、ステージによって「たまに」ぼやけていた） */
 @keyframes bannerIn {
-  0% { transform: scaleX(1.8); opacity: 0; filter: blur(6px); }
-  14% { transform: none; opacity: 1; filter: none; }
-  80% { opacity: 1; }
-  100% { opacity: 0; transform: translateY(-14px); }
+  from { transform: scaleX(1.8); opacity: 0; filter: blur(6px); }
+  to { transform: none; opacity: 1; filter: none; }
 }
-.banner.warning { color: #ff5a7a; text-shadow: 0 0 20px rgba(255,40,80,1); animation: bannerIn 2.4s forwards, blink 0.3s steps(2) infinite; font-size: min(9vw, 40px); }
+@keyframes bannerOut { to { opacity: 0; transform: translateY(-14px); } }
+/* 消える動きは ui.js の banner が消す直前に .out を付けて始める（読んでいる間は動きを 1 つも掛けない） */
+#banners .banner.out { animation: bannerOut 0.4s ease-in forwards; }
+.banner.warning { color: #ff5a7a; text-shadow: 0 0 20px rgba(255,40,80,1); animation: bannerIn 0.34s backwards, blink 0.3s steps(2) infinite; font-size: min(9vw, 40px); }
 @keyframes blink { 50% { opacity: 0.35; } }
 .banner.boss { color: #ffb3f0; text-shadow: 0 0 22px rgba(255,61,220,0.95); }
 .banner.victory, .banner.fever, .banner.start {
   background: var(--prism); background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent;
   text-shadow: none; filter: drop-shadow(0 0 12px rgba(220,150,255,0.8));
-  animation: bannerIn 2.2s cubic-bezier(.2,1.2,.4,1) forwards, prismMove 1.2s linear infinite;
+  animation: bannerIn 0.31s cubic-bezier(.2,1.2,.4,1) backwards, prismMove 1.2s linear infinite;
 }
 .banner.fever { font-size: min(16vw, 72px); font-style: italic; }
 .banner.milestone { color: #ffe39a; text-shadow: 0 0 18px rgba(255,197,61,0.9); font-size: min(6vw, 24px); }
@@ -3050,14 +3053,14 @@ html.lite .sl-marquee::before, html.lite .sl-marquee::after { animation: none; }
 /* ボタン・見出し・アクション帯が縦 flex 内で押し潰されて文字が切れるのを防ぐ */
 .btn, .big-title, .sub-title, .rbtns, .lvl-actions, .lvl-order, .banish-hint { flex-shrink: 0; }
 
-/* ステージ開始・勝利バナーも旧虹グラデを廃し、光学ホワイトへ統一（FEVER のみ虹を維持） */
+/* ステージ開始・勝利のバナーは白い文字に金の光（FEVER だけ虹）。文字の形で切り抜く塗り（background-clip: text）と filter は
+   iPhone で文字を一度画像にしてから重ねるので粗くなることがある。ふつうの文字色と text-shadow で描く */
 .banner.start, .banner.victory {
-  background: linear-gradient(180deg, #ffffff 0%, #f5f7fc 62%, #cdd7ea 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  filter: drop-shadow(0 2px 14px rgba(240, 194, 82, 0.28));
-  animation: bannerIn 2.2s cubic-bezier(.2,1.2,.4,1) forwards;
+  background: none;
+  color: #f5f7fc;
+  filter: none;
+  text-shadow: 0 2px 14px rgba(240, 194, 82, 0.35), 0 0 3px rgba(0, 0, 0, 0.9);
+  animation: bannerIn 0.31s cubic-bezier(.2,1.2,.4,1) backwards;
 }
 
 /* コレクション詳細：練度ドットをモース硬度と同じ四角ゲージへ統一 */

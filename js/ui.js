@@ -2031,7 +2031,10 @@ export function banner(text, kind = '', sub = '') {
   if (text.length > 18) b.classList.add('long');
   if (sub) { const s = document.createElement('small'); s.textContent = sub; b.appendChild(s); }
   box.appendChild(b);
-  setTimeout(() => b.remove(), kind === 'warning' ? 2500 : 2300);
+  // 読んでいる間は動きを掛けず、消える 0.4 秒前に消える動きを始める（動いている間は iPhone で文字がにじむことがあるため）
+  const life = kind === 'warning' ? 2500 : 2300;
+  setTimeout(() => b.classList.add('out'), life - 400);
+  setTimeout(() => b.remove(), life);
 }
 export function toast(title, sub, label = 'ACHIEVEMENT UNLOCKED') {
   const box = $('#toasts');
