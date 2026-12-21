@@ -5,6 +5,7 @@ import { ENEMY_ART, drawEnemyArt, drawHalo } from './enemy-art.js';
 import './enemy-art1.js';
 import './enemy-art2.js';
 import './enemy-art3.js';
+import './enemy-art4.js';
 import { GEMS } from './data.js';
 import { TAU, mix, rgba } from './util.js';
 import { drawArtifact } from './artifact-art.js';
