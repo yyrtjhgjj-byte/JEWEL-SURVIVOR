@@ -5,7 +5,7 @@ import {
   ACH_GROUPS, GEMS, WEAPONS, WEAPON_IDS, WEAPON_MAX, PASSIVES, PASSIVE_IDS, MAX_WEAPONS, MAX_CHARMS, CHARACTERS, CHAR_IDS, ENEMIES, SHOP, UPPER_SHOP, shopCost,
   ACHIEVEMENTS, GACHA_COST, GACHA10_COST, GACHA100_COST, GACHA100_UR, GACHA_TABLE, EXCHANGE, AWAKEN_MAX, LIMIT_BREAK, charmLbText, charmLbMax,
 } from './data.js';
-import { gemIcon, coinIcon, roughIcon, artifactIcon, enemyIcon, shopIcon, pickaxeIcon } from './render.js';
+import { gemIcon, coinIcon, roughIcon, artifactIcon, enemyIcon, enemyImg, fillEnemyIcons, shopIcon, pickaxeIcon } from './render.js';
 import { mountLiveGem, GEM_LOOK } from './gem-gl.js';
 import { diagCrashes, diagLaunches, diagNotes, clearDiag, diagNote } from './diag.js';
 import { ARTIFACTS, ARTIFACT_BY_ID, artifactUnlocked, unlockedArtifacts } from './artifacts.js';
@@ -988,7 +988,7 @@ export function showStageSelect() {
           const card = el(`<button class="stage-card rush-card ${ok ? '' : 'locked'} ${st.id === rsel ? 'sel' : ''}" style="--sc:${st.pal.accent};--sg:${st.pal.glow}">
             <div class="st-head"><span class="st-no">STAGE ${st.no}</span>${best ? `<span class="st-clear">最高 ${best} 体</span>` : ''}</div>
             <div class="st-name">${stageUnlocked(st) ? st.name : '？？？'}</div>
-            ${ok ? `<div class="rush-boss">${bosses.map((id) => `<img src="${enemyIcon(ENEMIES[id].sprite || id, Math.min(ENEMIES[id].r, 40), ENEMIES[id].tint)}">`).join('')}</div>` : `<div class="st-desc">🔒 STAGE ${st.no} をクリアで解放</div>`}
+            ${ok ? `<div class="rush-boss">${bosses.map((id) => enemyImg(ENEMIES[id].sprite || id, ENEMIES[id].r, ENEMIES[id].tint)).join('')}</div>` : `<div class="st-desc">🔒 STAGE ${st.no} をクリアで解放</div>`}
           </button>`);
           if (ok) card.onclick = () => { rsel = st.id; save.rushStage = st.id; audio.cardFlip(st.no); markSel(card); markCh(c.no); renderRush(); };
           if (ok) scenes.push([card, st]);
@@ -1001,12 +1001,13 @@ export function showStageSelect() {
         const fcard = el(`<button class="stage-card rush-card finale ${fok ? '' : 'locked'} ${fin.id === rsel ? 'sel' : ''}">
           <div class="st-head"><span class="st-no">FINALE</span>${fbest ? `<span class="st-clear">最高 ${fbest} 体</span>` : ''}</div>
           <div class="st-name">${fok ? fin.name : '？？？'}</div>
-          ${fok ? `<div class="rush-boss">${fin.events.map((e) => e.enemy).map((id) => `<img src="${enemyIcon(ENEMIES[id].sprite || id, Math.min(ENEMIES[id].r, 40), ENEMIES[id].tint)}">`).join('')}</div>` : `<div class="st-desc">🔒 ${c.name}のステージをすべてクリアで解放</div>`}
+          ${fok ? `<div class="rush-boss">${fin.events.map((e) => e.enemy).map((id) => enemyImg(ENEMIES[id].sprite || id, ENEMIES[id].r, ENEMIES[id].tint)).join('')}</div>` : `<div class="st-desc">🔒 ${c.name}のステージをすべてクリアで解放</div>`}
         </button>`);
         if (fok) fcard.onclick = () => { rsel = fin.id; save.rushStage = fin.id; audio.cardFlip(fin.no); markSel(fcard); markCh(c.no); renderRush(); };
         grp.appendChild(fcard);
       }
       paintScenes(scenes);
+      fillEnemyIcons(list);
       return;
     }
     for (const st of STAGES.filter((x) => x.chapter === ch)) {
@@ -1520,16 +1521,16 @@ export function showZukan(tab = save.tabs.zukan, ch = save.tabs.zukanCh) {
       const e = ENEMIES[id];
       if (e.prop || e.segment || e.dummy || enemyChapter(id) !== ch) continue;
       const seen = save.seen.enemies[id];
-      const icon = enemyIcon(e.sprite || id, Math.min(e.r, 40), e.tint);
       const card = el(`<button class="mon ${seen ? '' : 'unk'} ${e.boss ? 'boss' : ''}" style="--mc:${e.tint || e.color || '#7a64a8'}">
         ${e.boss ? '<i class="mon-rib">BOSS</i>' : ''}
-        <div class="mon-art"><img src="${icon}"></div>
+        <div class="mon-art">${enemyImg(e.sprite || id, e.r, e.tint)}</div>
         <div class="mon-name">${seen ? e.name : '???'}</div>
         <div class="mon-kill">${seen ? `撃破 ${fmt(save.kills[id] || 0)}` : '未遭遇'}</div>
       </button>`);
-      if (seen) card.onclick = () => { audio.tap(); monsterDetail(id, icon); };
+      if (seen) card.onclick = () => { audio.tap(); monsterDetail(id); };
       grid.appendChild(card);
     }
+    fillEnemyIcons(grid);
   } else if (tab === 'arts') {
     for (const a of ARTIFACTS) {
       const ok = artifactUnlocked(a.id);
@@ -1646,8 +1647,8 @@ function elemColor(gem) {
   return k ? ELEMENTS[k].color : '#c8c0e8';
 }
 // 図鑑の敵の詳細
-function monsterDetail(id, icon) {
-  const e = ENEMIES[id];
+function monsterDetail(id) {
+  const e = ENEMIES[id], icon = enemyIcon(e.sprite || id, e.r, e.tint);
   const ov = el(`<div class="screen dim at-over">
     <div class="panel mon-detail ${e.boss ? 'boss' : ''}" style="--mc:${e.tint || e.color || '#7a64a8'}">
       <div class="mon-art big"><img src="${icon}"></div>

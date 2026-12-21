@@ -60,6 +60,7 @@
 | js/hazards.js / hazards2.js / hazards3.js / hazards4.js / gimmick-kit.js | ステージのギミック。hazards.js は第1章、第2〜4章は hazards2〜4.js（kind ごとの部品。共通の道具は gimmick-kit.js） |
 | js/elements.js | 属性（効果の説明文 `ELEMENTS` もここ） |
 | js/render.js / gem-art.js / artifact-art.js / shop-art.js / scene-art.js / case-art.js / medal-art.js | スプライト・アイコン・ステージの風景・ジュエル選択の額装・実績のメダルの絵（キャッシュ付き） |
+| js/enemy-art.js / enemy-art1〜4.js | 敵の絵。土台（部品の描き方）と、第1〜4章の敵ごとの絵。描き方は `docs/ui.md`「敵の絵」 |
 | js/gem-gl.js | 宝石の光線追跡（WebGL2）。見た目の数値 `GEM_LOOK`、その場で描く `mountLiveGem`、画像の書き出し `bakeGem` |
 | js/gem-view.js | 宝石の鑑賞モード（コレクションの宝石の詳細から開く） |
 | js/gem-spec.js | 武器・チャームのくわしいページ（図鑑のカードから開く）。くわしい動きの文 `WEAPON_SPEC`・`CHARM_SPEC` |
@@ -113,14 +114,14 @@
 - 描き直しは `setHTML` で行う（`innerHTML` だとチラつく。詳細は `docs/ui.md`）。
 - 画像は `imgUrl` を通す（詳細は `docs/ui.md`）。
 - 効果音は `sample` を通す（詳細は `docs/audio.md`）。
-- 一時的なキャンバスを作り捨てしない（iOS の Safari は捨てたものも回収されるまで数える）。アイコンは render.js の iconBegin / iconEnd で 1 枚を使い回し、作業用を作ったら使い終わりに `width = height = 1` にする。敵の絵のキャッシュはランの開始時に捨てる（main.js の startGame で clearEnemySprites）。
+- 一時的なキャンバスを作り捨てしない（iOS の Safari は捨てたものも回収されるまで数える）。アイコンは render.js の iconBegin / iconEnd で 1 枚を使い回し、作業用を作ったら使い終わりに `width = height = 1` にする。敵の絵のキャッシュはランの開始時に捨てる（main.js の startGame で clearEnemySprites）。ボスの絵は 1 枚に数十ミリ秒かかるので、ランの始めに warmEnemySprites で先に描いておく。
 - 回復はすべて heal() を通す（まとめて緑の数字にする）。
 - ぼかし（backdrop-filter）は `.screen.dim` だけ（リザルト画面に使うと iPhone でスクロール先が描画されない）。
 
 ## 6. リリース手順
 
 1. 作業ブランチはセッションで指定されたもの。main に取り込むときに origin/main から作り直すので、先に `git status` で未コミットの新規ファイルを確認する。
-2. sw.js の `CACHE` の版数を 1 つ上げる（現在 `jewel-survivor-v279`）。新しいファイルは `ASSETS` にも足す。
+2. sw.js の `CACHE` の版数を 1 つ上げる（現在 `jewel-survivor-v280`）。新しいファイルは `ASSETS` にも足す。
 3. `node --check` と、変えた箇所だけのテスト。
 4. 取り込み：
    ```sh
@@ -160,6 +161,7 @@ node tools/test/gem-bake.js all beasts             # 百獣の絵だけ書き出
 node tools/test/biz-sim.js 50 1500                 # 経営のバランス（日数、1 ランの平均コイン。OFF=route,shop… で仕組みを外す・SET='{…}' で B2 を上書き・QUIET=1 で合否だけ。ブラウザ不要）
 node tools/test/slot-sim.js 3000000 0              # ジュエル・スロットの還元率（回数、賭け金の番号。ブラウザ不要）
 node tools/test/audit.js <フォルダ> [375x667,375x600,390x844]   # 全画面の点検（文字の切れ・単語の途中の折れ・はみ出し・重なり・横スクロール。桁の大きい所持数で回す。画像も残す）
+node tools/test/enemy-sheet.js 出力.png rebis:2,slime@#3a8fb8 [列数] [マスの大きさ]   # 敵の絵の一覧（名前[:コマ][@色]。all で全部。右下はラン中の大きさ）
 node tools/test/flicker.js [shop,stage …]          # 押したときに画面や絵を作り直すところ（チラつき）を拾う
 node tools/test/scrollback.js [legends,library …]  # 途中までスクロール → 項目を押す → ‹ で戻ったとき、元の位置に戻るか
 node tools/test/chip-check.js [title,boss]         # BGM の楽譜（小節の長さ・ループ・旋律と和音のぶつかり、曲の長さ）。ブラウザ不要

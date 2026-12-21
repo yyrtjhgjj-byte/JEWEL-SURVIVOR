@@ -689,7 +689,7 @@ export const ENEMIES = {
   homunculus: { name: 'ホムンクルス', hp: 325000, speed: 46, dmg: 58, r: 66, xp: 4000, boss: true, ai: 'homunculus', desc: 'フラスコの中で生まれた小人。湯気となって昇り、雫となって降る。削るたびにフラスコにひびが入り、割れると外へ出てくる。7:00に出現。' },
   ouroboros: { name: 'ウロボロス', hp: 340000, speed: 0, dmg: 60, r: 44, xp: 5000, boss: true, ai: 'ouroboros', desc: '己の尾を噛む蛇。一にして全なるもの。体で輪を作って自機を囲み、締めつける。倒すと賢者の石が完成する。7:00に出現。' },
   ouroseg: { name: 'ウロボロス（胴）', hp: 1, speed: 0, dmg: 30, r: 22, xp: 0, segment: true, sprite: 'ouroseg', desc: '' },
-  thief: { name: 'ジュエルシーフ', hp: 2600, speed: 128, dmg: 0, r: 15, xp: 6, ai: 'thief', sprite: 'ghost', tint: '#d8a93a', desc: '原石を抱えて逃げ回る盗賊。5:00ごろから現れ、しばらくすると姿を消す。倒すと原石と宝箱を落とす。' },
+  thief: { name: 'ジュエルシーフ', hp: 2600, speed: 128, dmg: 0, r: 15, xp: 6, ai: 'thief', sprite: 'thief', tint: '#d8a93a', desc: '原石を抱えて逃げ回る盗賊。5:00ごろから現れ、しばらくすると姿を消す。倒すと原石と宝箱を落とす。' },
   crystal: { name: 'ライトクリスタル', hp: 1, speed: 0, dmg: 0, r: 16, xp: 0, prop: true, color: '#ffffff', desc: '破壊するとアイテムを落とす。' },
   // トレーニングの的（動かない・攻撃しない。HP は game.js の trainSpawn で決める。図鑑には出さない）
   dummy: { name: '木人', hp: 1, speed: 0, dmg: 0, r: 30, xp: 0, boss: true, dummy: true, ai: 'none', desc: '' },
