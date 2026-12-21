@@ -1,6 +1,10 @@
 // =====================================================================
 //  絵：ぜんぶ コードで かく（宝石のアイコンだけは、js/gem-gl.js の計算で書き出した画像）
 // =====================================================================
+import { ENEMY_ART, drawEnemyArt, drawHalo } from './enemy-art.js';
+import './enemy-art1.js';
+import './enemy-art2.js';
+import './enemy-art3.js';
 import { GEMS } from './data.js';
 import { TAU, mix, rgba } from './util.js';
 import { drawArtifact } from './artifact-art.js';
@@ -6136,10 +6140,24 @@ export function enemySprite(type, r, frame = 0, flash = false, colOverride) {
   let c = enemyCache.get(key);
   if (c) return c;
   const S = r * 3.4;
-  c = makeCanvas(S * RES, S * RES);
-  paintEnemy(c, type, r, frame, flash, colOverride);
+  if (flash) c = flashSprite(enemySprite(type, r, frame, false, colOverride));
+  else {
+    c = makeCanvas(S * RES, S * RES);
+    paintEnemy(c, type, r, frame, colOverride);
+  }
   c.logical = S;
   enemyCache.set(key, c);
+  return c;
+}
+// 当たったときの白い絵。元の絵を写して白く塗る（自分の形で 2 回抜いて、まわりの薄い光は消す）
+function flashSprite(src) {
+  const c = makeCanvas(src.width, src.height), ctx = c.getContext('2d');
+  ctx.drawImage(src, 0, 0);
+  ctx.globalCompositeOperation = 'destination-in';
+  ctx.drawImage(src, 0, 0); ctx.drawImage(src, 0, 0);
+  ctx.globalCompositeOperation = 'source-atop';
+  ctx.fillStyle = 'rgba(255,255,255,0.86)';
+  ctx.fillRect(0, 0, c.width, c.height);
   return c;
 }
 // 図鑑の敵のアイコン（dataURL）
@@ -6149,12 +6167,12 @@ export function enemyIcon(type, r, colOverride) {
   if (u) return u;
   const S = r * 3.4;
   const c = iconBegin(S * RES, S * RES);
-  paintEnemy(c, type, r, 0, false, colOverride);
+  paintEnemy(c, type, r, 0, colOverride);
   u = iconEnd(c);
   iconCache.set(key, u);
   return u;
 }
-function paintEnemy(c, type, r, frame, flash, colOverride) {
+function paintEnemy(c, type, r, frame, colOverride) {
   const S = r * 3.4;
   const ctx = c.getContext('2d');
   ctx.scale(RES, RES);
@@ -6163,7 +6181,10 @@ function paintEnemy(c, type, r, frame, flash, colOverride) {
   // 'gold'：黄金の波で金になった敵。絵を描いてから、形の上を金で塗りつぶす（金の像に見えるように）
   const gold = colOverride === 'gold';
   const col = gold ? '#ffd23d' : colOverride || (ENEMY_COLORS[type] || '#6b5a8e');
-  draw(ctx, r, col, frame);
+  const isArt = ENEMY_ART[type];
+  let halo = null;
+  if (isArt) halo = drawEnemyArt(ctx, type, r, col, frame, colOverride && !gold);
+  else draw(ctx, r, col, frame);
   if (gold) {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalCompositeOperation = 'source-atop';
@@ -6179,18 +6200,16 @@ function paintEnemy(c, type, r, frame, flash, colOverride) {
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';
   }
-  if (flash) {
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.globalCompositeOperation = 'source-atop';
-    ctx.fillStyle = 'rgba(255,255,255,0.9)';
-    ctx.fillRect(0, 0, c.width, c.height);
+  outline(c, r >= 30 ? 1.6 : 1.1, isArt ? 0.5 : 1, isArt ? '#cfc8ec' : '#fff');
+  if (halo && halo.length) {
+    ctx.setTransform(RES, 0, 0, RES, c.width / 2, c.height / 2);
+    drawHalo(ctx, halo);
   }
-  outline(c, r >= 30 ? 1.6 : 1.1);
 }
 
 // 縁取り：外側に黒、内側に白の線を付ける（攻撃エフェクトの上でも敵の形が分かるように）。w は論理ピクセル
 const outlineSrc = makeCanvas(1, 1), outlineTint = makeCanvas(1, 1);
-function outline(c, w) {
+function outline(c, w, kw = 1, rim = '#fff') {
   const W = c.width, H = c.height;
   // 元の絵を退避（幅を設定し直すと中身と状態がリセットされる）
   outlineSrc.width = W; outlineSrc.height = H;
@@ -6216,7 +6235,7 @@ function outline(c, w) {
     }
   };
   ring('#000', w * 2 * RES);
-  ring('#fff', w * RES);
+  ring(rim, w * RES * kw);
   ctx.drawImage(outlineSrc, 0, 0);
   outlineSrc.width = outlineSrc.height = 1;
   outlineTint.width = outlineTint.height = 1;
