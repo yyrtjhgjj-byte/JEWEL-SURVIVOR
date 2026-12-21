@@ -22,7 +22,7 @@ const [, , out, list, cols = '6', size = '250'] = process.argv;
       c.width = c.height = size * 2; c.style.cssText = `width:${size}px;height:${size}px`;
       const x = c.getContext('2d');
       x.drawImage(big, 0, 0, size * 2, size * 2);
-      if (!e.boss) { const s = e.r * 3.4 * 2; x.drawImage(sm, size * 2 - s, size * 2 - s, s, s); }
+      if (!e.boss) { const s = sm.logical * 2; x.drawImage(sm, size * 2 - s, size * 2 - s, s, s); }
       d.append(c, Object.assign(document.createElement('span'), { textContent: n, style: 'position:absolute;left:4px;top:3px' }));
       document.body.append(d);
       if (ms > 60) log.push(`${n} ${Math.round(ms)}ms`);

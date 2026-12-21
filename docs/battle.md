@@ -55,7 +55,7 @@
 
 ### 第2章（ユーザーの構想）
 - クトゥルフ神話ツアー（全 6 ステージ）。ノリのよいステージ名をそのまま使い、英題（`en`）はパロディ元に寄せる（例：2001: A Space Odyssey → 2026: A SPACE ODYSSEY、The Beast That Shouted Love at the Heart of the World → THE BEAST THAT SLUMBERED AT THE HEART OF THE UNIVERSE。長い英題は `ui.js` の `banner` の `.long` で折り返し）。大ボス撃破実績は英語のかっこいい名前。
-- 雑魚は深海専用＋ルルイエ以降は共通「多肢の異形」6 種（ai なし・`tint` 変色・`BASE_COL` 登録）＋専用 1〜2 種。中ボス絵は流用可、最終ボスは `enemies.js` と `render.js` の `ENEMY_DRAW`。
+- 雑魚は深海専用＋ルルイエ以降は共通「多肢の異形」6 種（ai なし・`tint` 変色・`BASE_COL` 登録）＋専用 1〜2 種。中ボス絵は流用可、最終ボスは `enemies.js` と `enemy-art2.js`。
 - アザトース：眠り（`asleep`・無敵・非接触）中に周囲の「外なる奏者」5 体（代表 1 体が HP を持ち残りは `shareTo` で共有）撃破で第二段階。`keepBgm` でボス戦も曲維持、目覚めで専用曲。
 
 ### 第3章（ユーザーの構想と、任されて決めたこと）
@@ -65,7 +65,7 @@
 
 ### 第4章（ユーザーの構想と、任されて決めたこと）
 - 錬金術の七工程と賢者の石（全 7 ステージ、ウロボロス撃破文言「賢者の石、成れり」）。ステージ名は『エメラルド板』書き下し（第3章カタカナと被らないよう漢字＋平仮名。ユーザーの希望）、`en` はラテン語原文。最終ボス連戦は「斯くて世界は創られたり」（Sic mundus creatus est）。
-- 雑魚は共通 6 種（硫黄・水銀・塩など、`BASE_COL` 登録）＋専用 2 種（遠距離・突進）。中ボス 2:00 は七惑星金属王（`render.js` の `metalKing`＋`planetMark`）、4:00 は四大精霊と錬金術の鳥（`boss1` / `boss2`）。
+- 雑魚は共通 6 種（硫黄・水銀・塩など、`BASE_COL` 登録）＋専用 2 種（遠距離・突進）。中ボス 2:00 は七惑星金属王（絵と惑星の記号は `enemy-art4.js`）、4:00 は四大精霊と錬金術の鳥（`boss1` / `boss2`）。
 - 最終ボス（`enemies.js`）：大蟇は HP 8 割未満で白鷲（`aquila`）が分離し `shareTo`・`shareMul` で HP 共有（途中保存 `bossList` に入れず再開時 AI が再召喚）。ホムンクルスは HP から `e.flask`・`sprFrame` 決定、レビス・孔雀も `sprFrame` 切替。ウロボロスは胴（`ouroseg`、位置は `updateEnemies` が頭の `ring` から決定・半径は画面幅準拠、胴ダメ 0.35 倍を頭へ／ワームは 0.1 倍）で輪を形成。撃破で賢者の石の完成演出（`game.js` の `stoneFx`：金の輪収縮 `drawStoneFx`→奥背景赤染 `drawStoneBack`→中央正八面体 `drawOctahedron`、`STONE_FX` 秒クリア遅延、ENDLESS は `STONE_BG` 秒で背景復帰）。
 - ギミック（`hazards4.js`）：溶媒の池・満ち潮は `e.solv` で被ダメ ×1.5。黄金の波は外から縮む輪（自機側から広げると金になる前に倒れるため）で `e.gold`（`e.tint = 'gold'`、`render.js` の `paintEnemy`）化し撃破でコイン。孔雀の尾は色別タイマー（`s.buffs`）で重複有効、自機上の色玉で表示、得するものは時間停止で止めないため輪は時間停止中も拾える。腐敗の沼は `onKill` 生成。
 - 第4章の曲（東方 Project 風）の仕様は `docs/audio.md` を参照。

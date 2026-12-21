@@ -382,11 +382,12 @@ export const art = (mode, map) => { for (const [k, f] of Object.entries(map)) EN
 const vivid = (h) => { const c = hex(h), m = Math.max(...c, 1), lo = Math.min(...c), k = Math.max(1, 190 / m); return toHex(c.map((v) => Math.max(0, v - lo * 0.35) * k)); };
 // 絵柄 'AB' は、同じ絵を雑魚の大きさなら A、ボスの大きさなら B で描く。
 // 絵を描く（ctx は敵の中心が原点）。戻り値は、縁取りのあとで後ろに敷く光
-export function drawEnemyArt(ctx, type, r, col, frame, tinted) {
-  const a = ENEMY_ART[type], p = new Pen(ctx, r, a.mode === 'AB' ? (r >= 30 ? 'B' : 'A') : a.mode);
+// big はボスの大きさか（図鑑のアイコンは雑魚も大きく描くので、r とは別に渡す）
+export function drawEnemyArt(ctx, type, r, col, frame, tinted, big = r >= 30) {
+  const a = ENEMY_ART[type], p = new Pen(ctx, r, a.mode === 'AB' ? (big ? 'B' : 'A') : a.mode);
   p.tinted = !!tinted;
   ctx.save();
-  a.f(p, tinted && r >= 30 ? vivid(col) : col, frame);
+  a.f(p, tinted && big ? vivid(col) : col, frame);
   ctx.restore();
   return p.halo;
 }
