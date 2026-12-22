@@ -680,14 +680,15 @@ function flashSprite(src) {
 }
 // 図鑑などの敵のアイコン（dataURL）。r は敵の大きさ（ボスか雑魚か）で、絵はどれも同じ大きさで描き、形に合わせて余白を切る
 const ICON_R = 40;
-const iconKey = (type, r, col) => 'enemy:' + type + ':' + (r >= 30 ? 1 : 0) + ':' + (col || '');
-export function enemyIcon(type, r, colOverride) {
-  const key = iconKey(type, r, colOverride);
+const iconKey = (type, r, col, old) => (old ? 'enemy-old:' : 'enemy:') + type + ':' + (r >= 30 ? 1 : 0) + ':' + (col || '');
+export function enemyIcon(type, r, colOverride, old = false) {
+  const key = iconKey(type, r, colOverride, old);
   let u = iconCache.get(key);
   if (u) return u;
   const S = ICON_R * EXT;
   const c = iconBegin(S * RES, S * RES);
-  paintEnemy(c, type, ICON_R, 0, colOverride, r >= 30);
+  if (old && oldArt.hasOldEnemy(type)) paintOldEnemy(c, type, r, colOverride);
+  else paintEnemy(c, type, ICON_R, 0, colOverride, r >= 30);
   const W = c.width, d = c.getContext('2d').getImageData(0, 0, W, W).data;
   let x0 = W, y0 = W, x1 = 0, y1 = 0;
   for (let y = 0; y < W; y += 2) for (let x = 0; x < W; x += 2) if (d[(y * W + x) * 4 + 3] > 130) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
@@ -702,27 +703,46 @@ export function enemyIcon(type, r, colOverride) {
   return u;
 }
 // 敵のアイコンの <img>。まだ描いていない絵は、画面を出したあとに fillEnemyIcons が 1 枚ずつ描いて入れる
-// （まとめて描くと、図鑑や BOSS モードの一覧を開くときに待たされる）
-export function enemyImg(type, r, col) {
-  const u = iconCache.get(iconKey(type, r, col));
-  return u ? `<img src="${u}" alt="">` : `<img data-enemy="${type}|${r}|${col || ''}" alt="">`;
+// （まとめて描くと、図鑑や BOSS モードの一覧を開くときに待たされる）。old は旧グラ
+export function enemyImg(type, r, col, old) {
+  const u = iconCache.get(iconKey(type, r, col, old));
+  return u ? `<img src="${u}" alt="">` : `<img data-enemy="${iconArgs(type, r, col, old)}" alt="">`;
 }
+const iconArgs = (type, r, col, old) => `${type}|${r}|${col || ''}|${old ? 1 : ''}`;
+// すでにある <img> の絵を差し替える（描けるまでは前の絵のまま。このあと fillEnemyIcons を呼ぶ）
+export function setEnemyImg(im, type, r, col, old) {
+  const u = iconCache.get(iconKey(type, r, col, old));
+  if (u) { im.removeAttribute('data-enemy'); im.src = u; } else im.dataset.enemy = iconArgs(type, r, col, old);
+}
+// 旧グラ（js/enemy-old.js）は、使うときに読み込む
+let oldArt = null;
+export const loadOldEnemyArt = async () => { oldArt = oldArt || (await import('./enemy-old.js')); };
 let fillTimer = 0;
-export function fillEnemyIcons(root) {
+export async function fillEnemyIcons(root) {
+  clearTimeout(fillTimer);
   const q = [...root.querySelectorAll('img[data-enemy]')];
   const next = () => {
     const t0 = performance.now();
     while (q.length && performance.now() - t0 < 10) {
       const im = q.shift();
-      if (!im.isConnected) continue;
-      const [type, r, col] = im.dataset.enemy.split('|');
+      if (!im.isConnected || !im.dataset.enemy) continue;
+      const [type, r, col, old] = im.dataset.enemy.split('|');
+      if (old && !oldArt) continue;
       im.removeAttribute('data-enemy');
-      im.src = enemyIcon(type, +r, col || undefined);
+      im.src = enemyIcon(type, +r, col || undefined, !!old);
     }
     if (q.length) fillTimer = setTimeout(next, 16);
   };
-  clearTimeout(fillTimer);
-  fillTimer = setTimeout(next, 30);
+  const start = () => { clearTimeout(fillTimer); fillTimer = setTimeout(next, 30); };
+  if (!oldArt && q.some((im) => im.dataset.enemy.endsWith('|1'))) await loadOldEnemyArt().catch(() => {});
+  start();
+}
+// 旧グラ。縁取りは、敵の大きさに対する太さを当時に合わせる
+function paintOldEnemy(c, type, r, col) {
+  const ctx = c.getContext('2d');
+  ctx.setTransform(RES, 0, 0, RES, c.width / 2, c.height / 2);
+  oldArt.drawOldEnemy(ctx, type, ICON_R, col || ENEMY_COLORS[type] || '#6b5a8e');
+  outline(c, (r >= 30 ? 1.6 : 1.1) * (ICON_R / Math.min(r, ICON_R)));
 }
 function paintEnemy(c, type, r, frame, colOverride, big) {
   const S = r * EXT;
