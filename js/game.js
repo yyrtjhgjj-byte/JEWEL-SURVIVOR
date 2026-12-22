@@ -524,21 +524,43 @@ export class Game {
 
   // 描画の負荷に応じて画質を段階的に下げる（iPhone SE2 などで、攻撃エフェクトが画面を埋めたときに落ちるのを防ぐ）。
   // 段階 0：通常、1：解像度 0.75 倍、2：解像度 0.6 倍＋演出を軽く（fx.lite）。
-  // 1 フレームの実時間の平均が 30 fps を切る状態が 2 秒続いたら 1 段下げ、50 fps を超える状態が 8 秒続いたら 1 段戻す
+  // 1 フレームの実時間の平均が 30 fps を切る状態が 2 秒続いたら 1 段下げ、50 fps を超える状態が 8 秒続いたら 1 段戻す。
+  // iPhone の低電力モードなどでは、軽くても画面の更新が 1 秒 30 回に抑えられる（cap30）。重いのと取り違えて画質を下げたままにしないよう、
+  // 始めの 1.5 秒がずっと 30 回か、いちばん下げても 30 回のままなら抑えられているとみなし、24 fps を切ったときだけ下げる
   autoRes(realDt) {
     if (realDt > 0.2) return; // 裏から戻った直後などは数えない
-    if (this.liteMode) { this.frameAvg = (this.frameAvg || 1 / 60) * 0.9 + realDt * 0.1; return; }
     this.frameAvg = (this.frameAvg || 1 / 60) * 0.9 + realDt * 0.1;
-    const q = this.quality || 0;
-    const up = q > 0 && this.frameAvg < 1 / 50, down = q < 2 && this.frameAvg > 1 / 33;
-    this.resT = up || down ? (this.resT || 0) + realDt : 0;
-    if (this.resT > (up ? 8 : 2)) {
-      this.resT = 0;
-      this.quality = q + (up ? -1 : 1);
-      this.resScale = [1, 0.75, 0.6][this.quality];
-      this.fx.lite = this.quality >= 2;
-      this.resize();
+    if (this.liteMode) return;
+    const A = this.pace || (this.pace = { n: 0, slow: 0, fast: 0, back: 0 }), q = this.quality || 0;
+    // fast：30 回より速く描けたコマの割合（抑えられている端末では、ほぼ 0）
+    A.fast = A.fast * 0.97 + (realDt < 0.025 ? 0.03 : 0);
+    if (A.n < 45) {
+      A.n++;
+      if (realDt > 0.028 && realDt < 0.038) A.slow++;
+      if (A.n === 45 && A.slow >= 36) this.cap30 = true;
     }
+    if (this.cap30 && A.fast > 0.15) this.cap30 = false;
+    A.back = Math.max(0, A.back - realDt);
+    const cap = this.cap30, steady = this.frameAvg > 0.031 && this.frameAvg < 0.036 && A.fast < 0.02;
+    const up = q > 0 && this.frameAvg < (cap ? 1 / 28 : 1 / 50), down = q < 2 && this.frameAvg > (cap ? 1 / 24 : 1 / 33), stuck = q === 2 && !cap && !A.no && steady;
+    this.resT = up || down || stuck ? (this.resT || 0) + realDt : 0;
+    if (this.resT <= (up ? 8 : 2)) return;
+    this.resT = 0;
+    if (stuck) {
+      this.cap30 = true;
+      A.back = 12;
+      this.setQuality(0);
+      return;
+    }
+    // 戻してすぐにまた重くなったら、抑えられているのではなく本当に重い。このランではもう試さない
+    if (down && A.back > 0) { this.cap30 = false; A.no = true; }
+    this.setQuality(q + (up ? -1 : 1));
+  }
+  setQuality(q) {
+    this.quality = q;
+    this.resScale = [1, 0.75, 0.6][q];
+    this.fx.lite = q >= 2;
+    this.resize();
   }
 
   update(dt) {

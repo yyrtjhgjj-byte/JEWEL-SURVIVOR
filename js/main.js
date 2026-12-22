@@ -63,6 +63,9 @@ window.addEventListener('resize', resizeCanvas);
 window.addEventListener('orientationchange', () => setTimeout(resizeCanvas, 200));
 resizeCanvas();
 
+// ラン中の数字・研磨の文字の書体（キャンバスだけで使うので、先に読み込んでおかないと初めのうち端末の書体で出る）
+if (document.fonts && document.fonts.load) document.fonts.load('700 20px Rajdhani', '0123456789').catch(() => {});
+
 let titleT = 0, titleAt = 0, titleGrad = null;
 function renderTitle(dt) {
   titleT += dt;
