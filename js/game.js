@@ -112,6 +112,8 @@ const BREAK_LOCK = 10;
 const STEADY = new Set(['ruby', 'diamond']);
 // トレーニングの的が魅了されたときに歩く速さ（雑魚の平均くらい）と、元の場所へ戻る速さ（px/秒）
 const TRAIN_WALK = 60, TRAIN_BACK = 200;
+// トレーニングの DPS（直近）を何秒分で割るか
+const TRAIN_WIN = 10;
 // トレーニングの木人の HP：STAGE n の最終ボスと同じ（ヒート 0）
 export function trainDummyHp(n) {
   const st = STAGES[Math.max(0, Math.min(STAGES.length - 1, n - 1))];
@@ -915,12 +917,12 @@ export class Game {
     }
     // HP を 25% に固定（アンジェライトのピンチなどを試す用）
     if (this.train.low) p.hp = Math.min(p.hp, p.maxHp * 0.25);
-    // 直近 5 秒の DPS 用に、0.25 秒ごとに累計を記録
+    // 直近 TRAIN_WIN 秒の DPS 用に、0.25 秒ごとに累計を記録
     st.histT -= dt;
     if (st.histT <= 0) {
       st.histT = 0.25;
       st.hist.push({ t: this.time, total: this.totalDmg, by: { ...this.dmgBy } });
-      while (st.hist.length > 2 && this.time - st.hist[1].t >= 5) st.hist.shift();
+      while (st.hist.length > 2 && this.time - st.hist[1].t >= TRAIN_WIN) st.hist.shift();
     }
   }
   trainKill(e, wid) {
@@ -954,7 +956,7 @@ export class Game {
       total: this.dmgBy[w.id] || 0,
     }));
     return {
-      elapsed: el, dps5: (this.totalDmg - (h0 ? h0.total : 0)) / win, dps: this.totalDmg / el, by, total: this.totalDmg,
+      elapsed: el, win: TRAIN_WIN, dpsNow: (this.totalDmg - (h0 ? h0.total : 0)) / win, dps: this.totalDmg / el, by, total: this.totalDmg,
       crit: st.hits ? st.crits / st.hits : 0, heal: st.heal / el, items: Object.values(st.items).reduce((a, b) => a + b, 0) / (el / 60),
       kills: st.kills, lastKill: st.lastKill, lastBreak: st.lastBreak,
     };
