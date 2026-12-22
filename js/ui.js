@@ -1933,11 +1933,11 @@ function trainVals(n) {
   return {
     dpsNow: fmt(Math.round(n.dpsNow)), dps: fmt(Math.round(n.dps)), crit: Math.round(n.crit * 100) + '%',
     kpm: fmt(Math.round(n.kills / (n.elapsed / 60))), kill: sec(n.lastKill), brk: sec(n.lastBreak),
-    heal: n.heal.toFixed(1), items: n.items.toFixed(1),
+    heal: n.heal.toFixed(1), coins: fmt(Math.round(n.coins)), items: n.items.toFixed(1),
   };
 }
 // DPS の下（ウェポンごとの行のあと）に並べる行
-const trainRows = (crowd) => [['会心率', 'crit'], ...(crowd ? [['撃破/分', 'kpm']] : [['撃破まで', 'kill'], ['ブレイクまで', 'brk']]), ['回復/秒', 'heal'], ['アイテム/分', 'items']];
+const trainRows = (crowd) => [['会心率', 'crit'], ...(crowd ? [['撃破/分', 'kpm']] : [['撃破まで', 'kill'], ['ブレイクまで', 'brk']]), ['回復/秒', 'heal'], ['コイン/分', 'coins'], ['アイテム/分', 'items']];
 // コピーする表：ウェポンは全部（DPS の高い順）。列はタブ区切り（表計算に貼っても列が分かれる）
 export function trainText(g) {
   const t = g.train, crowd = t.target === 'crowd', n = g.trainNumbers(), v = trainVals(n), tot = trSum(n);
