@@ -444,6 +444,8 @@ button { font-family: inherit; cursor: pointer; color: inherit; }
 .tp-w b { flex: 1; text-align: right; color: #fff; font-family: var(--font); }
 .tp-w i { width: 30px; text-align: right; font-style: normal; font-size: 10px; }
 .tp-rest span { flex: none; font-family: var(--font-jp); font-size: 10px; }
+.tp-rest b { font-size: 10px; }
+.tp-rest i { width: 22px; }
 .stat { display: flex; align-items: center; gap: 6px; font-size: 14px; color: #d6d3e8; letter-spacing: 0.05em; }
 .stat .k { font-size: 10px; color: var(--muted); letter-spacing: 0.2em; width: 34px; }
 .stat.bump { animation: bump 0.25s; }

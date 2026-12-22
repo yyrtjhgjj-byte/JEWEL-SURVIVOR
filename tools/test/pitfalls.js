@@ -7,7 +7,8 @@
 //  5. スティック：指を離した合図が届かなくても、次の指で動かせるか
 //  6. 連打：行を素早く 2 回押しても、開いたシートの購入ボタンまで押されないか
 //  7. セーブ：壊れたとき・数でない値・書けないとき
-//  8. 経営：端末の時計を戻したあとの後押しと来客、再上場の直後に伝説の宝石へ払える額
+//  8. トレーニング：HP 無限の群れが、CHAOS の全装備でも倒れず、画面から消えず、瞬間移動しないか
+//  9. 経営：端末の時計を戻したあとの後押しと来客、再上場の直後に伝説の宝石へ払える額
 const { chromium } = require('playwright');
 const BASE = process.env.BASE || 'http://localhost:8123';
 const KEY = 'jewel-survivor-save-v1';
@@ -227,6 +228,31 @@ const freeze = () => {
     await p.context().close();
   };
 
+  const training = async () => {
+    const p = await page('', freeze);
+    const r = await p.evaluate(async () => {
+      const U = await import('/js/ui.js'), D = await import('/js/data.js');
+      U.getApp().startGame('ruby', { stageId: 'wastes', train: { target: 'crowd', stage: 1, crowdHp: 1500, crowdInf: true, chaos: true,
+        w: D.WEAPON_IDS.map((id) => ({ id, lv: D.WEAPON_MAX, evo: true, lb: 0 })), p: D.PASSIVE_IDS.map((id) => ({ id, lv: D.PASSIVES[id].max, lb: 0 })) } });
+      const g = window.__game, last = new Map();
+      g.noRender = true;
+      let home = 0, now = 0, jump = 0;
+      for (let i = 0; i < 720; i++) {
+        g.modalQueue.length = 0; g.state = 'play'; g.update(1 / 60);
+        for (const e of g.enemies) if (e.trainDummy) {
+          const l = last.get(e.id);
+          if (l && Math.hypot(e.x - l[0], e.y - l[1]) > 20) jump++;
+          last.set(e.id, [e.x, e.y]);
+          if (g.inView({ x: e.px, y: e.py }, 0)) home++;
+          if (g.inView(e, 0)) now++;
+        }
+      }
+      return { 倒れた: g.trainStat.kills, 見えている割合: +(now / home).toFixed(2), 瞬間移動: jump };
+    });
+    say(!r.倒れた && r.見えている割合 > 0.9 && !r.瞬間移動, 'トレーニングの群れ（HP 無限・CHAOS）', r);
+    await p.context().close();
+  };
+
   const biz = async () => {
     const B = await import('../../js/biz.js');
     const { VIP } = await import('../../js/biz-data.js');
@@ -259,7 +285,7 @@ const freeze = () => {
   const jobs = [
     ...['sapphire', 'opal', 'moonstone'].map((id) => () => hurry(id)),
     () => overlap('wastes', 'ruby,sapphire,garnet,opal'), () => overlap('rlyeh', 'diamond,kyanite,aquamarine,amethyst:evo'), () => overlap('coagulatio', 'emerald,alexandrite,tourmaline,pectolite:evo'),
-    limitBreak, stick, doubleTap, saves, biz,
+    limitBreak, stick, doubleTap, saves, training, biz,
   ];
   await Promise.all([0, 1, 2].map(async () => { while (jobs.length) { const j = jobs.shift(); try { await j(); } catch (e) { say(false, '点検が止まった', e.message.slice(0, 300)); } } }));
   await b.close();
