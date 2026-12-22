@@ -3,8 +3,11 @@
 // =====================================================================
 import { WEAPONS, AREA_CAP, areaEff } from './data.js';
 import { TAU, rand, randi, chance, ease } from './util.js';
-import { gemSprite, starSprite, softSprite, itemSprite, moonSprite, dolphinSprite } from './render.js';
+import { starSprite, dolphinSprite } from './render.js';
 import { audio } from './audio.js';
+import { drawOrbs, shatter, drawAura, drawWave, drawSlash, drawRift, drawClovers, drawFire, drawBeams, drawFullMoonAt, drawAmeShot, drawQuartz } from './shot-art.js';
+
+// 弾の絵は shot（kind：形、id：色、half：見た目の半径）で指定し、shot-art.js の drawShot が描く。half は範囲が育ちすぎても大きくしすぎない（当たり判定の r とは別）
 
 export function weaponStats(g, w) {
   const def = WEAPONS[w.id];
@@ -86,8 +89,8 @@ export const LOGIC = {
         g.addProj({
           x: p.x, y: p.y, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd,
           r: 7 * s.area * (evo ? 1.3 : 1), dmg: s.dmg * pinch * (evo ? 1.5 : 1), pierce: s.pierce + (evo ? 2 : 0),
-          life: s.life, wid: 'ruby', sprite: gemSprite('ruby', evo ? 18 : 14), rotToVel: true,
-          trail: '#ff2d55', explode: evo ? 48 * s.area : 0, knock: 90,
+          life: s.life, wid: 'ruby', explode: evo ? 48 * s.area : 0, knock: 90,
+          shot: { kind: 'bolt', id: 'ruby', half: 13 * Math.min(2, s.area) * (evo ? 1.2 : 1), fire: evo },
         });
         audio.shoot();
       });
@@ -126,7 +129,8 @@ export const LOGIC = {
           const spd = 420 * s.speed;
           g.addProj({
             x: o.x, y: o.y, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd, r: 6 * s.area, dmg: s.dmg * 0.7, pierce: 0,
-            life: 0.9, wid: 'sapphire', sprite: gemSprite('sapphire', 10), rotToVel: true, trail: '#8fb4ff', knock: 40,
+            life: 0.9, wid: 'sapphire', knock: 40,
+            shot: { kind: 'bolt', id: 'sapphire', half: 9 * Math.min(2, s.area) },
           });
         }
         audio.shoot();
@@ -144,6 +148,7 @@ export const LOGIC = {
           e.hitT.sapphire = g.time + 0.45;
           const d = Math.hypot(e.x - p.x, e.y - p.y) || 1;
           g.damage(e, dmg, { wid: 'sapphire', kx: (e.x - p.x) / d, ky: (e.y - p.y) / d, kb: 120 });
+          shatter(g.fx, 'sapphire', e.x - dx * 0.5, e.y - dy * 0.5, o.a + o.d * Math.PI / 2, 2, 190, 4.5);
         }
       }
     },
@@ -156,13 +161,13 @@ export const LOGIC = {
       const n = s.amount;
       for (let k = 0; k < n; k++) {
         const a = w.ang + (k / n) * TAU;
-        out.push({ x: p.x + Math.cos(a) * R, y: p.y + Math.sin(a) * R, a });
+        out.push({ x: p.x + Math.cos(a) * R, y: p.y + Math.sin(a) * R, a, R, d: 1 });
       }
       if (w.evolved) {
         const R2 = 62 * s.area * sc * 1.9;
         for (let k = 0; k < n; k++) {
           const a = -w.ang * 0.8 + (k / n) * TAU;
-          out.push({ x: p.x + Math.cos(a) * R2, y: p.y + Math.sin(a) * R2, a });
+          out.push({ x: p.x + Math.cos(a) * R2, y: p.y + Math.sin(a) * R2, a, R: R2, d: -1 });
         }
       }
       return out;
@@ -174,23 +179,7 @@ export const LOGIC = {
       // 見た目の大きさは範囲 2 倍ぶんまで（当たり判定はそのまま）。範囲が大きいとオーブ 1 つずつが巨大な絵になり、
       // 数が多いと描画が重くなって古い iPhone で落ちる原因になっていた
       const size = 22 * Math.min(2, s.area) * (w.evolved ? 1.25 : 1);
-      const spr = gemSprite('sapphire', 22);
-      ctx.globalCompositeOperation = 'lighter';
-      const glow = starSprite('#6fa0ff');
-      for (const o of orbs) ctx.drawImage(glow, o.x - size, o.y - size, size * 2, size * 2);
-      ctx.globalCompositeOperation = 'source-over';
-      for (const o of orbs) {
-        ctx.save();
-        ctx.translate(o.x, o.y);
-        ctx.rotate(o.a + Math.PI / 2);
-        const L = spr.logical * size / 22;
-        ctx.drawImage(spr, -L / 2, -L / 2, L, L);
-        ctx.restore();
-      }
-      if (Math.random() < 0.5) {
-        const o = orbs[randi(0, orbs.length - 1)];
-        g.fx.add(o.x, o.y, rand(-20, 20), rand(-20, 20), 0.35, 7, '#9fc0ff', 'star');
-      }
+      drawOrbs(ctx, p, orbs, s.amount, size / 2 * 1.08, g.time, Math.min(1, w.scale), g.fx.lite || g.fx.ultra);
     },
   },
 
@@ -207,10 +196,10 @@ export const LOGIC = {
           const tx = p.x + Math.cos(a) * d, ty = p.y + Math.sin(a) * d;
           g.addProj({
             x: tx, y: ty - 340, tx, ty, fall: 0.38, ft: 0, r: 0, dmg: 0, life: 1, wid: 'garnet',
-            sprite: gemSprite('garnet', 24, 'heart'), spin: 4,
+            shot: { kind: 'heart', id: 'garnet', half: 14 * Math.min(1.7, s.area) },
             land: (g2, pr) => {
               g2.aoe(pr.tx, pr.ty, 56 * s.area, s.dmg * 1.9, 'garnet', { heal: 0.5, kb: 80 });
-              g2.fx.burst(pr.tx, pr.ty, '#ff6fa8', 6, 140, 0.4, 10);
+              shatter(g2.fx, 'garnet', pr.tx, pr.ty, -Math.PI / 2, 7, 230, 6, Math.PI, 3);
               g2.fx.ring(pr.tx, pr.ty, 8, 52 * s.area, 0.3, '#ff9cc6', 4);
             },
           });
@@ -225,7 +214,8 @@ export const LOGIC = {
         g.addProj({
           x: p.x, y: p.y, vx, vy: -rand(430, 530) * Math.sqrt(s.speed), gravity: 900,
           r: 12 * s.area, dmg: s.dmg, pierce: s.pierce, life: 2.4, wid: 'garnet',
-          sprite: gemSprite('garnet', 22, 'heart'), size: 22 * s.area, spin: vx > 0 ? 6 : -6, heal: 0.4, knock: 60,
+          heal: 0.4, knock: 60,
+          shot: { kind: 'heart', id: 'garnet', half: 12.5 * Math.min(2.2, s.area), y0: p.y },
         });
         audio.whoosh();
       });
@@ -317,36 +307,13 @@ export const LOGIC = {
       if (!(w.scale > 0.05)) return;
       const p = g.player;
       const L = 175 * s.area * w.scale;
-      const W = 12 * s.area * (0.85 + 0.15 * Math.sin(g.time * 30));
+      const W = 12 * s.area * (0.92 + 0.08 * Math.sin(g.time * 30));
       const n = s.amount + (w.evolved ? 1 : 0);
-      ctx.globalCompositeOperation = 'lighter';
-      ctx.lineCap = 'round';
-      for (let k = 0; k < n; k++) {
-        const a = w.ang + (k / n) * TAU;
-        const bx = p.x + Math.cos(a) * L, by = p.y + Math.sin(a) * L;
-        const grd = ctx.createLinearGradient(p.x, p.y, bx, by);
-        const h = (g.time * 300 + k * 60) % 360;
-        for (let i = 0; i <= 6; i++) grd.addColorStop(i / 6, `hsla(${(h + i * 55) % 360},95%,62%,${0.32 - i * 0.03})`);
-        // うすい グロー
-        ctx.strokeStyle = grd;
-        ctx.lineWidth = W * 1.1;
-        ctx.beginPath();
-        ctx.moveTo(p.x, p.y);
-        ctx.lineTo(bx, by);
-        ctx.stroke();
-        // 細い芯
-        const core = ctx.createLinearGradient(p.x, p.y, bx, by);
-        for (let i = 0; i <= 4; i++) core.addColorStop(i / 4, `hsla(${(h + i * 80) % 360},100%,75%,${0.75 - i * 0.1})`);
-        ctx.strokeStyle = core;
-        ctx.lineWidth = 2.2;
-        ctx.stroke();
-        const st = starSprite('#ffffff');
-        ctx.globalAlpha = 0.7;
-        ctx.drawImage(st, bx - 11, by - 11, 22, 22);
-        ctx.globalAlpha = 1;
-        if (Math.random() < 0.15) g.fx.add(bx, by, rand(-40, 40), rand(-40, 40), 0.35, 6, 'rainbow', 'star');
+      drawBeams(ctx, p, w.ang, n, L, W, g.time, g.fx.lite || g.fx.ultra);
+      if (Math.random() < 0.15 * n) {
+        const a = w.ang + (randi(0, n - 1) / n) * TAU;
+        g.fx.add(p.x + Math.cos(a) * L, p.y + Math.sin(a) * L, rand(-40, 40), rand(-40, 40), 0.35, 6, 'rainbow', 'star');
       }
-      ctx.globalCompositeOperation = 'source-over';
     },
   },
 
@@ -367,11 +334,12 @@ export const LOGIC = {
         else { const a = rand(TAU), d = rand(60, 250); tx = p.x + Math.cos(a) * d; ty = p.y + Math.sin(a) * d; }
         g.addProj({
           x: tx, y: ty - 360, tx, ty, fall: 0.4, ft: 0, r: 0, dmg: 0, life: 1, wid: 'amber',
-          sprite: itemSprite('bigcoin'), size: 34 * Math.sqrt(s.area), spin: 0, coinFlip: true,
+          shot: { kind: 'coin', half: 17 * Math.sqrt(s.area) },
           land: (g2, pr) => {
             const R = 44 * s.area;
             g2.aoe(pr.tx, pr.ty, R, s.dmg, 'amber', { kb: 60 });
-            g2.fx.burst(pr.tx, pr.ty, '#ffd24a', 7, 180, 0.45, 10);
+            g2.fx.burst(pr.tx, pr.ty, '#ffd24a', 4, 180, 0.4, 9);
+            shatter(g2.fx, 'amber', pr.tx, pr.ty, -Math.PI / 2, 5, 230, 5, 2.4);
             g2.fx.ring(pr.tx, pr.ty, 6, R, 0.28, '#ffe07a', 5);
             audio.coin();
             if (evo && chance(0.025 * g2.stats.luck)) g2.jackpot(pr.tx, pr.ty);
@@ -425,24 +393,12 @@ export const LOGIC = {
       const R = w.R || 60;
       w.pulse = Math.max(0, (w.pulse || 0) - 0.06);
       const rr = R * (1 + (w.pulse || 0) * 0.06);
-      const grd = ctx.createRadialGradient(p.x, p.y, rr * 0.2, p.x, p.y, rr);
-      grd.addColorStop(0, 'rgba(200,235,255,0.05)');
-      // ピンチのときは薔薇色に変える
-      grd.addColorStop(0.75, w.pinch ? 'rgba(255,170,205,0.24)' : w.evolved ? 'rgba(255,240,180,0.22)' : 'rgba(140,200,255,0.2)');
-      grd.addColorStop(1, w.pinch ? 'rgba(255,150,195,0.55)' : w.evolved ? 'rgba(255,230,140,0.5)' : 'rgba(140,200,255,0.45)');
-      ctx.fillStyle = grd;
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, rr, 0, TAU);
-      ctx.fill();
-      ctx.strokeStyle = w.pinch ? 'rgba(255,190,215,0.9)' : w.evolved ? 'rgba(255,230,150,0.8)' : 'rgba(170,220,255,0.8)';
-      ctx.lineWidth = 2;
-      ctx.setLineDash([6, 8]);
-      ctx.lineDashOffset = -g.time * 30;
-      ctx.stroke();
-      ctx.setLineDash([]);
-      if (Math.random() < 0.35) {
-        const a = rand(TAU), d = rand(rr);
-        g.fx.add(p.x + Math.cos(a) * d, p.y + Math.sin(a) * d, 0, -40, 0.7, 6, w.evolved ? '#ffe9a0' : '#cfeaff', 'star');
+      // ピンチのときは薔薇色、進化後は金色の羽根
+      const col = w.pinch ? 'angeliteP' : w.evolved ? 'angeliteE' : 'angelite';
+      drawAura(ctx, p, rr, col, g.time);
+      if (Math.random() < 0.12 && !g.fx.ultra) {
+        const a = rand(TAU), d = rr * Math.sqrt(rand(0.05, 0.9));
+        g.fx.add(p.x + Math.cos(a) * d, p.y + Math.sin(a) * d, rand(-14, 14), -46, rand(0.9, 1.4), rand(5, 7.5), col, 'feather', { drag: 0.985, vr: rand(-1.6, 1.6) });
       }
     },
   },
@@ -475,8 +431,8 @@ export const LOGIC = {
       const spd = 420 * s.speed;
       g.addProj({
         x: p.x, y: p.y, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd, r: 7 * s.area, dmg: s.dmg * (evo ? 1.7 : 1),
-        pierce: s.pierce + (evo ? 1 : 0), life: s.life * (evo ? 1.4 : 1), wid: 'diamond', sprite: gemSprite('diamond', 12),
-        rotToVel: true, trail: '#dff8ff', forceCrit: evo, knock: 50,
+        pierce: s.pierce + (evo ? 1 : 0), life: s.life * (evo ? 1.4 : 1), wid: 'diamond',
+        shot: { kind: 'dart', id: 'diamond', half: 11 * Math.min(2, s.area) }, forceCrit: evo, knock: 50,
       });
     },
   },
@@ -543,6 +499,7 @@ export const LOGIC = {
           g.addProj({
             x: p.x + Math.cos(a) * 10, y: p.y + Math.sin(a) * 10, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd,
             r: 12 * s.area, dmg: s.dmg * 1.6 * (evo ? 1.2 : 1), pierce: 99, life: 0.4 * s.area * reach, wid: 'rhodochrosite', flame: true, knock: 20,
+            petal: chance(0.22) ? rand(TAU) : 0,
             fa: n > 1 ? 1.25 / n + 0.2 : 1, // 炎が重なって白飛びしないよう、本数が多いほど 1 本ずつを薄く
             grow: 1.8,
           });
@@ -577,8 +534,8 @@ export const LOGIC = {
       g.addProj({
         hit: hit ? new Set(hit) : undefined, // 分裂した槍が元の敵に当たり直さないように
         x, y, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd, r: 12 * s.area * (mul < 1 ? 0.7 : 1), dmg: s.dmg * mul, pierce: 999,
-        life: 1.3, wid: 'kyanite', sprite: gemSprite('kyanite', mul < 1 ? 20 : 30, 'long'), rotToVel: true, rotOff: Math.PI / 2,
-        trail: '#6f8cff', knock: 220,
+        life: 1.3, wid: 'kyanite',
+        shot: { kind: 'blade', id: 'kyanite', half: 27 * Math.min(1.8, s.area) * (mul < 1 ? 0.62 : 1) }, knock: 220,
         onHit: split ? (g2, pr, e) => {
           if (pr.split) return;
           pr.split = true;
@@ -630,15 +587,7 @@ export const LOGIC = {
       const p = g.player;
       for (const wv of w.waves) {
         const t = Math.min(1, wv.t / (wv.T + 0.15));
-        ctx.globalAlpha = 1 - t;
-        ctx.strokeStyle = w.evolved ? '#3f8cff' : '#3fe0da';
-        ctx.lineWidth = 14 * (1 - t * 0.5);
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, wv.r || 1, 0, TAU);
-        ctx.stroke();
-        ctx.strokeStyle = '#e6fffe';
-        ctx.lineWidth = 3;
-        ctx.stroke();
+        drawWave(ctx, p, wv.r || 1, Math.min(1, (1 - t) * 1.25), w.evolved, wv.R * 7 + wv.t * 0.7);
       }
       ctx.globalAlpha = 1;
     },
@@ -663,8 +612,7 @@ export const LOGIC = {
         g.addProj({
           x: p.x, y: p.y, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd, r: 8 * s.area,
           dmg: s.dmg, pierce: green ? s.pierce + 1 : 0, life: s.life, wid: 'alexandrite',
-          sprite: gemSprite(evo ? 'alexandrite' : red ? ALEX_RED : ALEX_GREEN, 14), rotToVel: true,
-          trail: red && !evo ? '#ff5f8a' : '#3fe0a0', explode: boom ? 42 * s.area : 0, knock: 60,
+          shot: { kind: 'gem', id: evo ? 'alexB' : red ? 'alexR' : 'alexG', half: 9.5 * Math.min(2, s.area) }, explode: boom ? 42 * s.area : 0, knock: 60,
           homing: evo ? 7 : 4.5, spd,
         });
         audio.shoot();
@@ -692,7 +640,7 @@ export const LOGIC = {
       g.addProj({
         hit: hit ? new Set(hit) : undefined,
         x, y, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd, r: 7 * s.area, dmg, pierce: 999, life: 1.2,
-        wid: 'tourmaline', sprite: gemSprite('tourmaline', 13, 'long'), rotToVel: true, trail: chance(0.5) ? '#ff5f9a' : '#5fffa0',
+        wid: 'tourmaline', shot: { kind: 'stick', id: 'tourP', half: 13 * Math.min(2, s.area) },
         knock: 40, bounces,
         onHit: (g2, pr, e) => {
           if (pr.bounces <= 0) { pr.life = 0; return; }
@@ -744,7 +692,7 @@ export const LOGIC = {
         const a = aimAt(g, p.x, p.y, i) + (i ? rand(-0.5, 0.5) : 0);
         g.addProj({
           x: p.x, y: p.y, vx: Math.cos(a) * 360 * s.speed, vy: Math.sin(a) * 360 * s.speed, r: 14 * s.area, dmg: s.dmg,
-          pierce: 999, life: 3, wid: 'moonstone', sprite: moonSprite(26, false), size: 26 * s.area, spin: 12,
+          pierce: 999, life: 3, wid: 'moonstone', shot: { kind: 'moon', id: 'moonstone', half: 15 * Math.min(2.2, s.area) }, spin: 12,
           boomerang: { out: true, range: 210 * s.area, dist: 0 }, knock: 70,
           onHit: (g2, pr, e) => {
             if (e.alive && !e.boss && !e.segment && e.ai !== 'thief' && !e.charmT && chance(s.charm * (evo ? 1.3 : 1))) this.charm(g2, e, evo ? 4 : 3, evo);
@@ -762,19 +710,11 @@ export const LOGIC = {
     },
     draw(g, w, s, ctx) {
       if (!w.evolved) return;
-      const p = g.player;
       const R = 105 * s.area;
-      const spr = moonSprite(34, true);
-      const a = w.ang || 0;
-      const x = p.x + Math.cos(a) * R, y = p.y + Math.sin(a) * R;
-      const L = spr.logical * s.area;
-      ctx.drawImage(spr, x - L / 2, y - L / 2, L, L);
+      drawFullMoonAt(ctx, g.player, R, w.ang || 0, 19 * Math.min(2.4, s.area), g.fx.lite || g.fx.ultra);
     },
   },
 };
-
-const ALEX_GREEN = { color: '#1fb58a', light: '#b8ffe0', dark: '#0a5a3a', cut: 'oval' };
-const ALEX_RED = { color: '#e0306a', light: '#ffb3c8', dark: '#5a1030', cut: 'oval' };
 
 // ------------------------------------------------------------- オブシディアン
 // 間近の敵を扇状に薙ぎ払う（進化後は全周＋斬った跡に闇の裂け目）
@@ -805,6 +745,7 @@ LOGIC.obsidian = {
           if (Math.abs(da) > OBS_ARC + e.r / d) continue;
         }
         g.damage(e, s.dmg, { wid: 'obsidian', kx: dx / d, ky: dy / d, kb: 30 * s.knock });
+        shatter(g.fx, 'obsidian', e.x, e.y, Math.atan2(dy, dx), 2, 240, 5);
         if (evo && !e.prop && chance(0.35)) {
           g.addArea({ x: e.x, y: e.y, r: 26 * s.area, life: 1.2, tick: 0.3, dmg: s.dmg * 0.18, wid: 'obsidian', kind: 'rift', seed: rand(TAU) });
         }
@@ -813,37 +754,8 @@ LOGIC.obsidian = {
     });
   },
   draw(g, w, s, ctx) {
-    if (!w.slashes || !w.slashes.length) return;
-    const p = g.player;
-    for (const sl of w.slashes) {
-      const k = sl.t / 0.22;
-      const half = sl.full ? Math.PI : OBS_ARC;
-      const sweep = Math.min(1, k * 2.2);
-      const a0 = sl.a - half * sl.dir, a1 = a0 + 2 * half * sweep * sl.dir;
-      const lo = Math.min(a0, a1), hi = Math.max(a0, a1);
-      ctx.globalAlpha = 1 - k * 0.8;
-      // 斬撃の範囲：外周がいちばん濃く、内側へ向かって透明に溶けるグラデーション
-      const grd = ctx.createRadialGradient(p.x, p.y, sl.R * 0.3, p.x, p.y, sl.R);
-      grd.addColorStop(0, 'rgba(90,40,150,0)');
-      grd.addColorStop(0.55, 'rgba(110,60,180,0.12)');
-      grd.addColorStop(0.85, 'rgba(150,100,220,0.32)');
-      grd.addColorStop(1, 'rgba(195,155,255,0.5)');
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, sl.R, lo, hi);
-      ctx.arc(p.x, p.y, sl.R * 0.3, hi, lo, true);
-      ctx.closePath();
-      ctx.fillStyle = grd;
-      ctx.fill();
-      ctx.lineWidth = 3;
-      ctx.strokeStyle = '#a77be0';
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, sl.R, lo, hi);
-      ctx.stroke();
-      ctx.lineWidth = 1.2;
-      ctx.strokeStyle = '#f2e8ff';
-      ctx.stroke();
-    }
-    ctx.globalAlpha = 1;
+    if (!w.slashes) return;
+    for (const sl of w.slashes) drawSlash(ctx, g.player, sl, sl.full ? Math.PI : OBS_ARC, sl.t / 0.22);
   },
 };
 
@@ -1038,7 +950,8 @@ LOGIC.amethyst = {
     if (e.amCr < (evo ? AME_NEED_EVO : AME_NEED)) return;
     e.amCr = 0;
     g.fx.ring(e.x, e.y, e.r, e.r + 46 * s.area, 0.35, '#c79bff', 5);
-    g.fx.burst(e.x, e.y, '#b980ff', 14, 220, 0.5, 10);
+    g.fx.burst(e.x, e.y, '#b980ff', 6, 220, 0.5, 10);
+    shatter(g.fx, 'amethyst', e.x, e.y, 0, 14, 300, 8, Math.PI);
     g.fx.text(e.x, e.y - e.r - 12, 'SHATTER', { color: '#e4ccff', size: 13, stroke: 'rgba(0,0,0,0.7)', life: 0.7 });
     g.damage(e, s.dmg * (evo ? 10 : 9), { wid: 'amethyst', kx, ky, kb: 60 });
     g.aoe(e.x, e.y, e.r + 40 * s.area, s.dmg * 0.8, 'amethyst', { kb: 70, exclude: e });
@@ -1051,7 +964,7 @@ LOGIC.amethyst = {
       g.addProj({
         hit: new Set([e]),
         x: e.x, y: e.y, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd, r: 8 * s.area, dmg: s.dmg * 0.8, pierce: 2,
-        life: 0.55, wid: 'amethyst', sprite: gemSprite('amethyst', 14, 'long'), rotToVel: true, rotOff: Math.PI / 2, trail: '#c79bff', knock: 30,
+        life: 0.55, wid: 'amethyst', shot: { kind: 'bolt', id: 'amethyst', half: 11 * Math.min(2, s.area) }, knock: 30,
       });
     }
   },
@@ -1059,37 +972,20 @@ LOGIC.amethyst = {
   drawMarks(g, w, s, ctx) {
     if (w.marked) {
       const need = w.evolved ? AME_NEED_EVO : AME_NEED;
-      const cr = gemSprite('amethyst', 16, 'long');
       for (const e of w.marked) {
         if (!e.alive || !(e.amCr > 0) || !g.inView(e, 40)) continue;
         for (let k = 0; k < e.amCr; k++) {
           const a = -Math.PI / 2 + (k - (need - 1) / 2) * 0.62;
           const pop = k === e.amCr - 1 ? ease.outBack(Math.min(1, (g.time - e.amT) / 0.18)) : 1;
-          const L = cr.logical * (0.7 + 0.12 * k) * pop * Math.min(1.6, 0.6 + e.r / 30);
-          ctx.save();
-          ctx.translate(e.x + Math.cos(a) * e.r * 0.95, e.y + Math.sin(a) * e.r * 0.95);
-          ctx.rotate(a + Math.PI / 2);
-          ctx.drawImage(cr, -L / 2, -L * 0.8, L, L);
-          ctx.restore();
+          const h = 13 * (0.7 + 0.12 * k) * pop * Math.min(1.6, 0.6 + e.r / 30);
+          drawQuartz(ctx, e.x + Math.cos(a) * e.r * 0.82, e.y + Math.sin(a) * e.r * 0.82, a, h);
         }
       }
     }
   },
   draw(g, w, s, ctx) {
     if (!w.shots || !w.shots.length) return;
-    const spr = gemSprite('amethyst', 18, 'long');
-    const glow = starSprite('#b980ff');
-    for (const sh of w.shots) {
-      ctx.globalCompositeOperation = 'lighter';
-      ctx.drawImage(glow, sh.x - 14, sh.y - 14, 28, 28);
-      ctx.globalCompositeOperation = 'source-over';
-      ctx.save();
-      ctx.translate(sh.x, sh.y);
-      ctx.rotate(sh.a + Math.PI / 2);
-      const L = spr.logical;
-      ctx.drawImage(spr, -L / 2, -L / 2, L, L);
-      ctx.restore();
-    }
+    for (const sh of w.shots) drawAmeShot(ctx, sh.x, sh.y, sh.a, 13);
   },
 };
 
@@ -1098,64 +994,8 @@ export function drawArea(ctx, a, time) {
   const t = a.life / a.max;
   const fadeIn = Math.min(1, (a.max - a.life) / 0.15);
   const alpha = Math.min(1, t * 3) * fadeIn;
-  if (a.kind === 'clover') {
-    ctx.globalAlpha = alpha * 0.9;
-    const grd = ctx.createRadialGradient(a.x, a.y, 0, a.x, a.y, a.r);
-    grd.addColorStop(0, 'rgba(120,255,180,0.15)');
-    grd.addColorStop(0.8, 'rgba(40,210,120,0.35)');
-    grd.addColorStop(1, 'rgba(20,180,100,0.6)');
-    ctx.fillStyle = grd;
-    ctx.beginPath();
-    ctx.arc(a.x, a.y, a.r, 0, TAU);
-    ctx.fill();
-    // クローバー
-    const n = Math.min(10, Math.max(3, Math.floor(a.r / 14))); // 範囲が大きくても描く数は 10 まで
-    for (let i = 0; i < n; i++) {
-      const ang = a.seed + i * 2.4 + time * 0.5;
-      const d = a.r * (0.25 + ((i * 37) % 10) / 14);
-      const x = a.x + Math.cos(ang) * d, y = a.y + Math.sin(ang) * d;
-      drawClover(ctx, x, y, 5 + (i % 3), a.clover && i % 4 === 0, time + i);
-    }
-  } else if (a.kind === 'rift') {
-    // オブシディアン（進化後）の闇の裂け目
-    ctx.globalAlpha = alpha * 0.85;
-    ctx.save();
-    ctx.translate(a.x, a.y);
-    ctx.rotate(a.seed);
-    ctx.fillStyle = 'rgba(20,4,36,0.9)';
-    ctx.strokeStyle = '#a77be0';
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.moveTo(-a.r, 0); ctx.lineTo(-a.r * 0.2, -a.r * 0.28); ctx.lineTo(a.r, 0); ctx.lineTo(a.r * 0.2, a.r * 0.28); ctx.closePath();
-    ctx.fill(); ctx.stroke();
-    ctx.restore();
-  } else if (a.kind === 'fire') {
-    ctx.globalAlpha = alpha * 0.28;
-    ctx.globalCompositeOperation = 'lighter';
-    const spr = softSprite('#ff5a3d');
-    const s = a.r * (1.0 + Math.sin(time * 20 + a.x) * 0.08);
-    ctx.drawImage(spr, a.x - s, a.y - s, s * 2, s * 2);
-    ctx.globalCompositeOperation = 'source-over';
-  }
+  if (a.kind === 'clover') drawClovers(ctx, a, time, alpha);
+  else if (a.kind === 'rift') drawRift(ctx, a, alpha * 0.9, time);
+  else if (a.kind === 'fire') drawFire(ctx, a, time, alpha);
   ctx.globalAlpha = 1;
 }
-
-function drawClover(ctx, x, y, s, four, t) {
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.rotate(t * 0.8);
-  ctx.fillStyle = four ? '#ffe14d' : '#2fd47a';
-  const leaves = four ? 4 : 3;
-  for (let i = 0; i < leaves; i++) {
-    ctx.rotate(TAU / leaves);
-    ctx.beginPath();
-    ctx.arc(0, -s * 0.6, s * 0.55, 0, TAU);
-    ctx.fill();
-  }
-  ctx.fillStyle = '#ffffff';
-  ctx.beginPath();
-  ctx.arc(0, 0, s * 0.2, 0, TAU);
-  ctx.fill();
-  ctx.restore();
-}
-

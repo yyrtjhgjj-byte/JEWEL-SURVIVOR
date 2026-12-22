@@ -934,8 +934,8 @@ export function itemSprite(kind) {
   const ctx = c.getContext('2d');
   ctx.scale(RES, RES);
   ctx.translate(S / 2, S / 2);
-  if (kind === 'coin' || kind === 'bigcoin') {
-    const r = kind === 'bigcoin' ? 13 : 8;
+  if (kind === 'coin') {
+    const r = 8;
     const g = ctx.createRadialGradient(-r * 0.3, -r * 0.3, 1, 0, 0, r);
     g.addColorStop(0, '#fff8c4');
     g.addColorStop(0.6, '#ffc21a');
@@ -1015,7 +1015,7 @@ export function itemSprite(kind) {
     ctx.restore();
   }
   c.logical = S;
-  c.base = kind === 'bigcoin' ? 26 : kind === 'coin' ? 16 : 24;
+  c.base = kind === 'coin' ? 16 : 24;
   itemCache.set(kind, c);
   return c;
 }
@@ -1092,7 +1092,6 @@ export function pillarSprite(r, v) {
 }
 
 // 三日月／満月
-const moonCache = new Map();
 // ペクトライトのイルカ（横向き、頭が +x）
 let dolphinCache = null;
 export function dolphinSprite() {
@@ -1151,37 +1150,6 @@ export function dolphinSprite() {
   ctx.fill();
   c.logical = S;
   dolphinCache = c;
-  return c;
-}
-
-export function moonSprite(size, full) {
-  const key = size + ':' + (full ? 1 : 0);
-  let c = moonCache.get(key);
-  if (c) return c;
-  const S = size * 2.2;
-  c = makeCanvas(S * RES, S * RES);
-  const ctx = c.getContext('2d');
-  ctx.scale(RES, RES);
-  ctx.translate(S / 2, S / 2);
-  const r = size / 2;
-  ctx.shadowColor = '#9fb8ff';
-  ctx.shadowBlur = r * 0.8;
-  const g = ctx.createRadialGradient(-r * 0.3, -r * 0.3, 1, 0, 0, r);
-  g.addColorStop(0, '#ffffff');
-  g.addColorStop(0.6, '#d8e4ff');
-  g.addColorStop(1, '#7f96d8');
-  ctx.fillStyle = g;
-  ctx.beginPath();
-  if (full) ctx.arc(0, 0, r, 0, TAU);
-  else {
-    ctx.arc(0, 0, r, -Math.PI * 0.5, Math.PI * 0.5);
-    ctx.arc(-r * 0.35, 0, r * 0.93, Math.PI * 0.42, -Math.PI * 0.42, true);
-  }
-  ctx.fill();
-  ctx.shadowBlur = 0;
-  c.logical = S;
-  c.base = size;
-  moonCache.set(key, c);
   return c;
 }
 
