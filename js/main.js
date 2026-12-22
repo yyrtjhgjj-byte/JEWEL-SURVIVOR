@@ -121,6 +121,12 @@ function loop(now) {
 function step(dt) {
   if (game) {
     if (game.state === 'play') {
+      // トレーニングの一時停止の間は、スティックも出さず、案内の文字の明滅も止める
+      if (game.train && input.enabled === game.trainHold) {
+        input.enabled = !game.trainHold;
+        input.reset();
+        if (moveHint) moveHint.style.animationPlayState = game.trainHold ? 'paused' : '';
+      }
       const v = input.read();
       game.input.x = v.x;
       game.input.y = v.y;
@@ -216,6 +222,7 @@ function startGame(charId, opt = {}) {
   else if (opt.rush) game.rushBegin(opt.rush.from || 0); // BOSS モードの開始時の宝箱（CHECKPOINT ならまとめて）
   if (!opt.train) warmEnemySprites(game.warmList());
   moveHint = document.getElementById('movehint');
+  moveHint.style.animationPlayState = '';
   moveHint.classList.remove('hidden', 'gone');
   audio.tempoMul = 1;
   if (!(opt.resume && game.boss)) audio.playBgm(stage.bgm);

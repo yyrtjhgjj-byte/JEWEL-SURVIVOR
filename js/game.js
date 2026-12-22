@@ -213,6 +213,7 @@ export class Game {
     // トレーニング：選んだ装備で的（木人・群れ）を相手に火力などを測る。経験値・ドロップ・報酬・記録なし
     this.train = opts.train || null;
     this.trainSpeed = 1;
+    this.trainHold = false; // 左のパネルの一時停止（画面を開かずに、動きと数字を止める）
     this.rushKills = 0;
     // 最高記録の続きから始めたときの開始位置（それまでに倒した数。rushWarp）
     this.rushFrom = 0;
@@ -505,7 +506,9 @@ export class Game {
   // ---------------------------------------------------------------- メインループ
   frame(realDt) {
     const t0 = performance.now();
-    if (this.state === 'play' || this.state === 'dying') {
+    if (this.trainHold) {
+      this.acc = 0;
+    } else if (this.state === 'play' || this.state === 'dying') {
       this.acc += Math.min(realDt, 0.1);
       const step = 1 / 60;
       let n = 0;
@@ -523,7 +526,7 @@ export class Game {
     const t1 = performance.now();
     // ポーズ・レベルアップなどの画面の間は、止まった盤面を 1 回だけ描いて使い回す
     // （上に重なる画面のぼかしを毎フレーム計算し直さずに済み、古い iPhone の負荷が下がる）
-    const live = this.state === 'play' || this.state === 'dying';
+    const live = !this.trainHold && (this.state === 'play' || this.state === 'dying');
     if (!this.noRender && (live || !this.stillDrawn)) this.render();
     this.stillDrawn = !live;
     const t2 = performance.now();
@@ -865,6 +868,7 @@ export class Game {
   }
   // 数値をリセットし、的も最初から（木人は HP 満タン・ブレイクも最初から）
   trainReset() {
+    this.trainHold = false;
     this.totalDmg = 0;
     for (const k in this.dmgBy) this.dmgBy[k] = 0;
     this.trainStat = { t0: this.time, hits: 0, crits: 0, heal: 0, items: {}, kills: 0, lastKill: null, lastBreak: null, hist: [], histT: 0 };

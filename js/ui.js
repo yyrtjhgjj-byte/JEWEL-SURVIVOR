@@ -92,6 +92,16 @@ function guard(node, ms = 450) {
   setTimeout(() => { node.style.pointerEvents = ''; }, ms);
 }
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+// クリップボードへ。コピーできたら true（使えない環境では、文字を選んでコピーできる窓を出す）
+async function copyText(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch (e) {
+    window.prompt('コピーしてください', text);
+    return false;
+  }
+}
 
 // 下から上がるシート（一覧の行を押すと、くわしい中身と操作をここに出す。UI 2.0 の共通の部品）。
 // html はシートの中身。閉じる関数を返す。bind(sheet, close) で中のボタンをつなぐ
@@ -1791,12 +1801,7 @@ function setupDiag(node) {
   $('#dgcopy', node).onclick = async () => {
     audio.tap();
     const text = JSON.stringify({ now: diagNow(), launches: diagLaunches(), crashes: diagCrashes(), notes: diagNotes() });
-    try {
-      await navigator.clipboard.writeText(text);
-      banner('COPIED', 'item', '記録をコピーしました');
-    } catch (e) {
-      window.prompt('コピーしてください', text);
-    }
+    if (await copyText(text)) banner('COPIED', 'item', '記録をコピーしました');
   };
   // 間違えて消さないように 2 回押す（3 秒たつと戻る）
   reset.onclick = () => {
@@ -1914,6 +1919,36 @@ export function hudShow(on) {
 let trainAt = 0;
 let trainGame = null;
 const TP_TOP = 6;
+const TP_ICON = {
+  copy: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5H5v16h14V5h-3"/><path d="M8 3h8v5H8z"/><path d="M8.5 12.5h7M8.5 16.5h5"/></svg>',
+  ok: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12.5l5 5 10-11"/></svg>',
+  hold: '<svg viewBox="0 0 24 24" aria-hidden="true"><path class="f" d="M7 5h3.4v14H7zM13.6 5H17v14h-3.4z"/></svg>',
+  play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path class="f" d="M7.5 4.5v15l12-7.5z"/></svg>',
+};
+const trPct = (d, tot) => (tot > 0 ? Math.round((d / tot) * 100) + '%' : '-');
+const trSum = (n) => n.by.reduce((a, b) => a + b.dps, 0);
+// パネルとコピーで同じ値を使う（鍵は data-f）
+function trainVals(n) {
+  const sec = (v) => (v == null ? '-' : v.toFixed(1) + ' 秒');
+  return {
+    dps5: fmt(Math.round(n.dps5)), dps: fmt(Math.round(n.dps)), crit: Math.round(n.crit * 100) + '%',
+    kpm: fmt(Math.round(n.kills / (n.elapsed / 60))), kill: sec(n.lastKill), brk: sec(n.lastBreak),
+    heal: n.heal.toFixed(1), items: n.items.toFixed(1),
+  };
+}
+// DPS の下（ウェポンごとの行のあと）に並べる行
+const trainRows = (crowd) => [['会心率', 'crit'], ...(crowd ? [['撃破/分', 'kpm']] : [['撃破まで', 'kill'], ['ブレイクまで', 'brk']]), ['回復/秒', 'heal'], ['アイテム/分', 'items']];
+// コピーする表：ウェポンは全部（DPS の高い順）。列はタブ区切り（表計算に貼っても列が分かれる）
+export function trainText(g) {
+  const t = g.train, crowd = t.target === 'crowd', n = g.trainNumbers(), v = trainVals(n), tot = trSum(n);
+  const aim = crowd ? `群れ 40 体・HP ${t.crowdInf ? '∞' : fmt(Math.round((t.crowdHp || 1500) * g.trainHpMul))}` : `木人（STAGE ${t.stage || 1} 基準）・HP ${t.inf ? '∞' : fmt(Math.round(g.trainDummyHp()))}`;
+  return [
+    `トレーニング${t.chaos ? '（CHAOS）' : ''}　${aim}　計測 ${n.elapsed.toFixed(1)} 秒`,
+    `DPS（直近 5 秒）\t${v.dps5}`, `平均 DPS\t${v.dps}`,
+    ...[...n.by].sort((a, b) => b.dps - a.dps).map((w) => `${GEMS[WEAPONS[w.id].gem].jp}\t${fmt(Math.round(w.dps))}\t${trPct(w.dps, tot)}`),
+    ...trainRows(crowd).map(([label, f]) => `${label}\t${v[f]}`),
+  ].join('\n');
+}
 function trainPanel(g) {
   const now = performance.now();
   if (now - trainAt < 250) return;
@@ -1921,18 +1956,39 @@ function trainPanel(g) {
   trainGame = g;
   let pn = $('#trainpanel');
   if (!pn) {
-    pn = el('<div id="trainpanel" class="train-panel"><button class="tp-speed" id="tpspeed"></button><div class="tp-body"></div></div>');
+    pn = el(`<div id="trainpanel" class="train-panel"><button class="tp-speed" id="tpspeed"></button><div class="tp-body"></div>
+      <div class="tp-acts"><button id="tpcopy" aria-label="表をコピー">${TP_ICON.copy}</button><button id="tphold"></button></div></div>`);
     $('#hud').appendChild(pn);
-    $('#tpspeed', pn).onclick = () => {
-      const gg = trainGame;
-      if (!gg || gg.state !== 'play') return;
-      gg.trainSpeed = gg.trainSpeed >= 4 ? 1 : gg.trainSpeed * 2;
-      audio.tap();
-      trainAt = 0;
-      trainPanel(gg);
+    // 押したらすぐ描き直す（止めたときの数字も、止めた瞬間の値にそろえる）
+    const press = (id, fn) => {
+      $(id, pn).onclick = () => {
+        const gg = trainGame;
+        if (!gg || gg.state !== 'play') return;
+        audio.tap();
+        fn(gg);
+        trainAt = 0;
+        trainPanel(gg);
+      };
     };
+    press('#tpspeed', (gg) => { gg.trainSpeed = gg.trainSpeed >= 4 ? 1 : gg.trainSpeed * 2; });
+    press('#tphold', (gg) => { gg.trainHold = !gg.trainHold; });
+    let okT = 0;
+    press('#tpcopy', async (gg) => {
+      if (!(await copyText(trainText(gg)))) return;
+      const b = $('#tpcopy', pn);
+      b.innerHTML = TP_ICON.ok;
+      clearTimeout(okT);
+      okT = setTimeout(() => { b.innerHTML = TP_ICON.copy; }, 1200);
+    });
   }
   $('#tpspeed', pn).textContent = `SPEED ×${g.trainSpeed}`;
+  const hb = $('#tphold', pn), hk = g.trainHold ? 'play' : 'hold';
+  if (hb.dataset.k !== hk) {
+    hb.dataset.k = hk;
+    hb.innerHTML = TP_ICON[hk];
+    hb.classList.toggle('on', g.trainHold);
+    hb.setAttribute('aria-label', g.trainHold ? '動きを再開' : '動きと数字を止める');
+  }
   const n = g.trainNumbers();
   const crowd = g.train.target === 'crowd';
   // ウェポンが多い（CHAOS）ときは、DPS の上位 TP_TOP 個と「ほか」の合計だけを出す
@@ -1947,24 +2003,14 @@ function trainPanel(g) {
       ${row('平均', 'dps')}
       ${list.map((w, i) => `<div class="tp-w"><img data-g="${i}" src="${gemIcon(WEAPONS[w.id].gem, 40)}"><b data-f="w${i}"></b><i data-f="p${i}"></i></div>`).join('')}
       ${many ? `<div class="tp-w tp-rest"><span>ほか ${n.by.length - TP_TOP}</span><b data-f="wr"></b><i data-f="pr"></i></div>` : ''}
-      ${row('会心率', 'crit')}
-      ${crowd ? row('撃破/分', 'kpm') : row('撃破まで', 'kill') + row('ブレイクまで', 'brk')}
-      ${row('回復/秒', 'heal')}
-      ${row('アイテム/分', 'items')}`;
+      ${trainRows(crowd).map(([label, f]) => row(label, f)).join('')}`;
   }
-  const tot = n.by.reduce((a, b) => a + b.dps, 0);
-  const sec = (v) => (v == null ? '-' : v.toFixed(1) + ' 秒');
-  const v = {
-    dps5: fmt(Math.round(n.dps5)), dps: fmt(Math.round(n.dps)), crit: Math.round(n.crit * 100) + '%',
-    kpm: fmt(Math.round(n.kills / (n.elapsed / 60))), kill: sec(n.lastKill), brk: sec(n.lastBreak),
-    heal: n.heal.toFixed(1), items: n.items.toFixed(1),
-  };
-  const pct = (d) => (tot > 0 ? Math.round((d / tot) * 100) + '%' : '-');
-  list.forEach((w, i) => { v['w' + i] = fmt(Math.round(w.dps)); v['p' + i] = pct(w.dps); });
+  const tot = trSum(n), v = trainVals(n);
+  list.forEach((w, i) => { v['w' + i] = fmt(Math.round(w.dps)); v['p' + i] = trPct(w.dps, tot); });
   if (many) {
     const rest = tot - list.reduce((a, w) => a + w.dps, 0);
     v.wr = fmt(Math.round(rest));
-    v.pr = pct(rest);
+    v.pr = trPct(rest, tot);
     body.querySelectorAll('img[data-g]').forEach((im) => { const src = gemIcon(WEAPONS[list[+im.dataset.g].id].gem, 40); if (im.getAttribute('src') !== src) im.setAttribute('src', src); });
   }
   body.querySelectorAll('[data-f]').forEach((x) => { const t = v[x.dataset.f]; if (t !== undefined && x.textContent !== t) x.textContent = t; });
