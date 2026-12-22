@@ -21,7 +21,7 @@ import { LOGIC, weaponStats, drawArea } from './weapons.js';
 import { drawShot, shotHit, drawFlamePetal } from './shot-art.js';
 import { enemySprite, putEnemy, bakedArt, drawPlayer, xpSprite, itemSprite, roughSprite, backgroundTile, starSprite, dotSprite, softSprite, gemSprite } from './render.js';
 import { audio, FEVER_TEMPO } from './audio.js';
-import { diagNote } from './diag.js';
+import { diagNote, diagQuality } from './diag.js';
 import { save } from './save.js';
 
 // ------------------------------------------------------------------ 空間グリッド
@@ -549,18 +549,25 @@ export class Game {
     if (stuck) {
       this.cap30 = true;
       A.back = 12;
-      this.setQuality(0);
+      this.setQuality(0, 'cap30');
       return;
     }
     // 戻してすぐにまた重くなったら、抑えられているのではなく本当に重い。このランではもう試さない
     if (down && A.back > 0) { this.cap30 = false; A.no = true; }
-    this.setQuality(q + (up ? -1 : 1));
+    this.setQuality(q + (up ? -1 : 1), up ? 'up' : 'down');
   }
-  setQuality(q) {
+  // why：自動で変えたときの理由（down 重い・up 軽くなった・cap30 更新が 30 回に抑えられているだけ）。動作の記録に残す。
+  // ms は 1 コマの実時間、js はそのうちゲームの計算と描画の命令にかかった時間（どちらもミリ秒。ms だけ大きければ描画の側か端末の制限）
+  setQuality(q, why) {
     this.quality = q;
     this.resScale = [1, 0.75, 0.6][q];
     this.fx.lite = q >= 2;
     this.resize();
+    if (!why) return;
+    this.qRec = diagQuality(this.qRec, {
+      t: Math.round(this.time), q, why, ms: Math.round(this.frameAvg * 1000), js: Math.round((this.perfU || 0) + (this.perfR || 0)),
+      enemies: this.enemies.length, projs: this.projs.length, parts: this.fx.parts.length,
+    });
   }
 
   update(dt) {

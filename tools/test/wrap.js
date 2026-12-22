@@ -119,8 +119,10 @@ async function fullSave(p) {
   const b = await chromium.launch();
   const found = new Set();
   const errs = [];
-  for (const [W, H] of SIZES) {
-    for (const mode of ['fresh', 'full']) {
+  // 画面の大きさ × セーブ（新規・進んだもの）を、PAR 個ずつ同時に回す
+  const jobs = SIZES.flatMap(([W, H]) => ['full', 'fresh'].map((mode) => [W, H, mode]));
+  const run = async ([W, H, mode]) => {
+    {
       const ctx = await b.newContext({ ...devices['iPhone 13'], viewport: { width: W, height: H } });
       const p = await ctx.newPage();
       p.on('pageerror', (e) => errs.push(e.message));
@@ -234,7 +236,8 @@ async function fullSave(p) {
       await check('pause');
       await ctx.close();
     }
-  }
+  };
+  await Promise.all([...Array(+process.env.PAR || 4)].map(async () => { while (jobs.length) await run(jobs.shift()); }));
   console.log([...found].sort().join('\n') || 'no orphans');
   console.log('ERRORS', errs.length, errs.slice(0, 5).join('\n'));
   await b.close();

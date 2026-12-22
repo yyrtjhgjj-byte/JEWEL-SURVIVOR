@@ -81,7 +81,7 @@
 - 軽量化（設定「オフ／低負荷／超低負荷」：`settings.lite`、超低負荷は `lite`＋`ultra`）：
   - 超低負荷（`game.js` の `ultraMode`→`fx.ultra`、`html.ultra`）：低負荷に加えパーティクル 60 上限・出す数 1/5・撃破光なし・数字なし（知らせ 6 まで）・輪／稲妻削減・揺れなし・弱フラッシュ・アイテム後ろ光なし・経験値バー虹停止（長時間の CHAOS 用。ユーザーの希望）。
   - 低負荷（`game.js` の `liteMode`：解像度 0.5 倍・`fx.lite`、`main.js` の `loop` 約 30fps、背景倍率はキャンバスと揃える、メニュー宝石は `mountLiveGem` せず画像（鑑賞は描く）、`html.lite` でぼかしと背景光停止。記録ランに `lite`／`'ultra'`）。
-- 描画コスト：`autoRes` で画質を段階低下（低電力モードなどで画面の更新が 1 秒 30 回に抑えられている端末は `cap30` とみなし、軽ければ下げない）。パーティクル・リング・稲妻・ダメージ数字は `fx.js` に上限（自機被弾・回復は `fx.text` の `pri` で上限超過時も必ず出す）。モーダル中は盤面を 1 回だけ描いて使い回す。毎フレーム描くものに `shadowBlur` を使わない（`render.js` の `bakedArt` で画面の細かさの 2 倍に描いておいて貼る。自機・闇の裂け目・属性の輪）。
+- 描画コスト：`autoRes` で画質を段階低下（低電力モードなどで画面の更新が 1 秒 30 回に抑えられている端末は `cap30` とみなし、軽ければ下げない）。下げた・戻したときは動作の記録に残る（`kind: 'quality'`。`ms` は 1 コマの実時間、`js` はそのうち計算と描画の命令の時間）。判定を変えたら `tools/test/quality.js` に条件を足す。パーティクル・リング・稲妻・ダメージ数字は `fx.js` に上限（自機被弾・回復は `fx.text` の `pri` で上限超過時も必ず出す）。モーダル中は盤面を 1 回だけ描いて使い回す。毎フレーム描くものに `shadowBlur` を使わない（`render.js` の `bakedArt` で画面の細かさの 2 倍に描いておいて貼る。自機・闇の裂け目・属性の輪）。
 - ラン中の描画の決まり：敵の絵は余白を切り落としてあるので `putEnemy` で貼る（`spr.box` が中心からの位置）。敵の絵はランの始めに `Game.warmList` の順で 1 枚ずつ先に描く（出た瞬間に止まらないように）。粒・数字・輪・稲妻は `fx.sees` で画面の外を描かない。何十個も並ぶものは `save`・`translate`・`rotate`・`restore` の代わりに `setTransform` を 1 回にし、`globalCompositeOperation` の切り替えは続くものをまとめる。
 - 描画を直すときは、`node tools/test/perf-diff.js` で前の版と画素を比べ、命令の数と塗る面積を測る（`docs/test.md`）。
 - ゲームキャンバスは不透明（`main.js` の `getContext` で `alpha: false`。`clearRect` で抜くと黒になる）。ラン中ずっと動く CSS アニメは `transform`（経験値バー虹は `#xpfill::before` をずらす。`background-position` は毎フレーム描き直しになる）。
