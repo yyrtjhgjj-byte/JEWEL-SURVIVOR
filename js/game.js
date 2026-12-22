@@ -873,7 +873,7 @@ export class Game {
     this.trainHold = false;
     this.totalDmg = 0;
     for (const k in this.dmgBy) this.dmgBy[k] = 0;
-    this.trainStat = { t0: this.time, hits: 0, crits: 0, heal: 0, items: {}, kills: 0, lastKill: null, lastBreak: null, hist: [], histT: 0 };
+    this.trainStat = { t0: this.time, hits: 0, crits: 0, heal: 0, coins: 0, items: 0, kills: 0, lastKill: null, lastBreak: null, hist: [], histT: 0 };
     for (const e of this.enemies) if (e.trainDummy) e.alive = false;
     if (this.boss) { this.boss = null; this.hooks.bossBar(null); }
     this.trainNextT = 0;
@@ -931,9 +931,7 @@ export class Game {
     this.fx.purify(e.x, e.y, '#fff3b0', e.boss);
     audio.kill();
     this.trainStat.kills++;
-    // コハク：この武器で倒すとコイン（数だけ数える）
-    const w = wid === 'amber' && this.getWeapon('amber');
-    if (w && chance((0.25 + (w.evolved ? 0.75 : 0)) * this.stats.luck)) this.dropPickup('coin', e.x, e.y);
+    this.dropKillCoin(e, wid);
     if (e.boss) {
       this.trainStat.lastKill = this.time - e.trainT0;
       this.trainNextT = 1;
@@ -957,7 +955,7 @@ export class Game {
     }));
     return {
       elapsed: el, win: TRAIN_WIN, dpsNow: (this.totalDmg - (h0 ? h0.total : 0)) / win, dps: this.totalDmg / el, by, total: this.totalDmg,
-      crit: st.hits ? st.crits / st.hits : 0, heal: st.heal / el, items: Object.values(st.items).reduce((a, b) => a + b, 0) / (el / 60),
+      crit: st.hits ? st.crits / st.hits : 0, heal: st.heal / el, coins: st.coins / (el / 60), items: st.items / (el / 60),
       kills: st.kills, lastKill: st.lastKill, lastBreak: st.lastBreak,
     };
   }
@@ -1788,6 +1786,11 @@ export class Game {
     audio.bigWin();
   }
 
+  // 倒した敵が落とすコイン（ランとトレーニングで共通）。コハクで倒すと落としやすい
+  dropKillCoin(e, wid) {
+    const coinP = (0.05 + (this.stats.coinDrop || 0) + (wid === 'amber' ? 0.25 : 0) + (wid === 'amber' && this.getWeapon('amber')?.evolved ? 0.75 : 0)) * this.stats.luck;
+    if (chance(coinP)) this.dropPickup('coin', e.x, e.y, randi(1, 3));
+  }
   kill(e, wid) {
     if (e.trainDummy) { this.trainKill(e, wid); return; }
     e.alive = false;
@@ -1827,8 +1830,7 @@ export class Game {
     // 黄金の波で金になった雑魚（凝固のステージ）
     if (e.gold) this.dropPickup('coin', e.x, e.y, randi(1, 3));
     // コイン
-    const coinP = (0.05 + (this.stats.coinDrop || 0) + (wid === 'amber' ? 0.25 : 0) + (wid === 'amber' && this.getWeapon('amber')?.evolved ? 0.75 : 0)) * this.stats.luck;
-    if (chance(coinP)) this.dropPickup('coin', e.x, e.y, randi(1, 3));
+    this.dropKillCoin(e, wid);
     if (chance(0.003 * this.stats.luck)) this.dropPickup('heart', e.x, e.y);
     // コンボ / フィーバー
     this.combo++;
@@ -2185,11 +2187,15 @@ export class Game {
     this.pickups.push({ kind: 'xp', x: x + rand(-4, 4), y: y + rand(-4, 4), value: v, vx: 0, vy: 0, vac: false, t: 0 });
   }
 
+  // コイン 1 つを拾ったときに入る枚数
+  coinValue(v) { return Math.max(1, Math.round(v * this.stats.greed)); }
   dropPickup(kind, x, y, value = 1) {
-    // トレーニングはアイテムを盤面に出さず、数だけ数える（エメラルドの畑・コハクのコインなど）
+    // トレーニングはアイテムを盤面に出さず、数だけ数える（エメラルドの畑など）。コインは拾ったときに入る枚数で数える
     // ペクトライトのしずくは武器の一部なので、トレーニングでも盤面に出す
     if (this.train && kind !== 'dew') {
-      if (this.trainStat) this.trainStat.items[kind] = (this.trainStat.items[kind] || 0) + 1;
+      const st = this.trainStat;
+      if (st && kind === 'coin') st.coins += this.coinValue(value);
+      else if (st) st.items++;
       return;
     }
     const a = rand(TAU), s = rand(40, 140);
@@ -2253,7 +2259,7 @@ export class Game {
       }
       case 'coin': {
         if (this.artSet.has('scale')) this.goldScale(); // 秘宝「黄金の天秤」
-        const v = Math.max(1, Math.round(pk.value * this.stats.greed));
+        const v = this.coinValue(pk.value);
         this.coins += v;
         audio.coin();
         this.hooks.coinPop();
@@ -2576,7 +2582,7 @@ export class Game {
   sweepPickups() {
     for (const pk of this.pickups) {
       if (pk.kind === 'rough') this.roughGot[pk.value]++;
-      else if (pk.kind === 'coin') this.coins += Math.max(1, Math.round(pk.value * this.stats.greed));
+      else if (pk.kind === 'coin') this.coins += this.coinValue(pk.value);
       else if (pk.kind === 'chest' || pk.kind === 'bigchest') { const big = pk.kind === 'bigchest'; this.coins += this.chestCoins(big, this.chestCount(big)); }
       else if (pk.kind === 'xp') {
         this.xp += pk.value * this.stats.growth * (this.feverT > 0 ? 2 : 1) * this.hazards.xpMul();

@@ -277,9 +277,13 @@ const freeze = () => {
       const still = look() === a;
       b.click();
       await run();
-      return { 止まった: still, 動き出した: look() !== a, コピーの行: t.length, 数字が同じ: t[1].endsWith('\t' + JSON.parse(a)[0].match(/[\d,]+/)[0]), 全ウェポン: t.length === 3 + WEAPON_IDS.length + 4 };
+      const st = g.trainStat, c0 = st.coins, i0 = st.items;
+      g.dropPickup('coin', 0, 0, 7);
+      g.dropPickup('heart', 0, 0);
+      const split = st.coins - c0 === g.coinValue(7) && st.items - i0 === 1;
+      return { 止まった: still, 動き出した: look() !== a, コピーの行: t.length, 数字が同じ: t[1].endsWith('\t' + JSON.parse(a)[0].match(/[\d,]+/)[0]), 全ウェポン: t.length === 3 + WEAPON_IDS.length + 5, コインとアイテムが別: split };
     });
-    say(h.止まった && h.動き出した && h.数字が同じ && h.全ウェポン, 'トレーニングの一時停止とコピー', h);
+    say(h.止まった && h.動き出した && h.数字が同じ && h.全ウェポン && h.コインとアイテムが別, 'トレーニングの一時停止とコピー', h);
     await p.context().close();
   };
 
