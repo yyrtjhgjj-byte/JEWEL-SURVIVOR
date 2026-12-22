@@ -307,9 +307,9 @@ export const LOGIC = {
       if (!(w.scale > 0.05)) return;
       const p = g.player;
       const L = 175 * s.area * w.scale;
-      const W = 12 * s.area * (0.92 + 0.08 * Math.sin(g.time * 30));
+      const W = 12 * s.area * (0.85 + 0.15 * Math.sin(g.time * 30));
       const n = s.amount + (w.evolved ? 1 : 0);
-      drawBeams(ctx, p, w.ang, n, L, W, g.time, g.fx.lite || g.fx.ultra);
+      drawBeams(ctx, p, w.ang, n, L, W, g.time);
       if (Math.random() < 0.15 * n) {
         const a = w.ang + (randi(0, n - 1) / n) * TAU;
         g.fx.add(p.x + Math.cos(a) * L, p.y + Math.sin(a) * L, rand(-40, 40), rand(-40, 40), 0.35, 6, 'rainbow', 'star');
