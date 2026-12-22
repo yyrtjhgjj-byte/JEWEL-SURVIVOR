@@ -292,7 +292,7 @@ export class FX {
       ctx.globalAlpha = alpha;
       const size = Math.round(t.size * sc);
       if (size < 2) continue;
-      ctx.font = `${t.crit || t.rainbow ? 'italic ' : ''}700 ${size}px "Rajdhani", "Zen Kaku Gothic New", sans-serif`;
+      ctx.font = `${t.crit || t.rainbow ? 'italic ' : ''}700 ${size}px "Rajdhani", "IBM Plex Sans JP", sans-serif`;
       ctx.lineWidth = Math.max(2, size * 0.18);
       ctx.strokeStyle = t.stroke;
       ctx.strokeText(t.str, t.x, t.y);

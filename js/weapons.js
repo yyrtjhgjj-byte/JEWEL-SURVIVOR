@@ -179,7 +179,7 @@ export const LOGIC = {
       // 見た目の大きさは範囲 2 倍ぶんまで（当たり判定はそのまま）。範囲が大きいとオーブ 1 つずつが巨大な絵になり、
       // 数が多いと描画が重くなって古い iPhone で落ちる原因になっていた
       const size = 22 * Math.min(2, s.area) * (w.evolved ? 1.25 : 1);
-      drawOrbs(ctx, p, orbs, s.amount, size / 2 * 1.08, g.time, Math.min(1, w.scale), g.fx.lite || g.fx.ultra);
+      drawOrbs(ctx, p, orbs, s.amount, size / 2 * 1.08, g.time, Math.min(1, w.scale), g.fx.ultra);
     },
   },
 
