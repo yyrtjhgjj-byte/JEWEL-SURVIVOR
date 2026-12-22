@@ -804,7 +804,7 @@ const BT = 512, BH = 128;
 let beamTex = null;
 // 横につなぎ目なく繰り返す 2 枚の絵（光の帯と、色のかけら）
 // オパールの光線の彩度（1 で原色の虹。下げるほど乳白色に寄る）
-const BEAM_SAT = 0.62;
+const BEAM_SAT = 0.4;
 const soften = (hex) => {
   const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)), g = c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11;
   return `rgb(${c.map((v) => Math.round(g + (v - g) * BEAM_SAT))})`;

@@ -449,6 +449,12 @@ export const WEAPON_MAX = 8;
 export const AREA_CAP = 2;
 // 弾が飛ぶ速さの上限（px/秒）。弾速はリミットブレイクでいくらでも重なるので、これが無いと 1〜2 コマで画面の外へ出て見えなくなる
 export const SHOT_VMAX = 2400;
+// 弾速 1 倍のときの、弾の速さ（px/秒）。弾速を掛けて SHOT_VMAX に届いたウェポンには、リミットブレイクの弾速を出さない（shotFull）。
+// 弾が直接飛ばないもの（ガーネットの投げ上げ・オパールの回転・ペクトライトの跳躍）は、弾速を上げても火力が伸びなくなる所に合わせた値
+export const SHOT_V = {
+  ruby: 480, sapphire: 420, garnet: 600, opal: 480, diamond: 420, kyanite: 650, alexandrite: 260, tourmaline: 520, moonstone: 360, pectolite: 600, amethyst: 760,
+};
+export const shotFull = (id, speed) => SHOT_V[id] * speed >= SHOT_VMAX;
 // 攻撃範囲の伸びの係数：表示の数値（+3.5% など）はそのままで、実際の伸びはこの係数を掛けた分だけにする（範囲のインフレを抑える）
 // 狭める側（分光プリズムの谷など）はそのまま
 export const AREA_K = 0.8;

@@ -1,7 +1,7 @@
 // =====================================================================
 //  ぶきの うごき
 // =====================================================================
-import { WEAPONS, AREA_CAP, SHOT_VMAX, areaEff } from './data.js';
+import { WEAPONS, AREA_CAP, SHOT_VMAX, SHOT_V, areaEff } from './data.js';
 import { TAU, rand, randi, chance, ease } from './util.js';
 import { starSprite, dolphinSprite } from './render.js';
 import { audio } from './audio.js';
@@ -84,7 +84,7 @@ export const LOGIC = {
       burst(w, n, evo ? 0.03 : 0.07, (i) => {
         let a = aimAt(g, p.x, p.y, i);
         if (evo) a += (i - (n - 1) / 2) * 0.12;
-        const spd = 480 * s.speed * (evo ? 1.15 : 1);
+        const spd = SHOT_V.ruby * s.speed * (evo ? 1.15 : 1);
         const pinch = evo && p.hp < p.maxHp * 0.5 ? 2 : 1;
         g.addProj({
           x: p.x, y: p.y, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd,
@@ -126,7 +126,7 @@ export const LOGIC = {
           const e = g.nearestEnemies(o.x, o.y, 1, 320)[0];
           if (!e) break;
           const a = Math.atan2(e.y - o.y, e.x - o.x);
-          const spd = 420 * s.speed;
+          const spd = SHOT_V.sapphire * s.speed;
           g.addProj({
             x: o.x, y: o.y, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd, r: 6 * s.area, dmg: s.dmg * 0.7, pierce: 0,
             life: 0.9, wid: 'sapphire', knock: 40,
@@ -428,7 +428,7 @@ export const LOGIC = {
       audio.crit();
     },
     shard(g, s, p, a, evo) {
-      const spd = 420 * s.speed;
+      const spd = SHOT_V.diamond * s.speed;
       g.addProj({
         x: p.x, y: p.y, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd, r: 7 * s.area, dmg: s.dmg * (evo ? 1.7 : 1),
         pierce: s.pierce + (evo ? 1 : 0), life: s.life * (evo ? 1.4 : 1), wid: 'diamond',
@@ -530,7 +530,7 @@ export const LOGIC = {
       });
     },
     lance(g, s, x, y, a, mul, split, hit) {
-      const spd = 650 * s.speed;
+      const spd = SHOT_V.kyanite * s.speed;
       g.addProj({
         hit: hit ? new Set(hit) : undefined, // 分裂した槍が元の敵に当たり直さないように
         x, y, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd, r: 12 * s.area * (mul < 1 ? 0.7 : 1), dmg: s.dmg * mul, pierce: 999,
@@ -607,7 +607,7 @@ export const LOGIC = {
       const n = s.amount + (evo ? 2 : 0);
       burst(w, n, 0.08, (i) => {
         const a = aimAt(g, p.x, p.y, i) + rand(-0.9, 0.9);
-        const spd = 260 * s.speed;
+        const spd = SHOT_V.alexandrite * s.speed;
         const green = evo || !red, boom = evo || red;
         g.addProj({
           x: p.x, y: p.y, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd, r: 8 * s.area,
@@ -636,7 +636,7 @@ export const LOGIC = {
       });
     },
     bolt(g, s, x, y, a, bounces, evo, dmg, hit) {
-      const spd = Math.min(SHOT_VMAX, 520 * s.speed);
+      const spd = Math.min(SHOT_VMAX, SHOT_V.tourmaline * s.speed);
       g.addProj({
         hit: hit ? new Set(hit) : undefined,
         x, y, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd, r: 7 * s.area, dmg, pierce: 999, life: 1.2,
@@ -691,7 +691,7 @@ export const LOGIC = {
       burst(w, s.amount, 0.15, (i) => {
         const a = aimAt(g, p.x, p.y, i) + (i ? rand(-0.5, 0.5) : 0);
         g.addProj({
-          x: p.x, y: p.y, vx: Math.cos(a) * 360 * s.speed, vy: Math.sin(a) * 360 * s.speed, r: 14 * s.area, dmg: s.dmg,
+          x: p.x, y: p.y, vx: Math.cos(a) * SHOT_V.moonstone * s.speed, vy: Math.sin(a) * SHOT_V.moonstone * s.speed, r: 14 * s.area, dmg: s.dmg,
           pierce: 999, life: 3, wid: 'moonstone', shot: { kind: 'moon', id: 'moonstone', half: 15 * Math.min(2.2, s.area) }, spin: 12,
           boomerang: { out: true, range: 210 * s.area, dist: 0 }, knock: 70,
           onHit: (g2, pr, e) => {
@@ -911,7 +911,7 @@ LOGIC.amethyst = {
       }
       const e = sh.tgt;
       const dx = e.x - sh.x, dy = e.y - sh.y, d = Math.hypot(dx, dy) || 1;
-      const step = Math.min(SHOT_VMAX, 760 * s.speed) * dt;
+      const step = Math.min(SHOT_VMAX, SHOT_V.amethyst * s.speed) * dt;
       sh.a = Math.atan2(dy, dx);
       if (d <= step + e.r * 0.6) {
         this.strike(g, w, s, e, dx / d, dy / d);

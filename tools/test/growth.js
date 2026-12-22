@@ -2,6 +2,8 @@
 //   node tools/test/growth.js [ruby,kyanite …]      （接続先は BASE。悪いところがあれば終了コード 1。10 秒ほど）
 //  1. 弾速：リミットブレイクで 20 倍になっても、1 倍のときの半分以上の火力が出るか（速すぎる弾が敵を飛び越える・画面の外で終わる）
 //  2. 分光プリズム：攻撃範囲が 1 コマで 3% を超えて跳ねないか（回る石や光の輪の大きさがガクガク変わって見える）
+//  3. リミットブレイクの弾速：弾の速さが上限に届いたら候補に出なくなるか（弾速を使うウェポンが SHOT_V に入っているか）
+//  4. JEWEL FLASH（ボムと復活）：どのボスも最大 HP の 5% を超えて削らないか
 // 的は動かない敵（大きい 1 体・小さい 30 体）。乱数と時計を固定して、更新だけを回す
 const { chromium } = require('playwright');
 const BASE = process.env.BASE || 'http://localhost:8123';
@@ -70,9 +72,58 @@ function prismRun() {
   return max;
 }
 
+// 弾速だけが上限を超えて付かないか。候補を 400 回引く
+async function poolRun() {
+  const { WEAPONS, SHOT_V = {}, LIMIT_BREAK } = await import('/js/data.js');
+  const g = window.__game, bad = [];
+  for (const id in WEAPONS) {
+    if (WEAPONS[id].base.speed === undefined) continue;
+    if (!SHOT_V[id]) { bad.push(`${id} が SHOT_V に無い`); continue; }
+    g.weapons = [];
+    const w = g.addWeapon(id);
+    w.level = 8;
+    w.evolved = true;
+    for (const sp of [0, 30]) {
+      w.lb = { speed: sp };
+      g.computeStats();
+      let n = 0;
+      for (let i = 0; i < 400; i++) { const c = g.limitBreakChoice(w, true); if (c && LIMIT_BREAK[c.stat].k === 'speed') n++; }
+      if (sp && n) bad.push(`${id} は上限を超えても弾速が出る`);
+      if (!sp && !n && !(WEAPONS[id].evo.lbSkip || []).includes('speed')) bad.push(`${id} に弾速が出ない`);
+    }
+  }
+  return bad;
+}
+
+async function flashRun() {
+  const { ENEMIES } = await import('/js/data.js');
+  const g = window.__game, bad = [];
+  g.director = () => {};
+  for (const id in ENEMIES) {
+    if (!ENEMIES[id].boss || id === 'dummy') continue;
+    for (const down of [0, 2]) {
+      g.enemies.length = g.projs.length = g.modalQueue.length = 0;
+      g.player.x = g.player.y = 0;
+      g.state = 'play';
+      const e = g.boss = g.spawnEnemy(id, 120, 0, {});
+      const ws = g.weapons;
+      g.weapons = [];
+      for (let i = 0; i < 4; i++) g.update(1 / 60);
+      g.weapons = ws;
+      g.stats.crit = 1;
+      e.breakT = down;
+      const h = e.hp;
+      g.jewelFlash(true);
+      const r = ((h - e.hp) / e.maxHp) * 100;
+      if (r > 5.1) bad.push(`${id}${down ? '（ダウン中）' : ''} ${r.toFixed(1)}%`);
+    }
+  }
+  return bad;
+}
+
 (async () => {
   const b = await chromium.launch();
-  const jobs = [...IDS.flatMap((id) => [[id, false], [id, true]]), ['prism']], rows = [];
+  const jobs = [...IDS.flatMap((id) => [[id, false], [id, true]]), ['prism'], ['pool'], ['flash']], rows = [];
   await Promise.all([...Array(+process.env.PAR || 4)].map(async () => {
     const p = await (await b.newContext({ viewport: { width: 375, height: 667 }, serviceWorkers: 'block' })).newPage();
     const errs = [];
@@ -80,7 +131,12 @@ function prismRun() {
     await p.addInitScript(init);
     while (jobs.length) {
       const [id, evo] = jobs.shift();
-      if (id === 'prism') {
+      if (id === 'pool' || id === 'flash') {
+        await p.goto(`${BASE}/?auto=ruby&god&stage=wastes`);
+        await p.waitForFunction(() => window.__game);
+        const r = await p.evaluate(id === 'pool' ? poolRun : flashRun);
+        rows.push([!r.length, `${id === 'pool' ? 'リミットブレイクの弾速' : 'JEWEL FLASH のボスへのダメージ'}：${r.join('、') || '正しい'}`]);
+      } else if (id === 'prism') {
         await p.goto(`${BASE}/?auto=sapphire&god&bot&stage=wastes&art=prism&build=sapphire:evo`);
         await p.waitForFunction(() => window.__game);
         const m = await p.evaluate(prismRun);
