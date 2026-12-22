@@ -387,8 +387,8 @@ export const LOGIC = {
       w.pinch = pinch;
       const R = 62 * s.area * (evo ? 1.5 : 1) * (pinch ? 1.5 : 1);
       w.R = R;
-      // 毎秒の回復量：Lv1 0.75 〜 Lv8 1.8、進化後 3.0（ピンチのときは 3 倍）
-      g.heal((evo ? 3.0 : 0.6 + w.level * 0.15) * (pinch ? 3 : 1) * dt, true);
+      // 毎秒の回復量：Lv1 1 〜 Lv8 2.75、進化後は 5 で、増えた弾数 1 つごとに +1（ピンチのときは 3 倍）
+      g.heal((evo ? 5 + s.extra : 0.75 + w.level * 0.25) * (pinch ? 3 : 1) * dt, true);
       w.t -= dt;
       if (w.t > 0) {
         if (evo) {
@@ -775,7 +775,7 @@ LOGIC.obsidian = {
         g.damage(e, s.dmg, { wid: 'obsidian', kx: dx / d, ky: dy / d, kb: 30 * s.knock });
         shatter(g.fx, 'obsidian', e.x, e.y, Math.atan2(dy, dx), 2, 240, 5);
         if (evo && !e.prop && chance(0.35)) {
-          g.addArea({ x: e.x, y: e.y, r: 26 * s.area, life: 1.2, tick: 0.3, dmg: s.dmg * 0.18, wid: 'obsidian', kind: 'rift', seed: rand(TAU) });
+          g.addArea({ x: e.x, y: e.y, r: 26 * s.area, life: 1.2, tick: 0.3, dmg: s.dmg * 0.126, wid: 'obsidian', kind: 'rift', seed: rand(TAU) });
         }
       }
       audio.whoosh();
@@ -872,8 +872,13 @@ LOGIC.pectolite = {
   dew(g, w, x, y) {
     const evo = w.evolved;
     if (w.dewT > 0 || !chance(evo ? 0.6 : 0.5)) return;
-    let c = 0;
-    for (const pk of g.pickups) if (pk.kind === 'dew' && ++c >= DEW_CAP) return;
+    // 上限に届いていたら、いちばん古いしずく（置き去りにしたもの。吸い寄せ中のものは除く）を消して新しく出す
+    let c = 0, old = null;
+    for (const pk of g.pickups) if (pk.kind === 'dew') { c++; if (!pk.vac && !old) old = pk; }
+    if (c >= DEW_CAP) {
+      if (!old) return;
+      g.pickups.splice(g.pickups.indexOf(old), 1);
+    }
     w.dewT = evo ? 0.14 : 0.18;
     g.dropPickup('dew', x, y, evo ? 1.8 : 0.7 + w.level * 0.09);
   },

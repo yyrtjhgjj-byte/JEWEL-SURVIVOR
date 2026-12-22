@@ -281,9 +281,13 @@ const freeze = () => {
       g.dropPickup('coin', 0, 0, 7);
       g.dropPickup('heart', 0, 0);
       const split = st.coins - c0 === g.coinValue(7) && st.items - i0 === 1;
-      return { 止まった: still, 動き出した: look() !== a, コピーの行: t.length, 数字が同じ: t[1].endsWith('\t' + JSON.parse(a)[0].match(/[\d,]+/)[0]), 全ウェポン: t.length === 3 + WEAPON_IDS.length + 5, コインとアイテムが別: split };
+      // 1 秒ぶんの上限を超えて当てるたびの回復を呼んでも、表の回復は上限の分しか増えない
+      const h0 = st.heal, k = (1 + g.stats.healUp) * (g.artSet.has('grail') ? 2 : 1);
+      for (let i = 0; i < 500; i++) g.heal(0.5);
+      const capped = st.heal - h0 <= (g.hitHealCap() + 0.5) * k + 0.01;
+      return { 止まった: still, 動き出した: look() !== a, コピーの行: t.length, 数字が同じ: t[1].endsWith('\t' + JSON.parse(a)[0].match(/[\d,]+/)[0]), 全ウェポン: t.length === 3 + WEAPON_IDS.length + 5, コインとアイテムが別: split, 回復は上限まで: capped };
     });
-    say(h.止まった && h.動き出した && h.数字が同じ && h.全ウェポン && h.コインとアイテムが別, 'トレーニングの一時停止とコピー', h);
+    say(h.止まった && h.動き出した && h.数字が同じ && h.全ウェポン && h.コインとアイテムが別 && h.回復は上限まで, 'トレーニングの一時停止とコピー', h);
     await p.context().close();
   };
 
