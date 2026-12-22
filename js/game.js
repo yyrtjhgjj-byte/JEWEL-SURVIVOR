@@ -2733,7 +2733,7 @@ export class Game {
 
     // じめん
     this.hazards.drawGround(ctx);
-    for (const a of this.areas) if (this.inView(a, a.r)) drawArea(ctx, a, this.time);
+    for (const a of this.areas) if (this.inView(a, a.r)) drawArea(ctx, a, this.time, this.fx.lite || this.fx.ultra);
     for (const w of this.weapons) if (w.id === 'angelite') LOGIC.angelite.draw(this, w, w.s, ctx);
 
     // アイテム（宝箱だけは自機の攻撃に埋もれないよう、あとで敵弾の下に描く）
