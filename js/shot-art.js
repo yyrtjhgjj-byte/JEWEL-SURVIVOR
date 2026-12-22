@@ -825,8 +825,10 @@ function beamPatterns(ctx) {
   });
   return (beamTex = { body, fire });
 }
-export function drawBeams(ctx, p, ang, n, L, W, time, lite, evo) {
-  const T = beamPatterns(ctx), tile = 190, hw = W * (evo ? 1.75 : 1.5);
+// W は当たり判定の半分の幅。見た目の縁（帯の絵の 0.6 の所）は、その 65% に合わせる（ユーザーの指定。範囲が育っても画面を埋めないように）
+const BEAM_LOOK = 0.65;
+export function drawBeams(ctx, p, ang, n, L, W, time, lite) {
+  const T = beamPatterns(ctx), tile = 190, hw = (W * BEAM_LOOK) / 0.6;
   const flow = (pat, h, speed, alpha, len) => {
     const kx = len / BT, off = (time * speed) % len;
     ctx.save();
@@ -856,7 +858,7 @@ export function drawBeams(ctx, p, ang, n, L, W, time, lite, evo) {
       }
     }
     // 先端ではじける光
-    const f = W * (2.1 + 0.25 * Math.sin(time * 40 + k)), st = starSprite('#e8dcff');
+    const f = W * (1.55 + 0.2 * Math.sin(time * 40 + k)), st = starSprite('#e8dcff');
     ctx.globalAlpha = 0.9;
     ctx.drawImage(softSprite('#c8b0ff'), L - f, -f, f * 2, f * 2);
     ctx.save();
