@@ -376,7 +376,7 @@ function weaponBody(id) {
   // リミットブレイク：この武器が持っている性能だけが候補になる
   const has = (need) => (Array.isArray(need) ? need : [need]).some((k) => k in def.base || def.levels.some((l) => k in l));
   const lbs = LIMIT_BREAK.filter((o) => !o.need || has(o.need)).map((o) => {
-    const extra = o.cap ? `（1 つのウェポンで ${Math.round(o.cap * 100)}% まで）` : o.max ? `（${o.max} 回まで）` : o.k === 'speed' ? '（飛ぶ弾の速さには上限がある）' : '';
+    const extra = o.cap ? `（1 つのウェポンで ${Math.round(o.cap * 100)}% まで）` : o.max ? `（${o.max} 回まで）` : o.k === 'speed' ? '（弾の速さが上限に届くまで）' : '';
     const skip = def.evo.lbSkip && def.evo.lbSkip.includes(o.k) && evoSeen ? '（進化後は出ない）' : '';
     return `${o.t}${extra}${skip}`;
   });

@@ -2,7 +2,7 @@
 //  ゲーム本体
 // =====================================================================
 import {
-  GEMS, WEAPONS, WEAPON_IDS, WEAPON_MAX, AREA_CAP, SHOT_VMAX, areaEff, PASSIVES, PASSIVE_IDS, MAX_WEAPONS, MAX_CHARMS, BASE_STATS, CHARACTERS, ENEMIES, SHOP, UPPER_SHOP, LIMIT_BREAK,
+  GEMS, WEAPONS, WEAPON_IDS, WEAPON_MAX, AREA_CAP, SHOT_VMAX, shotFull, areaEff, PASSIVES, PASSIVE_IDS, MAX_WEAPONS, MAX_CHARMS, BASE_STATS, CHARACTERS, ENEMIES, SHOP, UPPER_SHOP, LIMIT_BREAK,
   charmLbMax, charmLbPer,
 } from './data.js';
 import { TAU, rand, randi, pick, chance, weightedPick, mix, ease } from './util.js';
@@ -1621,7 +1621,7 @@ export class Game {
     if (!e.alive) return 0;
     const p = this.player;
     // 画面の外の敵へのダメージは半分（育ちきると画面の外で倒れてしまい、倒すところが見えないため）。当たった体の位置で見る
-    if (!this.inView(e, e.r || 0)) amount *= OFFSCREEN_DMG;
+    if (!o.fixed && !this.inView(e, e.r || 0)) amount *= OFFSCREEN_DMG;
     if (e.shareTo) {
       // HP を共有する敵（アザトースの奏者）：ダメージは代表の 1 体へ
       e.flash = 0.08;
@@ -1653,11 +1653,14 @@ export class Game {
     if (e.solv) dmg *= 1.5; // 溶媒の池の中の雑魚（溶解のステージ）
     const ev = elementVs(this, e);
     dmg *= ev.mul;
+    // fixed：倍率・クリティカル・ばらつきを掛けず、渡された値のまま当てる（JEWEL FLASH のボスへの割合ダメージ）
+    const fixed = !!o.fixed;
+    if (fixed) dmg = amount;
     // オブシディアンの攻撃はクリティカル率 -10%（一撃が重い代わり）
-    const crit = o.forceCrit || (!o.dot && chance(this.stats.crit + ev.crit - (o.wid === 'obsidian' ? 0.1 : 0)));
+    const crit = !fixed && (o.forceCrit || (!o.dot && chance(this.stats.crit + ev.crit - (o.wid === 'obsidian' ? 0.1 : 0))));
     if (crit) dmg *= 2.5 * (1 + (this.stats.critDmg || 0)); // クリティカルは 2.5 倍（critDmg で上乗せ）
     if (this.trainStat && !o.dot) { this.trainStat.hits++; if (crit) this.trainStat.crits++; }
-    dmg *= rand(0.92, 1.08);
+    if (!fixed) dmg *= rand(0.92, 1.08);
     dmg = Math.max(1, Math.round(dmg));
     const hp0 = e.hp;
     let dealt = Math.min(dmg, hp0);
@@ -2309,7 +2312,7 @@ export class Game {
       // HP を共有する奏者は代表の 1 体だけに当てる（代表以外は最大 HP が仮の値なので、割合ダメージが代表に全部渡ってしまう）
       if (e.shareTo) continue;
       if (Math.abs(e.x - p.x) > this.viewW / 2 + 40 || Math.abs(e.y - p.y) > this.viewH / 2 + 40) continue;
-      if (e.boss) this.damage(e, e.maxHp * 0.05, { wid: null });
+      if (e.boss) this.damage(e, e.maxHp * 0.05, { wid: null, fixed: true });
       else this.damage(e, e.hp + 1, { wid: null, silent: true });
     }
     this.ebullets.length = 0;
@@ -2409,6 +2412,7 @@ export class Game {
     const has = (n) => [].concat(n).some((k) => def.base[k] !== undefined);
     const skip = w.evolved ? [...(def.evo.lbSkip || [])] : [];
     if (this.stats.area * (1 + (lb.area || 0)) >= AREA_CAP) skip.push('area'); // 攻撃範囲が上限に届いていれば出さない
+    if (w.s && shotFull(w.id, w.s.speed)) skip.push('speed'); // 弾の速さが上限に届いていれば出さない
     const opts = LIMIT_BREAK.filter((o) => (!o.need || has(o.need)) && (!o.max || (lb[o.k] || 0) < o.max) && (!o.cap || (lb[o.k] || 0) < o.cap) && !skip.includes(o.k));
     if (!opts.length) return null;
     const o = weightedPick(opts, (x) => x.w);
