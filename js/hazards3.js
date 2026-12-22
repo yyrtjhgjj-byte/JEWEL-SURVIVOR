@@ -2,7 +2,7 @@
 //  第3章のギミック：鎌鼬とつむじ風（窮奇）／鉄砲水と濁流（檮杌）／饕餮の大口と鼎（饕餮）／舞の拍子と七つの穴（渾沌）
 // =====================================================================
 import { TAU, rand, randi } from './util.js';
-import { softSprite, enemySprite } from './render.js';
+import { softSprite, enemySprite, putEnemy } from './render.js';
 import { audio } from './audio.js';
 import { inBeam, drawBeamWarn, minions } from './gimmick-kit.js';
 
@@ -361,8 +361,7 @@ function drawCauldron(ctx, o, t) {
     ctx.globalCompositeOperation = 'source-over';
   }
   const spr = enemySprite('kanae', o.r, lit ? 3 : 2);
-  const L = spr.logical;
-  ctx.drawImage(spr, o.x - L / 2, o.y - L / 2, L, L);
+  putEnemy(ctx, spr, o.x, o.y);
 }
 const MAW_R = 360, MAW_CORE = 50;
 const SANKI = {

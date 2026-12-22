@@ -2,7 +2,7 @@
 //  ステージギミック：第1章（水晶柱 / 溶岩 / 吹雪 / 暗闇）はここに、第2〜4章は hazards2〜4.js の部品に任せる
 // =====================================================================
 import { TAU, rand } from './util.js';
-import { pillarSprite, softSprite, starSprite } from './render.js';
+import { bakedArt, pillarSprite, softSprite, starSprite } from './render.js';
 import { audio } from './audio.js';
 import { warn } from './enemies.js';
 import { CHUNK, hashRng } from './gimmick-kit.js';
@@ -277,15 +277,18 @@ export class Hazards {
         ctx.translate(r.x, r.y);
         ctx.rotate(g.time * 2);
         ctx.globalAlpha = k;
-        ctx.strokeStyle = '#e05cff';
-        ctx.lineWidth = 2;
-        ctx.shadowColor = '#e05cff';
-        ctx.shadowBlur = 16;
-        ctx.beginPath();
-        ctx.ellipse(0, 0, 34, 12, 0, 0, TAU);
-        ctx.stroke();
-        ctx.fillStyle = '#000';
-        ctx.fill();
+        const z = g.zoom * g.dpr, c = bakedArt('rift', 36 + 26 / z, z, (x, blur) => {
+          x.strokeStyle = '#e05cff';
+          x.lineWidth = 2;
+          x.shadowColor = '#e05cff';
+          x.shadowBlur = 16 * blur;
+          x.beginPath();
+          x.ellipse(0, 0, 34, 12, 0, 0, TAU);
+          x.stroke();
+          x.fillStyle = '#000';
+          x.fill();
+        });
+        ctx.drawImage(c, -c.half, -c.half, c.half * 2, c.half * 2);
         ctx.restore();
         ctx.globalAlpha = 1;
       }

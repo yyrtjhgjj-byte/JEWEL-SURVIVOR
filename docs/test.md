@@ -26,3 +26,11 @@ node tools/test/settle.js                          # 中断・再開・精算で
 STEPS=1500 PAGES=2 MODE=rich node tools/test/fuzz-ui.js   # 画面のでたらめ操作（MODE：new・rich・full・play・wild。POOR=1 で所持金を少なく）
 node tools/test/fuzz-save.js                       # 古いセーブの再現（項目を 1 つずつ欠けさせて読み込み、全画面と短いランを通す）
 ```
+
+描画の軽量化を直したとき（見た目が変わっていないことと、軽くなったことの両方を確かめる。前の版は `git worktree add --detach <フォルダ> origin/main` で用意し、そこで `http-server -p 8125` を動かす）：
+
+```sh
+node tools/test/perf-diff.js "A=stage=void&t=500&chaos&build=all:evo" [画像を残すフォルダ]   # 同じ乱数・同じ時計で前後の画面を画素で比べ、描画命令の数・絵を貼る面積・時間を測る
+```
+
+この環境は GPU が無いので、時間より命令の数と面積を見る（iPhone では命令が描画の別プロセスへ送られ、面積は GPU が塗る）。

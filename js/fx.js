@@ -131,8 +131,9 @@ export class FX {
       const p = ps[i];
       p.life -= dt;
       if (p.life <= 0) continue;
-      p.vx *= Math.pow(p.drag, dt * 60);
-      p.vy *= Math.pow(p.drag, dt * 60);
+      const drag = Math.pow(p.drag, dt * 60);
+      p.vx *= drag;
+      p.vy *= drag;
       p.vy += p.g * dt;
       p.x += p.vx * dt;
       p.y += p.vy * dt;
@@ -166,10 +167,16 @@ export class FX {
     this.flash = Math.max(0, this.flash - dt * 2.5);
   }
 
+  // 画面に入っているか。view は game.js の render が毎回入れる（x・y：真ん中、w・h：半分の大きさ、z・ex・ey：画面への変換）
+  sees(x, y, pad) {
+    const v = this.view;
+    return Math.abs(x - v.x) < v.w + pad && Math.abs(y - v.y) < v.h + pad;
+  }
+
   drawBelow(ctx) {
     // けむり（ふつう合成）
     for (const p of this.parts) {
-      if (p.kind !== 'smoke') continue;
+      if (p.kind !== 'smoke' || !this.sees(p.x, p.y, p.size * 1.4)) continue;
       const t = p.life / p.max;
       ctx.globalAlpha = t * 0.35;
       ctx.fillStyle = p.color;
@@ -181,10 +188,15 @@ export class FX {
   }
 
   draw(ctx, time) {
+    // 回して貼る粒は、save・translate・rotate・restore の代わりに変換を 1 回で入れる（粒は数百になるので、命令の数を減らす）
+    const { z, ex, ey } = this.view;
+    const spin = (x, y, a) => { const c = Math.cos(a) * z, s = Math.sin(a) * z; ctx.setTransform(c, s, -s, c, x * z + ex, y * z + ey); };
+    const back = () => ctx.setTransform(z, 0, 0, z, ex, ey);
     // リング
     for (const r of this.rings) {
       const t = 1 - r.life / r.max;
       const rad = r.r0 + (r.r1 - r.r0) * (1 - Math.pow(1 - t, 3));
+      if (!this.sees(r.x, r.y, rad + r.width)) continue;
       ctx.globalAlpha = Math.max(0, 1 - t);
       if (r.fill) {
         ctx.fillStyle = r.color;
@@ -203,12 +215,15 @@ export class FX {
 
     // かさんごうせい
     ctx.globalCompositeOperation = 'lighter';
+    const V = this.view, line = (q) => { for (let i = 0; i < q.length; i++) i ? ctx.lineTo(q[i][0], q[i][1]) : ctx.moveTo(q[i][0], q[i][1]); };
     for (const b of this.bolts) {
+      // 両端が画面の同じ側の外なら描かない（折れ・枝・光の太さの分は余裕をみる）
+      const [ax, ay] = b.pts[0], [bx, by] = b.pts[b.pts.length - 1], m = 70 + b.width * 3;
+      if (Math.min(ax, bx) > V.x + V.w + m || Math.max(ax, bx) < V.x - V.w - m || Math.min(ay, by) > V.y + V.h + m || Math.max(ay, by) < V.y - V.h - m) continue;
       const t = b.life / b.max;
       ctx.globalAlpha = t;
       ctx.strokeStyle = b.color;
       ctx.lineJoin = 'round';
-      const line = (q) => q.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
       ctx.beginPath();
       line(b.pts);
       for (const [al, k] of this.lite ? [[0.2, 3]] : [[0.1, 5.2], [0.14, 3.6], [0.2, 2.3]]) {
@@ -230,38 +245,36 @@ export class FX {
       ctx.lineWidth = b.width * 0.5;
       ctx.stroke();
     }
+    let turned = false;
     for (const p of this.parts) {
-      if (p.kind === 'smoke' || p.kind === 'conf' || isPiece(p.kind)) continue;
+      if (p.kind === 'smoke' || p.kind === 'conf' || isPiece(p.kind) || !this.sees(p.x, p.y, p.size * 1.7)) continue;
       const t = p.life / p.max;
       ctx.globalAlpha = Math.min(1, t * 1.6);
       const s = p.size * (p.kind === 'star' ? 0.6 + t * 0.6 : t);
       const col = p.color === 'rainbow' ? RAINBOW[((Math.floor(time * 20 + p.rot * 3) % RAINBOW.length) + RAINBOW.length) % RAINBOW.length] : p.color;
       const spr = p.kind === 'star' ? starSprite(col) : dotSprite(col);
       if (p.kind === 'star' && !this.lite) {
-        ctx.save();
-        ctx.translate(p.x, p.y);
-        ctx.rotate(p.rot * 0.3);
+        spin(p.x, p.y, p.rot * 0.3);
+        turned = true;
         ctx.drawImage(spr, -s, -s, s * 2, s * 2);
-        ctx.restore();
       } else {
+        if (turned) { back(); turned = false; }
         ctx.drawImage(spr, p.x - s, p.y - s, s * 2, s * 2);
       }
     }
     ctx.globalCompositeOperation = 'source-over';
-    for (const p of this.parts) if (isPiece(p.kind)) drawPiece(ctx, p, p.life / p.max);
+    for (const p of this.parts) if (isPiece(p.kind) && this.sees(p.x, p.y, p.size * 1.7)) { spin(p.x, p.y, p.kind === 'heart' ? Math.sin(p.rot) * 0.5 : p.rot); drawPiece(ctx, p, p.life / p.max); }
     // 光の破片
     ctx.globalCompositeOperation = 'lighter';
     for (const p of this.parts) {
-      if (p.kind !== 'conf') continue;
+      if (p.kind !== 'conf' || !this.sees(p.x, p.y, p.size * 2)) continue;
       const t = p.life / p.max;
       ctx.globalAlpha = Math.min(1, t * 2);
-      ctx.save();
-      ctx.translate(p.x, p.y);
-      ctx.rotate(p.rot);
+      spin(p.x, p.y, p.rot);
       ctx.fillStyle = p.color;
       ctx.fillRect(-p.size / 2, -0.8, p.size, 1.6 + Math.abs(Math.cos(p.rot * 2)));
-      ctx.restore();
     }
+    back();
     ctx.globalCompositeOperation = 'source-over';
     ctx.globalAlpha = 1;
   }
@@ -271,6 +284,7 @@ export class FX {
     ctx.textBaseline = 'middle';
     ctx.lineJoin = 'round';
     for (const t of this.texts) {
+      if (!this.sees(t.x, t.y, typeof t.str === 'string' ? t.size * (t.str.length + 2) : 80)) continue;
       const age = t.max - t.life;
       const popT = Math.min(1, age / 0.12);
       let sc = t.pop * (popT < 1 ? 0.4 + popT * 1.0 : 1.4 - Math.min(0.4, (age - 0.12) * 2));

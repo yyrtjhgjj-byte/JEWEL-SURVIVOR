@@ -332,24 +332,25 @@ function ribbon(ctx, pts, w, col, alpha, off = 0) {
   ctx.globalAlpha = alpha;
   ctx.fillStyle = col;
   ctx.beginPath();
-  const at = (i, side) => {
-    const j = Math.min(i, n - 2), dx = pts[j * 2] - pts[j * 2 + 2], dy = pts[j * 2 + 1] - pts[j * 2 + 3], d = Math.hypot(dx, dy) || 1, k = i / (n - 1);
-    const z = side * w * (1 - k) + off * Math.sin(i * 0.55) * Math.min(1, k * 4);
-    return [pts[i * 2] - (dy / d) * z, pts[i * 2 + 1] + (dx / d) * z];
-  };
-  for (let i = 0; i < n; i++) ctx[i ? 'lineTo' : 'moveTo'](...at(i, 1));
-  for (let i = n - 1; i >= 0; i--) ctx.lineTo(...at(i, -1));
+  for (let q = 0; q < n * 2; q++) {
+    const side = q < n ? 1 : -1, i = q < n ? q : n * 2 - 1 - q, j = Math.min(i, n - 2), k = i / (n - 1);
+    const dx = pts[j * 2] - pts[j * 2 + 2], dy = pts[j * 2 + 1] - pts[j * 2 + 3], d = Math.hypot(dx, dy) || 1;
+    const z = side * w * (1 - k) + off * Math.sin(i * 0.55) * Math.min(1, k * 4), x = pts[i * 2] - (dy / d) * z, y = pts[i * 2 + 1] + (dx / d) * z;
+    if (q) ctx.lineTo(x, y); else ctx.moveTo(x, y);
+  }
   ctx.fill();
 }
-// 円の軌道に沿って先へ細くなる帯。layers：[長さ, 太さ, 濃さ, 色]
-function arcTail(ctx, cx, cy, R, a0, d, span, half, layers, M, scale) {
+// 円の軌道に沿って先へ細くなる帯。layers：[長さ, 太さ, 濃さ, 色]。as は始まりの角度の並び（同じ輪の分はまとめて塗る）
+function arcTail(ctx, cx, cy, R, as, d, span, half, layers, M, scale) {
   for (const [len, wid, al, col] of layers) {
     ctx.globalAlpha = al * scale;
     ctx.fillStyle = col;
     ctx.beginPath();
-    for (let i = 0; i <= M * 2; i++) {
-      const out = i <= M, k = (out ? i : M * 2 - i) / M, a = a0 - d * span * len * k, rr = R + (out ? 1 : -1) * half * wid * (1 - k);
-      ctx[i ? 'lineTo' : 'moveTo'](cx + Math.cos(a) * rr, cy + Math.sin(a) * rr);
+    for (const a0 of as) {
+      for (let i = 0; i <= M * 2; i++) {
+        const out = i <= M, k = (out ? i : M * 2 - i) / M, a = a0 - d * span * len * k, rr = R + (out ? 1 : -1) * half * wid * (1 - k), x = cx + Math.cos(a) * rr, y = cy + Math.sin(a) * rr;
+        if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y);
+      }
     }
     ctx.fill();
   }
@@ -431,7 +432,7 @@ const DRAW = {
     const g = h * 1.7;
     ctx.globalAlpha = 0.45;
     ctx.drawImage(softSprite(SHOT_COL.moonstone.glow), -g, -g, g * 2, g * 2);
-    arcTail(ctx, 0, 0, h * 0.78, 0.9, 1, 3.6, h, lite ? [[0.8, 0.22, 0.4, '#8fa8ff']] : [[1, 0.24, 0.26, '#6f8cff'], [0.7, 0.2, 0.34, '#9fb4ff'], [0.45, 0.12, 0.5, '#e6ecff']], 9, 1);
+    arcTail(ctx, 0, 0, h * 0.78, [0.9], 1, 3.6, h, lite ? [[0.8, 0.22, 0.4, '#8fa8ff']] : [[1, 0.24, 0.26, '#6f8cff'], [0.7, 0.2, 0.34, '#9fb4ff'], [0.45, 0.12, 0.5, '#e6ecff']], 9, 1);
     ctx.globalCompositeOperation = 'source-over';
     ctx.globalAlpha = 1;
     put(ctx, spr, h);
@@ -534,7 +535,7 @@ export function drawOrbs(ctx, p, orbs, n, half, time, scale, lite) {
   ctx.globalCompositeOperation = 'lighter';
   // 帯：先へ細くなる三日月形を、長さを変えて重ねる（継ぎ目のない濃淡になる）
   const span = Math.min(1.25, (TAU / n) * 0.85), LY = lite ? [[0.8, 0.7, 0.4, C.glow]] : [[1, 0.72, 0.3, C.glow], [0.62, 0.54, 0.38, C.glow], [0.32, 0.26, 0.45, '#a9caff']];
-  for (const o of orbs) if (o.R >= 4) arcTail(ctx, p.x, p.y, o.R, o.a, o.d, span, half, LY, lite ? 5 : 9, scale * (orbs.length > n ? 0.65 : 1));
+  for (let r = 0; r < orbs.length; r += n) if (orbs[r].R >= 4) arcTail(ctx, p.x, p.y, orbs[r].R, orbs.slice(r, r + n).map((o) => o.a), orbs[r].d, span, half, LY, lite ? 5 : 9, scale * (orbs.length > n ? 0.65 : 1));
   // 結ぶ線と、その上を走る光
   for (let r = 0; r < orbs.length; r += n) {
     if (n < 2) break;
@@ -702,7 +703,9 @@ export function drawRift(ctx, a, alpha, time) {
   ctx.translate(a.x, a.y);
   ctx.rotate(a.seed);
   ctx.globalAlpha = alpha;
-  ctx.drawImage(c, -s, -s, s * 2, s * 2);
+  // 裂け目は横に平たいので、上下の透明なところは貼らない
+  const f = 0.48, W = c.width;
+  ctx.drawImage(c, 0, W * (0.5 - f / 2), W, W * f, -s, -s * f, s * 2, s * 2 * f);
   ctx.restore();
 }
 
@@ -728,30 +731,32 @@ export function drawClovers(ctx, a, time, alpha, lite) {
   const age = a.max - a.life, s = a.r * c.pad * (0.7 + 0.3 * ease.outBack(Math.min(1, age / 0.25)));
   ctx.save();
   ctx.translate(a.x, a.y);
-  ctx.save();
-  ctx.rotate(a.seed + time * 0.12);
+  // 葉ごとの位置と向きは、変換を 1 回で入れる（畑が重なると葉は 100 枚近くになる）
+  const B = ctx.getTransform(), z = B.a;
+  const turn = (x, y, q) => { const cs = Math.cos(q) * z, sn = Math.sin(q) * z; ctx.setTransform(cs, sn, -sn, cs, B.e + x * z, B.f + y * z); };
+  turn(0, 0, a.seed + time * 0.12);
   ctx.globalAlpha = alpha * 0.9;
   ctx.drawImage(c, -s, -s, s * 2, s * 2);
-  ctx.restore();
+  ctx.setTransform(B);
   // クローバー（範囲が大きくても描く数は 9 まで）。後ろにやわらかい光
   const n = Math.min(9, Math.max(4, Math.floor(a.r / 13)));
-  for (let i = 0; i < n; i++) {
-    const four = a.clover && i % 4 === 0, ang = a.seed + i * 2.4 + time * 0.4, d = a.r * (0.2 + ((i * 37) % 10) / 14);
-    const pop = ease.outBack(Math.min(1, Math.max(0.01, (age - i * 0.03) / 0.25))), h = (7 + (i % 3) * 1.3) * (four ? 1.15 : 1) * pop, x = Math.cos(ang) * d, y = Math.sin(ang) * d;
-    if (!lite) {
-      const g = h * 2.3;
-      ctx.globalCompositeOperation = 'lighter';
-      ctx.globalAlpha = alpha * (0.5 + 0.25 * Math.sin(time * 3 + i * 2));
-      ctx.drawImage(softSprite(four ? '#ffd23e' : '#2fe08a'), x - g, y - g, g * 2, g * 2);
-      ctx.globalCompositeOperation = 'source-over';
+  for (let pass = lite ? 1 : 0; pass < 2; pass++) {
+    ctx.globalCompositeOperation = pass ? 'source-over' : 'lighter';
+    if (pass) ctx.globalAlpha = alpha;
+    for (let i = 0; i < n; i++) {
+      const four = a.clover && i % 4 === 0, ang = a.seed + i * 2.4 + time * 0.4, d = a.r * (0.2 + ((i * 37) % 10) / 14);
+      const pop = ease.outBack(Math.min(1, Math.max(0.01, (age - i * 0.03) / 0.25))), h = (7 + (i % 3) * 1.3) * (four ? 1.15 : 1) * pop, x = Math.cos(ang) * d, y = Math.sin(ang) * d;
+      if (pass) {
+        turn(x, y, (time + i) * 0.7);
+        put(ctx, sprite(four ? 'clover4' : 'clover3', 12, (q, u) => drawCloverLeaf(q, u, four)), h);
+      } else {
+        const g = h * 2.3;
+        ctx.globalAlpha = alpha * (0.5 + 0.25 * Math.sin(time * 3 + i * 2));
+        ctx.drawImage(softSprite(four ? '#ffd23e' : '#2fe08a'), x - g, y - g, g * 2, g * 2);
+      }
     }
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.rotate((time + i) * 0.7);
-    ctx.globalAlpha = alpha;
-    put(ctx, sprite(four ? 'clover4' : 'clover3', 12, (q, u) => drawCloverLeaf(q, u, four)), h);
-    ctx.restore();
   }
+  ctx.setTransform(B);
   // 立ちのぼる光の粒（1 粒ずつ、出る場所と間隔をずらしてまたたく）
   const m = lite ? 5 : Math.min(18, Math.max(9, Math.floor(a.r / 6)));
   ctx.globalCompositeOperation = 'lighter';
@@ -875,7 +880,7 @@ export function drawFullMoonAt(ctx, p, R, ang, h, lite) {
   const x = p.x + Math.cos(ang) * R, y = p.y + Math.sin(ang) * R, g = h * 1.9;
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
-  arcTail(ctx, p.x, p.y, R, ang, 1, 1.5, h, lite ? [[0.8, 0.8, 0.3, '#6f8cff']] : [[1, 0.85, 0.24, '#6f8cff'], [0.55, 0.6, 0.28, '#a9bcff']], 10, 1);
+  arcTail(ctx, p.x, p.y, R, [ang], 1, 1.5, h, lite ? [[0.8, 0.8, 0.3, '#6f8cff']] : [[1, 0.85, 0.24, '#6f8cff'], [0.55, 0.6, 0.28, '#a9bcff']], 10, 1);
   ctx.globalAlpha = 0.7;
   ctx.drawImage(softSprite('#8fa8ff'), x - g, y - g, g * 2, g * 2);
   ctx.globalCompositeOperation = 'source-over';
@@ -912,15 +917,10 @@ export function drawQuartz(ctx, x, y, a, h) {
   ctx.restore();
 }
 
-// ---------------------------------------------------------------- 破片・羽根・花びら（fx.js の kind。PIECE のどれか。色の代わりに SHOT_COL の名前を渡す）
+// ---------------------------------------------------------------- 破片・羽根・花びら（位置と向きは fx.js が入れておく。fx.js の kind。PIECE のどれか。色の代わりに SHOT_COL の名前を渡す）
 export function drawPiece(ctx, p, t) {
-  const s = p.size * (0.45 + 0.55 * t);
-  ctx.save();
-  ctx.translate(p.x, p.y);
-  ctx.rotate(p.kind === 'heart' ? Math.sin(p.rot) * 0.5 : p.rot);
   ctx.globalAlpha = Math.min(1, t * 2.2);
-  put(ctx, PIECE[p.kind](p.color), s);
-  ctx.restore();
+  put(ctx, PIECE[p.kind](p.color), p.size * (0.45 + 0.55 * t));
 }
 // 弾の進む向きへ、扇の形に散らす
 export function shatter(fx, id, x, y, dir, n, speed, size = 5, spread = 0.9, hearts = 0) {
