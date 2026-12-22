@@ -4,7 +4,8 @@
 
 ## 工房・採掘・研磨・百獣・オークション
 
-- 工房・上位工房（`data.js` の `SHOP` / `UPPER_SHOP`）：上位工房は最大 Lv で ON／OFF 可（工房は ON／OFF なし、`save.upgradesOff` は使わない）。全額返金は実払額（`save.shopPaid`）を返す。工房を全最大で上位工房が解放され、返金しても閉じない（`save.upperShop`）。強化 Lv は `save.upgrades2`、ラン外強化（採掘の極意・裏オークション）は `ui.js` の `upperLv(id)`（OFF なら 0）。
+- 工房・上位工房（`data.js` の `SHOP` / `UPPER_SHOP`）：上位工房は最大 Lv で ON／OFF 可（工房は ON／OFF なし、`save.upgradesOff` は使わない）。全額返金は実払額（`save.shopPaid`）を返す。上位工房は第1章のクリア（または工房を全最大）で開き、返金しても閉じない（`ui.js` の `checkUpperShop`・`save.upperShop`）。強化 Lv は `save.upgrades2`、ラン外強化（採掘の極意・裏オークション）は `ui.js` の `upperLv(id)`（OFF なら 0）。
+- 画面の解放：新しく始めた人には、採掘・交換所・オークション・百獣・経営を `stages.js` の `GATES`（ステージの番号）のクリアで順に開く（`gateOpen`、鍵の表示は `menu.js`、リザルトの「解放」は `settleRun` の `opened`）。`save.gates` が false の人（この仕組みより前のセーブ・転生後）は最初から全部開く。
 - 採掘（id は `gacha`）・交換所・覚醒（`data.js`）：交換所の選べる原石（`EXCHANGE.pick`、天井扱いで高め）は `save.pickRough`（「宝石|等級」別、`atelier.js` の `pickRoughs`）に入り、「選んだ原石」から手動研磨（`startPolish`・`applyPolish` の `pick`、`nextGem` は動かさず自動研磨に使わない）。100 連は秘石 `GACHA100_UR` 個以上確定でレア度別に山積み表示（`ui.js` の `gachaStacks`）。
 - キャラ・秘宝：初期キャラはルビー・サファイア・ガーネット、他は実績（`ACHIEVEMENTS` の `unlock`、アメジストは鉱山 2 つ `biz2mine`）かステージクリア解放。秘宝（`artifacts.js`）は実績解放、ステージ選択で持ち込み＋中ボスの秘宝宝箱。
 - 研磨工房（`atelier.js`）：原石研磨でコレクション追加＋練度ボーナス。次に出る宝石は `save.nextGem` に先決め（途中で落ちても変わらない）。コインは完了時払い。所持数 `have`（百獣消費）と研磨数 `n`（練度用・減らさない）は別。GEM DATA（`gem-facts.js`）は実在の宝石学情報のみ。練習（`atelier-ui.js` の `startPolish(tier, true)`）は原石もコインも使わない・未体験時は金色枠（`save.seen.polishTut`）。本番は開始前なら「やめる」で戻れる。

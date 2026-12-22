@@ -132,7 +132,8 @@ async function flashRun() {
     while (jobs.length) {
       const [id, evo] = jobs.shift();
       if (id === 'pool' || id === 'flash') {
-        await p.goto(`${BASE}/?auto=ruby&god&stage=wastes`);
+        // JEWEL FLASH は最後のステージで測る（前のステージに出すとボスの HP が小さく、胴に入る端数が割合に出る）
+        await p.goto(`${BASE}/?auto=ruby&god&stage=${id === 'flash' ? 'coagulatio' : 'wastes'}`);
         await p.waitForFunction(() => window.__game);
         const r = await p.evaluate(id === 'pool' ? poolRun : flashRun);
         rows.push([!r.length, `${id === 'pool' ? 'リミットブレイクの弾速' : 'JEWEL FLASH のボスへのダメージ'}：${r.join('、') || '正しい'}`]);

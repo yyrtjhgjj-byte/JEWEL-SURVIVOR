@@ -16,7 +16,7 @@ import { rankState, rankClass } from './rank.js';
 import { diagCrashes } from './diag.js';
 import {
   show, el, $, showTitle, showShop, showGacha, showZukan, showSettings, showRank, showExchange,
-  coinPill, rankStyle, rankColor, checkUpperShop, lastBackupText, homeGem, helpBtn, upperLv,
+  coinPill, toast, rankStyle, rankColor, checkUpperShop, lastBackupText, homeGem, helpBtn, upperLv,
 } from './ui.js';
 import { showAtelier } from './atelier-ui.js';
 import { showJukebox, trackList } from './jukebox.js';
@@ -24,7 +24,7 @@ import { showBiz, bizBadge } from './biz-ui.js';
 import { showRebirth, rebirthCardText } from './rebirth.js';
 import { showSlot, slotState } from './slot.js';
 import { showLegends, legendCardText } from './legends.js';
-import { STAGES } from './stages.js';
+import { STAGES, GATES, gateOpen } from './stages.js';
 
 // その章のステージをすべてクリアしたか（ジュエル・スロットは第2章、伝説の宝石は第3章で開く）
 const chapterCleared = (ch) => STAGES.filter((st) => st.chapter === ch).every((st) => (save.stages[st.id] || {}).cleared);
@@ -58,7 +58,7 @@ function buildNav() {
     audio.unlock();
     audio.tap();
     if (b.dataset.c === 'home') showTitle();
-    else if (b.dataset.c === 'biz') showBiz();
+    else if (b.dataset.c === 'biz') { if (gateOpen(save, 'biz')) showBiz(); else toast('経営', gateText('biz'), 'LOCKED'); }
     else showHub(b.dataset.c);
   }));
 }
@@ -82,12 +82,14 @@ export function refreshNav() {
   for (const b of navEl.querySelectorAll('button')) {
     const id = b.dataset.c;
     b.classList.toggle('on', id === navCat);
+    const shut = !gateOpen(save, id);
+    b.classList.toggle('shut', shut);
     // アイコンと印は、中身が変わったときだけ書き換える（画像を作り直すと読み込み直しで一瞬消えるため）
     const ic = $('.mn-ic', b), icon = navIcon(id);
     if (ic.dataset.h !== icon) { ic.dataset.h = icon; ic.innerHTML = icon; }
     // 宝石は磨いていない原石の数。ほかは、そのハブのカードに印があれば点（経営は bizBadge）
     const n = id === 'jewel' ? totalRough() : 0;
-    const dot = id === 'biz' ? bizBadge() : !n && HUB_BADGES[id] && Object.values(HUB_BADGES[id]()).some(Boolean);
+    const dot = shut ? false : id === 'biz' ? bizBadge() : !n && HUB_BADGES[id] && Object.values(HUB_BADGES[id]()).some(Boolean);
     const badge = (n ? `<b class="mn-badge">${n > 99 ? '99+' : n}</b>` : '') + (dot ? '<b class="mn-badge dot"></b>' : '');
     if (b.dataset.badge !== badge) {
       b.dataset.badge = badge;
@@ -109,6 +111,7 @@ const canBuy = (items, lv, cost) => items.some((it) => (lv[it.id] || 0) < it.max
 // まだ開いていないオークションの回。今の品に参加できるコインがあるときだけ（手の届かない品で NEW を出さない）
 const reach = (lot) => lot && save.coins >= Math.ceil(startPrice(lot) * 1.05);
 const unseenAuction = () => {
+  if (!gateOpen(save, 'auction')) return false;
   const sess = currentSession(false);
   if (reach(sess.lots[sess.cur]) && !sess.seen) return true;
   const b = save.auction2;
@@ -121,7 +124,7 @@ const HUB_BADGES = {
   }),
   jewel: () => {
     const rough = totalRough();
-    const beasts = BEAST_IDS.filter((id) => jewelStock(id) >= BEAST_COST).length;
+    const beasts = gateOpen(save, 'beasts') ? BEAST_IDS.filter((id) => jewelStock(id) >= BEAST_COST).length : 0;
     return {
       polish: rough ? String(rough > 99 ? '99+' : rough) : '',
       auction: unseenAuction() ? 'NEW' : '',
@@ -131,13 +134,14 @@ const HUB_BADGES = {
   },
 };
 
+const gateText = (id) => `STAGE ${GATES[id]} をクリアで解放`;
 const HUBS = {
   power: { en: 'POWER', jp: '強化', cards: () => {
     const open = checkUpperShop();
     return [
       { id: 'workshop', f: 'コイン → 永続強化', en: 'WORKSHOP', jp: '工房', c: '#ffd24a', wide: true, icon: img(shopIcon('might', 120)), s: `最大 ${maxed(SHOP, save.upgrades)} / ${SHOP.length}`, go: () => showShop(false) },
       { id: 'masterworks', f: 'コイン → 上位強化・機能解放', en: 'MASTERWORKS', jp: '上位工房', c: '#b45cff', icon: img(shopIcon('crit', 96)), locked: !open,
-        s: open ? `最大 ${maxed(UPPER_SHOP, save.upgrades2 || {})} / ${UPPER_SHOP.length}` : '工房の全強化を最大にすると解放', go: () => showShop(true) },
+        s: open ? `最大 ${maxed(UPPER_SHOP, save.upgrades2 || {})} / ${UPPER_SHOP.length}` : '第1章をクリアで解放', go: () => showShop(true) },
       { id: 'exchange', f: 'ジェムダスト → 原石・覚醒', en: 'EXCHANGE', jp: '交換所・覚醒', c: '#ff9f1c', icon: glyph('✦'), s: `ジェムダスト ${fmt(save.dust || 0)}`, go: () => showExchange(() => showHub('power')) },
     ];
   } },
@@ -186,6 +190,7 @@ const HUB_HELP = { power: '@power', jewel: '@jewel', archive: '@more', more: '@m
 export function showHub(cat) {
   const H = HUBS[cat];
   const cards = H.cards();
+  for (const c of cards) if (!gateOpen(save, c.id)) { c.locked = true; c.s = gateText(c.id); }
   const bd = HUB_BADGES[cat] ? HUB_BADGES[cat]() : {};
   for (const c of cards) if (!c.locked && bd[c.id]) c.badge = bd[c.id];
   // 差し色はカテゴリの 1 色（下のメニューと同じ）。先頭のカードだけ白く大きく、残りは左右に互い違いの行
