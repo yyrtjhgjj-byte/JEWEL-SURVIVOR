@@ -309,7 +309,7 @@ export const LOGIC = {
       const L = 175 * s.area * w.scale;
       const W = 12 * s.area * (0.93 + 0.07 * Math.sin(g.time * 30));
       const n = s.amount + (w.evolved ? 1 : 0);
-      drawBeams(ctx, p, w.ang, n, L, W, g.time, g.fx.lite || g.fx.ultra, w.evolved);
+      drawBeams(ctx, p, w.ang, n, L, W, g.time, g.fx.lite || g.fx.ultra);
       if (Math.random() < 0.15 * n) {
         const a = w.ang + (randi(0, n - 1) / n) * TAU;
         g.fx.add(p.x + Math.cos(a) * L, p.y + Math.sin(a) * L, rand(-40, 40), rand(-40, 40), 0.35, 6, 'rainbow', 'star');
