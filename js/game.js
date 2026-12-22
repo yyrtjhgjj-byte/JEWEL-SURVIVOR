@@ -1804,7 +1804,7 @@ export class Game {
     // けいけんちの シャワー
     for (let i = 0; i < 30; i++) this.dropXp(e.x + rand(-60, 60), e.y + rand(-60, 60), Math.ceil(e.xp / 30));
     for (let i = 0; i < 25; i++) this.dropPickup('coin', e.x, e.y, randi(3, 8));
-    if (this.state !== 'over' && !other && !this.rush) audio.playBgm(this.stage.bgm);
+    if (this.state !== 'over' && !other && !this.rush) audio.playBgm(this.stage.bgm, true);
     // BOSS モード：撃破数を数えて、RUSH_GAP 秒後に次のボス（クリアにはしない）
     if (this.rush && !other) {
       this.rushKills++;

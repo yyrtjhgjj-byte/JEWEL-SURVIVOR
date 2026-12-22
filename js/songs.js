@@ -257,6 +257,17 @@ const RISE = [0, 1, 2, 3, 1, 2, 3, 4, 2, 3, 4, 5, 3, 4, 5, 6];
 // ---------------------------------------------------------------- 曲
 // chords は小節ごとの和音（旋律の確かめ用。tools/test/chip-check.js）。melody は旋律のチャンネルの id
 export const SONGS = {};
+// 曲の後半を継ぎ足す：chords は後半の和音、ch は { チャンネルの id: 後半の mml }（書かなければ休み）、
+// add は後半から（head を書けば前半にも）加わるチャンネル。intro は前奏の小節数
+function more(name, { chords, ch = {}, add = [], intro = 4 }) {
+  const s = SONGS[name];
+  const rest = (n) => (s.meter === 3 ? 'r2. | ' : 'r1 | ').repeat(n);
+  const n = barsOf(chords).length;
+  const half = barsOf(s.chords).length - intro;
+  s.chords += ` ${chords}`;
+  for (const c of s.ch) c.mml += ` ${ch[c.id] || rest(n)}`;
+  for (const { head, mml, ...c } of add) s.ch.push({ ...c, mml: `${rest(intro)} L ${head || rest(half)} ${mml}` });
+}
 
 // タイトル：宝石の主題。F から半音ずつ下がっていくベースの上に、遠い記憶のような旋律
 {
@@ -313,11 +324,16 @@ export const SONGS = {};
   const A2 = 'Am G F E Dm7 E7 F,G A';
   const B = 'C G/B Am Em/G F Fm Em7,A7 Dm7,G7';
   const C = 'F E F E Dm E F E7';
+  // 後半：夜の荒野（半分の速さに聞こえる間奏）→ 主題の頭を上へ積む → 短 3 度上（ハ短調）の主題 → 長調の山 → 頭へ
+  const D = 'Am7 FM7 Dm7 Em7 Am7 FM7 Bb E7';
+  const E = 'F G Em Am Dm G Ab G7';
+  const F = 'Cm Bb Ab G Cm Bb Ab,Bb G7';
+  const G = 'C G/B Am Em/G F Fm E7sus4 E7';
   const gallop = 'R8 R16 R16 O8 R16 R16 R8 R16 R16 F8 R16 R16';
   SONGS.stage = {
-    bpm: 128,
+    bpm: 130,
     melody: 'p1',
-    chords: `${intro} ${A} ${A2} ${B} ${C}`,
+    chords: `${intro} ${A} ${A2} ${B} ${C} ${D} ${E} ${F} ${G}`,
     ch: [
       { id: 'p1', type: 'pulse', pan: -0.15, echo: [36, 0.3, 0.4], mml: `
         r1 | r1 | r1 | r1 | L
@@ -329,24 +345,67 @@ export const SONGS = {};
         e4. d8 c4 <g4 | >d4. c8 <b4 g4 | a4. b8 >c8 d8 e4 | d4. c8 <b2 |
         a2. g8 a8 | g+2. g8 f8 | e4. g8 >c+4 <a4 | >d4. c8 <b4 g4 |
         a4. g+8 a8 b8 >c4 | <b4. a8 g+8 f8 e4 | a4. g+8 a8 b8 >c8 d8 | e4. d8 c8 <b8 g+4 |
-        f4. e8 d8 e8 f8 a8 | g+4. f8 e8 f8 g+8 b8 | >c4. <b8 a8 b8 >c8 d8 | e2. r4 |` },
+        f4. e8 d8 e8 f8 a8 | g+4. f8 e8 f8 g+8 b8 | >c4. <b8 a8 b8 >c8 d8 | e2. r4 |
+        @flute v11
+        o5 a2. e4 | a4. b8 >c2 | d4. c8 <a4 f4 | g4. a8 b2 |
+        >c2^8 <b8 a4 | >e4. d8 c4 <a4 | >d4. c8 <b-4 f4 | e2. r4 |
+        @lead v12
+        o5 f4. c8 f8 g8 a4 | g4. d8 g8 a8 b4 | b4. g8 b8 >c8 d4 | c4. <b8 a2 |
+        v13 a4. f8 a8 b8 >c4 | d4. <b8 >d8 e8 f4 | e-4. c8 <a-4 >c4 | d4. e-8 f8 e-8 d8 <b8 |
+        @lead v14
+        o6 c4. <g8 >c8 d8 e-4 | d4. <b-8 f4 b-4 | >c4. <a-8 e-8 f8 a-4 | g4. a-8 b4 >d4 |
+        e-4. d8 e-8 f8 e-4 | d4. <b-8 f4 >d4 | c4 <a-4 >d4 <b-4 | b4. >c8 d8 c8 <b8 g8 |
+        o6 e4. d8 c4 <g4 | >d4. c8 <b4 >d4 | c4. <b8 >c8 d8 e4 | g4. e8 d4 <b4 |
+        >c4. d8 c8 <b8 a4 | >c4. <b8 a-4 >c4 | <b2 a4 b4 | g+4 b4 >d8 c8 <b8 g+8 |` },
+      // 裏の旋律：主旋律が伸びているところで動く
+      { id: 'p3', type: 'pulse', pan: 0.05, mml: `
+        [r1 |]4 L
+        @pad25 v9
+        [r1 |]3 r2 o4 e8 g+8 b8 >d8 | [r1 |]3 r2 o5 d8 <b8 g+8 e8 |
+        o4 r4 e2 a4 | g2 >d4 <b4 | a2 >c4. <a8 | b2. g+4 |
+        a2 >c4 <a8 f8 | e4. f8 g+4 b4 | a4 >c4 d4 <b4 | @pluck v10 o4 a8 >c+8 e8 a8 g8 e8 c+8 <a8 |
+        @pluck v8 ${arp(B, { lo: 55, pat: [0, 2, 1, 3, 2, 4, 3, 2], len: 8 })}
+        @pad25 v9 o4 a1 | g+1 | a2 >c2 | <b1 | a2 f2 | e2 g+2 | a2 >c2 | <b8 g+8 e8 g+8 b8 >d8 <b8 g+8 |
+        @pad v6 ${pads(D, { lo: 60 })}
+        @pad25 v9 o4 a2 >c4 <a4 | b2 >d4 <b4 | g2 b2 | e4. g8 a4 >c4 | <f2 a4 f4 | g2 b4 >d4 | c2 <a-4 e-4 | f4 g4 b4 >d4 |
+        @lead12 v11
+        o5 e-4. c8 e-8 f8 g4 | f4. d8 <b-4 >d4 | e-4. c8 <a-4 >c4 | <b4. >c8 d4 g4 |
+        g4. f8 g8 a-8 g4 | f4. d8 <b-4 >f4 | e-4 c4 f4 d4 | d4. e-8 f8 e-8 d8 <b8 |
+        o5 g4. f8 e4 c4 | g2 d4 g4 | e4. d8 e8 f8 a4 | b4. g8 g4 e4 |
+        a4. b8 a8 g8 f4 | a-2 f4 a-4 | e2 d4 e4 | d4 e4 r2 |` },
       { id: 'p2', type: 'pulse', pan: 0.25, mml: `
         @arp v8 ${arp(intro, { lo: 57, pat: [0, 2, 1, 3, 2, 4, 3, 5, 0, 2, 1, 3, 2, 4, 3, 5] })} L
         @pluck v9 ${arp(A, { lo: 57, pat: [0, 1, 2, 3, 2, 1, 2, 3], len: 8 })}
         ${arp(A2, { lo: 57, pat: [0, 1, 2, 3, 2, 1, 2, 3], len: 8 })}
         @pad25 v9 ${pads(B, { lo: 62 })}
-        @arp12 v8 ${arp(C, { lo: 57, pat: RISE })}` },
+        @arp12 v8 ${arp(C, { lo: 57, pat: RISE })}
+        @bell v6 ${arp(D, { lo: 64, pat: [0, 'r', 2, 1, 'r', 3, 2, 'r'], len: 8 })}
+        @arp v7 ${arp('F G Em Am', { lo: 57, pat: [0, 1, 2, 3, 2, 1, 2, 3], len: 8 })}
+        v8 ${arp('Dm G Ab G7', { lo: 57, pat: RISE })}
+        @arp12 v8 ${arp(F, { lo: 60, pat: [0, 2, 1, 3, 2, 4, 3, 5, 4, 3, 2, 3, 1, 2, 0, 2] })}
+        ${arp(G, { lo: 60, pat: WAVE })}` },
       { id: 'tri', type: 'tri', mml: `
         @bass ${bass(intro, gallop, { lo: 33, hi: 50 })} L
         ${bass(A, gallop, { lo: 33, hi: 50 })}
         ${bass(A2, gallop, { lo: 33, hi: 50 })}
         ${bass(B, 'R8 O8 R8 O8 R8 O8 R8 O8', { lo: 33, hi: 50 })}
-        ${bass(C, 'R8 R8 R8 R8 R8 R8 R8 L8', { lo: 36, hi: 50 })}` },
+        ${bass(C, 'R8 R8 R8 R8 R8 R8 R8 L8', { lo: 36, hi: 50 })}
+        @bassP ${bass(D, 'R4 r2 F8 O8', { lo: 33, hi: 50 })} @bass
+        ${bass('F G Em Am', 'R4. R8 F4 O4', { lo: 33, hi: 50 })}
+        ${bass('Dm G Ab G7', 'R8 R8 O8 R8 R8 R8 O8 L8', { lo: 33, hi: 50 })}
+        ${bass(F, gallop, { lo: 33, hi: 50 })}
+        ${bass(G, 'R8 O8 R8 O8 F8 O8 R8 L8', { lo: 33, hi: 50 })}` },
       { id: 'dr', type: 'drum', mml: `
         [k8 h8 h8 h8 k8 h8 h8 h8 |]3 s16 s16 s16 s16 t8 t8 m8 m8 f8 f8 | L
         [[k8 h8 S8 h8 k8 k8 S8 h8 |]7 k8 h8 S8 h8 s16 s16 s16 s16 t8 m8 |]2
         C8 h8 S8 h8 k8 k8 S8 o8 | [k8 h8 S8 h8 k8 k8 S8 o8 |]6 k8 h8 S8 S8 s16 s16 s16 s16 S4 |
-        C4 h8 h8 S4 h8 k8 | [K4 h8 h8 S4 h8 k8 |]6 k8 k8 S8 k8 s16 s16 s16 s16 S8 S8 |` },
+        C4 h8 h8 S4 h8 k8 | [K4 h8 h8 S4 h8 k8 |]6 k8 k8 S8 k8 s16 s16 s16 s16 S8 S8 |
+        v9 c2 v4 z4 z4 | [v7 k4 v4 z8 z8 v5 s4 v4 z8 z8 |]3
+        [v7 k4 v4 z8 z8 v5 s4 v4 z8 z8 |]3 v8 k4 v7 t8 t8 m8 m8 f8 f8 |
+        [v11 k8 v7 h8 h8 h8 v10 s8 v7 h8 v11 k8 v7 h8 |]3 v11 k8 v7 h8 v10 s8 h8 k8 k8 s8 s8 |
+        [v12 k8 v7 h8 v11 s8 v7 h8 v12 k8 v7 h8 v11 s8 v7 o8 |]2 v11 k8 s8 k8 s8 k8 s8 k8 s8 | v10 s16 s16 s16 s16 v11 s16 s16 s16 s16 v12 S8 t8 m8 f8 |
+        v12 C8 h8 S8 h8 k8 k8 S8 o8 | [k8 h8 S8 h8 k8 k8 S8 o8 |]2 k8 h8 S8 h8 k8 S8 S8 t8 | C8 h8 S8 h8 k8 k8 S8 o8 | [k8 h8 S8 h8 k8 k8 S8 o8 |]2 k8 S8 k8 S8 s16 s16 s16 s16 t8 f8 |
+        C8 h8 S8 k8 k8 h8 S8 o8 | [K8 h8 S8 k8 k8 h8 S8 o8 |]2 K8 h8 S8 k8 s16 s16 S8 t8 f8 | C8 h8 S8 k8 k8 h8 S8 o8 | K8 h8 S8 k8 k8 h8 S8 o8 | K8 h8 S8 h8 k8 h8 S8 S8 | k8 S8 k8 S8 s16 s16 s16 s16 t8 m8 |` },
     ],
   };
 }
@@ -359,6 +418,7 @@ export const SONGS = {};
   const B = 'CM7 D/C Bm7 Em9 CM7 D/C B7sus4 B7';
   const C = 'Am9 Bm7 CM7 D6 Am9 Bm7 CM7#11 B7';
   SONGS.cavern = {
+    gain: 1.15,
     bpm: 120,
     melody: 'p1',
     chords: `${intro} ${A} ${A2} ${B} ${C}`,
@@ -394,6 +454,50 @@ export const SONGS = {};
         v12 c4 v6 z4 v10 k4 v6 z4 | [v10 k4 v6 z4 v8 s4 v6 z4 |]6 v10 k4 v8 s8 s8 s8 s8 t8 f8 |` },
     ],
   };
+  // 後半：短 3 度上（ト短調）の暗い淵で主題を低く → 5 度ずつ昇る光 → ホ短調に戻って主題を二声で
+  const D = 'Gm9 EbM7 Cm9 D7sus4,D7 Gm9 EbM7 F6 D7';
+  const E = 'CM7 D/C Bm7 Em9 Am9 D7 GM7 B7';
+  const F = 'Em9 CM7#11 Am9 B7sus4,B7 CM7 D6 B7sus4 B7';
+  more('cavern', {
+    chords: `${D} ${E} ${F}`,
+    ch: {
+      p1: `
+        @flute v12
+        o4 g8 >d8 a4 g8 f8 d4 | e-4. d8 <b-4 a4 | g8 >c8 g4 f8 e-8 d4 | g2 f+2 |
+        o4 g8 >d8 a4 b-8 a8 g4 | g4. a8 b-4 >d4 | c2 <a4 f4 | f+2. r4 |
+        @lead50 v13
+        o5 r8 g8 b8 >e8 d4. <b8 | r8 a8 >d8 f+8 e4. d8 | r8 <f+8 b8 >d8 f+4. e8 | g2 f+4 e4 |
+        e4. c8 <b4 a4 | >d4. c8 <a4 f+4 | b4. a8 b8 >d8 f+4 | d+2 <b8 a8 f+8 d+8 |
+        @lead12 v15
+        o5 e8 b8 >f+4 e8 d8 <b4 | >c4. <b8 g4 f+4 | e8 a8 >e4 d8 c8 <b4 | >e2 d+2 |
+        e4. g8 f+8 e8 <b4 | >d4. f+8 e8 d8 <a4 | b4 >e4 f+4 e4 | d+2. r4 |`,
+      p2: `
+        @pluck12 v7 ${arp(D, { lo: 60, pat: [0, 'r', 2, 'r', 1, 3, 'r', 2], len: 8 })}
+        @pluck12 v9 ${arp('CM7 D/C Bm7 Em9', { lo: 55, pat: [0, 1, 2, 3, 4, 3, 2, 1], len: 8 })}
+        @arp12 v8 ${arp('Am9 D7 GM7 B7', { lo: 57, pat: RISE })}
+        @arp v8 ${arp(F, { lo: 59, pat: [0, 2, 4, 1, 3, 5, 2, 4, 0, 2, 4, 1, 3, 5, 2, 4] })}`,
+      tri: `
+        @bassP ${bass(D, 'R2 F4 O4', { lo: 35, hi: 52 })}
+        @bass ${bass('CM7 D/C Bm7 Em9', 'R4. O8 r8 F8 R4', { lo: 35, hi: 52 })}
+        ${bass('Am9 D7 GM7 B7', 'R8 R8 O8 R8 F8 R8 O8 L8', { lo: 35, hi: 52 })}
+        ${bass(F, 'R8 R8 O8 R8 F8 R8 O8 F8', { lo: 35, hi: 52 })}`,
+      dr: `
+        v9 c2 v4 z4 z4 | [v4 z8 z8 z4 v5 z8 z8 z4 |]6 v4 z8 z8 z4 v7 t8 m8 f4 |
+        [v10 k8 v6 z8 h8 z8 v8 s8 v6 z8 h8 z8 |]3 v10 k8 v6 z8 h8 z8 v8 s8 s8 t8 m8 |
+        [v11 k8 v6 h8 v11 k8 v6 h8 v10 s8 v6 h8 v11 k8 v6 o8 |]3 v11 k8 v10 s8 k8 s8 s16 s16 s16 s16 t8 f8 |
+        v12 c8 v6 h8 v11 k8 v6 h8 v10 s8 v6 h8 v11 k8 v6 o8 | [v11 k8 v6 h8 v11 k8 v6 h8 v10 s8 v6 h8 v11 k8 v6 o8 |]2 v11 k8 v6 h8 v11 k8 v6 h8 v10 s8 s16 s16 v11 k8 v6 o8 |
+        [v11 k8 v6 h8 v11 k8 v6 h8 v10 s8 v6 h8 v11 k8 v6 o8 |]3 v11 k8 v10 s8 v6 h8 v10 s8 s8 s8 t8 m8 |`,
+    },
+    // 裏の旋律
+    add: [{ id: 'p3', type: 'pulse', pan: 0.05, head: `
+        [r1 |]8 @pad25 v8 o4 b1 | g2 b2 | a2 >c2 | <b2 a2 | g2 b2 | a2 >d2 | f+2 d2 | e2. r4 |
+        @pad v7 ${pads(B, { lo: 60 })} [r1 |]8`, mml: `
+        @pad v6 ${pads(D, { lo: 60 })}
+        @pad25 v8 ${pads(E, { lo: 60 })}
+        @lead50 v10
+        o5 g2 b4 g4 | e2 g4 e4 | c2 e4 g4 | a2 f+2 |
+        g2 b4 g4 | f+2 a4 f+4 | e2 b4 a4 | f+4 a4 b4 r4 |` }],
+  });
 }
 
 // 灼熱鉱脈：煮えたぎる 16 分のベース。最後はナポリの和音（E♭）で熱を上げる
@@ -440,6 +544,62 @@ export const SONGS = {};
         [K8 k8 k8 k8 S8 k8 k8 k8 |]7 s16 s16 s16 s16 s16 s16 s16 s16 S8 S8 C4 |` },
     ],
   };
+  // 後半：とろ火の低い掛け合い → ヘ長調の新しい旋律 → 半音で煮え立つ → 短 3 度上（ヘ短調）の主題 → 山
+  const D = 'Dm Dm Eb Dm Dm Dm Bb A';
+  const E = 'F C Dm Bb F C Gm A';
+  const G = 'Dm Eb Dm Eb Gm Ab Bb C7';
+  const H = 'Fm Fm Db C Fm Eb Bbm C7';
+  const I = 'F C Dm Bb Gm Eb A7sus4 A7';
+  more('magma', {
+    chords: `${D} ${E} ${G} ${H} ${I}`,
+    ch: {
+      p1: `
+        @lead12 v12
+        o4 d4. f8 e8 d8 r4 | r2 r8 d8 f8 a8 | b-4. g8 f8 e-8 r4 | d2. r4 |
+        a4. >c8 <b-8 a8 r4 | r2 r8 d8 f8 a8 | b-4. a8 g8 f8 e8 d8 | c+2. r4 |
+        @lead v13
+        o5 a4. g8 f4 c4 | e4. f8 g2 | f4. e8 d4 <a4 | >d4. e8 f2 |
+        a4. b-8 >c4 <a4 | g4. e8 c4 e4 | d4. g8 b-4 a4 | a2 g8 f8 e8 c+8 |
+        @brass v13
+        o5 d8 e8 f4 d8 f8 a4 | e-8 f8 g4 e-8 g8 b-4 | f8 g8 a4 f8 a8 >d4 | <g8 a8 b-4 g8 b-8 >e-4 |
+        v14 d4. <b-8 g8 b-8 >d4 | e-4. c8 <a-8 >c8 e-4 | f4. d8 <b-8 >d8 f4 | e4 g4 c8 <b-8 g8 e8 |
+        o5 f8 g8 a-4. g8 f4 | >c2. <b-8 g8 | a-8 b-8 >d-4. c8 <b-4 | >c2. r4 |
+        f4. e-8 c8 <a-8 >c4 | e-4. d-8 <b-8 g8 b-4 | >d-4. c8 <b-8 a-8 f4 | g4. b-8 >c4 r4 |
+        @lead v15
+        o6 f2. e8 f8 | e2 g4 e4 | f4. e8 d4 <a4 | b-4 >d4 f4 d4 |
+        <b-4. >d8 f4 d8 <b-8 | >e-4. d8 <b-4 g4 | a4 >d4 e4 d4 | c+4. e8 c+8 <a8 g8 e8 |`,
+      p2: `
+        @chug v7 ${bass(D, 'R8 r8 R16 R16 r8 R8 r8 F8 O8', { lo: 50, hi: 62 })}
+        @arp v8 ${arp(E, { lo: 57, pat: [0, 1, 2, 3, 2, 1, 2, 3], len: 8 })}
+        @arp v8 ${arp(G, { lo: 57, pat: RISE })}
+        @stab v9 ${arp(H, { lo: 60, pat: ['r', 0, 'r', 1, 'r', 2, 'r', 1], len: 8 })}
+        @arp12 v9 ${arp(I, { lo: 60, pat: WAVE })}`,
+      tri: `
+        @bassP ${bass(D, 'R4 r8 R8 R4 O4', { lo: 38, hi: 50 })}
+        @bass ${bass(E, 'R8 O8 R8 O8 F8 O8 R8 O8', { lo: 38, hi: 50 })}
+        ${bass(G, 'R16 R16 R16 R16 R16 R16 R16 R16 R16 R16 R16 R16 R16 R16 R16 R16', { lo: 38, hi: 50 })}
+        ${bass(H, drive, { lo: 38, hi: 50 })}
+        ${bass(I, 'R8 R16 R16 O8 R16 R16 F8 R16 R16 O8 L8', { lo: 38, hi: 50 })}`,
+      dr: `
+        v10 c4 v5 z8 z8 r2 | [v9 k8 v5 z8 z8 z8 v9 k8 k8 v5 z8 z8 |]6 v9 k8 k8 v7 t8 t8 m8 m8 f8 f8 |
+        [v11 k8 v7 h8 v10 s8 v7 h8 v11 k8 v7 h8 v10 s8 v7 o8 |]7 v11 k8 v7 h8 v10 s8 k8 k8 s8 s8 s8 |
+        [v12 k8 h8 k8 h8 k8 h8 k8 h8 |]4 [v12 k8 v10 s8 v12 k8 v10 s8 v12 k8 v10 s8 v12 k8 v10 s8 |]3 v11 s16 s16 s16 s16 s16 s16 s16 s16 t16 t16 m16 m16 f8 f8 |
+        v12 C8 h8 S8 h8 k16 k16 h8 S8 o8 | [k8 h8 S8 h8 k16 k16 h8 S8 o8 |]3 [k8 h8 S8 h8 k16 k16 h8 S8 o8 |]3 k8 S8 k8 S8 s16 s16 s16 s16 S8 S8 |
+        C8 h8 S8 k8 k8 h8 S8 o8 | [K8 h8 S8 k8 k8 h8 S8 o8 |]3 [K8 h8 S8 k8 k8 h8 S8 o8 |]3 s16 s16 s16 s16 t16 t16 t16 t16 m8 m8 f8 f8 |`,
+    },
+    add: [{ id: 'p3', type: 'pulse', pan: 0.05, head: `
+        [r1 |]8 @pad25 v8 o4 a2 f2 | g2 e2 | d2 f4 d4 | e2 a2 | b-2 g2 | a4 g4 e2 | f4 a4 >d4 <a4 | f2. r4 |
+        [r1 |]16`, mml: `
+        @bell v8 r1 | o5 a4 r4 r2 | r1 | r4 o5 d4 a2 | r1 | o5 >c4 <a4 r2 | r1 | r4 o5 e4 a4 r4 |
+        @pad25 v8 ${pads(E, { lo: 60 })}
+        @pad25 v9 o4 a1 | b-1 | >d1 | e-1 | <b-2 >d2 | c2 e-2 | d2 f2 | g2 e2 |
+        @lead12 v11
+        o5 c4. e-8 c4 <a-4 | >a-2. g8 e-8 | f4. a-8 f4 d-4 | e2 g4 e4 |
+        a-4. g8 a-4 f4 | g4. f8 d-4 e-4 | f4. e-8 d-4 <b-4 | >e4. g8 e4 r4 |
+        @lead v11
+        o5 a2 >c4 <a4 | g2 >c4 <g4 | a2 f4 d4 | f4 b-4 >d4 <b-4 |
+        g4. b-8 >d4 <b-8 g8 | b-4. b-8 g4 e-4 | d4 a4 >c+4 <a4 | e4. a8 e4 r4 |` }],
+  });
 }
 
 // 凍晶氷原：雪のワルツ（3 拍子）。終わりの手前でナポリの和音（B♭）へ寄り道する
@@ -448,6 +608,7 @@ export const SONGS = {};
   const A = 'Am Am/G FM7 E Dm Am/C B7 E7 Am Am/G FM7 Dm7 BbM7 E7 Am Am';
   const B = 'F G Em Am Dm G CM7 E7 F G Em7 A7 Dm E7 Am Am';
   SONGS.tundra = {
+    gain: 1.18,
     bpm: 126,
     meter: 3,
     melody: 'p1',
@@ -475,6 +636,46 @@ export const SONGS = {};
         [v10 k4 v6 h4 v8 s4 |]15 v10 k4 s8 s8 t8 f8 |` },
     ],
   };
+  // 後半：雪がやんだ静けさ（鐘だけ） → 吹雪（短 3 度上のハ短調） → 主題を二声で
+  const C = 'FM7 FM7 Em7 Em7 Dm7 G7 CM7 CM7 FM7 FM7 Em7 A7 Dm7 Fm6 C E7';
+  const D = 'Cm Cm/Bb AbM7 G Fm Cm/Eb D7 G7 Ab Bb Gm Cm Fm Dm7b5 G7 E7';
+  const E = 'Am Am/G FM7 E Dm Am/C B7 E7 FM7 G Em7 Am Dm7 E7 Am E7';
+  more('tundra', {
+    chords: `${C} ${D} ${E}`,
+    ch: {
+      p1: `
+        @bell v15
+        o5 a2 >c4 | e2. | d2 <b4 | g2. | f4 a4 >c4 | <b4 a4 g4 | b2 a4 | g2. |
+        a2 >c4 | f2 e4 | d2 <b4 | >c+2 e4 | d2 <a4 | a-2 >d4 | c2 <g4 | g+2. |
+        @lead12 v13
+        o5 g2 >c4 | d2 e-4 | d2 c4 | <b2. | a-2 >c4 | <g2 >c4 | <f+2 a4 | g2. |
+        >c2 e-4 | d2 f4 | d2 <b-4 | >c2 e-4 | f2 e-8 d8 | c2 d4 | <b2 >d4 | e2 <b4 |
+        @lead50 v14
+        o5 e2 a4 | b4 >c4 d4 | c2 <a4 | g+2 b4 | >d2 <a4 | >c2 <a4 | b2 a4 | g+2 b4 |
+        >c4 e4 f4 | g4 f4 d4 | e2 d4 | c2 <a4 | >f4 e4 d4 | <b2 >d4 | c2 <a4 | g+2 e4 |`,
+      p2: `
+        @pluck12 v10 ${arp(C, { lo: 60, pat: ['r', 2, 'r', 1, 'r', 3], len: 8 })}
+        @arp12 v8 ${arp(D, { lo: 63, pat: [0, 1, 2, 3, 2, 1, 2, 3, 4, 3, 2, 1] })}
+        @arp v7 ${arp(E, { lo: 60, pat: [0, 2, 1, 3, 2, 4], len: 8 })}`,
+      tri: `
+        @bass ${bass(C, 'R4 r2', { lo: 33, hi: 50 })}
+        @bass ${bass(D, 'R4 O8 R8 F8 O8', { lo: 33, hi: 50 })}
+        ${bass(E, 'R4 F8 O8 F4', { lo: 33, hi: 50 })}`,
+      dr: `
+        [v4 z4 r2 |]15 v4 z4 v6 s8 s8 s4 |
+        v11 c4 v5 h8 h8 v7 s8 v5 h8 | [v11 k4 v5 h8 h8 v7 s8 v5 h8 |]6 v11 k4 v8 s8 s8 s8 s8 |
+        [v11 k4 v6 h8 h8 v9 s4 |]7 v10 s8 s8 s8 s8 t8 f8 |
+        v11 c4 v6 h4 v8 s4 | [v11 k4 v6 h4 v8 s8 v6 h8 |]6 v11 k4 v6 h4 v8 s8 s8 |
+        [v11 k4 v6 h4 v8 s8 v6 h8 |]7 v11 k4 v8 s8 s8 t8 f8 |`,
+    },
+    add: [{ id: 'p3', type: 'pulse', pan: 0.05, head: `
+        [r2. |]16 @pad25 v7 ${pads(B, { lo: 60, len: '2.' })}`, mml: `
+        @pad v9 ${pads(C, { lo: 60, len: '2.' })}
+        @pad25 v8 ${pads(D, { lo: 60, len: '2.' })}
+        @lead12 v10
+        o5 c2 e4 | e2. | a4 g4 f4 | e2. | f2. | e2. | d+2 f+4 | e2 d4 |
+        a2. | b2 g4 | g2. | e2. | a2 f4 | g+2 b4 | a2 e4 | e2 r4 |` }],
+  });
 }
 
 // 虚空聖堂：オルガンのトッカータ（16 分の分散）と、下がっていくベースの上のコラール
@@ -521,6 +722,57 @@ export const SONGS = {};
         [J4 h8 h8 S4 t8 m8 |]7 J8 J8 S8 S8 t8 m8 f8 f8 |` },
     ],
   };
+  // 後半：オルガンだけのコラール → 主題を追いかけ合うフーガ → 金管の主題 → 長調の光
+  const D = 'Ab Eb/G Fm Cm Db Ab/C Dm7b5 G7';
+  const E = 'Cm Fm G Cm Gm Cm D7 G7';
+  const F = 'Cm G/B Cm/Bb F/A Ab Bb Eb G7';
+  const G = 'Ab Bb C C Ab Bb G7sus4 G7';
+  more('void', {
+    chords: `${D} ${E} ${F} ${G}`,
+    ch: {
+      p1: `
+        @flute v12
+        o5 c2. <b-8 a-8 | b-2 g2 | a-4. b-8 >c2 | <g1 |
+        f4. a-8 >d-2 | c2 <a-2 | a-4. g8 f4 d4 | g2. r4 |
+        [r1 |]4
+        @lead50 v13 o5 g8 a8 b-8 >c8 d4 <b-4 | >c8 d8 e-8 f8 g4 e-4 | d8 e-8 d8 c8 <a4 f+4 | g4. a8 b8 >c8 d8 f8 |
+        @brass v14
+        o5 g4 >c2. | <b4 >d2. | e-4. f8 e-8 d8 c4 | f2. e-8 d8 |
+        e-4. c8 <a-4 >c4 | f4. d8 <b-4 >d4 | g2. f8 e-8 | d4. e-8 d8 c8 <b4 |
+        @lead50 v14
+        o6 c4. <b-8 a-4 >c4 | d4. c8 <b-4 >d4 | e2. d8 e8 | g2. r4 |
+        e-4. d8 c4 e-4 | f4. e-8 d4 f4 | f2 d4 c4 | <b2. r4 |`,
+      p2: `
+        @pad v8 ${pads(D, { lo: 60 })}
+        @pluck v10 ${arp(E, { lo: 55, pat: ['r', 0, 'r', 1, 'r', 2, 'r', 1], len: 8 })}
+        @arp v9 ${arp(F, { lo: 60, pat: toc })}
+        ${arp(G, { lo: 60, pat: WAVE })}`,
+      tri: `
+        @bass ${bass(D, 'R1', { lo: 32, hi: 48 })}
+        ${bass('Cm Fm G Cm', 'R2. r4', { lo: 31, hi: 48 })} ${bass('Gm Cm D7 G7', 'R4 O4 F4 L4', { lo: 31, hi: 48 })}
+        ${bass(F, 'R8 O8 R8 O8 R8 O8 F8 O8', { lo: 31, hi: 48 })}
+        ${bass(G, 'R8 R8 O8 R8 F8 R8 O8 F8', { lo: 32, hi: 48 })}`,
+      dr: `
+        [r1 |]7 r2 v7 t8 t8 m8 f8 |
+        [v6 h4 h4 h4 h4 |]3 v6 h4 h4 v8 s8 s8 s4 |
+        [v11 k4 v6 h8 h8 v9 s4 v6 h8 h8 |]3 v11 k8 v10 s8 k8 s8 s16 s16 s16 s16 t8 f8 |
+        v12 C8 h8 S8 h8 k8 k8 S8 o8 | [k8 h8 S8 h8 k8 k8 S8 o8 |]2 k8 h8 S8 h8 k8 S8 S8 t8 | [k8 h8 S8 h8 k8 k8 S8 o8 |]3 k8 S8 k8 S8 S16 S16 S16 S16 t8 f8 |
+        C8 h8 S8 k8 k8 h8 S8 o8 | [k8 h8 S8 k8 k8 h8 S8 o8 |]3 [k8 h8 S8 k8 k8 h8 S8 o8 |]2 J4 h8 h8 S4 t8 m8 | J8 J8 S8 S8 t8 m8 f8 f8 |`,
+    },
+    // 裏の旋律。フーガはこちらから始まる
+    add: [{ id: 'p3', type: 'pulse', pan: 0.05, head: `
+        [r1 |]8 @pad25 v8 o4 e-2 g2 | d2 g2 | g2 e-2 | f2 a2 | a-2 f2 | e-2 g4 >c4 | <a-2 f2 | d2. r4 |
+        @pad25 v9 ${pads(B, { lo: 62 })} [r1 |]8`, mml: `
+        @flute v8 o4 e-1 | e-1 | f1 | e-1 | d-1 | e-1 | f2 d2 | d2. r4 |
+        @lead12 v15 o4 c8 d8 e-8 f8 g4 a-8 g8 | f8 g8 a-8 b-8 >c4 <a-4 | g8 a-8 g8 f8 d4 <b4 | >c4. d8 e-2 |
+        v10 d4 <b-4 >g4 b-4 | g4. f8 e-4 g4 | f+4 a4 d4 a4 | b2 g4 r4 |
+        @brass v10
+        o5 e-4 g2. | d4 g2. | g4. a-8 g8 f8 e-4 | a2. g8 f8 |
+        a-4. e-8 c4 e-4 | b-4. f8 d4 f4 | b-2. a-8 g8 | g4. g8 f4 d4 |
+        @lead50 v11
+        o5 e-4. d8 c4 e-4 | f4. e-8 d4 f4 | g2. f8 g8 | >c2. r4 |
+        <a-4. b-8 a-4 >c4 | <b-4. >c8 <b-4 >d4 | c2 <g4 f4 | d2. r4 |` }],
+  });
 }
 
 // 深海：ゆらゆら揺れる探検ツアー。ドリアの 6 度（B）。旋律はビブラフォン → 笛 → チェロ → 笛とビブラフォンの 2 オクターブ。泡はチェレスタ
@@ -532,7 +784,7 @@ export const SONGS = {};
   const bubbles = [0, 4, 2, 5, 1, 3, 6, 2, 0, 5, 3, 1, 4, 6, 2, 4];
   const groove = 'R8. R16 r8 O8 F8. F16 r8 O8';
   SONGS.deep = {
-    gain: 1.3,
+    gain: 1.18,
     bpm: 100,
     melody: 'lead',
     chords: `${intro} ${A} ${A2} ${B} ${A}`,
@@ -578,6 +830,37 @@ export const SONGS = {};
         [v10 k8. k16 v5 h8 h8 v8 s8 v5 h8 v10 k8 v5 o8 |]7 v10 k8. k16 v8 s8 s16 s16 s8 s8 t8 f8 |` },
     ],
   };
+  // 後半：もっと深い暗がり（短 3 度上のヘ短調ドリア。旋律はチェロと合唱） → 水面へ昇って主題
+  const D = 'Fm7 Gm7 Fm7 Gm7 DbM7 Cm7 Bbm7 C7';
+  const E = 'BbM7 C7 Am7 Dm7 Gm7 C7 Em7b5 A7';
+  more('deep', {
+    chords: `${D} ${E}`,
+    ch: {
+      lead: `
+        @cello v14
+        o4 a-4. g8 a-8 >c8^4 | <b-4. a8 b-8 >d8^4 | c2 <b-8 a-8 g8 f8 | g2. r4 |
+        a-4. b-8 >c8 f8^4 | e-4. d8 e-8 g8^4 | f4 d-8 <b-8^4 a-8 f8 | g2 e4 r4 |
+        @fl v13
+        o5 d4. f8 a4 b-4 | g4. e8 c4 e4 | e4. g8 >c4 <b8 a8 | f2 a4 >d4 |
+        d4. c8 <b-8 a8 g4 | b-4. a8 g8 e8 c4 | g4. f8 g8 b-8 >d4 | c+2 <a4 r4 |`,
+      lead2: `
+        @cho v8 ${blocks(D, { lo: 56 })}
+        @vibes v9 o5 r2 r8 f8 a8 b-8 | r2 r8 e8 g8 b-8 | r2 r8 g8 a8 >c8 | <r2 r8 a8 >c8 f8 |
+        <b-2 g2 | e2 g2 | b-2 g4 b-4 | a2 e4 r4 |`,
+      bub: `
+        @celesta v7 ${arp(D, { lo: 72, pat: [0, 'r', 'r', 3, 'r', 1, 'r', 'r'], len: 8 })}
+        @harp v9 ${arp(E, { lo: 50, pat: RISE })}`,
+      pad: `
+        @strings v6 ${blocks(D, { lo: 48 })}
+        v8 ${blocks(E, { lo: 53 })}`,
+      bass: `
+        @synbass v12 ${bass(D, 'R2 r8 F8 O4', { lo: 34, hi: 50 })}
+        ${bass(E, 'R8. R16 r8 O8 F8 O8 R8 L8', { lo: 34, hi: 50 })}`,
+      dr: `
+        [v9 k2 v5 z4 z4 |]7 v9 k4 r4 v7 t8 m8 f4 |
+        [v10 k8. k16 v5 h8 h8 v8 s8 v5 h8 v10 k8 v5 o8 |]7 v10 k8. k16 v8 s8 s16 s16 s8 s8 t8 f8 |`,
+    },
+  });
 }
 
 // ルルイエ：ゆがんだ遺跡の探検。三全音離れた和音。ホルンの旋律、弦の刻み、ティンパニ、終わりは合唱の詠唱
@@ -589,7 +872,7 @@ export const SONGS = {};
   const C = 'Em Bb Em Bb C F#7 B7sus4 B7';
   const ost = [0, 0, 2, 0, 1, 0, 2, 1];
   SONGS.rlyeh = {
-    gain: 1.22,
+    gain: 1.14,
     bpm: 112,
     melody: ['lead', 'cnt'],
     chords: `${intro} ${A} ${A2} ${B} ${C}`,
@@ -645,6 +928,50 @@ export const SONGS = {};
       { id: 'gong', type: 'perc', pan: 0, rev: 0.45, mml: `r1 | r1 | r1 | r1 | L r1 | r1 | r1 | r1 | r1 | r1 | r1 | r1 | r1 | r1 | r1 | r1 | r1 | r1 | r1 | r1 | v10 g1 | r1 | r1 | r1 | r1 | r1 | r1 | r1 | v12 g1 | r1 | r1 | r1 | v10 g1 | r1 | r1 | r1 |` },
     ],
   };
+  // 後半：石の門の奥（ホルンと竪琴だけ） → 刻みが戻って迫る 4 小節 → 合唱と金管の主題
+  const D = 'Cm F#m Cm F#m Ab D7 Fm7 G7';
+  const E = 'Em F Gm Ab';
+  const F = 'Em Bb Em Bb CM7 F#7 B7sus4 B7';
+  more('rlyeh', {
+    chords: `${D} ${E} ${F}`,
+    ch: {
+      lead: `
+        @horn v13
+        o4 r8 g8 >c8 d8 e-2 | c+4. <b8 a2 | r8 g8 >c8 d8 e-4 g4 | f+4. e8 c+4 r4 |
+        e-4 c8 <a-8 >c4. e-8 | d4. e8 f+4 a4 | a-4. g8 f8 e-8 c4 | d2 <b4 r4 |
+        @tpt v12
+        o4 b8 >e8 g4. f+8 e4 | c8 f8 a4. g8 f4 | d8 g8 b-4. a8 g4 | e-8 a-8 >c4. <b8 a-8 f+8 |
+        @tpt v14
+        o5 r8 e8 g8 a8 b2 | b-4. a8 f2 | r8 e8 g8 a8 b4 >e4 | d4. c8 <b-4 f4 |
+        g4 a8 b8 >c4. e8 | e2 d8 c+8 <a+4 | b4. a8 f+4 e4 | d+2. r4 |`,
+      cnt: `
+        @cello v9 o3 g1 | a1 | g1 | a1 | a-1 | a1 | a-1 | g1 |
+        @horn v10 o4 g2 e2 | a2 f2 | b-2 g2 | >c2 <a-2 |
+        @cha v11
+        o4 b2 g2 | b-2 f2 | b2 >e2 | d2 <b-2 | >c2 e2 | c+2 <a+2 | b1 | b1 |`,
+      ost: `
+        @harp v10 ${arp(D, { lo: 51, pat: [0, 1, 2, 3, 4, 3, 2, 1], len: 8 })}
+        @strst v11 ${arp(E, { lo: 52, pat: [0, 0, 1, 0, 2, 0, 1, 0, 3, 0, 2, 0, 1, 0, 2, 0] })}
+        v12 ${arp(F, { lo: 52, pat: ost, len: 8 })}`,
+      pad: `
+        @cho v7 ${blocks(D, { lo: 51 })}
+        @strings v8 ${blocks(E, { lo: 52 })}
+        v9 ${blocks(F, { lo: 55 })}`,
+      bass: `
+        @cello v10 ${bass(D, 'R2. F4', { lo: 34, hi: 50 })}
+        @tuba v12 ${bass(E, 'R8 R8 R8 R8 R8 R8 R8 R8', { lo: 34, hi: 50 })}
+        @trb v12 ${bass(F, 'R4. R8 O4 F4', { lo: 34, hi: 50 })}`,
+      timp: `
+        ${bass(D, 'R4 r2.', { lo: 40, hi: 52 })}
+        v11 ${bass('Em F', 'R4 R4 R4 R4', { lo: 40, hi: 52 })} v13 ${bass('Gm Ab', 'R8 R8 R8 R8 R8 R8 R8 R8', { lo: 40, hi: 52 })}
+        v13 ${bass(F, 'R8 R8 R4 R4 R4', { lo: 40, hi: 52 })}`,
+      dr: `
+        [v9 j4 r4 v5 h4 h4 |]7 v9 j4 r4 v7 j8 j8 j8 j8 |
+        [v11 j8 v6 s16 s16 v9 s8 v6 s16 s16 v11 j8 j8 v9 s8 v6 s16 s16 |]3 v10 s16 s16 s16 s16 s16 s16 s16 s16 v12 S8 S8 t8 f8 |
+        v12 C4 v8 s8 s8 v12 J4 v8 s16 s16 s8 | [v12 J4 v8 s8 s8 v12 J4 v8 s16 s16 s8 |]6 v12 j8 j8 v10 s8 s8 s16 s16 s16 s16 t8 f8 |`,
+      gong: `v10 g1 | r1 | r1 | r1 | r1 | r1 | r1 | r1 | r1 | r1 | r1 | r1 | v12 g1 | r1 | r1 | r1 | v10 g1 | r1 | r1 | r1 |`,
+    },
+  });
 }
 
 // ハリ湖のお茶会：スウィングする優雅なお茶の時間。チェンバロの刻み、ピチカート、歩くベース、ブラシ。
@@ -701,6 +1028,36 @@ export const SONGS = {};
         [[v8 k4 v5 y6 y12 v7 s4 v5 y6 y12 |]7 v8 k4 v5 y6 y12 v7 s6 s12 s6 s12 |]4` },
     ],
   };
+  // 後半：日が落ちた湖（イ短調のワルツのような影。チェロとチェレスタ） → 楽しいお茶会へ戻る 4 小節
+  const D = 'Am7 Dm7 E7 Am7 FM7 Bm7b5 E7 A7';
+  const E = 'Dm7 G7 Gm7 C7sus4,C7';
+  more('lake', {
+    chords: `${D} ${E}`,
+    ch: {
+      lead: `
+        @cello v14
+        o4 e2. a6 b12 | >c2 <a4 f4 | g+2 b6 a12 g+4 | a2. r4 |
+        >c2 <b6 a12 g4 | f2 a6 b12 >d4 | d6 c12 <b4 g+4 e4 | g2 >c+4 r4 |
+        @fl v13
+        o5 f6 g12 a6 >c12^4 <a4 | b6 a12 g4 f4 d4 | b-6 a12 g6 a12 b-4 >d4 | c2 <b-6 a12 g6 e12 |`,
+      lead2: `
+        @celesta v9 o6 r2 r6 c12 <b6 a12 | r2 r6 >d12 c6 <a12 | r2 r6 b12 >d6 <b12 | r2 r6 >e12 c6 <a12 |
+        r2 r6 >c12 <a6 e12 | r2 r6 >d12 <b6 a12 | r2 r6 b12 g+6 e12 | >c+4 <a4 g4 r4 |
+        @violin v10 o5 a2 f2 | f2 b2 | d2 g2 | f2 e2 |`,
+      harpsi: `
+        @pizz v9 ${arp(D, { lo: 55, pat: [0, 'r', 'r', 2, 'r', 1, 'r', 'r'], len: 8 })}
+        @harpsi v9 ${blocks(E, { lo: 57, rh: swing, rh2: ['r6', '12', 'r6', '12'] })}`,
+      pad: `
+        v7 ${blocks(D, { lo: 52 })}
+        v7 ${blocks(E, { lo: 55 })}`,
+      bass: `
+        ${bass(D, 'R2 F4 L4', { lo: 36, hi: 52 })}
+        ${bass(E, 'R4 T4 F4 L4', { lo: 36, hi: 52 })}`,
+      dr: `
+        [v7 k4 v4 y4 y4 y4 |]7 v7 k4 v4 y4 v6 s6 s12 s6 s12 |
+        [v8 k4 v5 y6 y12 v7 s4 v5 y6 y12 |]3 v8 k4 v7 s6 s12 s6 s12 t6 f12 |`,
+    },
+  });
 }
 
 // カルコサ：黄衣の王の劇場で踊るタンゴ。半音ずつ下がるベース。バンドネオンの旋律、ピアノのハバネラ、バイオリン
@@ -714,7 +1071,7 @@ export const SONGS = {};
   const habR = ['8.', '16', '8', '8', '8.', '16', '8', '8'];
   const habR2 = ['8.', '16', '8', '8'];
   SONGS.carcosa = {
-    gain: 1.09,
+    gain: 1.03,
     bpm: 104,
     melody: ['lead', 'cnt'],
     chords: `${intro} ${A} ${A2} ${B} ${C}`,
@@ -760,6 +1117,36 @@ export const SONGS = {};
         [[v9 k8. v6 b16 v7 b8 v5 b8 v9 k8. k16 v7 b8 v5 b8 |]7 v9 k8. k16 v8 s8 s8 s16 s16 s16 s16 v9 x8 x8 |]4` },
     ],
   };
+  // 後半：幕間の独白（二胡のように泣くバイオリン。拍子を止める） → 仮面の群舞（短 3 度上のハ短調）
+  const D = 'Fm7 Am7 Dm7 F7 E7sus4 E7 Am G7';
+  const E = 'Cm Cm/Bb Am7b5 Ab7 Dm7b5 G7 Bm7b5 E7';
+  more('carcosa', {
+    chords: `${D} ${E}`,
+    ch: {
+      lead: `
+        @violin v14
+        o5 c2^8 <b-8 a-4 | >e2. d8 c8 | d4. f8 a4 g8 f8 | e-2 c4 <a4 |
+        b2 >d4 c8 <b8 | g+2 b8 >d8 e4 | c4. <b8 a2 | b4 >d4 f4 g4 |
+        @bando v15
+        o5 g2. f+8 g8 | >e-4. d8 c8 <b8 >c8 d8 | e-2 c4. <g8 | g-2 r8 e-8 g-8 a-8 |
+        a-4. g8 f8 d8 f4 | b4. a8 g8 f8 d4 | f4. e8 d4 a4 | g+4 b4 >d8 c8 <b8 g+8 |`,
+      cnt: `
+        @cello v10 o4 a-1 | g1 | f1 | a1 | e1 | g+1 | e1 | f2 d2 |
+        @violin v11 o5 e-1 | e-1 | c2 e-2 | c1 | d2 <a-4 >d4 | d2 <b4 >g4 | d2 f2 | e2 d2 |`,
+      piano: `
+        v9 ${blocks(D, { lo: 57, rh: ['2.', '4'], rh2: ['2'] })}
+        v11 ${blocks(E, { lo: 55, rh: habR, rh2: habR2 })}`,
+      pad: `
+        v7 ${blocks(D, { lo: 53 })}
+        v8 ${blocks(E, { lo: 57 })}`,
+      bass: `
+        v10 ${bass(D, 'R1', { lo: 33, hi: 50 })}
+        v13 ${bass(E, hab, { lo: 33, hi: 50 })}`,
+      dr: `
+        v9 y1 | [r1 |]6 r2 v8 s8 s8 s16 s16 s16 s16 |
+        v10 c8. v6 b16 v8 b8 v6 b8 v10 k8. k16 v8 b8 v6 b8 | [v10 k8. v6 b16 v8 x8 v6 b8 v10 k8. k16 v8 b8 v6 b8 |]6 v10 k8. k16 v9 s8 s8 s16 s16 s16 s16 x8 x8 |`,
+    },
+  });
 }
 
 // 宇宙：リディアの和音（C → D/C）が短 3 度ずつ上へ平行移動していく。テルミンの旋律、星のようなチェレスタ、
@@ -822,6 +1209,34 @@ export const SONGS = {};
       { id: 'gong', type: 'perc', pan: 0, rev: 0.5, mml: `r1 | r1 | r1 | r1 | L v9 g1 | r1 | r1 | r1 | r1 | r1 | r1 | r1 | r1 | r1 | r1 | r1 | r1 | r1 | r1 | r1 | v8 e1 | r1 | r1 | r1 | v8 e1 | r1 | r1 | r1 | v12 g1 | r1 | r1 | r1 | r1 | r1 | r1 | r1 |` },
     ],
   };
+  // 後半：船が遠ざかる 4 小節（合唱と鉄琴） → 主題の鏡写しを弦で昇って閉じる
+  const D = 'FM7 Fm6 Em7 A7 Dm7 AbM7 G7sus4 G7';
+  more('space', {
+    chords: D,
+    ch: {
+      lead: `
+        @theremin v12
+        o5 a2 >c2 | d2. c4 | <b2 g2 | a2 >c+2 |
+        @strings v13
+        o5 f4. e8 f4 a4 | g4. f8 e-4 >c4 | d2 c2 | <b2 g4 r4 |`,
+      lead2: `
+        @glock v10 o6 r4 c4 e4 r4 | r4 c4 d4 r4 | r4 <b4 >d4 r4 | r4 c+4 e4 r4 |
+        @horn v11 o4 f2 a2 | e-2 a-2 | g2 f2 | f2 d2 |`,
+      arp: `
+        @celesta v7 ${arp('FM7 Fm6 Em7 A7', { lo: 67, pat: star, len: 8 })}
+        @harp v10 ${arp('Dm7 AbM7 G7sus4 G7', { lo: 55, pat: RISE })}`,
+      pad: `
+        @cho v8 ${blocks('FM7 Fm6 Em7 A7', { lo: 53 })}
+        @strings v8 ${blocks('Dm7 AbM7 G7sus4 G7', { lo: 55 })}`,
+      bass: `
+        @subbass v11 ${bass('FM7 Fm6 Em7 A7', 'R1', { lo: 32, hi: 48 })}
+        @trb v11 ${bass('Dm7 AbM7 G7sus4 G7', 'R2 F2', { lo: 32, hi: 48 })}`,
+      timp: `[r1 |]6 v10 ${bass('G7sus4 G7', 'R4 R4 R8 R8 R4', { lo: 40, hi: 52 })}`,
+      dr: `
+        v9 d1 | [v5 z4 z4 z4 z4 |]3
+        [v9 k4 v5 y4 v8 s4 v5 y4 |]3 v9 k4 v8 s8 s8 t8 m8 f4 |`,
+    },
+  });
 }
 
 // 外なる奏者：呪われた笛の単調な調べ（フリギア）。主題は前の曲の笛の旋律。
@@ -885,6 +1300,27 @@ export const SONGS = {};
       { id: 'gong', type: 'perc', pan: 0, rev: 0.45, gain: 1.4, mml: `v8 g1 | r1 | L [v8 g1 | r1 | r1 | r1 | v6 e1 | r1 | r1 | r1 |]4` },
     ],
   };
+  // 後半：笛がやんで心拍だけになり、合唱の底から同じ調べが 5 度下で戻ってくる
+  const D = 'Dm Bbm Dm Bbm Eb Dm Bb A';
+  more('pipers', {
+    intro: 2,
+    chords: 'Dmb6 Bbm Dmb6 Bbm Eb Dm Bb A',
+    ch: {
+      fl: `
+        @flc v12
+        o4 a2 r8 a8 b-8 a8 | b-2 r2 | >d2 r8 d8 e-8 d8 | d-2 r2 |
+        @flc v14 o5 g4 f4 g4 e-4 | f4 g4 a4 >d4 | d4 c4 <b-4 f4 | a4 g4 e4 c+4 |`,
+      afl: `
+        [r1 |]4
+        @afl v8 o4 b-4 b-4 b-4 g4 | a4 a4 >d4 f4 | f2 d2 | c+2 <a2 |`,
+      cho: `@cha v4 ${blocks('Dm Bbm Dm Bbm', { lo: 48 })} v5 ${blocks('Eb Dm Bb A', { lo: 50 })}`,
+      low: `@cello v7 ${bass(D, 'R1', { lo: 34, hi: 50 })}`,
+      glass: `
+        [r1 |]4 @glass v8 ${arp('Eb Dm Bb A', { lo: 55, pat: [0, 1, 2, 3, 4, 3, 2, 1], len: 8 })}`,
+      dr: `[${beat}]7 v13 j8. v9 j16 v6 t8 m8 v13 j8. v6 t16 t16 m16 m16 f16 |`,
+      gong: `v8 g1 | r1 | r1 | r1 | v6 e1 | r1 | r1 | r1 |`,
+    },
+  });
 }
 
 // 目覚めたアザトース：渦を巻く混沌。三全音と半音ずつ上がる和音。弦と金管の総奏、最後は奏者の笛の主題が狂ったように戻ってくる
@@ -1151,6 +1587,59 @@ const gongs = (n, every = 4) => `[v13 g1 | ${'r1 | '.repeat(every - 1)}]${n / ev
       { id: 'gong', type: 'perc', pan: 0, rev: 0.4, mml: `v12 g1 | r1 | r1 | r1 | L [v12 g1 | r1 | r1 | r1 |]8` },
     ],
   };
+  // 後半：風がやんで二胡がひとり歌う → 吹き返す風（琵琶のトレモロ） → 全音上（ホ短調）の主題 → 半音落ちてニ短調の山
+  const D = 'Bb C Am Dm Gm C F A';
+  const E = 'Gm Dm Bb A Gm C Am B';
+  const F = 'Em D Em Bm G D Am B';
+  const G = 'Bb C Dm F Gm Bb A A';
+  more('yushu', {
+    chords: `${D} ${E} ${F} ${G}`,
+    ch: {
+      dizi: `
+        r1 | r2 r8 o5 e8 g8 >c8 | r1 | r2 r8 o5 a8 >c8 d8 | r1 | r2 r8 o5 g8 >c8 e8 | r1 | r1 |
+        @dizi v12
+        o5 g16 a16 b-16 >d16 f16 d16 <b-16 a16 g2 | a4. g8 f8 g8 a4 | b-16 >c16 d16 f16 d16 c16 <b-16 a16 b-2 | a4. g8 e8 c+8 e4 |
+        g8 b-8 >d4. c8 <b-8 g8 | >c8 d8 e4. d8 c8 <g8 | a8 >c8 e4. d8 c8 <a8 | b4. a8 f+4 d+4 |
+        v13 k2 o5 a4. g8 a8 >c8 <a4 | g4 e8 g8^2 | a4 >c8 d8^8 c8 <a4 | >c4 <a8 g8 e2 |
+        f4. g8 a8 >c8 <a4 | g4 e8 c8^2 | d4. f8 g8 b-8 a8 g8 | a2. r4 | k0
+        v14 o6 d4. c8 <b-8 >c8 d4 | e4 c8 <g8^2 | >f4. e8 d4 <a4 | >c4. <a8 f2 |
+        b-8 >d8 g4. f8 d4 | d4. c8 <b-4 f4 | a4. >c+8 e4 d8 c+8 | c+2 <a4 r4 |`,
+      erhu: `
+        @erhu v14
+        o5 d4. f8 b-4 a8 g8 | g4. e8 c2 | e4. g8 a4 >c4 | <a2 f4 r4 |
+        g4. b-8 a8 g8 d4 | e4 g4 >c4 <b-8 g8 | a2. g8 f8 | e2 c+4 r4 |
+        v11 o4 b-2 g2 | f2 a2 | >d2 <b-2 | >c+2 <a2 | >d2 <b-2 | >e2 c2 | e2 c2 | d+2 f+2 |
+        v11 o5 e2 b4 g4 | f+4. e8 d2 | e4 g8 a8 b2 | f+2 d2 | g4. a8 b4 g4 | f+2 a4 f+4 | a2 >c4 <a4 | b2 f+4 r4 |
+        v12 o5 b-2 f4 b-4 | >c2 <g4 e4 | a2 f4 d4 | a2 >c4 <a4 | g2 b-4 >d4 | <b-2 f4 d4 | e2 a4 g4 | e2 c+4 r4 |`,
+      zheng: `
+        v9 ${arp(D, { lo: 57, pat: [0, 2, 'r', 3, 1, 'r', 2, 'r'], len: 8 })}
+        ${arp(E, { lo: 57, pat: [0, 1, 2, 3, 2, 1, 2, 3], len: 8 })}
+        ${arp(F, { lo: 59, pat: WAVE })}
+        v10 ${arp(G, { lo: 57, pat: RISE })}`,
+      pipa: `
+        [r1 |]8
+        v9 ${arp(E, { lo: 62, pat: trem, len: 32 })}
+        ${arp(F, { lo: 55, pat: ['r', 0, 'r', 1, 'r', 2, 'r', 1], len: 8 })}
+        v10 ${arp(G, { lo: 62, pat: trem, len: 32 })}`,
+      str: `
+        v7 ${blocks(D, { lo: 52 })}
+        v9 ${blocks(E, { lo: 53 })}
+        v8 ${blocks(F, { lo: 55 })}
+        v10 ${blocks(G, { lo: 57 })}`,
+      bass: `
+        v10 ${bass(D, 'R2. F4', { lo: 38, hi: 52 })}
+        v12 ${bass(E, 'R4 R8 R8 R4 F8 L8', { lo: 38, hi: 52 })}
+        ${bass(F, 'R4 O8 R8 F4 O8 R8', { lo: 38, hi: 52 })}
+        ${bass(G, 'R8 O8 R8 O8 F8 O8 R8 L8', { lo: 38, hi: 52 })}`,
+      dr: `
+        v8 j2 v5 b8 b8 r4 | [v8 j4 r4 v5 b8 b8 r4 |]6 v8 j4 v7 t8 t8 m8 m8 f8 f8 |
+        [v11 j4 v7 b8 b8 v11 j8 j8 v7 b8 b8 |]3 v11 j8 j8 j8 j8 v9 s8 s8 s8 s8 |
+        [v12 J8 v7 b8 v10 s8 v7 b8 v12 j8 j8 v10 s8 v7 b8 |]3 v10 s16 s16 s16 s16 v11 s16 s16 s16 s16 v12 S8 S8 J8 C8 |
+        [v12 J8 v7 b8 v10 s8 v7 b8 v12 j8 j8 v10 s8 v7 b8 |]3 v12 J8 v7 b8 v10 s8 s8 v12 j8 j8 S8 v9 u8 | [v12 J8 v7 b8 v10 s8 v7 b8 v12 j8 j8 v10 s8 v7 b8 |]3 v12 j8 b8 s8 s8 s16 s16 s16 s16 J8 C8 |
+        [v12 J8 j8 S8 j8 J8 j8 S8 v9 u8 |]3 v12 J8 j8 S8 S8 J8 j8 S8 v9 u8 | [v12 J8 j8 S8 j8 J8 j8 S8 v9 u8 |]3 v12 J8 J8 S8 S8 s16 s16 s16 s16 J8 C8 |`,
+      gong: `v9 g1 | [r1 |]7 [v12 g1 | r1 | r1 | r1 |]6`,
+    },
+  });
 }
 
 // 檮杌：天にあふれる洪水。重い太鼓。旋律は古筝 → 二胡 → 簫（低い縦笛）→ 二胡と簫の二重奏
@@ -1209,6 +1698,49 @@ const gongs = (n, every = 4) => `[v13 g1 | ${'r1 | '.repeat(every - 1)}]${n / ev
       { id: 'gong', type: 'perc', pan: 0, rev: 0.45, mml: `r1 | r1 | r1 | r1 | L ${gongs(32)}` },
     ],
   };
+  // 後半：雨上がりの谷（ト長調寄り。簫と古筝の掛け合い） → 半音上へ軋む行軍 → 二胡と古筝の主題で山
+  const D = 'G D Em Bm C G Am B';
+  const E = 'Em Em F F Em G F B';
+  const F = 'Em Em C D C D B7sus4 B7';
+  more('uzan', {
+    chords: `${D} ${E} ${F}`,
+    ch: {
+      lead: `
+        @xiao v14
+        o5 d4. e8 g4 b4 | a2 f+4 d4 | e4. g8 b2 | f+2 d4 r4 |
+        e4. g8 >c4 <b8 a8 | b2 g4 d4 | e4. g8 a4 >c4 | <b2 f+4 r4 |
+        @erhu v13
+        o4 e8 g8 a8 b8^4 a8 g8 | e2. r4 | f8 a8 >c8 d8^4 c8 <a8 | f2. r4 |
+        o5 e8 g8 a8 b8^4 >d8 e8 | d4. <b8 g4 b4 | >c4. <a8 f4 a4 | b4. a8 f+4 d+4 |
+        @erhu v14
+        o5 b2 a8 g8 e8 g8 | a4. b8 g2 | g4 e8 g8 >c2 | <b8 a8 f+4 a4 >d4 |
+        e4. d8 c4 <g4 | a4. >c8 d4 f+4 | e4. d8 <b4 a4 | b4. a8 f+4 d+4 |`,
+      lead2: `
+        @zheng v11
+        r1 | r2 r8 o5 d8 f+8 a8 | r1 | r2 r8 o5 f+8 b8 >d8 | r1 | r2 r8 o5 d8 g8 b8 | r1 | r4 o5 d+8 f+8 b8 >d+8 f+4 |
+        @xiao v9 o4 [r1 |]4 g1 | b1 | a1 | f+1 |
+        @zheng v13
+        o5 e8 g8 a8 b8^4 a8 g8 | e2 r8 d8 e8 g8 | e4. g8 e4 g4 | f+4 a8 f+8^2 |
+        e2 g4 e4 | f+2 a4 f+4 | a4 b4 f+4 e4 | d+2 f+4 r4 |`,
+      acc: `
+        @zheng v8 ${arp(D, { lo: 50, pat: [0, 'r', 1, 2, 'r', 3, 2, 1], len: 8 })}
+        @pipa v10 ${arp(E, { lo: 52, pat: [0, 0, 'r', 0, 1, 'r', 0, 2], len: 8 })}
+        @zheng v10 ${arp(F, { lo: 57, pat: WAVE })}`,
+      pad: `
+        v7 ${blocks(D, { lo: 50 })}
+        @strst v10 ${blocks(E, { lo: 52, rh: ['8', '8', 'r8', '8', '8', 'r8', '8', '8'] })}
+        @strings v9 ${blocks(F, { lo: 55 })}`,
+      bass: `
+        @cello v10 ${bass(D, 'R2 F4 O4', { lo: 35, hi: 50 })}
+        @cbass v13 ${bass(E, 'R8 R8 r8 R8 R8 r8 R8 L8', { lo: 35, hi: 50 })}
+        ${bass(F, tpl, { lo: 35, hi: 50 })}`,
+      dr: `
+        [v8 j4 r2 v5 b8 b8 |]7 v8 j4 v7 t8 t8 m8 m8 f8 f8 |
+        [v12 J8 j8 r8 v9 s8 v12 j8 r8 S4 |]7 v12 J8 j8 S8 S8 s16 s16 s16 s16 t8 f8 |
+        [v12 J8 J8 S8 j8 J8 j8 S8 S8 |]3 v12 J8 J8 S8 S8 s16 s16 s16 s16 S8 S8 | [v12 J8 J8 S8 j8 J8 j8 S8 S8 |]3 v12 J8 J8 S8 S8 J8 t8 m8 f8 |`,
+      gong: `v9 g1 | [r1 |]7 ${gongs(16)}`,
+    },
+  });
 }
 
 // 饕餮：青銅の祭器を打つ。旋律は編鐘（青銅の鐘）→ 簫 → 二胡 → 編鐘と簫。揚琴と古筝が分散和音
@@ -1218,12 +1750,17 @@ const gongs = (n, every = 4) => `[v13 g1 | ${'r1 | '.repeat(every - 1)}]${n / ev
   const A2 = 'Am Am F G C G F E';
   const B = 'F G Em Am Dm G C E7';
   const C = 'Am F Am F Dm E Am E';
+  // 後半：古筝だけの静かな間奏 → 笛子と二胡が掛け合って行列が近づく → 二胡と編鐘と合唱の全員の主題 → いちばん高い山
+  const D = 'Am F Dm E';
+  const E = 'F G Bb E';
+  const A3 = 'Am Am F G Am Em F E';
+  const B2 = 'Dm F E7sus4 E';
   const tpl = 'R4 r8 R8 F4 O4';
   SONGS.sanki = {
-    gain: 1.25,
-    bpm: 104,
+    gain: 1.12,
+    bpm: 108,
     melody: ['lead', 'lead2'],
-    chords: `${intro} ${A} ${A2} ${B} ${C}`,
+    chords: `${intro} ${A} ${A2} ${B} ${C} ${D} ${E} ${A3} ${B2}`,
     reverb: { size: 0.85, damp: 0.35 },
     ch: [
       { id: 'lead', type: 'inst', pan: -0.2, rev: 0.4, mml: `
@@ -1235,36 +1772,74 @@ const gongs = (n, every = 4) => `[v13 g1 | ${'r1 | '.repeat(every - 1)}]${n / ev
         @erhu v13
         o5 a2. g8 f8 | g4. a8 b2 | >e4 d8 <b8^2 | a2. r4 | f2. e8 d8 | d4. e8 g2 | >c4 <b8 g8^2 | g+2. r4 |
         @bianzhong v14
-        o5 a2. g8 e8 | f2. e8 c8 | e2 d4 c4 | <a1 | >d4 f4 a2 | g+4. a8 b2 | >c4. <b8 a2 | g+1 |` },
+        o5 a2. g8 e8 | f2. e8 c8 | e2 d4 c4 | <a1 | >d4 f4 a2 | g+4. a8 b2 | >c4. <b8 a2 | g+1 |
+        @zheng v14
+        o5 e2 r8 e8 d8 c8 | r8 c8 d8 e8 f4 c4 | r8 d8 f8 a8 g8 f8 d4 | e4 g+8 b8 >e2 |
+        @dizi v12
+        o5 a4. f8 g8 a8 >c4 | <b4. g8 a8 b8 >d4 | d4. c8 <b-4 f4 | e2 r8 e8 g+8 b8 |
+        @erhu v14
+        o5 e4. d8 c8 d8 e4 | a2 b8 a8 g8 e8 | f4. e8 f8 a8 >c4 | <b2. r4 |
+        >c4. <b8 a8 b8 >c4 | <b4. a8 g4 e4 | a4 >c4 <a8 g8 f4 | g+2. e4 |
+        o6 f4. e8 d4 <a4 | >c4. <a8 f4 a4 | b4. a8 e4 a4 | g+2. r4 |` },
       { id: 'lead2', type: 'inst', pan: 0.25, rev: 0.4, mml: `
         r1 | r1 | r1 | r1 | L
         r1 | r1 | r1 | r1 | r1 | r1 | r1 | r1 |
         r1 | r1 | r1 | r1 | r1 | r1 | r1 | r1 |
         r1 | r1 | r1 | r1 | r1 | r1 | r1 | r1 |
-        @xiao v11 o4 e1 | a1 | >c1 | c1 | d1 | <b1 | >c1 | <b1 |` },
+        @xiao v11 o4 e1 | a1 | >c1 | c1 | d1 | <b1 | >c1 | <b1 |
+        @xiao v12 r1 | r2 r8 o5 a8 g8 f8 | r1 | r1 |
+        @erhu v11
+        o5 f2 r8 c8 f4 | g2 r8 d8 g4 | f2 d4 <b-4 | g+2. r4 |
+        @bianzhong v12
+        o5 a4 e4 a4 >c4 | <a4 e4 >c4 <a4 | a4 f4 a4 >c4 | <b4 g4 b4 >d4 |
+        c4 <a4 >c4 e4 | <b4 g4 e4 g4 | a4 f4 a4 >c4 | <b4 g+4 b4 >e4 |
+        @dizi v11
+        o5 a2 >d2 | c2 <a2 | e2 >d2 | <e4. g+8 b4 r4 |` },
+      // 合唱：全員の主題から最後の山まで
+      { id: 'choir', type: 'inst', pan: 0.1, rev: 0.55, poly: 6, mml: `
+        [r1 |]4 L [r1 |]40
+        @cha v5 ${blocks(A3, { lo: 55 })}
+        v6 ${blocks(B2, { lo: 57 })}` },
       { id: 'acc', type: 'inst', pan: 0.35, rev: 0.3, poly: 10, mml: `
         @yangqin v9 ${arp(intro, { lo: 57, pat: [0, 1, 2, 3, 2, 1, 2, 3], len: 8 })} L
         ${arp(A, { lo: 57, pat: [0, 1, 2, 3, 2, 1, 2, 3], len: 8 })}
         ${arp(A2, { lo: 57, pat: [0, 1, 2, 3, 2, 1, 2, 3], len: 8 })}
         @zheng v9 ${arp(B, { lo: 57, pat: WAVE })}
-        ${arp(C, { lo: 57, pat: RISE })}` },
+        ${arp(C, { lo: 57, pat: RISE })}
+        [r1 |]4
+        @yangqin v9 ${arp(E, { lo: 57, pat: RISE })}
+        @zheng v9 ${arp(A3, { lo: 57, pat: WAVE })}
+        ${arp(B2, { lo: 57, pat: [0, 2, 1, 3, 2, 4, 3, 5, 4, 6, 5, 4, 3, 2, 1, 2] })}` },
       { id: 'pad', type: 'inst', pan: -0.3, rev: 0.5, poly: 6, mml: `
         @strings v6 ${blocks(intro, { lo: 52 })} L
         v5 ${blocks(A, { lo: 52 })}
         v6 ${blocks(A2, { lo: 52 })}
         v7 ${blocks(B, { lo: 52 })}
-        v7 ${blocks(C, { lo: 52 })}` },
+        v7 ${blocks(C, { lo: 52 })}
+        v5 ${blocks(D, { lo: 50 })}
+        @strst v8 ${blocks(E, { lo: 52, rh: ['r8', '8', '8', 'r8', 'r8', '8', '8', '8'] })}
+        @strings v7 ${blocks(A3, { lo: 52 })}
+        v8 ${blocks(B2, { lo: 55 })}` },
       { id: 'bass', type: 'inst', pan: 0, rev: 0.15, mml: `
         @cbass v12 ${bass(intro, tpl, { lo: 33, hi: 50 })} L
         ${bass(A, tpl, { lo: 33, hi: 50 })}
         ${bass(A2, tpl, { lo: 33, hi: 50 })}
         ${bass(B, tpl, { lo: 33, hi: 50 })}
-        @cello v11 ${bass(C, 'R2 F4 O4', { lo: 33, hi: 50 })}` },
+        @cello v11 ${bass(C, 'R2 F4 O4', { lo: 33, hi: 50 })}
+        v9 ${bass(D, 'R1', { lo: 33, hi: 50 })}
+        @cbass v12 ${bass(E, 'R4 R8 R8 F4 R8 L8', { lo: 33, hi: 50 })}
+        ${bass(A3, 'R4 r8 R8 O4 F8 R8', { lo: 33, hi: 50 })}
+        ${bass(B2, 'R4 F8 O8 R4 F8 L8', { lo: 33, hi: 50 })}` },
       { id: 'dr', type: 'perc', pan: 0, rev: 0.25, mml: `
         v6 [z4 z8 z8 z4 z8 z8 |]3 v11 b8 b8 b8 b8 t8 t8 f8 f8 | L
         [[v11 j4 v6 b8 b8 v9 u4 v6 b8 z8 |]7 v11 j4 v9 s8 s8 s16 s16 s16 s16 t8 f8 |]3
-        [v11 j4 v6 z8 z8 v11 j4 v9 u4 |]7 v11 j4 v9 s8 s8 t8 m8 f8 f8 |` },
-      { id: 'gong', type: 'perc', pan: 0, rev: 0.45, mml: `r1 | r1 | r1 | r1 | L ${gongs(32)}` },
+        [v11 j4 v6 z8 z8 v11 j4 v9 u4 |]7 v11 j4 v9 s8 s8 t8 m8 f8 f8 |
+        v9 j1 | v5 r2 b8 b8 r4 | v9 j1 | v7 j4 j4 v8 j8 j8 j8 j8 |
+        [v12 j4 v9 s8 v7 b8 v11 j8 j8 v9 s4 |]3 v10 s16 s16 s16 s16 v11 s8 s8 t8 m8 f8 f8 |
+        v12 c4 v6 b8 b8 v10 s4 v11 j8 v6 b8 | [v12 j4 v6 b8 b8 v10 s4 v11 j8 v6 b8 |]2 v12 j4 v6 b8 b8 v10 s8 s8 t8 f8 |
+        [v12 j4 v6 b8 b8 v10 s4 v11 j8 v6 b8 |]3 v12 j4 v10 s8 s8 s16 s16 s16 s16 t8 f8 |
+        [v12 j4 v6 b8 j8 v10 s4 v11 j8 j8 |]3 v12 j4 v9 s8 s8 v8 t8 m8 f8 f8 |` },
+      { id: 'gong', type: 'perc', pan: 0, rev: 0.45, mml: `r1 | r1 | r1 | r1 | L ${gongs(52)}` },
     ],
   };
 }
@@ -1326,6 +1901,55 @@ const gongs = (n, every = 4) => `[v13 g1 | ${'r1 | '.repeat(every - 1)}]${n / ev
       { id: 'gong', type: 'perc', pan: 0, rev: 0.45, mml: `r1 | r1 | r1 | r1 | L ${gongs(32, 8)}` },
     ],
   };
+  // 後半：酔いが回った夢（二胡） → チャルメラと琵琶の一小節ずつの掛け合い → 全音上（ニ調）の大合奏 → 千鳥足で帰る。拍は 140 BPM のまま
+  const D = 'Am Em F C Dm Am D7 G';
+  const E = 'C Bb C Bb C Bb F G';
+  const F = 'D D G A D Bm G,A D';
+  const G = 'F G Em Am Dm G C G';
+  more('chuou', {
+    chords: `${D} ${E} ${F} ${G}`,
+    ch: {
+      lead: `
+        @erhu v13
+        o5 a4. g8 e8 g8 a4 | b4. a8 g2 | a4 >c8 d8^4 c8 <a8 | g2 e4 r4 |
+        f4. a8 >d4 c8 <a8 | a4. g8 e2 | f+4. a8 >c4 <a4 | b2 g4 r4 |
+        @suona v13
+        o5 g8 g8 a8 g8^8 e4. | r1 | >c8 c8 d8 c8^8 <g4. | r1 |
+        >e8 e8 g8 e8^8 c4. | r1 | f8 f8 g8 f8^8 c4. | d8 d8 e8 d8^8 <b8 a8 g8 |
+        v14 k-10 $MC k0
+        @dizi v13
+        o5 a4. >c8 d8 c8 <a4 | b4. >d8 e8 d8 <b4 | g4 b8 >e8^2 | c4 <a8 e8^2 |
+        f4 a8 >d8^4 c8 <a8 | b8 a8 g8 b8 >d4 f4 | e4 g8 e8^4 d8 c8 | d2 <g4 r4 |`,
+      lead2: `
+        @xiao v10 r1 | r2 r8 o5 e8 g8 b8 | r1 | r2 r8 o5 g8 >c8 e8 | r1 | r2 r8 o5 e8 a8 >c8 | r1 | r1 |
+        @pipa v14
+        r1 | o5 f8 f8 g8 f8^8 d4. | r1 | b-8 b-8 >c8 <b-8^8 f4. | r1 | >d8 d8 f8 d8^8 <b-4. | a8 a8 >c8 <a8^8 f4. | b8 b8 >d8 <b8^8 g4. |
+        @dizi v10 k2 $MC k0
+        @suona v10
+        o5 f2 a4 f4 | g2 b4 g4 | e2 g4 e4 | e2 a4 e4 | d2 f4 d4 | d2 g4 b4 | >c2 <g4 e4 | g2 d4 r4 |`,
+      acc: `
+        @zheng v9 ${arp(D, { lo: 57, pat: [0, 1, 2, 3, 2, 1, 2, 3], len: 8 })}
+        @yangqin v9 ${arp(E, { lo: 58, pat: ['r', 0, 1, 'r', 2, 1, 'r', 0], len: 8 })}
+        @zheng v10 ${arp(F, { lo: 62, pat: RISE })}
+        ${arp(G, { lo: 57, pat: WAVE })}`,
+      pad: `
+        v7 ${blocks(D, { lo: 53 })}
+        [r1 |]6 v7 ${blocks('F G', { lo: 55 })}
+        v8 ${blocks(F, { lo: 57 })}
+        ${blocks(G, { lo: 55 })}`,
+      bass: `
+        ${bass(D, 'R4. F8 O4 F4', { lo: 36, hi: 52 })}
+        ${bass(E, 'R8 R8 r8 R8 r8 O8 F8 R8', { lo: 36, hi: 52 })}
+        ${bass(F, tpl, { lo: 36, hi: 52 })}
+        ${bass(G, 'R8 O8 F8 O8 R8 O8 F8 L8', { lo: 36, hi: 52 })}`,
+      dr: `
+        [v9 j4 v7 x4 v9 j4 v7 x8 v5 b8 |]7 v9 j4 v8 x8 x8 t8 t8 m8 f8 |
+        [v12 j8 j8 v11 X8 j8 v7 b8 v12 j8 v11 X8 v7 u8 |]7 v11 s16 s16 s16 s16 s16 s16 s16 s16 t8 m8 f8 C8 |
+        [v12 j8 v6 b8 v11 X8 v7 u8 v12 j8 j8 v11 X8 v7 u8 |]7 v12 j8 v6 b8 v11 X8 x8 s16 s16 s16 s16 t8 C8 |
+        [v12 j8 v6 b8 v11 X8 v6 b8 v12 j8 j8 v11 X8 v7 u8 |]3 v12 j8 v11 X8 X8 v12 j8 v11 X8 x8 t8 f8 | [v12 j8 v6 b8 v11 X8 v6 b8 v12 j8 j8 v11 X8 v7 u8 |]3 v12 j8 v6 b8 v11 X8 x8 s16 s16 s16 s16 t8 C8 |`,
+      gong: `${gongs(32, 8)}`,
+    },
+  });
 }
 
 // 四凶との戦い（第3章の最終ボス）：二胡と笛子の斉奏 → 嗩吶 → 弦とホルン → 金管と合唱。古筝・琵琶・弦の刻み、大太鼓と銅鑼
@@ -1466,6 +2090,13 @@ const rep = (s, n) => Array(n).fill(s).join(' ');
   const B = 'Gm Am Bb A';
   const CH1 = 'Bb C Dm Dm Bb C Dm A';
   const CH2 = 'Bb C Am Dm Gm A Bb,C D';
+  // 後半：バイオリンの静かな 2 番 → シンセが跳ねる間奏 → 積み上げて全音上（ホ短調）のサビ → 頭へ戻す 4 小節
+  const V = 'Dm Am Bb F Gm Dm Bb A';
+  const S = 'Gm Dm Eb Bb Gm F A A7';
+  const U = 'Gm Am Bb C Am C B B7';
+  const CE1 = 'C D Em Em C D Em B';
+  const CE2 = 'C D Bm Em Am B C,D E';
+  const Z = 'Am C Bb A7';
   // 炎のゆらぎ：上の声が隣の音を行き来し、下は和音の 5 度を打ち続ける 16 分の刻み。1 小節に 2 つの和音なら前半・後半を使う
   const TOP = {
     Dm: ['d', 'e', 'f', 'e', 'd', 'c', 'd', 'f'],
@@ -1496,7 +2127,7 @@ const rep = (s, n) => Array(n).fill(s).join(' ');
   SONGS.calcinatio = {
     bpm: 156,
     melody: 'tp',
-    chords: `${PRE} ${RIFF} ${A} ${B} ${CH1} ${CH2}`,
+    chords: `${PRE} ${RIFF} ${A} ${B} ${CH1} ${CH2} ${V} ${S} ${U} ${CE1} ${CE2} ${Z}`,
     reverb: { size: 0.7, damp: 0.4 },
     gain: 1,
     ch: [
@@ -1509,12 +2140,31 @@ const rep = (s, n) => Array(n).fill(s).join(' ');
         v14 > d8 f8 a4. g8 f4 | e4. c8 d8 e8 g4 | a2 g12 a12 g12 f4 | e4. d8^2 |
         d8 f8 a4. g8 f4 | e4. g8 > c8 < a8 g4 | a8 g8 f8 e8 f4 d4 | e4. d8 c+4. e8 |
         f8 a8 > c4. < g8 a4 | g8 a8 g8 e8 d8 e8 g4 | a4. g8 a4 > c4 | < a4. g8 a8 > c4 d8& |
-        d2. c8 < a8 | > c+4. < a8 e4 g4 | f4. d8 g4. e8 | f+2. r4 |` },
+        d2. c8 < a8 | > c+4. < a8 e4 g4 | f4. d8 g4. e8 | f+2. r4 |
+        @violin v12 o4 a4. > d8 f2 | e4. d8 c4 < a4 | > d4. f8 b-4 f4 | a2. g8 f8 |
+        g4. a8 g8 f8 d4 | f4. e8 d4 < a4 | > d4. e8 f4 g4 | e2 c+4 r4 |
+        @zlead v13 o5 r8 d8 g8 a8 b-4. a8 | a4 f8 d8^2 | r8 e-8 g8 b-8 > e-4. d8 | d4 < b-8 f8^2 |
+        r8 g8 b-8 > d8^4 < b-8 g8 | > c4. d8 c8 < a8 f4 | e4. g8 a4 > c+4 | c+4 < a8 g8 e8 g8 e8 c+8 |
+        @zpet v12 o5 d4. c8 d4 g4 | e4. d8 e4 a4 | v13 f4. e8 f4 b-4 | g4. f8 g4 > c4 |
+        v14 < a4. g8 a4 > e4 | e4. d8 c4 < g4 | f+4. e8 f+4 b4 | b8 a8 f+8 d+8^4. r8 |
+        v15 o5 e8 g8 b4. a8 g4 | f+4. d8 e8 f+8 a4 | b2 a12 b12 a12 g4 | f+4. e8^2 |
+        e8 g8 b4. a8 g4 | f+4. a8 > d8 < b8 a4 | b8 a8 g8 f+8 g4 e4 | f+4. e8 d+4. f+8 |
+        g8 b8 > d4. < a8 b4 | a8 b8 a8 f+8 e8 f+8 a4 | b4. a8 b4 > d4 | < b4. a8 b8 > d4 e8& |
+        e2. d8 < b8 | > d+4. < b8 f+4 a4 | g4. e8 a4. f+8 | g+2. r4 |
+        v13 o5 e4. c8 < a4 > c4 | g4. e8 c4 e4 | f4. d8 < b-4 > d4 | e2 c+4 r4 |` },
       { id: 'hm', type: 'inst', pan: -0.3, rev: 0.25, poly: 3, gain: 1.1, mml: `
         @zpet q7 r1 | r1 | r1 | r1 | L
         [r1 |]24
         v12 o5 d8 f8 a4. d8 f4 | e8 f8 e8 c8 < b-8 > c8 e4 | e4. e8 e4 a4 | f4. e8 f8 a4 a8 |
-        b-2. a8 f8 | a4. e8 c+4 e4 | d4. < b-8 > e4. c8 | d2. r4 |` },
+        b-2. a8 f8 | a4. e8 c+4 e4 | d4. < b-8 > e4. c8 | d2. r4 |
+        @fl v11 r1 | r2 o5 e8 g8 a4 | r1 | r2 o5 c8 f8 a4 | r1 | r2 o5 a8 g8 f8 d8 | f2 d4 f4 | a4. g8 e4 r4 |
+        [r1 |]4 @zlead v9 o5 d2 < b-4 > d4 | f2 c4 < a4 | > c+2 e4 a4 | c+2 r2 |
+        @zpet v10 [r1 |]4 o5 e2 c4 a4 | g2 e4 c4 | d+2 f+4 d+4 | f+4 d+4 < b2 |
+        v12 o4 g4 > c8 e8^4 c4 | d2 < a4 > d4 | e4. f+8 g4 e4 | < b4. > e8^2 |
+        c4 e8 g8^4 e4 | d4. f+8 a4 f+4 | g4. e8 < b4 > c+4 | d+2 < b4 > d+4 |
+        v13 o5 e8 g8 b4. e8 g4 | f+8 g8 f+8 d8 c8 d8 f+4 | f+4. f+8 f+4 b4 | g4. f+8 g8 b4 b8 |
+        > c2. < b8 g8 | b4. f+8 d+4 f+4 | e4. c8 f+4. d8 | e2. r4 |
+        [r1 |]4` },
       { id: 'pf', type: 'inst', pan: 0.25, rev: 0.18, poly: 10, gain: 0.75, mml: `
         @piano q8
         ${riff('Dm Dm Bb A', 5, 12, 8)} L
@@ -1524,31 +2174,63 @@ const rep = (s, n) => Array(n).fill(s).join(' ');
         o4 e16 a16 > c+16 e16 a16 > c+16 e16 a16 v12 g24 f24 e24 d24 c+24 < b-24 a24 g24 f24 e24 d24 c+24 |
         v11 ${arp(CH1, { lo: 50, pat: WAVE })}
         v12 ${arp('Bb C Am Dm Gm A Bb,C', { lo: 50, pat: WAVE })}
-        ${arp('D', { lo: 50, pat: RISE })}` },
+        ${arp('D', { lo: 50, pat: RISE })}
+        v9 ${arp(V, { lo: 50, pat: [0, 2, 4, 3, 5, 4, 2, 3], len: 8 })}
+        v10 ${arp(S, { lo: 53, pat: [0, 2, 4, 1, 3, 5, 2, 4, 3, 5, 4, 2, 3, 1, 2, 0] })}
+        v11 ${arp('Gm Am Bb C Am C', { lo: 55, pat: RISE })}
+        v12 ${arp('B', { lo: 54, pat: WAVE })} o5 f+24 e24 d+24 < b24 a24 f+24 d+24 f+24 a24 b24 > d+24 f+24 a24 f+24 d+24 < b24 a24 f+24 a24 b24 > d+24 f+24 a24 b24 |
+        v11 ${arp(CE1, { lo: 52, pat: WAVE })}
+        v12 ${arp('C D Bm Em Am B C,D', { lo: 52, pat: WAVE })}
+        ${arp('E', { lo: 52, pat: RISE })}
+        v11 ${arp(Z, { lo: 57, pat: [0, 2, 1, 3, 2, 4, 3, 5, 4, 3, 2, 3, 1, 2, 0, 1] })}` },
       { id: 'str', type: 'inst', pan: -0.25, rev: 0.4, poly: 8, gain: 0.6, mml: `
         @strings q8 r1 | r1 | v8 ${blocks('Bb A', { lo: 55 })} L
         v9 ${blocks(RIFF, { lo: 55 })}
         v7 ${blocks(A, { lo: 50 })}
         v9 ${blocks('Gm', { lo: 55 })} v10 ${blocks('Am', { lo: 55 })} v11 ${blocks('Bb', { lo: 55 })} v12 ${blocks('A', { lo: 55 })}
         v11 ${blocks(CH1, { lo: 57 })}
-        v12 ${blocks(CH2, { lo: 60 })}` },
+        v12 ${blocks(CH2, { lo: 60 })}
+        v9 ${blocks(V, { lo: 52 })}
+        v7 ${blocks(S, { lo: 53 })}
+        v9 ${blocks('Gm Am Bb C', { lo: 53 })} v11 ${blocks('Am C B B7', { lo: 57 })}
+        v12 ${blocks(CE1, { lo: 59 })}
+        v13 ${blocks(CE2, { lo: 62 })}
+        v10 ${blocks(Z, { lo: 57 })}` },
       { id: 'bs', type: 'inst', pan: 0, rev: 0, poly: 2, gain: 0.9, mml: `
         @ebass q6 r1 | r1 | v13 ${bass('Bb A', oct8, { lo: 36, hi: 47 })} L
-        ${bass(`${RIFF} ${A} ${B} ${CH1} ${CH2}`, oct8, { lo: 36, hi: 47 })}` },
+        ${bass(`${RIFF} ${A} ${B} ${CH1} ${CH2}`, oct8, { lo: 36, hi: 47 })}
+        @fbass v12 ${bass(V, 'R4. F8 O4 F4', { lo: 34, hi: 47 })}
+        @ebass v13 ${bass(S, 'R8. R16 r8 O8 R8 F8 O8 R8', { lo: 34, hi: 47 })}
+        ${bass(U, 'R8 R8 R8 R8 R8 R8 R8 R8', { lo: 34, hi: 47 })}
+        ${bass(CE1, oct8, { lo: 36, hi: 47 })}
+        ${bass(CE2, 'R8 O8 R8 O8 F8 O8 R8 O8', { lo: 36, hi: 47 })}
+        ${bass(Z, oct8, { lo: 34, hi: 47 })}` },
       { id: 'dr', type: 'perc', pan: 0, rev: 0.12, mml: `
         r1 | r1 | ${KS} v12 k8 v10 s8 s8 s8 v11 s16 s16 s16 s16 v12 s8 s8 | L
         ${rep(KS, 3)} v12 k4 v11 s4 v12 k8 k8 v11 s8 s8 |
         ${rep(KS, 7)} v12 k4 v11 s4 v12 k8 k8 v11 s8 s8 |
         ${rep(KS2, 2)} v12 k8 v10 s8 v12 k8 v10 s8 v12 k8 v11 s8 v12 k8 v11 s8 | v10 s16 s16 s16 s16 v11 s16 s16 s16 s16 v12 s8 s8 v13 s8 s8 |
         ${rep(KS2, 7)} v12 k4 v11 s8 s8 v12 k8 v11 s16 s16 s8 s8 |
-        ${rep(KS2, 7)} v12 k4 v11 s8 s8 v11 t16 t16 m16 m16 f8 f8 |` },
+        ${rep(KS2, 7)} v12 k4 v11 s8 s8 v11 t16 t16 m16 m16 f8 f8 |
+        v10 k1 | ${rep('v10 k4 r4 v9 s4 r8 v9 k8 |', 6)} v10 k4 r4 v9 s8 s8 s16 s16 s16 s16 |
+        ${rep('v12 k8. k16 r8 v11 s8 r8 v12 k8 v11 s4 |', 7)} v12 k8 v10 s8 r8 s8 v11 s8 s8 t8 f8 |
+        ${rep('v12 k4 k4 k4 k4 |', 4)} ${rep('v12 k8 v9 s8 v12 k8 v9 s8 v12 k8 v9 s8 v12 k8 v9 s8 |', 2)} v10 s16 s16 s16 s16 s16 s16 s16 s16 v11 s16 s16 s16 s16 s16 s16 s16 s16 | v12 s8 s8 t8 t8 m8 f8 r4 |
+        ${rep(KS2, 3)} v12 k4 v11 s8 k8 k8 k8 v11 s8 s8 | ${rep(KS2, 3)} v12 k4 v11 s8 s8 v12 k8 v11 s16 s16 s8 s8 |
+        ${rep(KS2, 3)} v12 k4 v11 s8 k8 k8 k8 v11 s8 s8 | ${rep(KS2, 3)} v12 k4 v11 s8 s8 t16 t16 m16 m16 f8 f8 |
+        ${rep(KS, 3)} v12 k8 v11 s8 s8 s8 s16 s16 s16 s16 s8 s8 |` },
       { id: 'hh', type: 'perc', pan: 0.1, rev: 0.1, gain: 1.6, mml: `
         r1 | v6 h8 h8 h8 h8 h8 h8 h8 h8 | ${HH} v8 h8 h8 h8 h8 r2 | L
         ${HC} ${rep(HH, 3)}
         ${HC} ${rep(HH, 3)} ${HC} ${rep(HH, 3)}
         ${HC} ${HH} v8 h8 o8 h8 o8 h8 o8 h8 o8 | r1 |
         ${HOC} ${rep(HO, 3)} ${HOC} ${rep(HO, 3)}
-        ${HOC} ${rep(HO, 3)} ${HOC} ${rep(HO, 2)} v11 c4 v8 h8 h8 r2 |` },
+        ${HOC} ${rep(HO, 3)} ${HOC} ${rep(HO, 2)} v11 c4 v8 h8 h8 r2 |
+        v11 c1 | ${rep('v6 h4 h4 h4 h4 |', 6)} v7 h8 h8 h8 h8 h8 h8 o4 |
+        ${HC} ${rep('v8 h8 h16 h16 h8 h8 h8 h16 h16 h8 o8 |', 7)}
+        ${HC} ${rep(HH, 3)} ${HC} ${HH} v8 o8 o8 o8 o8 o8 o8 o8 o8 | r1 |
+        ${HOC} ${rep(HO, 3)} ${HOC} ${rep(HO, 3)}
+        ${HOC} ${rep(HO, 3)} ${HOC} ${rep(HO, 2)} v11 c4 v8 h8 h8 r2 |
+        ${HC} ${rep(HH, 2)} v8 h8 h8 h8 h8 o4 r4 |` },
     ],
   };
 }
@@ -1574,6 +2256,12 @@ const rep = (s, n) => Array(n).fill(s).join(' ');
     chords: `${PRE} ${A} ${A2} ${CH}`,
     reverb: { size: 0.8, damp: 0.35 },
     gain: 0.9,
+    pat: {
+      CM: `v14 d4. e4. f+4 | e4. c+4. < a4 | b8 > c+8 d8 f+8 b4. a8 | f+2. e8 d8 |
+        d4. e4. f+4 | a4. e4. c+4 | d8 e8 f+8 a8 > d4. c+8 | c+4. < b8 a+2 |
+        b4. a8 f+4 e4 | > c+4. < b8 a4 f+4 | > d4. c+8 < b4 f+4 | > e2. d8 c+8 |
+        < b2. a8 f+8 | a+4. > c+8 < a+4 f+4 | > d4. < b8 f+4 d4 | c+4. < b8 a+2 |`,
+    },
     ch: [
       { id: 'ld', type: 'inst', pan: 0.05, rev: 0.3, poly: 3, gain: 1.3, mml: `
         r1 | r1 | r1 | r1 | L
@@ -1581,10 +2269,7 @@ const rep = (s, n) => Array(n).fill(s).join(' ');
         < b4. > c+8 d4 f+4 | b4. a8 f+2 | e4. f+8 e8 d8 c+8 < b8 | > c+2. r4 |
         @violin q7 v13 f+4. e8 d4 < b4 | > c+4. d8 e2 | f+4. e8 d4 c+4 | < b2 > d4 r4 |
         f+4. e8 d4 < b4 | a4. > c+8 e2 | < b4. a8 b8 > c+8 d8 e8 | f+2. r4 |
-        v14 d4. e4. f+4 | e4. c+4. < a4 | b8 > c+8 d8 f+8 b4. a8 | f+2. e8 d8 |
-        d4. e4. f+4 | a4. e4. c+4 | d8 e8 f+8 a8 > d4. c+8 | c+4. < b8 a+2 |
-        b4. a8 f+4 e4 | > c+4. < b8 a4 f+4 | > d4. c+8 < b4 f+4 | > e2. d8 c+8 |
-        < b2. a8 f+8 | a+4. > c+8 < a+4 f+4 | > d4. < b8 f+4 d4 | c+4. < b8 a+2 |` },
+        $CM` },
       { id: 'fl2', type: 'inst', pan: -0.3, rev: 0.4, poly: 3, gain: 0.7, mml: `
         @fl q8 r1 | r1 | r1 | r1 | L
         [r1 |]8
@@ -1620,6 +2305,56 @@ const rep = (s, n) => Array(n).fill(s).join(' ');
         ${H3C} ${rep(H3, 6)} v11 c4 v8 h8 h8 r2 |` },
     ],
   };
+  // 後半：深みへ沈む笛とピアノだけの一節 → 短 3 度上（ニ短調）へ浮かび上がるサビ → 引き潮
+  const V = 'G D Em Bm G D Em F#';
+  const U = 'G A Bb C';
+  const C3 = 'Bb C Dm Dm Bb C F A Gm Am Bb C Gm A Bb A';
+  const Z = 'G A Bm F#m G A Em F#';
+  more('solutio', {
+    chords: `${V} ${U} ${C3} ${Z}`,
+    ch: {
+      ld: `
+        @fl q8 v13 o5 b4. a8 g4 d4 | f+4. g8 a2 | g4. f+8 e4 b4 | f+2 d4 r4 |
+        b4. >c+8 d4 <b4 | a4. f+8 d2 | e4. f+8 g4 b4 | a+2 f+4 r4 |
+        @violin q7 v13 o5 d4. e8 g4 b4 | e4. f+8 a4 >c+4 | <f4. g8 b-4 >d4 | <g4. a8 >c4 e4 |
+        o5 k3 $CM k0
+        v12 o5 b4. a8 g4 b4 | >c+4. <b8 a4 e4 | f+4. e8 d4 <b4 | >c+4. e8 a4 f+4 |
+        g4. f+8 d4 g4 | a4. g8 e4 a4 | g4. f+8 e4 <b4 | >c+2 <a+4 r4 |`,
+      fl2: `
+        @fl q8 [r1 |]8 v9 o4 b1 | >c+1 | d1 | e1 |
+        v11 k3 o5 b1 | o6 c+1 | d1 | o5 b1 | b1 | o6 c+1 | o5 a1 | a+1 |
+        o5 g4. f+8 d4 o4 b4 | o5 a4. f+8 f+4 c+4 | o5 b4. a8 g4 d4 | o6 c+2. o5 b8 a8 |
+        o5 g2. f+8 d8 | o5 f+4. a+8 f+4 c+4 | o5 b4. g8 d4 o4 b4 | o4 a+4. g8 f+2 | k0
+        v10 o5 d1 | e1 | d1 | c+1 | d1 | e1 | r4 o5 b8 >e8 g4 e4 | <a+4 f+4 c+4 r4 |`,
+      pf: `
+        v10 ${arp(V, { lo: 50, pat: [0, 2, 4, 3, 5, 3, 4, 2], len: 8 })}
+        v11 ${arp(U, { lo: 52, pat: RISE })}
+        v12 ${arp(C3, { lo: 53, pat: RIPPLE })}
+        v10 ${arp(Z, { lo: 50, pat: RIPPLE })}`,
+      str: `
+        v7 ${blocks(V, { lo: 50 })}
+        v10 ${blocks(U, { lo: 55 })}
+        v12 ${blocks(C3, { lo: 59 })}
+        v8 ${blocks(Z, { lo: 54 })}`,
+      bs: `
+        v11 ${bass(V, 'R2. F4', { lo: 35, hi: 46 })}
+        v13 ${bass(U, 'R8 R8 R8 R8 R8 R8 R8 R8', { lo: 35, hi: 46 })}
+        ${bass(C3, 'R8 R8 O8 R8 R8 O8 R8 O8', { lo: 35, hi: 46 })}
+        ${bass(Z, 'R4. R4. O4', { lo: 35, hi: 46 })}`,
+      dr: `
+        v10 k1 | [r1 |]6 r2 v9 s8 s8 s16 s16 s16 s16 |
+        [v12 k4 k4 k4 k4 |]2 v12 k8 v10 s8 v12 k8 v10 s8 v12 k8 v10 s8 v12 k8 v10 s8 | v10 s16 s16 s16 s16 v11 s16 s16 s16 s16 v12 s8 s8 t8 f8 |
+        ${rep(D_CH2, 7)} v12 k4. k8 v11 s8 s8 s16 s16 s8 |
+        ${rep(D_CH2, 7)} v12 k4. k8 v11 t16 t16 m16 m16 f8 f8 |
+        ${rep(D_A, 7)} v11 k4. k8 v10 s8 s8 t8 f8 |`,
+      hh: `
+        v9 c1 | [v5 h4 h4 h4 h4 |]7
+        ${rep(H8, 3)} v7 h8 h8 h8 h8 o8 o8 r4 |
+        ${H3C} ${rep(H3, 7)}
+        ${H3C} ${rep(H3, 6)} v11 c4 v8 h8 h8 r2 |
+        v10 c4 v7 h8 h8 h8 h8 h8 h8 | ${rep(H8, 6)} v7 h8 h8 h8 h8 r2 |`,
+    },
+  });
 }
 
 // 分離（STAGE 18）：同じ動機を地（低いトロンボーン）と火（高いシンセ）に分けて呼び交わす。2 つのサビの間は全員が止まって 1 小節ずつ交互に鳴らす
@@ -1644,17 +2379,21 @@ const rep = (s, n) => Array(n).fill(s).join(' ');
     chords: `${PRE} ${RIFF} ${A} ${CH} ${BRK} ${CH2}`,
     reverb: { size: 0.65, damp: 0.45 },
     gain: 1.08,
+    pat: {
+      CM: `v14 g16 a16 b-8 > d4. c8 < b-4 | f16 g16 a8 > c4. < b-8 a4 | b-8 a8 g8 d8 g4. a8 | b-2. r4 |
+        g16 a16 b-8 > d4. c8 < b-4 | f16 g16 a8 > c4. d8 c4 | < a4. f+8 a4 > c4 | < a2. r4 |`,
+      CM2: `v14 b-16 > c16 d8 g4. f8 d4 | < a16 b-16 > c8 f4. d8 c4 | d8 c8 < b-8 g8 > d4. f8 | f2. d8 f8 |
+        g2. f8 d8 | f+4. d8 < a4 > d4 | c4 < b-4 a4 > c4 | < a4 f+4 d2 |`,
+    },
     ch: [
       { id: 'ld', type: 'inst', pan: 0.1, rev: 0.2, poly: 3, gain: 1.5, mml: `
         @zlead q7 r1 | r1 | r1 | r1 | L
         r1 | v12 o5 g8 g8 r8 b-8 r8 > c8 d4 | r1 | < f8 f8 r8 a8 r8 b-8 > c4 |
         v13 < g8 b-4 a8 g4 d4 | g8 b-4 > c8 < b-2 | > c8 d4 c8 < b-4 g4 | a4. f+8 d2 |
         g8 b-4 a8 g4 d4 | g8 b-4 > c8 d2 | c4. < b-8 a4 f4 | a4. > c8 < a4 f+4 |
-        v14 g16 a16 b-8 > d4. c8 < b-4 | f16 g16 a8 > c4. < b-8 a4 | b-8 a8 g8 d8 g4. a8 | b-2. r4 |
-        g16 a16 b-8 > d4. c8 < b-4 | f16 g16 a8 > c4. d8 c4 | < a4. f+8 a4 > c4 | < a2. r4 |
+        $CM
         r1 | v12 o5 c8 c8 r8 e-8 r8 f8 g4 | r1 | d8 d8 r8 f+8 r8 g8 a4 |
-        v14 b-16 > c16 d8 g4. f8 d4 | < a16 b-16 > c8 f4. d8 c4 | d8 c8 < b-8 g8 > d4. f8 | f2. d8 f8 |
-        g2. f8 d8 | f+4. d8 < a4 > d4 | c4 < b-4 a4 > c4 | < a4 f+4 d2 |` },
+        $CM2` },
       { id: 'lo', type: 'inst', pan: -0.25, rev: 0.2, poly: 3, gain: 1.3, mml: `
         @trb q7 r1 | r1 | v13 o2 e-8 e-8 r8 g8 r8 b-8 > c4 | o2 d8 d8 r8 f+8 r8 a8 > d4 | L
         v13 o2 g8 g8 r8 b-8 r8 > c8 d4 | r1 | o2 e-8 e-8 r8 g8 r8 b-8 > c4 | r1 |
@@ -1696,6 +2435,67 @@ const rep = (s, n) => Array(n).fill(s).join(' ');
         ${HOC} ${rep(HO, 3)} ${HOC} ${rep(HO, 2)} v11 c4 v8 h8 h8 r2 |` },
     ],
   };
+  // 後半：分かれたものが宙に漂う（笛とピアノ） → 低音とシンセが半音で睨み合う → 全音上（イ短調）で 2 つのサビを続けて → 短調の余韻
+  const V = 'Eb Bb F Gm Cm Gm Ab D';
+  const S = 'Gm Ab Gm Ab Gm Eb Cm D';
+  const U = 'Eb F Dm E';
+  const C3 = 'F G Am Am F G E E';
+  const C4 = 'F G Am C Dm E F,G E';
+  const Z = 'C Cm Gm D';
+  more('separatio', {
+    chords: `${V} ${S} ${U} ${C3} ${C4} ${Z}`,
+    ch: {
+      ld: `
+        @fl v14 o5 g4. a8 b-4 >e-4 | d4. c8 <b-2 | a4. b-8 >c4 <f4 | g2 d4 r4 |
+        e-4. f8 g4 >c4 | <b-4. a8 g2 | a-4. b-8 >c4 e-4 | d4 c4 <a4 r4 |
+        @zlead v13 r1 | o5 a-8 a-8 r8 >c8 r8 e-8 d8 c8 | r1 | o5 a-8 a-8 r8 >c8 r8 e-8 f8 e-8 |
+        o5 g8 b-4 a8 g4 d4 | g8 b-4 >c8 <b-2 | >c8 e-4 d8 c4 <g4 | a8 f+8 d8 f+8 a8 >c8 d4 |
+        o5 g4. f8 e-4 b-4 | a4. g8 f4 >c4 | <a4. g8 f4 >d4 | e4. d8 <b4 g+4 |
+        o5 k2 $CM o5 $CM2 k0
+        v13 o5 g4. e8 c4 e4 | g4. e-8 c4 e-4 | d4. g8 b-4 a8 g8 | f+2 d4 r4 |`,
+      lo: `
+        [r1 |]8
+        v13 o2 g8 g8 r8 b-8 r8 >c8 d4 | r1 | o2 g8 g8 r8 b-8 r8 >d8 g4 | r1 |
+        r1 | r2 o3 e-8 d8 c8 <b-8 | r1 | r2 o3 d8 c8 <b-8 a8 |
+        v10 o3 g1 | a1 | a1 | g+1 |
+        k2 o3 g1 | f1 | d1 | <b-1 | >e-1 | c1 | <a1 | f+1 |
+        o3 g1 | a1 | b-1 | f1 | g1 | f+1 | g2 a2 | f+1 | k0
+        o3 g1 | g1 | g1 | f+2 d4 r4 |`,
+      pf: `
+        q8 v10 ${arp(V, { lo: 52, pat: [0, 2, 4, 3, 5, 3, 4, 2], len: 8 })}
+        q5 v11 ${blocks(S, { lo: 55, ...OFF })}
+        q8 v11 ${arp(U, { lo: 52, pat: RISE })}
+        v12 ${arp(`${C3} ${C4}`, { lo: 52, pat: WAVE })}
+        v10 ${arp(Z, { lo: 52, pat: [0, 2, 1, 3, 2, 4, 3, 5], len: 8 })}`,
+      str: `
+        v9 ${blocks(V, { lo: 53 })}
+        @strst v11 ${blocks(S, { lo: 55, ...OFF })}
+        @strings v11 ${blocks(U, { lo: 55 })}
+        v12 ${blocks(C3, { lo: 59 })}
+        v13 ${blocks(C4, { lo: 62 })}
+        v9 ${blocks(Z, { lo: 55 })}`,
+      bs: `
+        v11 ${bass(V, 'R4. F8 O4 F4', { lo: 34, hi: 47 })}
+        v13 ${bass(S, 'R8 R8 r8 R8 r8 R8 O8 R8', { lo: 38, hi: 49 })}
+        ${bass(U, 'R8 R8 R8 R8 R8 R8 R8 R8', { lo: 38, hi: 49 })}
+        ${bass(`${C3} ${C4}`, 'R8 O8 R8 O8 R8 O8 F8 O8', { lo: 38, hi: 49 })}
+        v12 ${bass(Z, 'R8 R8 r8 R8 r8 R8 O8 R8', { lo: 36, hi: 49 })}`,
+      dr: `
+        v10 k1 | ${rep('v9 k4 r4 v8 s4 r4 |', 6)} v9 k4 r4 v9 s8 s8 s16 s16 s16 s16 |
+        ${rep(D_ST, 7)} v12 k8 k8 r8 v11 s8 s16 s16 s16 s16 v12 s8 s8 |
+        [v12 k4 k4 k4 k4 |]2 v12 k8 v10 s8 v12 k8 v10 s8 v12 k8 v10 s8 v12 k8 v10 s8 | v10 s16 s16 s16 s16 v11 s16 s16 s16 s16 v12 s8 s8 t8 f8 |
+        ${rep(D_CH2, 7)} v12 k4 v11 s8 s8 v12 k8 v11 s16 s16 s8 s8 |
+        ${rep(D_CH2, 7)} v12 k4 v11 s8 s8 v11 t16 t16 m16 m16 f8 f8 |
+        ${rep(D_ST, 3)} v12 k8 k8 r8 v11 s8 s16 s16 s16 s16 v12 s8 s8 |`,
+      hh: `
+        v10 c1 | [v5 h4 h4 h4 h4 |]7
+        ${HC} ${rep(H8, 3)} ${HC} ${rep(H8, 3)}
+        ${rep(HO, 3)} v8 h8 o8 h8 o8 r2 |
+        ${HOC} ${rep(HO, 3)} ${HOC} ${rep(HO, 3)}
+        ${HOC} ${rep(HO, 3)} ${HOC} ${rep(HO, 2)} v11 c4 v8 h8 h8 r2 |
+        ${HC} ${rep(H8, 2)} v8 h8 h8 h8 h8 r2 |`,
+    },
+  });
 }
 
 // 結合（STAGE 19）：化学の結婚のワルツ（3 拍子）。低音は 1 拍目に弾いて 3 拍目は休む（毎小節を弾きっぱなしでつなぐと、裏で 1 本の長い音が鳴り続けて聞こえる）。太陽のトランペットと月の笛が交互に歌い、サビで同じ旋律を重ねて 1 つになり、最後は 3 度でハモって長調で閉じる
@@ -1716,6 +2516,12 @@ const rep = (s, n) => Array(n).fill(s).join(' ');
     chords: `${PRE} ${RIFF} ${A1} ${A2} ${B} ${CH}`,
     reverb: { size: 0.75, damp: 0.4 },
     gain: 1,
+    pat: {
+      CM: `v14 f+4. g+8 a4 | b2 g+4 | a4 > c+4 < b4 | a2. | f+4. g+8 a4 | b4. > c+8 e4 | c+2 < g+4 | g+2. |
+        b4. a8 f+4 | g+4. a8 b4 | > c+2 e4 | c+4. < b8 a4 | f+4 a4 > c+4 | e2. | c+4. < a+8 f+4 | a+2. |`,
+      CF: `v12 o5 f+4. g+8 a4 | b2 g+4 | a4 > c+4 < b4 | a2. | f+4. g+8 a4 | b4. > c+8 e4 | c+2 < g+4 | g+2. |
+        o6 d4. c+8 o5 a4 | o5 b4. o6 c+8 d4 | o6 e2 a4 | o6 e4. d8 c+4 | o5 a4 o6 d4 f+4 | o6 g+2. | o6 c+4. o5 a+8 f+4 | o5 a+2. |`,
+    },
     ch: [
       { id: 'tp', type: 'inst', pan: 0.15, rev: 0.25, poly: 3, gain: 1.5, mml: `
         @zpet q7 ${rep(R, 4)} L
@@ -1723,15 +2529,13 @@ const rep = (s, n) => Array(n).fill(s).join(' ');
         v13 o5 c+4 e4 a4 | g+4. f+8 e4 | f+2 c+4 | f+4. e8 c+4 | e4 a4 > c+4 | < b4. a8 g+4 | a4 f+4 e4 | e2. |
         ${rep(R, 8)}
         o5 f+4 b4 a4 | g+2 e4 | r2. | r2. | b4 f+4 b4 | > c+2 < g+4 | a4 b4 > c+4 | c+4 < b4 g+4 |
-        v14 f+4. g+8 a4 | b2 g+4 | a4 > c+4 < b4 | a2. | f+4. g+8 a4 | b4. > c+8 e4 | c+2 < g+4 | g+2. |
-        b4. a8 f+4 | g+4. a8 b4 | > c+2 e4 | c+4. < b8 a4 | f+4 a4 > c+4 | e2. | c+4. < a+8 f+4 | a+2. |` },
+        $CM` },
       { id: 'fl2', type: 'inst', pan: -0.25, rev: 0.35, poly: 3, gain: 1.0, mml: `
         @fl q8 ${rep(R, 4)} L
         ${rep(R, 16)}
         v13 o6 c+2 < a4 | g+4. a16 g+16 e4 | f+2 c+4 | f4. f+8 g+4 | a2 f+4 | f+4. g+8 a4 | a4. g+8 f+4 | f2. |
         r2. | r2. | o5 a4 f+4 a4 | b2 g+4 | r2. | r2. | o5 a4 b4 > c+4 | c+4 < b4 g+4 |
-        v12 o5 f+4. g+8 a4 | b2 g+4 | a4 > c+4 < b4 | a2. | f+4. g+8 a4 | b4. > c+8 e4 | c+2 < g+4 | g+2. |
-        o6 d4. c+8 o5 a4 | o5 b4. o6 c+8 d4 | o6 e2 a4 | o6 e4. d8 c+4 | o5 a4 o6 d4 f+4 | o6 g+2. | o6 c+4. o5 a+8 f+4 | o5 a+2. |` },
+        $CF` },
       { id: 'cel', type: 'inst', pan: 0.35, rev: 0.45, poly: 8, gain: 0.8, mml: `
         @celesta q8 v9 ${arp(PRE, { lo: 66, pat: CEL, len: 8 })} L
         v10 ${arp(RIFF, { lo: 66, pat: CEL, len: 8 })}
@@ -1769,6 +2573,61 @@ const rep = (s, n) => Array(n).fill(s).join(' ');
         ${rep(`v11 c4 v8 h4 o4 | ${rep('v8 y4 h4 o4 |', 3)}`, 4)}` },
     ],
   };
+  // 後半：月の笛がひとりで歌う → 影が差すトランペット → 2 人が 2 小節ずつ言葉を交わして近づく → 短 3 度上（イ短調）で重なるサビ、長調で閉じて頭へ
+  const V = 'D A Bm F#m D A E E D A Bm C#m D E F#m F#m';
+  const W = 'Bm F#m G D Em Bm C# C# Bm F#m G D Em G C# C#';
+  const U = 'D E F#m F#m D E C#m F#m Bm C#m D E F G E E';
+  const C3 = 'F G Am Am F G E E Dm G C Am F G A A';
+  more('coniunctio', {
+    chords: `${V} ${W} ${U} ${C3}`,
+    ch: {
+      tp: `
+        ${rep(R, 16)}
+        v12 o5 d4. c+8 d4 | c+2 <a4 | b4 >d4 g4 | f+2. | g4. f+8 e4 | d2 <b4 | >c+4 f4 g+4 | g+2. |
+        b4. a8 f+4 | a4 f+4 c+4 | d4 g4 b4 | a2 f+4 | g4. a8 b4 | >d4 <b4 g4 | g+2 f4 | c+2. |
+        v13 o5 f+4 a4 f+4 | g+4 b4 g+4 | r2. | r2. | f+4 a4 >d4 | e4 <b4 g+4 | r2. | r2. |
+        b4. >c+8 d4 | c+4. d8 e4 | d4 e4 f+4 | e2 <b4 | v14 a4. >c8 f4 | d4 <b4 >d4 | e2. | <b2 g+4 |
+        o5 k3 $CM k0`,
+      fl2: `
+        v14 o5 f+2 a4 | e2 c+4 | d4 f+4 b4 | a2. | f+2 a4 | >c+2 <a4 | b2 g+4 | e2. |
+        f+2 a4 | a4 g+4 e4 | f+4 b4 >d4 | c+2 <g+4 | a4 f+4 a4 | b4 >c+4 e4 | c+2. | r2. |
+        v10 o4 b2. | a2. | b2. | a2. | b2. | b2. | >c+2. | f2. | f+2. | f+2. | g2. | f+2. | g2. | b2. | f2. | f2. |
+        v13 r2. | r2. | o5 a4 >c+4 f+4 | c+2 <a4 | r2. | r2. | o5 g+4 >c+4 e4 | c+2 <a4 |
+        o5 f+4. g+8 b4 | g+2 >c+4 | <a4 b4 >d4 | <b2 g+4 | o5 f4 a4 >c4 | <g4 b4 >d4 | <g+4 b4 >e4 | e2 <b4 |
+        k3 $CF k0`,
+      cel: `
+        v10 ${arp(V, { lo: 66, pat: ['r', 2, 'r', 1, 'r', 3], len: 8 })}
+        ${rep(R, 16)}
+        v10 ${arp(U, { lo: 66, pat: CEL, len: 8 })}
+        v9 ${arp(C3, { lo: 72, pat: CEL, len: 8 })}`,
+      pf: `
+        q8 v9 ${arp(V, { lo: 54, pat: [0, 'r', 2, 'r', 3, 'r'], len: 8 })}
+        q6 v11 ${blocks(W, { lo: 54, ...PAH })}
+        q8 v11 ${arp(U, { lo: 54, pat: [0, 1, 2, 3, 2, 1], len: 8 })}
+        q6 v12 ${blocks(C3, { lo: 62, ...PAH })}`,
+      str: `
+        v8 ${blocks(V, { lo: 54, rh: ['2.'] })}
+        v10 ${blocks(W, { lo: 54, rh: ['2', 'r4'] })}
+        v11 ${blocks(U, { lo: 57, rh: ['2.'] })}
+        v12 ${blocks(C3, { lo: 62, rh: ['2.'] })}`,
+      bs: `
+        v11 ${bass(V, 'R2 r4', { lo: 37, hi: 48 })}
+        v13 ${bass(W, 'R2 r4', { lo: 37, hi: 48 })}
+        ${bass(`${U} ${C3}`, 'R4 F4 O4', { lo: 37, hi: 48 })}`,
+      dr: `
+        ${rep(R, 15)} r4 v9 s8 s8 s8 s8 |
+        ${rep('v11 k4 r2 | v11 k4 r4 v8 s4 |', 8)}
+        ${rep('v11 k4 r4 v9 s4 |', 7)} v11 k4 s8 s8 v10 s8 s8 |
+        ${rep('v12 k4 v9 s4 s4 |', 6)} v10 s8 s8 s8 s8 s8 s8 | v11 s8 s8 t8 t8 m8 f8 |
+        ${rep('v12 k4 v9 s4 v10 s4 |', 7)} v12 k4 v10 s8 s8 v11 t8 f8 |
+        ${rep('v12 k4 v9 s4 v10 s4 |', 7)} v12 k4 v10 s8 s8 v11 t8 f8 |`,
+      hh: `
+        v8 y2. | ${rep('v5 y4 r2 |', 15)}
+        v10 c4 v7 h4 h4 | ${rep('r4 v7 h4 h4 |', 15)}
+        v10 c4 v8 y4 y4 | ${rep('v8 y4 y4 y4 |', 15)}
+        ${rep(`v11 c4 v8 h4 o4 | ${rep('v8 y4 h4 o4 |', 3)}`, 4)}`,
+    },
+  });
 }
 
 // 発酵（STAGE 20）：泡が弾けるような裏拍の跳ね（笛子・グロッケンの泡）。サビの後半は孔雀の尾の色が変わるように短 3 度上へ移る
@@ -1792,6 +2651,10 @@ const rep = (s, n) => Array(n).fill(s).join(' ');
     chords: `${PRE} ${RIFF} ${A} ${B} ${CH} ${CH2}`,
     reverb: { size: 0.7, damp: 0.4 },
     gain: 1,
+    pat: {
+      CM: `v14 c+8. d+16 e8 g+8 b8 g+8 e4 | d+8. e16 f+8 b8 > d+8 < b8 f+4 | e8. f+16 g+8 > c+8 e8 c+8 < g+4 | f+8 e8 d+8 e8 c+2 |
+        c+8. d+16 e8 g+8 b8 g+8 e4 | d+8. e16 f+8 b8 > d+8 f+8 d+4 | c4. < g+8 d+4 c4 | g+2. r4 |`,
+    },
     ch: [
       { id: 'ld', type: 'inst', pan: 0.05, rev: 0.25, poly: 3, gain: 1.4, mml: `
         @dizi q7 r1 | r1 | r1 | r1 | L
@@ -1799,8 +2662,7 @@ const rep = (s, n) => Array(n).fill(s).join(' ');
         v13 o4 r8 g+8 > c+8 e8 r8 d+8 e4 | r8 c+8 e8 g+8 r8 f+8 e4 | r8 f+8 g+8 b8 r8 g+8 f+4 | g+4. f+8 d+4 c4 |
         r8 < g+8 > c+8 e8 r8 d+8 e4 | r8 < b8 > e8 g+8 r8 f+8 g+4 | r8 d+8 f+8 b8 > c+8 < b8 f+4 | e4. d+8 c+2 |
         f+8 g+8 b8 > c+8 < b4 g+4 | g+8 b8 > c+8 d+8 c+4 < b4 | > c+8 d+8 e8 c+8 < b4 g+4 | b+4. g+8 d+4 r4 |
-        v14 c+8. d+16 e8 g+8 b8 g+8 e4 | d+8. e16 f+8 b8 > d+8 < b8 f+4 | e8. f+16 g+8 > c+8 e8 c+8 < g+4 | f+8 e8 d+8 e8 c+2 |
-        c+8. d+16 e8 g+8 b8 g+8 e4 | d+8. e16 f+8 b8 > d+8 f+8 d+4 | c4. < g+8 d+4 c4 | g+2. r4 |
+        $CM
         e8. f+16 g8 b8 > d8 < b8 g4 | f+8. g16 a8 > d8 f+8 d8 < a4 | g8. a16 b8 > e8 g8 e8 < b4 | a8 g8 f+8 g8 e2 |
         e8. f+16 g8 b8 > d8 < b8 g4 | f+8. g16 a8 > d8 c8 < b8 a4 | g4. f+8 e4 < b4 | b+4. g+8 d+4 r4 |` },
       { id: 'gl', type: 'inst', pan: 0.35, rev: 0.4, poly: 8, gain: 1.0, mml: `
@@ -1833,6 +2695,64 @@ const rep = (s, n) => Array(n).fill(s).join(' ');
         ${H16C} ${rep(H16, 7)} ${H16C} ${rep(H16, 6)} v11 c4 v8 h8 h8 r2 |` },
     ],
   };
+  // 後半：バイオリンの静かな 2 番 → 笛子と琵琶の泡の掛け合い → サビをもう一度（1 回目は短 3 度上のホ短調、2 回目は嬰ヘ短調でいちばん高く）
+  const V = 'A E F#m C#m D A B G#';
+  const S = 'C#m C#m F#m F#m A B C#m G#';
+  const U = 'F#m G#m A B';
+  const C3 = 'C D Em Em C D B B';
+  const C4 = 'D E F#m F#m D E F#m G#';
+  more('fermentatio', {
+    chords: `${V} ${S} ${U} ${C3} ${C4}`,
+    ch: {
+      ld: `
+        @violin q8 v14 o5 e4. d+8 c+4 e4 | b4. a8 g+2 | a4. g+8 f+4 c+4 | e2 c+4 r4 |
+        f+4. e8 d4 a4 | a4. b8 >c+4 <e4 | f+4. g+8 b4 >d+4 | c2 <g+4 r4 |
+        @dizi q7 v13 o5 r8 g+8 r8 >c+8 <b8 g+8 r4 | r1 | r8 o5 f+8 r8 a8 >c+8 <a8 r4 | r1 |
+        a8 b8 >c+8 e8 r8 c+8 <a4 | b8 >c+8 d+8 f+8 r8 d+8 <b4 | >e4 c+8 <g+8^2 | >d+4 c4 <g+4 r4 |
+        o5 f+8 g+8 a8 >c+8 <a4 f+4 | g+8 b8 >d+8 e8 d+4 <b4 | a8 >c+8 e8 g+8 e4 c+4 | d+8 e8 f+8 d+8 <b4 r4 |
+        o5 k3 $CM k2
+        v15 o5 e8. f+16 g8 b8 > d8 < b8 g4 | f+8. g16 a8 > d8 f+8 d8 < a4 | g8. a16 b8 > e8 g8 e8 < b4 | a8 g8 f+8 g8 e2 |
+        e8. f+16 g8 b8 > d8 < b8 g4 | f+8. g16 a8 > d8 c8 < b8 a4 | g4. f+8 e4 < b4 | k0 >b+4. g+8 d+4 r4 |`,
+      gl: `
+        v7 ${arp(V, { lo: 76, pat: [4, 'r', 'r', 'r', 'r', 'r', 2, 'r', 'r', 'r', 'r', 'r', 5, 'r', 'r', 'r'] })}
+        v8 ${arp(S, { lo: 76, pat: BUB })}
+        ${rep('r1 |', 4)}
+        v9 ${arp(`${C3} ${C4}`, { lo: 78, pat: BUB })}`,
+      pf: `
+        q8 v10 ${arp(V, { lo: 52, pat: [0, 2, 4, 3, 5, 3, 4, 2], len: 8 })}
+        q5 v11 ${blocks(`${S} ${U}`, { lo: 56, ...OFF })}
+        q8 v11 ${arp(C3, { lo: 52, pat: WAVE })}
+        v12 ${arp(C4, { lo: 54, pat: WAVE })}`,
+      str: `
+        v8 ${blocks(V, { lo: 54 })}
+        @strst v11 ${blocks(S, { lo: 56, ...OFF })}
+        @strings v11 ${blocks(U, { lo: 57 })}
+        v11 ${blocks(C3, { lo: 59 })}
+        v13 ${blocks(C4, { lo: 61 })}`,
+      bs: `
+        v11 ${bass(V, 'R4. F8 O4 F4', { lo: 37, hi: 48 })}
+        v13 ${bass(`${S} ${U} ${C3} ${C4}`, FUNK, { lo: 37, hi: 48 })}`,
+      dr: `
+        v10 k1 | ${rep('v9 k4 r4 v8 s4 r8 k8 |', 6)} v9 k4 r4 v9 s8 s8 s16 s16 s16 s16 |
+        ${rep(D_A, 7)} v12 k8. k16 v11 s8 s8 v10 s16 s16 s16 s16 v12 s8 s8 |
+        ${rep('v12 k4 k4 k4 k4 |', 2)} v12 k8 v10 s8 v12 k8 v10 s8 v12 k8 v10 s8 v12 k8 v10 s8 | v10 s16 s16 s16 s16 v11 s16 s16 s16 s16 v12 s8 s8 t8 f8 |
+        ${rep(D_CH, 7)} v12 k8 k8 v11 s8 s8 v12 k8 v11 s16 s16 s8 s8 |
+        ${rep(D_CH, 7)} v12 k8 k8 v11 s8 s8 v11 t16 t16 m16 m16 f8 f8 |`,
+      hh: `
+        v10 c1 | ${rep('v5 h4 h4 h4 h4 |', 7)}
+        ${H16C} ${rep(H16, 7)}
+        ${rep('v8 h8 o8 h8 o8 h8 o8 h8 o8 |', 3)} v8 h8 o8 h8 o8 r2 |
+        ${H16C} ${rep(H16, 7)}
+        ${H16C} ${rep(H16, 6)} v11 c4 v8 h8 h8 r2 |`,
+    },
+    // 裏の旋律：間奏の掛け合いは琵琶、サビは笛
+    add: [{ id: 'cn', type: 'inst', pan: -0.3, rev: 0.3, poly: 3, gain: 0.9, mml: `
+        [r1 |]8
+        @pipa v14 r1 | o5 r8 e8 r8 g+8 >c+8 <g+8 r4 | r1 | o5 r8 >c+8 r8 f+8 e8 c+8 r4 | o5 e2 c+4 e4 | f+2 d+4 f+4 | e4 g+4 e4 c+4 | d+4 g+4 d+4 r4 |
+        [r1 |]4
+        @fl v11 o5 g2 e4 g4 | a2 f+4 d4 | b2 g4 e4 | g2 b2 | g2 e4 g4 | a2 >d4 <a4 | f+2 b4 a4 | f+2 d+4 r4 |
+        v12 o5 a2 f+4 a4 | b2 g+4 b4 | a2 >c+4 <a4 | a2 f+2 | a2 f+4 a4 | g+2 b4 e4 | f+2 c+4 f+4 | d+2 c4 r4 |` }],
+  });
 }
 
 // 蒸留（STAGE 21）：昇っては滴り落ちる旋律をピアノがオクターブで弾き、チェンバロの 16 分が上り下りを繰り返す。B はバイオリン
@@ -1906,6 +2826,68 @@ const rep = (s, n) => Array(n).fill(s).join(' ');
         ${H16C} ${rep(H16, 7)} ${H16C} ${rep(H16, 6)} v11 c4 v8 h8 h8 r2 |` },
     ],
   };
+  // 後半：バイオリンの静かな 2 番 → 5 度ずつ巡る輪をピアノが、次にバイオリンが受け継ぐ → 積み上げて短 3 度上（ハ短調）のサビ → 滴り落ちてイ短調へ
+  const V = 'F C Dm Am F C Dm E';
+  const S = 'Am Dm G C F Bm7b5 E E';
+  const U = 'Dm Em F G Ab Bb G G';
+  const C3 = 'Ab Bb Cm Cm Ab Bb Gm Cm';
+  const C4 = 'Ab Bb Eb Cm Fm G F,G E';
+  const LS = `o5 e4. a8 g8 e8 d8 c8 | f4. e8 d2 | d8 g8 b4. a8 g4 | e2 g8 f8 e8 d8 |
+          c8 f8 a4. g8 f4 | f4 d4 <b4 >d4 | e8 f8 e8 d8 <b4 g+4 | b2. r4 |`;
+  const LC4 = `o5 c16 d16 e16 g16 a8 > c8 < b4. a8 | g4. a8 b4 > d4 | e2. d8 c8 | c8 < b8 a8 g8 a8 b8 > c4 |
+          d4. c8 < a4 g4 | g+4. a8 b2 |`;
+  const LE = 'o6 c4 <a4 b4 >d4 | <b2 g+4 e4 |';
+  more('distillatio', {
+    chords: `${V} ${S} ${S} ${U} ${C3} ${C4}`,
+    ch: {
+      pf: `
+        [r1 |]8 v13 ${LS} [r1 |]16
+        v14 k3 ${LC1} ${LC4} k0 ${LE}`,
+      pf2: `
+        k0 [r1 |]8 v10 k-12 ${LS} [r1 |]16
+        v12 k-9 ${LC1} ${LC4} k-12 ${LE}`,
+      vn: `
+        v13 o5 a4. g8 f4 a4 | g4. e8 c2 | d4. e8 f4 a4 | a2 e4 r4 |
+        f4. g8 a4 >c4 | <g4. a8 >c4 e4 | d4. c8 <a4 f4 | g+2 b4 r4 |
+        v8 ${pads(S, { lo: 62 })}
+        v14 o5 a2 >c4 <a4 | a4. >d8 f2 | d4. c8 <b4 g4 | >c2 e4 <g4 |
+        a4. >c8 f4 c4 | d4. c8 <b4 f4 | g+4. b8 >e4 d4 | <b2 g+4 r4 |
+        v13 o5 d4. e8 f4 a4 | e4. g8 b4 g4 | f4. g8 a4 >c4 | <g4. a8 b4 >d4 |
+        c4. <b-8 a-4 >e-4 | d4. c8 <b-4 >f4 | d4 <b4 >d4 f4 | d2. r4 |
+        v11 o5 c2 e-4 a-4 | b-2 f4 d4 | e-2 g4 >c4 | <g2 e-2 | a-2 e-4 a-4 | b-2 >d4 <b-4 | b-2 g4 d4 | e-2 c4 e-4 |
+        v13 k3 ${LC4} k0 ${LE}`,
+      hp: `
+        v9 ${arp(V, { lo: 55, pat: [0, 1, 2, 3, 4, 3, 2, 1], len: 8 })}
+        v10 ${arp(S, { lo: 57, pat: [0, 2, 1, 3, 2, 4, 3, 5], len: 8 })}
+        v10 ${arp(S, { lo: 55, pat: FALL })}
+        v11 ${arp(U, { lo: 55, pat: RISE })}
+        ${arp(`${C3} ${C4}`, { lo: 55, pat: WAVE })}`,
+      str: `
+        v8 ${blocks(V, { lo: 53 })}
+        v8 ${blocks(S, { lo: 53 })}
+        v9 ${blocks(S, { lo: 57 })}
+        v11 ${blocks(U, { lo: 57 })}
+        v12 ${blocks(C3, { lo: 60 })}
+        v13 ${blocks(C4, { lo: 62 })}`,
+      bs: `
+        v11 ${bass(V, 'R4. F8 O4 F4', { lo: 33, hi: 45 })}
+        v12 ${bass(S, 'R4 r8 R8 O4 L4', { lo: 33, hi: 45 })}
+        v13 ${bass(`${S} ${U} ${C3} ${C4}`, 'R8 R8 R8 O8 R8 R8 R8 O8', { lo: 33, hi: 45 })}`,
+      dr: `
+        v10 k1 | ${rep('v9 k4 r4 v8 s4 r4 |', 6)} v9 k4 r4 v9 s8 s8 s8 s8 |
+        ${rep('v11 k4 v9 s4 v11 k4 v9 s4 |', 7)} v11 k4 v10 s4 v11 k8 k8 s8 s8 |
+        ${rep(D_B, 7)} v12 k8 k8 v11 s8 s8 v10 s16 s16 s16 s16 v12 s8 s8 |
+        ${rep('v12 k4 k4 k4 k4 |', 4)} ${rep('v12 k8 v10 s8 v12 k8 v10 s8 v12 k8 v10 s8 v12 k8 v10 s8 |', 2)} v10 s16 s16 s16 s16 s16 s16 s16 s16 v11 s16 s16 s16 s16 s16 s16 s16 s16 | v12 s8 s8 t8 t8 m8 f8 r4 |
+        ${rep(D_CH, 7)} v12 k4 v11 s8 s8 v12 k8 v11 s16 s16 s8 s8 |
+        ${rep(D_CH, 7)} v12 k4 v11 s8 s8 v11 t16 t16 m16 m16 f8 f8 |`,
+      hh: `
+        v10 c1 | ${rep('v5 h4 h4 h4 h4 |', 7)}
+        ${rep('v6 h8 h8 h8 h8 h8 h8 h8 h8 |', 8)}
+        ${HC} ${rep(H8, 7)}
+        ${HC} ${rep(H8, 5)} v8 o8 o8 o8 o8 o8 o8 o8 o8 | r1 |
+        ${H16C} ${rep(H16, 7)} ${H16C} ${rep(H16, 6)} v11 c4 v8 h8 h8 r2 |`,
+    },
+  });
 }
 
 // 凝固（STAGE 22）：3 連のファンファーレが主題。サビの後半は同じ旋律を長調の響きで鳴らし、合唱とホルンを重ねて明るく閉じる
@@ -1929,6 +2911,14 @@ const rep = (s, n) => Array(n).fill(s).join(' ');
     chords: `${PRE} ${RIFF} ${A} ${B} ${CH} ${CH2}`,
     reverb: { size: 0.8, damp: 0.35 },
     gain: 0.94,
+    pat: {
+      CM: `v14 < b12 b12 b12 > e4. d8 < b4 | g12 g12 g12 b4. a8 g4 | a12 a12 a12 > d4. < b8 a4 | g4. f+8 e2 |
+        b12 b12 b12 > e4. d8 < b4 | a12 a12 a12 > d4. e8 d4 | d+2 < f+4 b4 | f+2. r4 |`,
+      CM2: `b12 b12 b12 > e4. d8 < b4 | a12 a12 a12 > d4. < b8 a4 | b4. a8 b4 > d4 | e2. d8 < b8 |
+        b12 b12 b12 > e4. d8 e4 | f+2. e8 d8 | d4. < b8 g4 b4 | g2. r4 |`,
+      CH2H: `v11 o4 g12 g12 g12 > c4. < b8 g4 | f+12 f+12 f+12 b4. g8 f+4 | g4. f+8 g4 b4 | b2. a8 g8 |
+        g12 g12 g12 > c4. < b8 > c4 | < a2. g8 f+8 | b4. g8 d4 g4 | b2. r4 |`,
+    },
     ch: [
       { id: 'tp', type: 'inst', pan: 0.05, rev: 0.25, poly: 3, gain: 1.6, mml: `
         @zpet q7 r1 | r1 | r1 | r1 | L
@@ -1936,15 +2926,12 @@ const rep = (s, n) => Array(n).fill(s).join(' ');
         v13 o4 b4 > e4. f+8 g4 | g4. f+8 e2 | f+4 a4. g8 f+4 | d4. e8 f+2 |
         < b4 > e4. f+8 g4 | b4. a8 g2 | a4. g8 e4 a4 | f+4. e8 d+2 |
         e8 f+8 g8 a8 g4 e4 | f+8 g8 a8 b8 a4 f+4 | g8 a8 b8 > d8 < b4 g4 | f+4. a8 > d2 |
-        v14 < b12 b12 b12 > e4. d8 < b4 | g12 g12 g12 b4. a8 g4 | a12 a12 a12 > d4. < b8 a4 | g4. f+8 e2 |
-        b12 b12 b12 > e4. d8 < b4 | a12 a12 a12 > d4. e8 d4 | d+2 < f+4 b4 | f+2. r4 |
-        b12 b12 b12 > e4. d8 < b4 | a12 a12 a12 > d4. < b8 a4 | b4. a8 b4 > d4 | e2. d8 < b8 |
-        b12 b12 b12 > e4. d8 e4 | f+2. e8 d8 | d4. < b8 g4 b4 | g2. r4 |` },
+        $CM
+        $CM2` },
       { id: 'hm', type: 'inst', pan: -0.3, rev: 0.3, poly: 3, gain: 1.0, mml: `
         @horn q8 r1 | r1 | r1 | r1 | L
         [r1 |]24
-        v11 o4 g12 g12 g12 > c4. < b8 g4 | f+12 f+12 f+12 b4. g8 f+4 | g4. f+8 g4 b4 | b2. a8 g8 |
-        g12 g12 g12 > c4. < b8 > c4 | < a2. g8 f+8 | b4. g8 d4 g4 | b2. r4 |` },
+        $CH2H` },
       { id: 'cho', type: 'inst', pan: 0, rev: 0.5, poly: 8, gain: 0.6, mml: `
         @cha q8 r1 | r1 | r1 | r1 | L
         ${rep('r1 |', 12)}
@@ -1988,6 +2975,77 @@ const rep = (s, n) => Array(n).fill(s).join(' ');
         ${HOC} ${rep(HO, 3)} ${HOC} ${rep(HO, 2)} v12 c4 v8 h8 h8 r2 |` },
     ],
   };
+  // 後半：ホルンの静かな歌 → 三連の号令とティンパニの応酬 → 積み上げて全音上（嬰ヘ短調）のサビ、長調の合唱 → 頭へ戻す道
+  const V = 'C G Am Em C G A B';
+  const S = 'Em F Em F Em F D B';
+  const U = 'C D Em G Am Bm D C#';
+  const C3 = 'F#m D E F#m D E C# C#';
+  const C4 = 'D E A F#m D E A A';
+  const Z = 'C D G Em Am C B7sus4 B';
+  more('coagulatio', {
+    chords: `${V} ${S} ${U} ${C3} ${C4} ${Z}`,
+    ch: {
+      tp: `
+        [r1 |]8
+        v13 o5 b12 b12 b12 >e4. <b8 >e4 | c4. <a8 f2 | b12 b12 b12 >e4. f+8 g4 | f4. c8 <a2 |
+        >e12 e12 e12 g4. e8 <b4 | >c12 c12 c12 f4. c8 <a4 | >d4. <a8 f+4 a4 | b2. r4 |
+        o5 e8 f+8 g8 a8 g4 e4 | f+8 g8 a8 b8 a4 f+4 | g8 a8 b8 >d8 <b4 g4 | b8 >c8 d8 g8 d4 <b4 |
+        >c4. <b8 a4 >e4 | d4. c+8 <b4 >f+4 | f+4. e8 d4 <a4 | g+2 >c+4 r4 |
+        o6 k2 $CM o5 v14 $CM2 k0
+        v13 o5 e4. f+8 g4 e4 | f+4. g8 a4 >d4 | <b2 g4 d4 | e2. r4 |
+        a4. b8 >c4 <a4 | >e4. d8 c4 <g4 | b4. a8 f+4 e4 | d+2 f+4 r4 |`,
+      hm: `
+        v14 o5 e4. d8 c4 <g4 | b4. >d8 g2 | e4. d8 c4 e4 | <b2. r4 |
+        >e4. f+8 g4 e4 | d4. <b8 >d4 g4 | a4. g8 e4 c+4 | f+2 d+4 r4 |
+        v11 [r1 |]6 o4 a2 f+2 | f+2 d+4 r4 |
+        o4 g1 | a1 | b1 | b1 | >c1 | <b1 | a1 | >c+2 <g+4 r4 |
+        k2 o4 g2 b2 | g2 >c2 | <f+2 a2 | g2 b2 | g2 >c2 | <f+2 a2 | f+2 d+2 | d+2. r4 | $CH2H k0
+        o4 g1 | f+1 | g1 | g1 | e1 | g1 | f+2 e2 | d+2. r4 |`,
+      cho: `
+        v7 ${blocks(V, { lo: 55 })}
+        [r1 |]8
+        v10 ${blocks(U, { lo: 60 })}
+        v11 ${blocks(C3, { lo: 61 })}
+        v12 ${blocks(C4, { lo: 64 })}
+        v8 ${blocks(Z, { lo: 59 })}`,
+      pf: `
+        v10 ${arp(V, { lo: 52, pat: [0, 2, 4, 3, 5, 3, 4, 2], len: 8 })}
+        v11 ${arp(S, { lo: 52, pat: RISE })}
+        v11 ${arp(U, { lo: 54, pat: RISE })}
+        v12 ${arp(`${C3} ${C4}`, { lo: 54, pat: WAVE })}
+        v10 ${arp(Z, { lo: 52, pat: WAVE })}`,
+      str: `
+        v8 ${blocks(V, { lo: 52 })}
+        @strst v12 ${blocks(S, { lo: 55, ...FAN })}
+        @strings v11 ${blocks(U, { lo: 55 })}
+        v12 ${blocks(C3, { lo: 57 })}
+        v13 ${blocks(C4, { lo: 61 })}
+        v9 ${blocks(Z, { lo: 55 })}`,
+      bs: `
+        v11 ${bass(V, 'R4. F8 O4 F4', { lo: 36, hi: 47 })}
+        v13 ${bass(`${S} ${U} ${C3} ${C4} ${Z}`, 'R8 O8 R8 O8 R8 O8 R8 O8', { lo: 36, hi: 47 })}`,
+      tim: `
+        [r1 |]8
+        v13 ${bass(S, 'R12 R12 R12 R4. R8 R4', { lo: 40, hi: 51 })}
+        v11 ${bass(U, 'R4 r2.', { lo: 40, hi: 51 })}
+        v13 ${bass(`${C3} ${C4}`, 'R4 r4 R4 r4', { lo: 40, hi: 51 })}
+        v11 ${bass(Z, 'R4 r2.', { lo: 40, hi: 51 })}`,
+      dr: `
+        v10 k1 | ${rep('v9 k4 r4 v8 s4 r4 |', 6)} v9 k4 r4 v9 s8 s8 s16 s16 s16 s16 |
+        ${rep(D_A, 7)} v12 k4 v11 s8 s8 v10 s16 s16 s16 s16 v12 s8 s8 |
+        ${rep('v12 k4 k4 k4 k4 |', 4)} ${rep('v12 k8 v10 s8 v12 k8 v10 s8 v12 k8 v10 s8 v12 k8 v10 s8 |', 2)} v10 s16 s16 s16 s16 s16 s16 s16 s16 v11 s16 s16 s16 s16 s16 s16 s16 s16 | v12 s8 s8 t8 t8 m8 f8 r4 |
+        ${rep(D_CH, 7)} v12 k4 v11 s8 s8 v12 k8 v11 s16 s16 s8 s8 |
+        ${rep(D_CH, 7)} v12 k4 v11 s8 s8 v11 t16 t16 m16 m16 f8 f8 |
+        ${rep(D_A, 7)} v12 k4 v11 s8 s8 v10 s16 s16 s16 s16 v12 s8 s8 |`,
+      hh: `
+        v10 c1 | ${rep('v5 h4 h4 h4 h4 |', 7)}
+        ${HC} ${rep(H8, 3)} ${HC} ${rep(H8, 3)}
+        ${HC} ${rep(H8, 5)} v8 o8 o8 o8 o8 o8 o8 o8 o8 | r1 |
+        ${HOC} ${rep(HO, 3)} ${HOC} ${rep(HO, 3)}
+        ${HOC} ${rep(HO, 3)} ${HOC} ${rep(HO, 2)} v12 c4 v8 h8 h8 r2 |
+        ${HC} ${rep(H8, 6)} v8 h8 h8 h8 h8 r2 |`,
+    },
+  });
 }
 
 // 第4章の中ボス：C の連打と跳ねるオクターブのリフ。サビは E♭→D→C と下りていく主題をシンセとトランペットで重ねる
