@@ -1,0 +1,268 @@
+// ありがちな不具合の点検：ゲームでよくある壊れ方を、1 つずつ条件を作って確かめる。
+//   node tools/test/pitfalls.js      （接続先は BASE。悪いところがあれば終了コード 1。30 秒ほど）
+//  1. HURRY：時計が 2 倍で進んでも、当たりの間隔は変わらないか（火力まで上がっていないか）
+//  2. 重なり：敵・弾が自機とぴったり同じ点に来ても、座標や HP が数のままか
+//  3. リミットブレイク：間隔が下限に届いたウェポンに、効かないクールダウンが出ないか
+//  4. 経験値：落ちているものが多いとき、拾った石にまとめて消えないか
+//  5. スティック：指を離した合図が届かなくても、次の指で動かせるか
+//  6. 連打：行を素早く 2 回押しても、開いたシートの購入ボタンまで押されないか
+//  7. セーブ：壊れたとき・数でない値・書けないとき
+//  8. 経営：端末の時計を戻したあとの後押しと来客、再上場の直後に伝説の宝石へ払える額
+const { chromium } = require('playwright');
+const BASE = process.env.BASE || 'http://localhost:8123';
+const KEY = 'jewel-survivor-save-v1';
+let bad = 0;
+const say = (ok, name, info) => { if (!ok) bad++; console.log(ok ? 'ok' : 'NG', name, info === undefined ? '' : JSON.stringify(info)); };
+
+// 乱数を固定し、描画のループを止める（update は自分で回す）
+const freeze = () => {
+  let s = 777;
+  Math.random = () => ((s = (s * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
+  window.requestAnimationFrame = () => 0;
+};
+
+(async () => {
+  const b = await chromium.launch();
+  const page = async (q, init) => {
+    const ctx = await b.newContext({ serviceWorkers: 'block', viewport: { width: 390, height: 844 }, hasTouch: true });
+    const p = await ctx.newPage();
+    p.on('pageerror', (e) => say(false, '例外', e.message));
+    if (init) await p.addInitScript(init);
+    await p.goto(`${BASE}/${q}`);
+    await p.waitForFunction((g) => (g ? window.__game : window.__save), !!q);
+    return p;
+  };
+
+  // 動かない的を 1 体置いて 12 秒、当たった回数を数える
+  const hits = (id) => {
+    const g = window.__game, w = g.getWeapon(id);
+    g.weapons = [w];
+    g.director = () => {};
+    g.enemies.length = 0;
+    g.player.x = g.player.y = 0;
+    const e = g.spawnEnemy('golem', id === 'opal' ? 90 : 70, 0, {});
+    e.r = 60; e.infHp = true; e.hp = e.maxHp = 1e9;
+    let n = 0;
+    const dmg = g.damage;
+    g.damage = function (t, v, o = {}) { if (t === e && o.wid === id) n++; return dmg.call(this, t, v, o); };
+    for (let i = 0; i < 720; i++) { g.modalQueue.length = 0; g.state = 'play'; e.x = id === 'opal' ? 90 : 70; e.y = 0; g.update(1 / 60); }
+    g.damage = dmg;
+    return n;
+  };
+  const hurry = async (id) => {
+    const r = [];
+    for (const h of ['', '&hurry']) {
+      const p = await page(`?auto=ruby&god&norender&stage=wastes&build=${id}:evo${h}`, freeze);
+      r.push(await p.evaluate(hits, id));
+      await p.context().close();
+    }
+    say(r[0] > 5 && r[1] <= r[0] * 1.15 && r[1] >= r[0] * 0.85, `HURRY の当たりの回数 ${id}`, { ふだん: r[0], HURRY: r[1] });
+  };
+
+  const overlap = async (stage, build) => {
+    const p = await page(`?auto=ruby&god&norender&stage=${stage}&build=${build}&t=100`, freeze);
+    const r = await p.evaluate(() => {
+      const g = window.__game, out = new Set(), ok = Number.isFinite;
+      const boss = g.stage.events.filter((e) => e.type === 'boss').map((e) => e.enemy);
+      const chk = (n, o, ks) => { for (const k of ks) if (o[k] !== undefined && !ok(o[k])) out.add(`${n}.${k}`); };
+      for (let i = 0; i < 1500; i++) {
+        g.modalQueue.length = 0; g.state = 'play'; g.pendingClear = false; g.timeScale = 1; g.slowT = 0;
+        const p = g.player;
+        if (i % 500 === 0) g.spawnEnemy(boss[(i / 500) % boss.length], p.x, p.y, {});
+        if (i % 3 !== 2) for (const a of [g.enemies.filter((e) => !e.segment), g.projs, g.ebullets, g.pickups]) for (const o of a) { o.x = p.x; o.y = p.y; }
+        g.input.x = i % 400 < 200 ? 0 : 1;
+        g.update(1 / 60);
+        chk('自機', p, ['x', 'y', 'hp']);
+        for (const e of g.enemies) chk(e.type, e, ['x', 'y', 'hp']);
+        for (const o of g.projs) chk(`弾 ${o.wid}`, o, ['x', 'y', 'vx', 'vy']);
+        for (const o of g.ebullets) chk('敵の弾', o, ['x', 'y', 'vx', 'vy']);
+      }
+      return [...out];
+    });
+    say(!r.length, `自機と同じ点に重なる ${stage}`, r);
+    await p.context().close();
+  };
+
+  // 間隔を限界まで短くして、出てくるクールダウンの候補が本当に効くか（撃った直後の残り時間 w.t で見る。出たり消えたりするものは、消えている時間）
+  const limitBreak = async () => {
+    const p = await page('?auto=ruby&god&norender&stage=wastes&build=ruby:evo', freeze);
+    const r = await p.evaluate(async () => {
+      const g = window.__game, { WEAPONS, LIMIT_BREAK, WEAPON_MAX } = await import('/js/data.js'), { weaponStats } = await import('/js/weapons.js');
+      const NG = [], cs = g.computeStats;
+      g.director = () => {};
+      g.computeStats = function () { cs.call(this); this.stats.cooldown = 0.35; for (const w of this.weapons) w.s = weaponStats(this, w); };
+      const e = g.spawnEnemy('golem', 80, 0, {});
+      e.infHp = true; e.hp = e.maxHp = 1e9;
+      const gap = (w) => {
+        g.computeStats();
+        w.t = 0; w.bq = []; w.on = true;
+        let last = 0, best = 0;
+        for (let i = 0; i < 400 && !best; i++) { g.modalQueue.length = 0; g.state = 'play'; last = w.t; g.update(1 / 60); if (w.t > last + 0.01) best = w.t; }
+        return best;
+      };
+      for (const id of Object.keys(WEAPONS)) for (const evolved of [false, true]) {
+        g.weapons = []; g.passives = [];
+        const w = g.addWeapon(id);
+        w.level = WEAPON_MAX; w.evolved = evolved; w.lb = {};
+        for (const cd of [0, 0.24, 0.45]) {
+          w.lb = { cd }; gap(w);
+          let seen = false;
+          for (let k = 0; k < 150 && !seen; k++) { const c = g.limitBreakChoice(w, true); seen = !!c && LIMIT_BREAK[c.stat].k === 'cd'; }
+          if (!seen) continue;
+          const a = gap(w); w.lb = { cd: cd + 0.03 }; const z = gap(w);
+          if (!(z < a)) NG.push(`${id}${evolved ? '★' : ''} ${a}→${z}`);
+        }
+      }
+      return NG;
+    });
+    say(!r.length, '効かないクールダウンの候補', r);
+
+    const xp = await p.evaluate(() => {
+      const g = window.__game, pl = g.player;
+      g.enemies.length = g.pickups.length = 0;
+      g.rush = g.train = null;
+      g.stats.growth = 1; g.feverT = 0;
+      let got = 0;
+      g.gainXp = (v) => { got += v; };
+      // 足元に落ちたばかりの経験値 → 続けて拾うもの（拾った瞬間に敵が経験値を落とす）→ 遠くの石 400 個
+      g.dropXp(pl.x, pl.y, 1);
+      g.pickups[0].x = pl.x; g.pickups[0].y = pl.y;
+      g.pickups.push({ kind: 'bomb', x: pl.x, y: pl.y, value: 0, vx: 0, vy: 0, vac: false, t: 0 });
+      for (let i = 0; i < 400; i++) g.pickups.push({ kind: 'coin', x: pl.x + 300, y: pl.y + 300, value: 1, vx: 0, vy: 0, vac: false, t: 0 });
+      g.jewelFlash = () => g.dropXp(pl.x, pl.y, 1000);
+      g.updatePickups(1 / 60);
+      const left = g.pickups.filter((x) => x.kind === 'xp').reduce((n, x) => n + x.value, 0);
+      return { 落ちた: 1001, 拾った: got / (g.hazards.xpMul() * g.rookieXp()), 残り: left };
+    });
+    say(Math.abs(xp.拾った + xp.残り - xp.落ちた) < 0.01, '拾った石にまとめて消える経験値', xp);
+    await p.context().close();
+  };
+
+  const stick = async () => {
+    const p = await page('?auto=ruby&god');
+    await p.waitForFunction(() => window.__game.state === 'play');
+    await p.waitForTimeout(500);
+    const r = await p.evaluate(async () => {
+      const c = document.elementFromPoint(100, 600), g = window.__game;
+      const T = (id, x, y) => new Touch({ identifier: id, target: c, clientX: x, clientY: y });
+      const ev = (type, t, all) => c.dispatchEvent(new TouchEvent(type, { bubbles: true, cancelable: true, changedTouches: [t], touches: all, targetTouches: all }));
+      const raf = () => new Promise((f) => requestAnimationFrame(f));
+      const wait = async () => { for (let i = 0; i < 4; i++) await raf(); };
+      const v = () => [Math.round(g.input.x), Math.round(g.input.y)].join();
+      const out = [];
+      ev('touchstart', T(1, 100, 600), [T(1, 100, 600)]); ev('touchmove', T(1, 160, 600), [T(1, 160, 600)]); await wait(); out.push(v());
+      // 1 本目の touchend は届かない
+      ev('touchstart', T(2, 200, 600), [T(2, 200, 600)]); ev('touchmove', T(2, 200, 540), [T(2, 200, 540)]); await wait(); out.push(v());
+      ev('touchend', T(2, 200, 540), []); await wait(); out.push(v());
+      return out;
+    });
+    say(r.join(' ') === '1,0 0,-1 0,0', 'スティック（右 → 離した合図なしで上 → 離す）', r);
+    await p.context().close();
+  };
+
+  const doubleTap = async () => {
+    const p = await page('');
+    await p.evaluate(async () => { const { todayStr } = await import('/js/util.js'); const { persist } = await import('/js/save.js'); window.__save.login = { last: todayStr(), days: 1 }; window.__save.coins = 1e7; persist(); });
+    await p.reload();
+    await p.waitForFunction(() => window.__save);
+    const NG = [];
+    for (const gap of [80, 180, 280]) {
+      await p.evaluate(async () => { (await import('/js/ui.js')).showShop(); });
+      await p.waitForTimeout(400);
+      const n = await p.evaluate(() => document.querySelectorAll('#list > *').length);
+      for (let i = 0; i < n; i++) {
+        const xy = await p.evaluate((i) => { const r = document.querySelectorAll('#list > *')[i].getBoundingClientRect(); const x = r.left + r.width * 0.4, y = r.top + r.height / 2; return document.querySelectorAll('#list > *')[i].contains(document.elementFromPoint(x, y)) ? [x, y] : null; }, i);
+        if (!xy) continue;
+        const a = await p.evaluate(() => window.__save.coins);
+        await p.mouse.click(...xy); await p.waitForTimeout(gap); await p.mouse.click(...xy); await p.waitForTimeout(60);
+        const z = await p.evaluate(() => { const o = document.querySelector('.sht-over'); const n = !!o; document.querySelectorAll('.sht-over').forEach((x) => x.remove()); return [window.__save.coins, n]; });
+        if (z[0] !== a) NG.push(`${i + 1} 行目を ${gap}ms で 2 回：購入された`);
+        else if (!z[1]) NG.push(`${i + 1} 行目を ${gap}ms で 2 回：シートが閉じた`);
+      }
+    }
+    // 伝説の宝石：一覧のカードを 2 回押すと、2 回目が次の画面の支払いのボタンに重なる
+    const legend = await p.evaluate(async () => {
+      const { showLegends } = await import('/js/legends.js');
+      window.__save.coins = 1e9;
+      const out = [];
+      showLegends(() => {});
+      for (let i = 0; i < document.querySelectorAll('.lg-card').length; i++) {
+        document.querySelectorAll('.lg-card')[i].click();
+        await new Promise((f) => setTimeout(f, 200));
+        const pay = document.querySelector('.lg-pays button');
+        pay.scrollIntoView({ block: 'center' });
+        const q = pay.getBoundingClientRect(), hit = document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2);
+        if (hit && pay.contains(hit)) out.push(i + 1);
+        showLegends(() => {});
+      }
+      return out;
+    });
+    if (legend.length) NG.push(`伝説の宝石 ${legend.join()} 枚目：開いた直後に支払いが押せる`);
+    say(!NG.length, '行の連打', NG);
+    await p.context().close();
+  };
+
+  const saves = async () => {
+    const p = await page('');
+    const put = async (raw) => { await p.evaluate(([k, v]) => { window.__save = null; localStorage.setItem(k, v); }, [KEY, raw]); await p.reload(); await p.waitForFunction(() => window.__save); };
+    const good = JSON.stringify({ coins: 123456, stats: { runs: 9 } });
+    await put(good);
+    await put(good.slice(0, 20));
+    const r = await p.evaluate(() => ({ coins: window.__save.coins, 残っている: Object.values(localStorage).some((v) => v === '{"coins":123456,"sta') }));
+    await p.waitForSelector('#toasts .toast', { timeout: 8000 }).catch(() => {});
+    r.知らせ = await p.evaluate(() => [...document.querySelectorAll('#toasts .label')].filter((x) => x.textContent === 'SAVE ERROR').length);
+    say(r.coins === 123456 && r.残っている && r.知らせ === 1, '途中で切れたセーブ', r);
+    await put(JSON.stringify({ coins: null, stats: { runs: null, kills: 'x' }, rank: { lv: null, xp: 3 }, rough: { shard: null } }));
+    const n = await p.evaluate(() => { const s = window.__save; return [s.coins, s.stats.runs, s.stats.kills, s.rank.lv, s.rough.shard]; });
+    say(n.every(Number.isFinite), '数でない値', n);
+    const f = await p.evaluate(async () => {
+      const { persist } = await import('/js/save.js');
+      document.querySelector('#toasts').innerHTML = '';
+      Storage.prototype.setItem = () => { throw new DOMException('full', 'QuotaExceededError'); };
+      const r = [persist(), persist(), persist()];
+      await new Promise((f) => setTimeout(f, 600));
+      return { r, 知らせ: [...document.querySelectorAll('#toasts .label')].filter((x) => x.textContent === 'SAVE ERROR').length };
+    });
+    say(f.r.every((x) => x === false) && f.知らせ === 1, 'セーブが書けない', f);
+    await p.context().close();
+  };
+
+  const biz = async () => {
+    const B = await import('../../js/biz.js');
+    const { VIP } = await import('../../js/biz-data.js');
+    const H = 3600e3, t0 = 1.8e12, st = B.newBiz2(t0);
+    st.rank = 5; st.cash = 1e12; st.total = 1e15;
+    B.openMine(st, B.MINE_IDS[0], B.partners(st, B.MINE_IDS[0])[0].fac, t0);
+    B.buyShop(st, B.SHOP_IDS[0]);
+    // 時計が 1 年進んだ状態でランを終え、正しい時刻に戻る
+    B.runBoost(st, t0 + 365 * 24 * H);
+    const now = t0 + H;
+    B.catchUp(st, now);
+    const until = st.vip ? st.vip.until : st.vipNext;
+    const r = { 後押しの残り分: Math.round((st.boost - now) / 60e3), 来客まで: Math.round((until - now) / H) };
+    say(r.後押しの残り分 <= B.B2.runMin && r.来客まで <= Math.max(VIP.keep, VIP.every[1]), '時計を戻したあとの経営', r);
+    for (const stars of [1, 700]) {
+      const c = B.newBiz2(t0);
+      c.rank = 7; c.total = c.run = 1e30; c.stars = stars;
+      B.ipo(c, t0);
+      c.auto = { lv: false, shop: false, mine: false };
+      const a = B.legendAvail(c, 30000);
+      B.openMine(c, B.MINE_IDS[0], B.partners(c, B.MINE_IDS[0])[0].fac, t0);
+      B.catchUp(c, t0 + 60e3);
+      const day = B.divCap(c, 30000);
+      B.catchUp(c, t0 + 24 * H);
+      const z = B.legendAvail(c, 30000);
+      say(a === 0 && z > 0 && z <= day * 24, `再上場の直後に伝説の宝石へ払える額 ★${stars}`, { 直後: a, '1 日後': z, 配当の上限: day });
+    }
+  };
+
+  const jobs = [
+    ...['sapphire', 'opal', 'moonstone'].map((id) => () => hurry(id)),
+    () => overlap('wastes', 'ruby,sapphire,garnet,opal'), () => overlap('rlyeh', 'diamond,kyanite,aquamarine,amethyst:evo'), () => overlap('coagulatio', 'emerald,alexandrite,tourmaline,pectolite:evo'),
+    limitBreak, stick, doubleTap, saves, biz,
+  ];
+  await Promise.all([0, 1, 2].map(async () => { while (jobs.length) { const j = jobs.shift(); try { await j(); } catch (e) { say(false, '点検が止まった', e.message.slice(0, 300)); } } }));
+  await b.close();
+  console.log(bad ? `NG ${bad} 件` : '問題 0');
+  process.exit(bad ? 1 : 0);
+})();

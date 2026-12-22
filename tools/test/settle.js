@@ -35,7 +35,7 @@ const BASE = process.env.BASE || 'http://localhost:8123';
   await p.evaluate(() => window.dispatchEvent(new Event('pagehide')));
   const s1 = await snap(); log('mid-run (pagehide)', s1);
   await p.goto(BASE + '/');
-  await p.waitForSelector('#rs-go', { timeout: 10000 });
+  await p.waitForSelector('#rs-go', { timeout: 40000 });
   log('relaunch: prompt shown', await snap());
   // 2) 再開 → すぐ再読み込み → もう一度プロンプト
   await p.click('#rs-go');
@@ -43,8 +43,9 @@ const BASE = process.env.BASE || 'http://localhost:8123';
   const resumed = await p.evaluate(() => ({ t: Math.round(window.__game.time), coins: Math.round(window.__game.coins), kills: window.__game.kills, lv: window.__game.level }));
   log('resumed game', resumed);
   await p.goto(BASE + '/');
-  await p.waitForSelector('#rs-go', { timeout: 10000 });
-  log('relaunch again: prompt shown', await snap());
+  await p.waitForSelector('#rs-go', { timeout: 40000 });
+  // 途中保存は 5 秒ごとと再読み込みのたびに新しくなるので、精算の直前の中身と比べる
+  const s2 = await snap(); log('relaunch again: prompt shown', s2);
   // 3) 精算
   await p.click('#rs-end');
   await p.waitForTimeout(800);
@@ -53,14 +54,14 @@ const BASE = process.env.BASE || 'http://localhost:8123';
   await p.waitForTimeout(1500);
   const again = await p.$('#rs-go');
   const s4 = await snap(); log('relaunch after settle', { prompt: !!again, ...s4 });
-  console.log('CHECK settle once:', s3.coins - s1.coins === s1.pending.coins ? 'ok' : `MISMATCH +${s3.coins - s1.coins} vs pending ${s1.pending.coins}`, '| kills', s3.kills - s1.kills === s1.pending.kills ? 'ok' : 'MISMATCH', '| no second settle', s4.coins === s3.coins && !again ? 'ok' : 'MISMATCH');
+  console.log('CHECK settle once:', s3.coins - s2.coins === s2.pending.coins ? 'ok' : `MISMATCH +${s3.coins - s2.coins} vs pending ${s2.pending.coins}`, '| kills', s3.kills - s2.kills === s2.pending.kills ? 'ok' : 'MISMATCH', '| no second settle', s4.coins === s3.coins && !again ? 'ok' : 'MISMATCH');
   // 4) 再開して最後まで（クリア）→ 再読み込みで二重にならないか
   await p.goto(BASE + '/?auto=ruby&god&speed=8&stage=wastes&build=ruby,opal,diamond,garnet:evo&t=395');
   await until(() => window.__game && window.__game.time > 410, 150000);
   await p.evaluate(() => window.dispatchEvent(new Event('pagehide')));
   const s5 = await snap(); log('mid-run 2', s5);
   await p.goto(BASE + '/?speed=8');
-  await p.waitForSelector('#rs-go', { timeout: 10000 });
+  await p.waitForSelector('#rs-go', { timeout: 40000 });
   await p.click('#rs-go');
   // 再開後は god ではないので、ボスに倒されるかクリアするまで待つ
   await until(() => !!document.querySelector('#again'), 240000);

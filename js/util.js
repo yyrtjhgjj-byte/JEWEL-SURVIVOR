@@ -22,9 +22,11 @@ export function fmt(n) {
   return n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 }
 
-// ダメージ数字は「ドパ」っぽく k / M 表記もする
+// ダメージ数字は「ドパ」っぽく K / M / B / T 表記もする
 export function fmtShort(n) {
   n = Math.floor(n);
+  if (n >= 1e12) return (n / 1e12).toFixed(1) + 'T';
+  if (n >= 1e9) return (n / 1e9).toFixed(1) + 'B';
   if (n >= 1e7) return (n / 1e6).toFixed(1) + 'M';
   if (n >= 1e5) return Math.floor(n / 1e3) + 'K';
   return String(n);

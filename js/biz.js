@@ -72,7 +72,7 @@ export const isBiz2 = (st) => !!st && st.v >= 100;
 export function newBiz2(now) {
   return {
     v: BIZ2_VER, last: now, rng: (now ^ 0x9e3779b9) >>> 0, rank: 1,
-    cash: B2.start, run: 0, total: 0, runStart: now,
+    cash: B2.start, seed: B2.start, run: 0, total: 0, runStart: now,
     stars: 0, starBest: 0, ipos: 0,
     mines: {}, shops: {}, pref: {}, routes: {}, auto: { lv: true, shop: true, mine: true }, boost: 0,
     finds: [], vault: [], vip: null, vipNext: now + 2 * HOUR, news: [],
@@ -287,7 +287,7 @@ export function ipo(st, now) {
   st.stars += g;
   st.starBest += g;
   st.ipos++;
-  st.cash = startCash(st.stars);
+  st.cash = st.seed = startCash(st.stars);
   st.run = 0;
   st.runStart = now;
   st.mines = {};
@@ -302,6 +302,10 @@ const STEPS = 240;
 export const offCap = (st) => (RANKS[st.rank - 1].off + (autoOn(st, 'off') ? B2.offPlus : 0)) * HOUR;
 export function catchUp(st, now) {
   migrateBiz2(st);
+  // 端末の時計が先に進んでいた間に決めた予定（後押し・来客）が、時計を戻したあとも残り続けないように、ふつうの長さまでに縮める
+  st.boost = Math.min(st.boost || 0, now + B2.runMin * MIN);
+  if (st.vip) st.vip.until = Math.min(st.vip.until, now + VIP.keep * HOUR);
+  else st.vipNext = Math.min(st.vipNext, now + VIP.every[1] * HOUR);
   if (!(now > st.last)) { st.last = Math.min(st.last, now); return; }
   const cap = offCap(st);
   if (now - st.last > cap) st.lost = (st.lost || 0) + (now - st.last - cap);
@@ -315,6 +319,8 @@ export function catchUp(st, now) {
   st.last = now;
 }
 function step(st, t0, t1) {
+  // 再上場でもらった開始資金の残り（使った分だけ減る。legendAvail）
+  st.seed = Math.min(st.seed || 0, st.cash);
   const sec = (t1 - t0) / 1000;
   // ランの後押しは、かかっている時間の割合だけ効かせる
   const on = Math.max(0, Math.min(st.boost, t1) - t0) / (t1 - t0);
@@ -447,8 +453,9 @@ export function invest(st, coins, avgRun) {
   st.invested += coins;
   return usd;
 }
-// 伝説の宝石：配当と同じ率で、1 日の上限なし（1 日に稼ぐ $ が自然に天井になる）
-export const legendAvail = (st, avgRun) => (st.total > 0 ? Math.max(0, Math.floor(st.cash / divRate(st, avgRun))) : 0);
+// 伝説の宝石：配当と同じ率で、1 日の上限なし（1 日に稼ぐ $ が自然に天井になる）。
+// 開始資金の残り（seed）は使えない：再上場の直後は稼ぎがほぼ 0 で、率のうえでは開始資金が何千万コイン分にもなるため
+export const legendAvail = (st, avgRun) => (st.total > 0 ? Math.max(0, Math.floor((st.cash - Math.min(st.seed || 0, st.cash)) / divRate(st, avgRun))) : 0);
 export function payLegend(st, avgRun, coins) {
   if (!(coins > 0) || legendAvail(st, avgRun) < coins) return 0;
   const usd = coins * divRate(st, avgRun);

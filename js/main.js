@@ -5,7 +5,7 @@ import { Game } from './game.js';
 import { refreshLot } from './auction.js';
 import { Input } from './input.js';
 import { audio } from './audio.js';
-import { save, persist } from './save.js';
+import { save, persist, loadIssue, onSaveFail } from './save.js';
 import { isBiz2, fromOld, runBoost } from './biz.js';
 import { checkPast } from './rebirth.js';
 import { ACHIEVEMENTS, GEMS, ENEMIES, SHOP, UPPER_SHOP, shopCost } from './data.js';
@@ -540,8 +540,11 @@ if (DEBUG.autostart) {
   const hadRun = !!save.pendingRun;
   recoverPendingRun(); // 再開の確認はタイトル（ログインボーナス）の上に出す
   if (upperRefund) setTimeout(() => UI.toast('上位工房の入れ替えに伴い返金', `+${upperRefund.toLocaleString()} コイン`, 'MASTERWORKS'), 900);
+  if (loadIssue) setTimeout(() => UI.toast('セーブを読み込めませんでした', loadIssue === 'prev' ? '前回の起動時の内容で始めます' : '設定のバックアップから読み込めます', 'SAVE ERROR'), 600);
   if (crashed && !hadRun) setTimeout(() => UI.toast('前回は途中で終了しました', '設定の「動作の記録」に残しました', 'DIAGNOSTIC'), 1500);
 }
+
+onSaveFail(() => setTimeout(() => UI.toast('セーブできません', '端末の空き容量を確認してください', 'SAVE ERROR'), 300));
 
 // 宝石と百獣の絵を起動のあとに読み込んで blob の URL にし（util.js の preloadImages）、絵にしたものを持ち続ける
 // （画面を開いたとき・描き直したときに、読み込みを待たずにすぐ出るように）

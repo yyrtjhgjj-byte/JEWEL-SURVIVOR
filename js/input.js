@@ -38,7 +38,10 @@ export class Input {
 
   onStart(e) {
     e.preventDefault();
-    if (!this.enabled || this.touchId !== null) return;
+    if (!this.enabled) return;
+    // 指を離した合図が届かないことがある（iOS の画面の端のジェスチャーなど）。前の指がもう画面に無ければ、離したものとして始め直す
+    if (this.touchId !== null && ![...e.touches].some((t) => t.identifier === this.touchId)) this.reset();
+    if (this.touchId !== null) return;
     const t = e.changedTouches[0];
     this.touchId = t.identifier;
     this.begin(t.clientX, t.clientY);

@@ -74,7 +74,7 @@ export const AI = {
     e.restT -= dt;
     if (e.restT <= -2.4) e.restT = 0.7;
     if (e.restT > 0) { mv.spd = 0; return; }
-    const w = Math.sin(g.time * 3 + e.phase) * 0.7;
+    const w = Math.sin(g.clock * 3 + e.phase) * 0.7;
     mv.mx = -mv.mx; mv.my = -mv.my;
     const mx = mv.mx; mv.mx += -mv.my * w; mv.my += mx * w;
     // 画面の外へは逃げない（端に着いたら端に沿って走る）
@@ -137,7 +137,7 @@ export const AI = {
 
   // ------------------------------------------------ 冷気
   wisp(g, e, dt, dist, mv) {
-    const w = Math.sin(g.time * 3 + e.phase) * 0.7;
+    const w = Math.sin(g.clock * 3 + e.phase) * 0.7;
     const mx = mv.mx, my = mv.my;
     mv.mx = mx - my * w;
     mv.my = my + mx * w;
@@ -169,20 +169,20 @@ export const AI = {
 
   // ------------------------------------------------ 深海（第2章）
   drift(g, e, dt, dist, mv) {
-    const w = Math.sin(g.time * 2.2 + e.phase) * 0.8;
+    const w = Math.sin(g.clock * 2.2 + e.phase) * 0.8;
     const mx = mv.mx, my = mv.my;
     mv.mx = mx - my * w;
     mv.my = my + mx * w;
   },
   eel(g, e, dt, dist, mv) {
-    const w = Math.sin(g.time * 6 + e.phase) * 0.8;
+    const w = Math.sin(g.clock * 6 + e.phase) * 0.8;
     const mx = mv.mx, my = mv.my;
     mv.mx = mx - my * w;
     mv.my = my + mx * w;
   },
   crab(g, e, dt, dist, mv) {
     // 横歩き（進む向きに少し横のずれを足す）
-    const s = Math.sin(g.time * 1.3 + e.phase) > 0 ? 0.6 : -0.6;
+    const s = Math.sin(g.clock * 1.3 + e.phase) > 0 ? 0.6 : -0.6;
     const mx = mv.mx;
     mv.mx += -mv.my * s;
     mv.my += mx * s;
@@ -218,7 +218,7 @@ export const AI = {
     const p = g.player;
     const enr = e.hp < e.maxHp * 0.5;
     // 蛇行
-    const w = Math.sin(g.time * 2.2) * 0.55;
+    const w = Math.sin(g.clock * 2.2) * 0.55;
     const mx = mv.mx, my = mv.my;
     mv.mx = mx - my * w;
     mv.my = my + mx * w;
@@ -536,7 +536,7 @@ export const AI = {
     const n = lead.pipeN || 5;
     const enraged = lead.hp < lead.maxHp * 0.5;
     // 周回
-    const a = g.time * (enraged ? 0.6 : 0.45) + (e.orbI / n) * TAU;
+    const a = g.clock * (enraged ? 0.6 : 0.45) + (e.orbI / n) * TAU;
     const R = az.r + 110;
     mv.mx = az.x + Math.cos(a) * R - e.x;
     mv.my = az.y + Math.sin(a) * R - e.y;
@@ -848,7 +848,7 @@ export const AI = {
     if (e.invulnT > 0) { e.invulnT -= dt; mv.spd = 0; return; }
     const fast = e.holes >= 6 ? 1.3 : 1;
     // 舞：体を揺らしながら回る
-    const sway = Math.sin(g.time * 2.9) * 0.9;
+    const sway = Math.sin(g.clock * 2.9) * 0.9;
     const mx = mv.mx;
     mv.mx += -mv.my * sway;
     mv.my += mx * sway;
@@ -948,7 +948,7 @@ export const AI = {
       e.fireT = (e.fireT || 0) - dt;
       if (e.fireT <= 0) {
         e.fireT = 0.07;
-        const a = Math.atan2(p.y - e.y, p.x - e.x) + Math.sin(g.time * 3.2) * 0.55;
+        const a = Math.atan2(p.y - e.y, p.x - e.x) + Math.sin(g.clock * 3.2) * 0.55;
         shoot(g, e, a + rand(-0.06, 0.06), rand(190, 240), 8, { color: chance(0.5) ? '#ff7a3d' : '#ffd23d', mul: 0.45, life: 2.4 });
       }
     } else if (e.lrT <= 0) {

@@ -257,12 +257,12 @@ export class Hazards {
         ctx.beginPath();
         for (let i = 0; i <= 16; i++) {
           const a = (i / 16) * TAU;
-          const rr = o.r * (0.9 + 0.1 * Math.sin(a * 3 + o.seed + g.time * 0.8));
+          const rr = o.r * (0.9 + 0.1 * Math.sin(a * 3 + o.seed + g.clock * 0.8));
           i ? ctx.lineTo(o.x + Math.cos(a) * rr, o.y + Math.sin(a) * rr) : ctx.moveTo(o.x + Math.cos(a) * rr, o.y + Math.sin(a) * rr);
         }
         ctx.fill();
         ctx.globalCompositeOperation = 'lighter';
-        ctx.globalAlpha = 0.25 + 0.1 * Math.sin(g.time * 3 + o.seed);
+        ctx.globalAlpha = 0.25 + 0.1 * Math.sin(g.clock * 3 + o.seed);
         const s = o.r * 1.6;
         ctx.drawImage(softSprite('#ff6a3d'), o.x - s, o.y - s, s * 2, s * 2);
         ctx.globalAlpha = 1;
@@ -275,7 +275,7 @@ export class Hazards {
         const k = Math.min(1, r.t / 0.5) * Math.min(1, (r.T - r.t) / 0.5);
         ctx.save();
         ctx.translate(r.x, r.y);
-        ctx.rotate(g.time * 2);
+        ctx.rotate(g.clock * 2);
         ctx.globalAlpha = k;
         const z = g.zoom * g.dpr, c = bakedArt('rift', 36 + 26 / z, z, (x, blur) => {
           x.strokeStyle = '#e05cff';

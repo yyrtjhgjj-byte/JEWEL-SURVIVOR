@@ -455,6 +455,10 @@ export const SHOT_V = {
   ruby: 480, sapphire: 420, garnet: 600, opal: 480, diamond: 420, kyanite: 650, alexandrite: 260, tourmaline: 520, moonstone: 360, pectolite: 600, amethyst: 760,
 };
 export const shotFull = (id, speed) => SHOT_V[id] * speed >= SHOT_VMAX;
+// 撃つ間隔の下限（秒）。進化したルビーは、クールダウンに RUBY_EVO_CD を掛けた間隔で撃ち、下限も長い。
+// 下限に届いたウェポンには、リミットブレイクのクールダウンを出さない（cdFull）
+export const CD_MIN = 0.08, RUBY_EVO_CD = 0.55, RUBY_EVO_MIN = 0.2;
+export const cdFull = (id, evo, cd) => (id === 'ruby' && evo ? cd * RUBY_EVO_CD <= RUBY_EVO_MIN : cd <= CD_MIN);
 // 攻撃範囲の伸びの係数：表示の数値（+3.5% など）はそのままで、実際の伸びはこの係数を掛けた分だけにする（範囲のインフレを抑える）
 // 狭める側（分光プリズムの谷など）はそのまま
 export const AREA_K = 0.8;
