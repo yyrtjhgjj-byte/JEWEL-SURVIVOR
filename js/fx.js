@@ -3,6 +3,7 @@
 // =====================================================================
 import { TAU, rand, pick, RAINBOW, fmtShort } from './util.js';
 import { starSprite, dotSprite } from './render.js';
+import { drawPiece, isPiece } from './shot-art.js';
 import { save } from './save.js';
 
 const MAX_PARTS = 500;
@@ -22,7 +23,7 @@ export class FX {
   }
 
   // ----- パーティクル
-  // kind: 'star' | 'dot' | 'conf' | 'smoke'
+  // kind: 'star' | 'dot' | 'conf' | 'smoke' | 破片・羽根など（shot-art.js の PIECE。color には色の名前を渡す）
   add(x, y, vx, vy, life, size, color, kind = 'dot', extra) {
     // 超低負荷モード（設定。game.js が ultra を立てる）は 60 個まで
     if (this.ultra && this.parts.length >= 60) return;
@@ -92,14 +93,24 @@ export class FX {
 
   bolt(x0, y0, x1, y1, color = '#bff6ff', life = 0.22, width = 4) {
     if (this.bolts.length >= (this.ultra ? 15 : 100)) return;
-    const pts = [];
-    const n = 9;
+    // 長さに合わせて細かく折り、途中から短い枝を出す
+    const len = Math.hypot(x1 - x0, y1 - y0) || 1, n = Math.max(4, Math.min(16, Math.round(len / 26)));
+    const nx = -(y1 - y0) / len, ny = (x1 - x0) / len, pts = [], arms = [];
+    let j = 0;
     for (let i = 0; i <= n; i++) {
       const t = i / n;
-      const j = i === 0 || i === n ? 0 : rand(-18, 18);
-      pts.push([x0 + (x1 - x0) * t + j, y0 + (y1 - y0) * t + j * 0.3]);
+      j = i === 0 || i === n ? 0 : j * 0.45 + rand(-1, 1) * Math.min(15, len * 0.09);
+      pts.push([x0 + (x1 - x0) * t + nx * j, y0 + (y1 - y0) * t + ny * j]);
     }
-    this.bolts.push({ pts, life, max: life, color, width });
+    if (!this.lite && len > 110) {
+      for (let k = 0; k < 3; k++) {
+        let [ax, ay] = pts[Math.floor(rand(1, n - 1))], a = Math.atan2(y1 - y0, x1 - x0) + (k % 2 ? 1 : -1) * rand(0.4, 0.9);
+        const arm = [[ax, ay]];
+        for (let i = 0; i < 3; i++) { a += rand(-0.5, 0.5); ax += Math.cos(a) * 15; ay += Math.sin(a) * 15; arm.push([ax, ay]); }
+        arms.push(arm);
+      }
+    }
+    this.bolts.push({ pts, arms, life, max: life, color, width });
   }
 
   shake(mag) {
@@ -196,17 +207,31 @@ export class FX {
       const t = b.life / b.max;
       ctx.globalAlpha = t;
       ctx.strokeStyle = b.color;
-      ctx.lineWidth = b.width * 2.5;
       ctx.lineJoin = 'round';
+      const line = (q) => q.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
       ctx.beginPath();
-      b.pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+      line(b.pts);
+      for (const [al, k] of this.lite ? [[0.2, 3]] : [[0.1, 5.2], [0.14, 3.6], [0.2, 2.3]]) {
+        ctx.globalAlpha = t * al;
+        ctx.lineWidth = b.width * k;
+        ctx.stroke();
+      }
+      ctx.globalAlpha = t * 0.9;
+      ctx.lineWidth = b.width * 1.3;
       ctx.stroke();
+      ctx.beginPath();
+      for (const q of b.arms) line(q);
+      ctx.lineWidth = b.width * 0.5;
+      ctx.stroke();
+      ctx.beginPath();
+      line(b.pts);
+      ctx.globalAlpha = t;
       ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = b.width * 0.8;
+      ctx.lineWidth = b.width * 0.5;
       ctx.stroke();
     }
     for (const p of this.parts) {
-      if (p.kind === 'smoke' || p.kind === 'conf') continue;
+      if (p.kind === 'smoke' || p.kind === 'conf' || isPiece(p.kind)) continue;
       const t = p.life / p.max;
       ctx.globalAlpha = Math.min(1, t * 1.6);
       const s = p.size * (p.kind === 'star' ? 0.6 + t * 0.6 : t);
@@ -223,6 +248,7 @@ export class FX {
       }
     }
     ctx.globalCompositeOperation = 'source-over';
+    for (const p of this.parts) if (isPiece(p.kind)) drawPiece(ctx, p, p.life / p.max);
     // 光の破片
     ctx.globalCompositeOperation = 'lighter';
     for (const p of this.parts) {

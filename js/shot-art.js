@@ -1,0 +1,898 @@
+// =====================================================================
+//  ウェポンの攻撃の絵（弾・刃・波・畑・光の尾・破片。イルカは render.js の dolphinSprite）
+//  座標は半径 1。石は平らな面に分け、面の向きで明暗をつける（光は左上から。敵の絵の「結晶カット」と同じ考え方）
+// =====================================================================
+import { TAU, rand, ease } from './util.js';
+import { softSprite, dotSprite } from './render.js';
+
+// [いちばん暗い, 暗い, 中間, 明るい, 光]、edge：外の縁、rim：内の縁、glow：まわりの光
+export const SHOT_COL = {
+  ruby: { ramp: ['#4a0314', '#960a2a', '#e0103c', '#ff4a66', '#ffd9dd'], edge: '#2a030d', rim: '#ffc4cd', glow: '#ff2d55' },
+  sapphire: { ramp: ['#071650', '#1231a0', '#2358e0', '#5f97ff', '#e4efff'], edge: '#050d33', rim: '#cfe2ff', glow: '#3f7dff' },
+  diamond: { ramp: ['#2d5f88', '#7fb4d6', '#c6e6f6', '#f0fbff', '#ffffff'], edge: '#0d2233', rim: '#ffffff', glow: '#8fd8ff' },
+  alexG: { ramp: ['#04382a', '#0b6b50', '#17a87e', '#6fe8bd', '#e2fff4'], edge: '#021c15', rim: '#c4ffe8', glow: '#2fe0a0' },
+  alexR: { ramp: ['#470a2c', '#8c1447', '#d02a63', '#ff7f9f', '#ffe4ea'], edge: '#260417', rim: '#ffc9d6', glow: '#ff4f86' },
+  tourP: { ramp: ['#5a0c38', '#a81f63', '#ec4a90', '#ff9cc4', '#ffeaf3'], edge: '#1a0a18', rim: '#ffe0ec', glow: '#ff5f9a' },
+  tourG: { ramp: ['#0b4023', '#14753f', '#2cb868', '#8cf0b0', '#ebfff2'], edge: '#1a0a18', rim: '#ffe0ec', glow: '#5fffa0' },
+  kyanite: { ramp: ['#0a1b56', '#1a3fa4', '#3f74de', '#93bfff', '#eff7ff'], edge: '#050f30', rim: '#d3e6ff', glow: '#4f7dff' },
+  amethyst: { ramp: ['#270a52', '#51209a', '#8a48dc', '#c69aff', '#f5eaff'], edge: '#12042a', rim: '#e6d2ff', glow: '#a566ff' },
+  moonstone: { ramp: ['#27315f', '#5a6fb6', '#a3b6ee', '#e0e8ff', '#ffffff'], edge: '#0e1430', rim: '#f4f7ff', glow: '#8fa8ff' },
+  amber: { ramp: ['#5a2200', '#a84a00', '#ec8a10', '#ffc64a', '#fff3c4'], edge: '#2c1000', rim: '#ffe9a8', glow: '#ffb52e' },
+  obsidian: { ramp: ['#0c0616', '#23123c', '#4a2c78', '#9c74d8', '#f0e6ff'], edge: '#05020a', rim: '#b896ea', glow: '#8a55d8' },
+  angelite: { ramp: ['#3f6da6', '#7fb0de', '#bcdcf8', '#e8f5ff', '#ffffff'], edge: '#1c3350', rim: '#ffffff', glow: '#8cc8ff' },
+  angeliteE: { ramp: ['#96701c', '#d0a63c', '#f4dc8a', '#fff6cf', '#ffffff'], edge: '#40300a', rim: '#ffffff', glow: '#ffe28a' },
+  angeliteP: { ramp: ['#983a62', '#d8709a', '#f8b4cc', '#ffe6ee', '#ffffff'], edge: '#401226', rim: '#ffffff', glow: '#ff9cc0' },
+  rose: { ramp: ['#6a1026', '#b8264a', '#f0587a', '#ffa4b4', '#ffeef0'], edge: '#30050f', rim: '#ffd0d8', glow: '#ff6a7a' },
+  garnet: { ramp: ['#430322', '#880a44', '#d01c68', '#ff5f9c', '#ffdfeb'], edge: '#26031a', rim: '#ffc9dd', glow: '#ff4d8d' },
+};
+
+const cache = new Map();
+const RES = 3;
+const UP = -Math.PI / 2;
+// 大きさは 4 刻みに丸めて描いておく（引き伸ばしてぼやけないように、使う大きさに近い絵を持つ）
+function sprite(key, half, draw) {
+  const h = Math.min(72, Math.max(4, Math.ceil(half / 4) * 4));
+  const k = `${key}:${h}`;
+  let c = cache.get(k);
+  if (c) return c;
+  const pad = 1.28;
+  c = document.createElement('canvas');
+  c.width = c.height = Math.ceil(h * 2 * pad * RES);
+  const x = c.getContext('2d');
+  x.translate(c.width / 2, c.height / 2);
+  x.scale(h * RES, h * RES);
+  x.lineJoin = 'round';
+  draw(x, 1 / h);
+  c.pad = pad;
+  cache.set(k, c);
+  return c;
+}
+const put = (ctx, spr, half) => { const s = half * spr.pad; ctx.drawImage(spr, -s, -s, s * 2, s * 2); };
+
+const hex = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
+function shade(ramp, v) {
+  const t = Math.max(0, Math.min(0.999, v)) * (ramp.length - 1), i = Math.floor(t), f = t - i;
+  const a = hex(ramp[i]), b = hex(ramp[i + 1]);
+  return `rgb(${a.map((n, k) => Math.round(n + (b[k] - n) * f)).join(',')})`;
+}
+function poly(x, pts) {
+  x.beginPath();
+  pts.forEach((p, i) => (i ? x.lineTo(p[0], p[1]) : x.moveTo(p[0], p[1])));
+  x.closePath();
+}
+function facet(x, pts, col) {
+  poly(x, pts);
+  x.fillStyle = x.strokeStyle = col;
+  x.lineWidth = 0.012;
+  x.fill();
+  x.stroke();
+}
+// 縁取り（暗い外縁と明るい縁）
+function edges(x, pts, C, u) {
+  poly(x, pts);
+  x.strokeStyle = C.edge; x.lineWidth = 3.6 * u; x.stroke();
+  x.strokeStyle = C.rim; x.lineWidth = 1.5 * u; x.stroke();
+}
+
+// ---- 先の尖った結晶の弾（右向き）
+const BOLT = [[1, 0], [0.3, -0.4], [-0.62, -0.27], [-0.95, 0], [-0.62, 0.27], [0.3, 0.4]];
+function drawBolt(x, u, C) {
+  const [n, a, b, t, d, e] = BOLT, r0 = [0.34, -0.09], r1 = [-0.5, -0.06], r2 = [-0.5, 0.08], r3 = [0.34, 0.1];
+  edges(x, BOLT, C, u);
+  facet(x, [n, a, r0], shade(C.ramp, 0.8));
+  facet(x, [n, r0, r3], shade(C.ramp, 1));
+  facet(x, [n, r3, e], shade(C.ramp, 0.5));
+  facet(x, [a, b, r1, r0], shade(C.ramp, 0.56));
+  facet(x, [r0, r1, r2, r3], shade(C.ramp, 0.7));
+  facet(x, [r3, r2, d, e], shade(C.ramp, 0.28));
+  facet(x, [b, t, r1], shade(C.ramp, 0.42));
+  facet(x, [t, r2, r1], shade(C.ramp, 0.3));
+  facet(x, [t, d, r2], shade(C.ramp, 0.12));
+}
+
+// ---- ふちの点と中央の平らな面から、面に分けた石を描く。turn：光の向き（きらめきのコマ用）
+function drawCut(x, u, C, rim, table, turn, spark) {
+  const n = rim.length, cx = 0, cy = 0;
+  edges(x, rim, C, u);
+  for (let i = 0; i < n; i++) {
+    const a = rim[i], b = rim[(i + 1) % n], p = table[i], q = table[(i + 1) % n];
+    const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+    const lit = (pt, k) => 0.42 + 0.4 * Math.cos(Math.atan2(pt[1], pt[0]) - turn) + k;
+    facet(x, [a, m, p], shade(C.ramp, lit([a[0] + p[0], a[1] + p[1]], 0.1)));
+    facet(x, [m, b, q], shade(C.ramp, lit([b[0] + q[0], b[1] + q[1]], -0.08)));
+    facet(x, [p, m, q], shade(C.ramp, lit(m, i % 2 ? 0.22 : -0.02)));
+  }
+  // 中央の面：中をのぞき込む三角に分ける
+  for (let i = 0; i < n; i++) {
+    const p = table[i], q = table[(i + 1) % n];
+    const ang = Math.atan2(p[1] + q[1], p[0] + q[0]);
+    facet(x, [p, q, [cx, cy]], shade(C.ramp, 0.5 - 0.3 * Math.cos(ang - turn) + (i % 2 ? 0.13 : -0.05)));
+  }
+  poly(x, table);
+  x.strokeStyle = C.rim; x.globalAlpha = 0.55; x.lineWidth = 0.7 * u; x.stroke(); x.globalAlpha = 1;
+  // 白い照り返し
+  if (spark) facet(x, spark, '#ffffff');
+}
+const ring = (n, r, off, sx = 1) => Array.from({ length: n }, (_, i) => { const a = off + (i / n) * TAU; return [Math.cos(a) * r * sx, Math.sin(a) * r]; });
+const ORB_RIM = ring(10, 1, -Math.PI / 2, 0.9), ORB_TAB = ring(10, 0.55, -Math.PI / 2, 0.9);
+const H = [[0, -0.42], [0.3, -0.8], [0.7, -0.78], [0.97, -0.42], [0.9, 0.02], [0.52, 0.52]];
+const HEART = [...H, [0, 0.98], ...H.slice(1).reverse().map(([a, b]) => [-a, b])];
+const HEART_TAB = HEART.map(([a, b]) => [a * 0.54, b * 0.5 - (b < -0.4 && Math.abs(a) < 0.1 ? -0.03 : 0)]);
+const LIGHT = -Math.PI * 0.75;
+
+export const boltSprite = (id, half) => sprite(`bolt:${id}`, half, (x, u) => drawBolt(x, u, SHOT_COL[id]));
+export const orbSprite = (f, half) => sprite(`orb:${f}`, half, (x, u) => drawCut(x, u, SHOT_COL.sapphire, ORB_RIM, ORB_TAB, LIGHT + (f ? 1.5 : 0), f ? null : [[-0.4, -0.3], [-0.14, -0.44], [-0.3, -0.12]]));
+export const heartSprite = (half) => sprite('heart', half, (x, u) => drawCut(x, u, SHOT_COL.garnet, HEART, HEART_TAB, LIGHT, [[-0.42, -0.34], [-0.2, -0.4], [-0.34, -0.14]]));
+const chipSprite = (id) => sprite(`chip:${id}`, 8, (x, u) => {
+  const C = SHOT_COL[id], P = [[0.9, -0.1], [-0.3, -0.7], [-0.8, 0.45]];
+  edges(x, P, { edge: C.edge, rim: C.ramp[3] }, u);
+  facet(x, [P[0], P[1], [-0.15, -0.05]], shade(C.ramp, 0.95));
+  facet(x, [P[1], P[2], [-0.15, -0.05]], shade(C.ramp, 0.6));
+  facet(x, [P[2], P[0], [-0.15, -0.05]], shade(C.ramp, 0.35));
+});
+
+// ---- ダイヤモンド：細いひし形の破片（面にうすく虹の色が差す）
+const DART = [[1, 0], [0.08, -0.4], [-0.95, 0], [0.08, 0.4]];
+function drawDart(x, u) {
+  const C = SHOT_COL.diamond, [n, a, t, b] = DART, m = [0.14, -0.06];
+  edges(x, DART, C, u);
+  facet(x, [n, a, m], '#ffffff');
+  facet(x, [n, m, b], shade(C.ramp, 0.42));
+  facet(x, [a, t, m], shade(C.ramp, 0.62));
+  facet(x, [t, b, m], shade(C.ramp, 0.16));
+  facet(x, [[0.55, -0.03], [0.14, -0.06], [0.2, 0.17]], '#ffd3ea');
+  facet(x, [[-0.4, -0.03], [0.14, -0.06], [-0.1, -0.2]], '#fff3bf');
+}
+
+// ---- 縦に長い結晶（右向き）。cols：先から根元への色の並び、grain：縦の筋の数
+function drawPrism(x, u, out, C, cols, grain) {
+  const top = Math.max(...out.map((p) => p[1])), tip = out[0], n = out.length, neck = out[1][0];
+  edges(x, out, C, u);
+  x.save();
+  poly(x, out);
+  x.clip();
+  const band = (y0, y1, v) => {
+    const g = x.createLinearGradient(1, 0, -1, 0);
+    cols.forEach((k, i) => g.addColorStop(i / (cols.length - 1), shade(k, v)));
+    x.fillStyle = g;
+    x.fillRect(-1, y0, 2, y1 - y0);
+  };
+  band(-top, -top * 0.3, 0.72);
+  band(-top * 0.3, top * 0.34, 0.5);
+  band(top * 0.34, top, 0.22);
+  facet(x, [tip, out[1], [neck - 0.1, -top * 0.3]], shade(cols[0], 0.95));
+  facet(x, [tip, [neck - 0.1, -top * 0.3], [neck - 0.1, top * 0.34]], shade(cols[0], 0.8));
+  facet(x, [tip, [neck - 0.1, top * 0.34], out[n - 1]], shade(cols[0], 0.36));
+  x.strokeStyle = '#ffffff';
+  for (let i = 0; i < grain; i++) {
+    const y = -top * 0.8 + (i / grain) * top * 1.6, a = -0.85 + ((i * 37) % 10) * 0.05;
+    x.globalAlpha = i % 2 ? 0.16 : 0.34;
+    x.lineWidth = 0.6 * u;
+    x.beginPath();
+    x.moveTo(a, y);
+    x.lineTo(neck - 0.16 - ((i * 53) % 10) * 0.03, y);
+    x.stroke();
+  }
+  x.restore();
+}
+const BLADE = [[1, 0], [0.12, -0.2], [-0.62, -0.12], [-1, 0], [-0.62, 0.12], [0.12, 0.2]];
+const STICK = [[1, 0], [0.62, -0.3], [-0.76, -0.3], [-0.92, -0.12], [-0.92, 0.12], [-0.76, 0.3], [0.62, 0.3]];
+
+// ---- 三日月の刃（面に分け、内側へ向かって暗くする）
+function drawCrescent(x, u) {
+  const C = SHOT_COL.moonstone, N = 10, o = [], c = [], m = [];
+  for (let i = 0; i <= N; i++) {
+    const v = (i / N) * 2 - 1, th = v * 1.85, k = [0.36 - 0.63 * v * v, 0.96 * v];
+    o.push([Math.cos(th), Math.sin(th)]);
+    c.push(k);
+    m.push([o[i][0] * 0.55 + k[0] * 0.45, o[i][1] * 0.55 + k[1] * 0.45]);
+  }
+  edges(x, [...o, ...c.slice().reverse()], C, u);
+  for (let i = 0; i < N; i++) {
+    const v = i / N;
+    facet(x, [o[i], o[i + 1], m[i + 1], m[i]], shade(C.ramp, 0.98 - v * 0.34 - (i % 2) * 0.1));
+    facet(x, [m[i], m[i + 1], c[i + 1], c[i]], shade(C.ramp, 0.56 - v * 0.3 + (i % 2) * 0.1));
+  }
+}
+// ---- 満月（乳白色の石の中に青い光がただよう）
+function drawFullMoon(x, u) {
+  const C = SHOT_COL.moonstone, disc = () => { x.beginPath(); x.arc(0, 0, 1, 0, TAU); };
+  disc();
+  x.strokeStyle = C.edge; x.lineWidth = 3.6 * u; x.stroke();
+  x.save();
+  disc();
+  x.clip();
+  let g = x.createRadialGradient(-0.35, -0.4, 0.05, 0, 0, 1.05);
+  g.addColorStop(0, '#ffffff'); g.addColorStop(0.45, '#dfe7ff'); g.addColorStop(0.85, '#93a7e6'); g.addColorStop(1, '#5569b4');
+  x.fillStyle = g; x.fillRect(-1, -1, 2, 2);
+  x.fillStyle = '#7f93d6';
+  for (const [a, b, q, al] of [[0.34, -0.3, 0.26, 0.4], [0.05, 0.02, 0.2, 0.32], [-0.36, 0.3, 0.24, 0.3], [0.42, 0.3, 0.15, 0.42], [-0.02, 0.6, 0.13, 0.36], [-0.55, -0.1, 0.1, 0.26]]) {
+    x.globalAlpha = al; x.beginPath(); x.arc(a, b, q, 0, TAU); x.fill();
+    x.globalAlpha = al * 0.9; x.strokeStyle = '#ffffff'; x.lineWidth = 0.7 * u; x.beginPath(); x.arc(a, b, q, 0.3, 2.1); x.stroke();
+  }
+  x.globalAlpha = 0.75;
+  g = x.createRadialGradient(0.3, 0.45, 0, 0.3, 0.45, 0.75);
+  g.addColorStop(0, 'rgba(110,170,255,0.9)'); g.addColorStop(1, 'rgba(110,170,255,0)');
+  x.fillStyle = g; x.fillRect(-1, -1, 2, 2);
+  x.restore();
+  disc();
+  x.strokeStyle = C.rim; x.lineWidth = 1.5 * u; x.stroke();
+}
+
+// ---- 金貨（まん中に琥珀）
+function drawCoin(x, u) {
+  const C = SHOT_COL.amber;
+  const gold = (r, a, b) => { const g = x.createLinearGradient(-r, -r, r, r); g.addColorStop(0, a); g.addColorStop(1, b); x.fillStyle = g; x.beginPath(); x.arc(0, 0, r, 0, TAU); x.fill(); };
+  x.beginPath(); x.arc(0, 0, 1, 0, TAU); x.strokeStyle = '#3a1c00'; x.lineWidth = 3.6 * u; x.stroke();
+  gold(1, '#fff0a0', '#b87408');
+  x.strokeStyle = 'rgba(110,60,0,0.55)'; x.lineWidth = 0.035;
+  for (let i = 0; i < 32; i++) { const a = (i / 32) * TAU; x.beginPath(); x.moveTo(Math.cos(a) * 0.86, Math.sin(a) * 0.86); x.lineTo(Math.cos(a) * 0.97, Math.sin(a) * 0.97); x.stroke(); }
+  gold(0.82, '#c98612', '#ffe07a');
+  gold(0.76, '#ffd95a', '#d8920f');
+  x.save();
+  x.scale(0.56, 0.56);
+  drawCut(x, u * 1.5, C, ring(8, 1, UP - Math.PI / 8), ring(8, 0.55, UP - Math.PI / 8), LIGHT, [[-0.4, -0.3], [-0.14, -0.44], [-0.3, -0.12]]);
+  x.restore();
+  x.strokeStyle = '#fffbe0'; x.lineWidth = 1.2 * u; x.globalAlpha = 0.9;
+  x.beginPath(); x.arc(0, 0, 0.93, Math.PI * 1.02, Math.PI * 1.5); x.stroke();
+}
+
+// ---- 羽根・花びら・葉
+function drawFeather(x, u, C) {
+  const up = [[1, -0.06], [0.7, -0.3], [0.3, -0.38], [0.22, -0.26], [0.02, -0.38], [-0.12, -0.24], [-0.34, -0.32], [-0.5, -0.12]];
+  const dn = [[-0.5, 0.06], [-0.3, 0.18], [-0.02, 0.16], [0.1, 0.24], [0.5, 0.2], [1, -0.06]];
+  edges(x, [...up, ...dn], C, u * 0.7);
+  facet(x, [...up, [-0.5, 0]], shade(C.ramp, 0.9));
+  facet(x, [[-0.5, 0], ...dn], shade(C.ramp, 0.55));
+  x.strokeStyle = '#ffffff'; x.lineWidth = 0.05;
+  x.beginPath(); x.moveTo(-1, 0.1); x.quadraticCurveTo(-0.2, -0.06, 0.92, -0.06); x.stroke();
+}
+function drawPetal(x, u) {
+  const C = SHOT_COL.rose, P = [[0.95, -0.12], [0.6, -0.6], [0, -0.72], [-0.6, -0.42], [-0.9, 0], [-0.55, 0.45], [0.05, 0.62], [0.66, 0.4], [0.8, 0.1]], q = [-0.1, 0.02];
+  edges(x, P, C, u);
+  P.forEach((a, i) => facet(x, [a, P[(i + 1) % P.length], q], shade(C.ramp, [0.85, 0.95, 0.8, 0.6, 0.4, 0.3, 0.42, 0.55, 0.7][i])));
+}
+function drawCloverLeaf(x, u, four) {
+  const ramp = four ? ['#6a4600', '#b98a10', '#f2c832', '#ffe98a', '#fffbe0'] : ['#04381e', '#0c6e3c', '#1fb866', '#7ff0ac', '#e6fff0'];
+  const k = four ? 4 : 3, L = [[0, 0], [-0.3, -0.28], [-0.46, -0.62], [-0.32, -0.9], [-0.1, -0.92], [0, -0.78]], M = L.map(([a, b]) => [-a, b]);
+  const all = (fn) => { for (let i = 0; i < k; i++) { x.save(); x.rotate((i / k) * TAU); fn(i); x.restore(); } };
+  all(() => { poly(x, [...L, ...M.slice(1).reverse()]); x.strokeStyle = four ? '#3a2400' : '#021f10'; x.lineWidth = 3 * u; x.stroke(); });
+  all((i) => { facet(x, L, shade(ramp, 0.78 - i * 0.06)); facet(x, M, shade(ramp, 0.5 - i * 0.06)); x.strokeStyle = ramp[4]; x.globalAlpha = 0.6; x.lineWidth = 0.045; x.beginPath(); x.moveTo(0, -0.1); x.lineTo(0, -0.7); x.stroke(); x.globalAlpha = 1; });
+}
+// ---- オパール（乳白色の石の中に、色のかけらが散る）
+function drawOpal(x, u) {
+  const P = ring(14, 1, 0, 1).map(([a, b]) => [a, b * 0.82]);
+  edges(x, P, { edge: '#1a1030', rim: '#ffffff' }, u);
+  facet(x, P, '#e9e4fb');
+  x.save();
+  poly(x, P);
+  x.clip();
+  ['#ff6f9f', '#ffb44a', '#8ff08a', '#4fd8ff', '#9a7bff', '#ff8fe0', '#5ff0c8', '#ffe66a', '#6f9bff'].forEach((c, i) => {
+    const a = i * 2.4, d = 0.22 + (i % 4) * 0.19, q = [Math.cos(a) * d, Math.sin(a) * d * 0.8];
+    x.globalAlpha = 0.8;
+    facet(x, [0, 1, 2, 3].map((j) => { const b = a + j * 1.6, z = 0.2 + ((i * 7 + j * 5) % 5) * 0.045; return [q[0] + Math.cos(b) * z, q[1] + Math.sin(b) * z]; }), c);
+  });
+  x.restore();
+  x.globalAlpha = 0.85;
+  facet(x, [[-0.55, -0.36], [-0.2, -0.58], [-0.3, -0.34]], '#ffffff');
+}
+
+// 紅と翠が半分ずつの石（アレキサンドライトの進化後）
+const CUSH = ring(8, 1, UP - Math.PI / 8), CUSH_T = ring(8, 0.55, UP - Math.PI / 8);
+function drawAlex(x, u, id) {
+  const one = (k) => drawCut(x, u, SHOT_COL[k], CUSH, CUSH_T, LIGHT, null);
+  if (id !== 'alexB') one(id);
+  else {
+    one('alexG');
+    x.save(); x.beginPath(); x.moveTo(-1.3, 1.3); x.lineTo(1.3, -1.3); x.lineTo(1.3, 1.3); x.closePath(); x.clip(); one('alexR'); x.restore();
+    x.strokeStyle = '#ffffff'; x.lineWidth = 1.1 * u; x.globalAlpha = 0.8; x.beginPath(); x.moveTo(-0.68, 0.68); x.lineTo(0.68, -0.68); x.stroke(); x.globalAlpha = 1;
+  }
+  facet(x, [[-0.42, -0.34], [-0.14, -0.46], [-0.3, -0.14]], '#ffffff');
+}
+
+// 弾の絵（shot.kind ごと）
+const ART = {
+  bolt: (id, h) => boltSprite(id, h),
+  dart: (id, h) => sprite('dart', h, drawDart),
+  blade: (id, h) => sprite('blade', h, (x, u) => drawPrism(x, u, BLADE, SHOT_COL.kyanite, [SHOT_COL.kyanite.ramp, SHOT_COL.kyanite.ramp], 9)),
+  stick: (id, h) => sprite('stick', h, (x, u) => drawPrism(x, u, STICK, SHOT_COL.tourP, [SHOT_COL.tourP.ramp, SHOT_COL.tourP.ramp, ['#a08a90', '#d8c8c8', '#fff2ee', '#fffafa', '#ffffff'], SHOT_COL.tourG.ramp, SHOT_COL.tourG.ramp], 4)),
+  gem: (id, h) => sprite(`alex:${id}`, h, (x, u) => drawAlex(x, u, id)),
+  moon: (id, h) => sprite('crescent', h, drawCrescent),
+  coin: (id, h) => sprite('coin', h, drawCoin),
+};
+const PIECE = {
+  shard: (id) => chipSprite(id),
+  heart: () => heartSprite(8),
+  feather: (id) => sprite(`feather:${id}`, 12, (x, u) => drawFeather(x, u, SHOT_COL[id])),
+  petal: () => sprite('petal', 8, drawPetal),
+};
+export const isPiece = (kind) => kind in PIECE;
+
+// 光の尾（右端が弾の側。なめらかな濃淡なので伸ばして使う）
+const tails = new Map();
+function tailSprite(col, core) {
+  const k = col + core;
+  let c = tails.get(k);
+  if (c) return c;
+  c = document.createElement('canvas');
+  c.width = 128; c.height = 32;
+  const x = c.getContext('2d'), im = x.createImageData(128, 32), A = hex(col), B = hex(core);
+  for (let j = 0; j < 32; j++) {
+    for (let i = 0; i < 128; i++) {
+      const t = (i + 0.5) / 128, v = Math.abs((j - 15.5) / 16), w = (0.18 + 0.82 * Math.pow(t, 0.8)) * (t > 0.7 ? Math.sqrt(Math.max(0.0001, 1 - ((t - 0.7) / 0.3) ** 2)) : 1);
+      const s = Math.max(0, 1 - v / w), a = Math.pow(s, 1.5) * Math.pow(t, 1.5) * Math.min(1, (1 - t) * 9), h = Math.pow(s, 4) * t, o = (j * 128 + i) * 4;
+      for (let q = 0; q < 3; q++) im.data[o + q] = A[q] + (B[q] - A[q]) * h;
+      im.data[o + 3] = 255 * a;
+    }
+  }
+  x.putImageData(im, 0, 0);
+  tails.set(k, c);
+  return c;
+}
+function tail(ctx, col, core, len, wid, alpha) {
+  ctx.globalAlpha = alpha;
+  ctx.drawImage(tailSprite(col, core), -len, -wid / 2, len, wid);
+}
+
+// 通ってきた道をたどる帯（pts は新しい順の [x, y] の並び。弾の座標のまま）
+function ribbon(ctx, pts, w, col, alpha, off = 0) {
+  const n = pts.length / 2;
+  if (n < 3) return;
+  ctx.globalAlpha = alpha;
+  ctx.fillStyle = col;
+  ctx.beginPath();
+  const at = (i, side) => {
+    const j = Math.min(i, n - 2), dx = pts[j * 2] - pts[j * 2 + 2], dy = pts[j * 2 + 1] - pts[j * 2 + 3], d = Math.hypot(dx, dy) || 1, k = i / (n - 1);
+    const z = side * w * (1 - k) + off * Math.sin(i * 0.55) * Math.min(1, k * 4);
+    return [pts[i * 2] - (dy / d) * z, pts[i * 2 + 1] + (dx / d) * z];
+  };
+  for (let i = 0; i < n; i++) ctx[i ? 'lineTo' : 'moveTo'](...at(i, 1));
+  for (let i = n - 1; i >= 0; i--) ctx.lineTo(...at(i, -1));
+  ctx.fill();
+}
+// 円の軌道に沿って先へ細くなる帯。layers：[長さ, 太さ, 濃さ, 色]
+function arcTail(ctx, cx, cy, R, a0, d, span, half, layers, M, scale) {
+  for (const [len, wid, al, col] of layers) {
+    ctx.globalAlpha = al * scale;
+    ctx.fillStyle = col;
+    ctx.beginPath();
+    for (let i = 0; i <= M * 2; i++) {
+      const out = i <= M, k = (out ? i : M * 2 - i) / M, a = a0 - d * span * len * k, rr = R + (out ? 1 : -1) * half * wid * (1 - k);
+      ctx[i ? 'lineTo' : 'moveTo'](cx + Math.cos(a) * rr, cy + Math.sin(a) * rr);
+    }
+    ctx.fill();
+  }
+}
+
+const DRAW = {
+  dart(ctx, pr, S) {
+    const h = S.half, C = SHOT_COL.diamond;
+    ctx.rotate(Math.atan2(pr.vy, pr.vx));
+    ctx.globalCompositeOperation = 'lighter';
+    tail(ctx, C.glow, '#ffffff', h * 3.6 * Math.min(1, pr.age / 0.09), h * 0.95, 0.85);
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = 1;
+    put(ctx, ART.dart(0, h), h);
+  },
+  // 槍：長い刃と、横に流れる細い光
+  blade(ctx, pr, S, time, lite) {
+    const h = S.half, C = SHOT_COL.kyanite, k = Math.min(1, pr.age / 0.1);
+    ctx.rotate(Math.atan2(pr.vy, pr.vx));
+    ctx.globalCompositeOperation = 'lighter';
+    tail(ctx, C.glow, C.ramp[4], h * 3.4 * k, h * 0.8, 1);
+    if (!lite) for (const y of [-0.3, 0.3]) { ctx.translate(-h * 0.2, h * y); tail(ctx, C.glow, '#ffffff', h * 1.9 * k, h * 0.13, 0.7); ctx.translate(h * 0.2, -h * y); }
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = 1;
+    put(ctx, ART.blade(0, h), h);
+  },
+  // 紅と翠の結晶が、放電しながら跳ねる
+  stick(ctx, pr, S, time, lite) {
+    const h = S.half, k = Math.min(1, pr.age / 0.08);
+    ctx.rotate(Math.atan2(pr.vy, pr.vx));
+    ctx.globalCompositeOperation = 'lighter';
+    tail(ctx, '#38d880', '#eafff2', h * 3.2 * k, h * 1.1, 0.85);
+    if (!lite) {
+      ctx.lineJoin = 'round';
+      for (const [c, w, q] of [['#ff7fb4', 1.6, 1], ['#a8ffc8', 1.4, -1]]) {
+        ctx.globalAlpha = 0.9;
+        ctx.strokeStyle = c;
+        ctx.lineWidth = w;
+        ctx.beginPath();
+        ctx.moveTo(h * 0.8, 0);
+        for (let i = 1; i <= 6; i++) ctx.lineTo(h * (0.8 - i * 0.55 * k), h * q * (i % 2 ? 0.5 : 0.1) * (0.6 + 0.6 * Math.sin(time * 90 + i * 7 + q)));
+        ctx.stroke();
+      }
+    }
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = 1;
+    put(ctx, ART.stick(0, h), h);
+  },
+  // 追いかける石：曲がった道のとおりに光の帯が残る
+  gem(ctx, pr, S, time, lite) {
+    const h = S.half, both = S.id === 'alexB', T = pr.tr || (pr.tr = []);
+    if (!(pr.trAt > pr.age - 0.02)) { pr.trAt = pr.age; T.unshift(pr.x, pr.y); if (T.length > (lite ? 14 : 28)) T.length = lite ? 14 : 28; }
+    const C = SHOT_COL[both ? 'alexG' : S.id], pts = [pr.x, pr.y, ...T];
+    ctx.save();
+    ctx.translate(-pr.x, -pr.y);
+    ctx.globalCompositeOperation = 'lighter';
+    if (both) {
+      ribbon(ctx, pts, h * 0.4, SHOT_COL.alexG.glow, 0.6, h * 0.5);
+      ribbon(ctx, pts, h * 0.4, SHOT_COL.alexR.glow, 0.6, -h * 0.5);
+    } else {
+      ribbon(ctx, pts, h * 0.75, C.glow, 0.32);
+      ribbon(ctx, pts, h * 0.34, C.ramp[3], 0.6);
+    }
+    ctx.restore();
+    const g = h * 2;
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = 0.6;
+    ctx.drawImage(softSprite(C.glow), -g, -g, g * 2, g * 2);
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = 1;
+    ctx.rotate(pr.age * 5);
+    put(ctx, ART.gem(S.id, h), h);
+  },
+  // 回る三日月：回った跡が弧になって残る
+  moon(ctx, pr, S, time, lite) {
+    const h = S.half, spr = ART.moon(0, h);
+    ctx.rotate(pr.rot);
+    ctx.globalCompositeOperation = 'lighter';
+    const g = h * 1.7;
+    ctx.globalAlpha = 0.45;
+    ctx.drawImage(softSprite(SHOT_COL.moonstone.glow), -g, -g, g * 2, g * 2);
+    arcTail(ctx, 0, 0, h * 0.78, 0.9, 1, 3.6, h, lite ? [[0.8, 0.22, 0.4, '#8fa8ff']] : [[1, 0.24, 0.26, '#6f8cff'], [0.7, 0.2, 0.34, '#9fb4ff'], [0.45, 0.12, 0.5, '#e6ecff']], 9, 1);
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = 1;
+    put(ctx, spr, h);
+  },
+  // 落ちてくる金貨：くるくる裏返る（薄くなる向きでは縁の厚みが見える）
+  coin(ctx, pr, S, time) {
+    const h = S.half, c = Math.cos(time * 12 + pr.tx), f = Math.max(0.08, Math.abs(c));
+    ctx.save();
+    ctx.rotate(Math.PI / 2);
+    ctx.globalCompositeOperation = 'lighter';
+    tail(ctx, '#ffa21f', '#fff3c0', h * 4, h * 1.5, 0.7);
+    ctx.restore();
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = '#8a5200';
+    ctx.beginPath();
+    ctx.ellipse(h * 0.16 * (1 - f), 0, h * f + h * 0.08, h, 0, 0, TAU);
+    ctx.fill();
+    ctx.scale(f, 1);
+    put(ctx, ART.coin(0, h), h);
+  },
+};
+
+// ---------------------------------------------------------------- 弾を描く（game.js の render から）
+export function drawShot(ctx, pr, time, lite) {
+  const S = pr.shot, C = SHOT_COL[S.id];
+  ctx.save();
+  ctx.translate(pr.x, pr.y);
+  if (DRAW[S.kind]) DRAW[S.kind](ctx, pr, S, time, lite);
+  else if (S.kind === 'bolt') {
+    const h = S.half, grow = Math.min(1, pr.age / 0.09);
+    ctx.rotate(Math.atan2(pr.vy, pr.vx));
+    ctx.globalCompositeOperation = 'lighter';
+    if (S.fire) {
+      // 進化後：揺れる炎の尾
+      const f = Math.sin(time * 38 + pr.max * 50 + pr.dmg) * 0.16;
+      tail(ctx, '#ff5a1f', '#ffd27a', h * 4.8 * grow, h * (2.5 + f * 2), 1);
+      if (!lite) { ctx.rotate(f * 0.35); tail(ctx, '#ff8a3a', '#fff0c0', h * 3 * grow, h * (1.5 - f), 1); ctx.rotate(-f * 0.35); }
+    } else {
+      tail(ctx, C.glow, C.ramp[4], h * 4.6 * grow, h * 1.7, 1);
+      tail(ctx, C.glow, C.ramp[4], h * 2.6 * grow, h * 1.1, 0.8);
+    }
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = 1;
+    put(ctx, boltSprite(S.id, h), h);
+  } else if (S.kind === 'heart') {
+    const h = S.half, spr = heartSprite(h);
+    if (pr.fall) {
+      // 進化後：空から落ちてくる
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.save();
+      ctx.rotate(Math.PI / 2);
+      tail(ctx, C.glow, C.ramp[4], h * 5, h * 1.9, 0.75);
+      ctx.restore();
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.globalAlpha = 1;
+      ctx.rotate(Math.sin(pr.ft * 14 + pr.tx) * 0.16);
+      put(ctx, spr, h);
+    } else {
+      // 地面の影（高く上がるほど離れて薄くなる）
+      const up = Math.max(0, S.y0 - pr.y);
+      ctx.globalAlpha = Math.max(0.1, 0.32 - up * 0.0012);
+      ctx.fillStyle = '#05030a';
+      ctx.beginPath();
+      ctx.ellipse(0, h + 7 + Math.min(34, up * 0.22), h * 0.75, h * 0.26, 0, 0, TAU);
+      ctx.fill();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = 0.5;
+      const g = Math.max(pr.r, h) * 1.7;
+      ctx.drawImage(softSprite(C.glow), -g, -g, g * 2, g * 2);
+      ctx.globalCompositeOperation = 'source-over';
+      // 残像（少し前にいた場所）
+      const tilt = (t) => Math.max(-0.5, Math.min(0.5, pr.vx * 0.0024)) * Math.min(1.6, 0.4 + (pr.age - t) * 1.6) + Math.sin((pr.age - t) * 9) * 0.12;
+      if (!lite) {
+        for (const [t, a, k] of [[0.09, 0.16, 0.74], [0.045, 0.32, 0.88]]) {
+          if (pr.age < t) continue;
+          ctx.save();
+          ctx.translate(-pr.vx * t, -pr.vy * t + 0.5 * pr.gravity * t * t);
+          ctx.rotate(tilt(t));
+          ctx.globalAlpha = a;
+          put(ctx, spr, h * k);
+          ctx.restore();
+        }
+      }
+      ctx.globalAlpha = 1;
+      ctx.rotate(tilt(0));
+      // 投げた直後と落ちるときに、少し縦へ伸びる
+      const st = Math.min(0.14, Math.abs(pr.vy) * 0.00022), pop = Math.min(1, 0.45 + pr.age * 6);
+      ctx.scale((1 - st) * pop, (1 + st) * pop);
+      put(ctx, spr, h);
+    }
+  }
+  ctx.restore();
+}
+
+// サファイア：石・軌道の光の帯・石どうしを結ぶ線。orbs は { x, y, a, R, d }（d：回る向き）、n：1 つの輪の石の数
+export function drawOrbs(ctx, p, orbs, n, half, time, scale, lite) {
+  const C = SHOT_COL.sapphire;
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  // 帯：先へ細くなる三日月形を、長さを変えて重ねる（継ぎ目のない濃淡になる）
+  const span = Math.min(1.25, (TAU / n) * 0.85), LY = lite ? [[0.8, 0.7, 0.4, C.glow]] : [[1, 0.72, 0.3, C.glow], [0.62, 0.54, 0.38, C.glow], [0.32, 0.26, 0.45, '#a9caff']];
+  for (const o of orbs) if (o.R >= 4) arcTail(ctx, p.x, p.y, o.R, o.a, o.d, span, half, LY, lite ? 5 : 9, scale * (orbs.length > n ? 0.65 : 1));
+  // 結ぶ線と、その上を走る光
+  for (let r = 0; r < orbs.length; r += n) {
+    if (n < 2) break;
+    ctx.globalAlpha = 0.42 * scale;
+    ctx.strokeStyle = '#9cc4ff';
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    for (let k = 0; k < n; k++) ctx[k ? 'lineTo' : 'moveTo'](orbs[r + k].x, orbs[r + k].y);
+    if (n > 2) ctx.closePath();
+    ctx.stroke();
+    if (lite) continue;
+    const spr = dotSprite('#9cc4ff'), t = (time * 0.9) % 1;
+    ctx.globalAlpha = 0.95 * scale;
+    for (let k = 0; k < (n > 2 ? n : 1); k++) {
+      const a = orbs[r + k], b = orbs[r + ((k + 1) % n)];
+      ctx.drawImage(spr, a.x + (b.x - a.x) * t - 4, a.y + (b.y - a.y) * t - 4, 8, 8);
+    }
+  }
+  const glow = softSprite(C.glow);
+  ctx.globalAlpha = 0.6 * scale;
+  for (const o of orbs) ctx.drawImage(glow, o.x - half * 1.75, o.y - half * 1.75, half * 3.5, half * 3.5);
+  ctx.globalCompositeOperation = 'source-over';
+  const A = orbSprite(0, half), B = orbSprite(1, half);
+  orbs.forEach((o, i) => {
+    ctx.save();
+    ctx.translate(o.x, o.y);
+    ctx.scale(scale, scale);
+    ctx.globalAlpha = 1;
+    put(ctx, A, half);
+    // 光の当たる面が入れ替わって、石がきらめく
+    ctx.globalAlpha = Math.pow(0.5 + 0.5 * Math.sin(time * 3.4 + i * 1.9), 2);
+    if (ctx.globalAlpha > 0.12) put(ctx, B, half);
+    ctx.restore();
+  });
+  ctx.restore();
+}
+
+// ---------------------------------------------------------------- 弾ではない攻撃（weapons.js の draw・drawArea から）
+// 大きな輪・畑の絵：1 枚を描いておき、広さに合わせて伸ばす（やわらかい絵なので伸ばしてよい）
+const bigs = new Map();
+function big(key, unit, pad, draw) {
+  let c = bigs.get(key);
+  if (c) return c;
+  c = document.createElement('canvas');
+  c.width = c.height = Math.ceil(unit * 2 * pad);
+  const x = c.getContext('2d');
+  x.translate(c.width / 2, c.height / 2);
+  x.scale(unit, unit);
+  x.lineJoin = 'round';
+  draw(x, 1 / unit);
+  c.pad = pad;
+  bigs.set(key, c);
+  return c;
+}
+const radial = (x, r0, r1, stops) => { const g = x.createRadialGradient(0, 0, r0, 0, 0, r1); for (const [k, c] of stops) g.addColorStop(k, c); return g; };
+const rgba = (c, a) => `rgba(${hex(c).join(',')},${a})`;
+
+// エンジェライト：羽根を編んだ輪
+function auraSprite(id) {
+  return big(`aura:${id}`, 280, 1.2, (x, u) => {
+    const C = SHOT_COL[id];
+    x.fillStyle = radial(x, 0.1, 1, [[0, rgba(C.glow, 0.02)], [0.7, rgba(C.glow, 0.1)], [1, rgba(C.glow, 0.34)]]);
+    x.beginPath(); x.arc(0, 0, 1, 0, TAU); x.fill();
+    x.strokeStyle = C.ramp[3]; x.lineWidth = 2.4 * u; x.globalAlpha = 0.85; x.stroke();
+    x.lineWidth = 1.2 * u; x.globalAlpha = 0.4; x.beginPath(); x.arc(0, 0, 0.86, 0, TAU); x.stroke();
+    const N = 26;
+    for (let i = 0; i < N; i++) {
+      const a = (i / N) * TAU;
+      x.save();
+      x.rotate(a);
+      x.translate(1, 0);
+      x.rotate(Math.PI / 2 + (i % 2 ? -0.42 : 0.34));
+      x.scale(0.135, 0.135);
+      x.globalAlpha = 0.72;
+      drawFeather(x, u * 5, C);
+      x.restore();
+    }
+  });
+}
+export function drawAura(ctx, p, R, id, time) {
+  const c = auraSprite(id), s = R * c.pad;
+  ctx.save();
+  ctx.translate(p.x, p.y);
+  ctx.rotate(time * 0.22);
+  ctx.drawImage(c, -s, -s, s * 2, s * 2);
+  ctx.restore();
+}
+
+// アクアマリン：波（外は白い波がしら、内へ向かって水の色が薄れる）
+function waveSprite(evo) {
+  return big(`wave:${evo ? 1 : 0}`, 220, 1.1, (x, u) => {
+    const col = evo ? ['#0f3fb8', '#3f8cff', '#cfe4ff'] : ['#0a8f98', '#3fe0da', '#e6fffe'];
+    const R = (a, k) => 1 + (0.022 * Math.sin(a * 9 + k) + 0.014 * Math.sin(a * 23 + k * 3)) * 1;
+    const loop = (k, r) => { x.beginPath(); for (let i = 0; i <= 240; i++) { const a = (i / 240) * TAU, q = r * R(a, k); x[i ? 'lineTo' : 'moveTo'](Math.cos(a) * q, Math.sin(a) * q); } x.closePath(); };
+    loop(0, 1);
+    x.fillStyle = radial(x, 0.62, 1.02, [[0, rgba(col[0], 0)], [0.55, rgba(col[0], 0.32)], [0.85, rgba(col[1], 0.62)], [1, rgba(col[1], 0.95)]]);
+    x.fill();
+    x.strokeStyle = col[2]; x.lineWidth = 5 * u; x.stroke();
+    x.globalAlpha = 0.65; loop(2, 0.93); x.lineWidth = 2.4 * u; x.stroke();
+    x.globalAlpha = 0.35; loop(4, 0.84); x.lineWidth = 1.6 * u; x.stroke();
+    // 泡
+    for (let i = 0; i < (evo ? 70 : 90); i++) {
+      const a = i * 2.39996, q = 0.8 + ((i * 37) % 100) / 100 * 0.22, r = (evo ? 3 : 1.5) + ((i * 13) % 7) * (evo ? 1 : 0.7);
+      x.beginPath();
+      x.arc(Math.cos(a) * q, Math.sin(a) * q, r * u, 0, TAU);
+      x.globalAlpha = 0.8;
+      if (evo) { x.lineWidth = 1.4 * u; x.strokeStyle = col[2]; x.stroke(); } else { x.fillStyle = col[2]; x.fill(); }
+    }
+  });
+}
+export function drawWave(ctx, p, r, alpha, evo, spin) {
+  const c = waveSprite(evo), s = r * c.pad;
+  ctx.save();
+  ctx.translate(p.x, p.y);
+  ctx.rotate(spin);
+  ctx.globalAlpha = alpha;
+  ctx.drawImage(c, -s, -s, s * 2, s * 2);
+  ctx.restore();
+}
+
+// オブシディアン：黒曜石の刃の軌跡（刃先が太く、振り始めへ細くなる）
+export function drawSlash(ctx, p, sl, half, k) {
+  const sweep = Math.min(1, k * 2.2), a0 = sl.a - half * sl.dir, len = 2 * half * sweep, R = sl.R, M = half > 2 ? 44 : 22;
+  const shape = (o0, i0, tip) => {
+    ctx.beginPath();
+    for (let i = 0; i <= M * 2; i++) {
+      const out = i <= M, v = (out ? i : M * 2 - i) / M, w = Math.sin(Math.PI * Math.pow(v, 1.35)) * (half > 2 ? 0.72 : 1), a = a0 + sl.dir * (len * v + (out ? tip * v : 0));
+      const rr = out ? R * o0 : R * (o0 - i0 * w);
+      ctx[i ? 'lineTo' : 'moveTo'](p.x + Math.cos(a) * rr, p.y + Math.sin(a) * rr);
+    }
+    ctx.closePath();
+  };
+  const al = 1 - k * k;
+  ctx.globalAlpha = al * 0.3;
+  ctx.fillStyle = '#7a48c8';
+  shape(1, 0.62, 0.02);
+  ctx.fill();
+  ctx.globalAlpha = al * 0.9;
+  ctx.fillStyle = '#1a0c30';
+  shape(1, 0.34, 0.05);
+  ctx.fill();
+  ctx.strokeStyle = '#b48cf0';
+  ctx.lineWidth = 1.4;
+  ctx.stroke();
+  // 刃の照り返し
+  ctx.globalAlpha = al;
+  ctx.fillStyle = '#9468d8';
+  shape(0.985, 0.13, 0.05);
+  ctx.fill();
+  ctx.fillStyle = '#f6eeff';
+  shape(1, 0.05, 0.06);
+  ctx.fill();
+  ctx.globalAlpha = 1;
+}
+// 闇の裂け目：ぎざぎざに割れた黒い口と、縁の紫の光
+const RIFT = [[-1, 0.02], [-0.6, -0.12], [-0.42, -0.06], [-0.1, -0.3], [0.12, -0.14], [0.5, -0.2], [1, -0.02], [0.55, 0.1], [0.3, 0.08], [0.02, 0.28], [-0.24, 0.12], [-0.62, 0.16]];
+export function drawRift(ctx, a, alpha, time) {
+  const c = big('rift', 90, 1.25, (x, u) => {
+    x.fillStyle = radial(x, 0, 1, [[0, 'rgba(140,80,230,0.55)'], [0.5, 'rgba(110,50,200,0.2)'], [1, 'rgba(90,40,180,0)']]);
+    x.save(); x.scale(1, 0.55); x.beginPath(); x.arc(0, 0, 1, 0, TAU); x.fill(); x.restore();
+    poly(x, RIFT);
+    x.strokeStyle = '#7a3fd0'; x.lineWidth = 7 * u; x.stroke();
+    x.strokeStyle = '#d9bcff'; x.lineWidth = 2.6 * u; x.stroke();
+    x.fillStyle = '#08020f'; x.fill();
+  });
+  const s = a.r * c.pad * (1 + 0.05 * Math.sin(time * 16 + a.seed * 9));
+  ctx.save();
+  ctx.translate(a.x, a.y);
+  ctx.rotate(a.seed);
+  ctx.globalAlpha = alpha;
+  ctx.drawImage(c, -s, -s, s * 2, s * 2);
+  ctx.restore();
+}
+
+// エメラルド：クローバーの畑（縁に葉が並び、中でクローバーが芽を出して揺れる）
+export function drawClovers(ctx, a, time, alpha) {
+  const c = big('field', 170, 1.12, (x, u) => {
+    x.fillStyle = radial(x, 0, 1, [[0, 'rgba(90,240,160,0.10)'], [0.7, 'rgba(30,170,96,0.24)'], [1, 'rgba(20,140,78,0.42)']]);
+    x.beginPath(); x.arc(0, 0, 1, 0, TAU); x.fill();
+    x.strokeStyle = '#2fc87c'; x.globalAlpha = 0.7; x.lineWidth = 2.2 * u; x.beginPath(); x.arc(0, 0, 0.985, 0, TAU); x.stroke(); x.globalAlpha = 1;
+    // つるに、丸い葉が内と外へ交互に付く
+    const N = 40, LF = [[0, 0], [0.3, -0.26], [0.68, -0.27], [1, 0]];
+    for (let i = 0; i < N; i++) {
+      const L = 0.085 + ((i * 29) % 10) * 0.004;
+      x.save();
+      x.rotate((i / N) * TAU);
+      x.translate(0.985, 0);
+      x.rotate(Math.PI / 2 + (i % 2 ? -0.75 : 0.75));
+      x.scale(L, L);
+      facet(x, LF, i % 3 ? '#3fcf84' : '#5fe6a0');
+      facet(x, LF.map(([a, b]) => [a, -b]), i % 3 ? '#148a4e' : '#1fa562');
+      x.restore();
+    }
+  });
+  const age = a.max - a.life, s = a.r * c.pad * (0.6 + 0.4 * ease.outBack(Math.min(1, age / 0.28)));
+  ctx.globalAlpha = alpha * 0.9;
+  ctx.drawImage(c, a.x - s, a.y - s, s * 2, s * 2);
+  const n = Math.min(10, Math.max(4, Math.floor(a.r / 11)));
+  ctx.globalAlpha = alpha;
+  for (let i = 0; i < n; i++) {
+    const pop = ease.outBack(Math.min(1, Math.max(0, (age - 0.05 - i * 0.03) / 0.25)));
+    if (pop <= 0) continue;
+    const four = a.clover && i % 4 === 0, ang = a.seed + i * 2.4, d = a.r * (0.2 + ((i * 37) % 10) / 14), h = (8 + (i % 3) * 1.6) * (four ? 1.15 : 1) * pop;
+    const spr = sprite(four ? 'clover4' : 'clover3', 12, (x, u) => drawCloverLeaf(x, u, four));
+    ctx.save();
+    ctx.translate(a.x + Math.cos(ang) * d, a.y + Math.sin(ang) * d);
+    ctx.rotate(ang + Math.sin(time * 1.8 + i) * 0.22);
+    put(ctx, spr, h);
+    ctx.restore();
+  }
+  ctx.globalAlpha = 1;
+}
+// 火だまり：ゆらめく炎の舌
+export function drawFire(ctx, a, time, alpha) {
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.globalAlpha = alpha * 0.28;
+  const s = a.r * (1 + Math.sin(time * 20 + a.x) * 0.08);
+  ctx.drawImage(softSprite('#ff5a3d'), a.x - s, a.y - s, s * 2, s * 2);
+  for (let i = 0; i < 3; i++) {
+    const f = Math.sin(time * (11 + i * 3) + i * 2 + a.x);
+    ctx.save();
+    ctx.translate(a.x + (i - 1) * a.r * 0.45, a.y + a.r * 0.3);
+    ctx.rotate(Math.PI / 2 + f * 0.12);
+    tail(ctx, '#ff5a2f', '#ffd98a', a.r * (1.15 + f * 0.25 + (i === 1 ? 0.35 : 0)), a.r * 0.5, alpha * 0.4);
+    ctx.restore();
+  }
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.globalAlpha = 1;
+}
+// 花びら（ロードクロサイトの炎に混じる）
+export function drawFlamePetal(ctx, pr, t) {
+  const h = Math.min(9, 4.5 + pr.r * 0.16);
+  ctx.save();
+  ctx.translate(pr.x, pr.y);
+  ctx.rotate(pr.petal + pr.age * 9);
+  ctx.scale(1, 0.45 + 0.55 * Math.abs(Math.cos(pr.age * 11 + pr.petal)));
+  ctx.globalAlpha = Math.min(1, t * 2.5);
+  put(ctx, PIECE.petal(), h);
+  ctx.restore();
+}
+
+// オパール：分光する光（両側の縁で色が分かれる）と、先端の石
+export function drawBeams(ctx, p, ang, n, L, W, time, lite) {
+  const st = sprite('opal', 12, drawOpal);
+  for (let k = 0; k < n; k++) {
+    const a = ang + (k / n) * TAU, h = time * 300 + k * 60;
+    ctx.save();
+    ctx.translate(p.x, p.y);
+    ctx.rotate(a);
+    ctx.globalCompositeOperation = 'lighter';
+    const band = (y0, y1, al, sat, li, step) => {
+      const g = ctx.createLinearGradient(0, 0, L, 0);
+      for (let i = 0; i <= 5; i++) g.addColorStop(i / 5, `hsla(${(h + i * step) % 360},${sat}%,${li}%,${al * (0.55 + i * 0.09)})`);
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.moveTo(0, y0 * 0.15); ctx.lineTo(L, y0); ctx.lineTo(L, y1); ctx.lineTo(0, y1 * 0.15);
+      ctx.fill();
+    };
+    band(-W * 0.62, W * 0.62, 0.3, 95, 60, 55);
+    if (!lite) {
+      ctx.lineWidth = 1.6;
+      for (const [q, c] of [[-0.62, 'rgba(255,90,130,0.75)'], [-0.4, 'rgba(255,214,90,0.6)'], [0.4, 'rgba(90,240,190,0.6)'], [0.62, 'rgba(110,130,255,0.8)']]) {
+        ctx.strokeStyle = c;
+        ctx.beginPath(); ctx.moveTo(8, q * W * 0.18); ctx.lineTo(L, q * W); ctx.stroke();
+      }
+    }
+    band(-1.6, 1.6, 1, 100, 82, 80);
+    const g = W * 1.7;
+    ctx.globalAlpha = 0.6;
+    ctx.drawImage(softSprite('#d8c8ff'), L - g, -g, g * 2, g * 2);
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = 1;
+    ctx.translate(L, 0);
+    const z = Math.min(16, W * 0.75);
+    put(ctx, st, z);
+    ctx.restore();
+  }
+}
+// ムーンストーン（進化後）：軌道に光を引く満月
+export function drawFullMoonAt(ctx, p, R, ang, h, lite) {
+  const x = p.x + Math.cos(ang) * R, y = p.y + Math.sin(ang) * R, g = h * 1.9;
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  arcTail(ctx, p.x, p.y, R, ang, 1, 1.5, h, lite ? [[0.8, 0.8, 0.3, '#6f8cff']] : [[1, 0.85, 0.24, '#6f8cff'], [0.55, 0.6, 0.28, '#a9bcff']], 10, 1);
+  ctx.globalAlpha = 0.7;
+  ctx.drawImage(softSprite('#8fa8ff'), x - g, y - g, g * 2, g * 2);
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.globalAlpha = 1;
+  ctx.translate(x, y);
+  put(ctx, sprite('fullmoon', h, drawFullMoon), h);
+  ctx.restore();
+}
+// アメジスト：飛ぶ結晶と、敵に育つ結晶（外向きに生える）
+export function drawAmeShot(ctx, x, y, a, h) {
+  const C = SHOT_COL.amethyst;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(a);
+  ctx.globalCompositeOperation = 'lighter';
+  tail(ctx, C.glow, C.ramp[4], h * 4.4, h * 1.4, 1);
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.globalAlpha = 1;
+  put(ctx, boltSprite('amethyst', h), h);
+  ctx.restore();
+}
+const quartz = (h) => sprite('quartz', h, (x, u) => {
+  const C = SHOT_COL.amethyst, one = (dx, dy, rot, k) => { x.save(); x.translate(dx, dy); x.rotate(rot); x.scale(k, k); drawPrism(x, u / k, STICK, C, [C.ramp, C.ramp, C.ramp.map((c, i) => C.ramp[Math.max(0, i - 1)])], 2); x.restore(); };
+  one(-0.4, -0.24, -0.42, 0.56);
+  one(-0.4, 0.26, 0.5, 0.5);
+  one(0, 0, 0, 0.92);
+});
+export function drawQuartz(ctx, x, y, a, h) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(a);
+  ctx.translate(h * 0.45, 0);
+  put(ctx, quartz(12), h);
+  ctx.restore();
+}
+
+// ---------------------------------------------------------------- 破片・羽根・花びら（fx.js の kind。PIECE のどれか。色の代わりに SHOT_COL の名前を渡す）
+export function drawPiece(ctx, p, t) {
+  const s = p.size * (0.45 + 0.55 * t);
+  ctx.save();
+  ctx.translate(p.x, p.y);
+  ctx.rotate(p.kind === 'heart' ? Math.sin(p.rot) * 0.5 : p.rot);
+  ctx.globalAlpha = Math.min(1, t * 2.2);
+  put(ctx, PIECE[p.kind](p.color), s);
+  ctx.restore();
+}
+// 弾の進む向きへ、扇の形に散らす
+export function shatter(fx, id, x, y, dir, n, speed, size = 5, spread = 0.9, hearts = 0) {
+  if (fx.ultra) return;
+  // 粒が多いときは減らす（重くしない・ほかの光を押し出さない）
+  const c = fx.parts.length;
+  if (c > 240) return;
+  if (fx.lite || c > 120) n = Math.ceil(n / 2);
+  for (let i = 0; i < n; i++) {
+    const a = dir + rand(-spread, spread), v = speed * rand(0.4, 1);
+    fx.add(x, y, Math.cos(a) * v, Math.sin(a) * v, rand(0.28, 0.5), size * rand(0.6, 1.15), id, i < hearts ? 'heart' : 'shard', { vr: rand(-14, 14) });
+  }
+}
+// 弾が当たったときの散り方：[破片の数, 速さ, 大きさ, 広がり, ハートの数]
+const HIT = { bolt: [4, 260, 5, 0.8], heart: [5, 260, 5, 2.6, 2], dart: [2, 240, 4, 1], blade: [3, 300, 5.5, 0.7], stick: [2, 220, 4.5, 1.2], gem: [3, 220, 4.5, 2], moon: [2, 200, 4.5, 1.4] };
+export function shotHit(fx, pr) {
+  const S = pr.shot, H = HIT[S.kind];
+  if (!H) return;
+  let id = S.id;
+  if (S.kind === 'stick') id = pr.hit.size % 2 ? 'tourP' : 'tourG';
+  else if (id === 'alexB') id = pr.hit.size % 2 ? 'alexG' : 'alexR';
+  shatter(fx, id, pr.x, pr.y, Math.atan2(pr.vy, pr.vx), H[0] + (S.fire ? 2 : 0), H[1], H[2], H[3], H[4] || 0);
+}

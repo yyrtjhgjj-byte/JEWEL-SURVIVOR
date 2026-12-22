@@ -18,6 +18,7 @@ import { rankCoinMul } from './rank.js';
 const CAM_SCALE = +new URLSearchParams(location.search).get('cam') || 1; // 試し用：?cam=0.8
 import { ELEMENTS, recalcElements, procElement, elementVs, tickElements, elementMove, blindDt, touchMul, onElementHit, onElementKill, updateElements, earthGuard, earthBreak } from './elements.js';
 import { LOGIC, weaponStats, drawArea } from './weapons.js';
+import { drawShot, shotHit, drawFlamePetal } from './shot-art.js';
 import { enemySprite, drawPlayer, xpSprite, itemSprite, roughSprite, backgroundTile, starSprite, dotSprite, softSprite, gemSprite } from './render.js';
 import { audio, FEVER_TEMPO } from './audio.js';
 import { diagNote } from './diag.js';
@@ -1471,7 +1472,6 @@ export class Game {
       pr.x += pr.vx * dt;
       pr.y += pr.vy * dt;
       if (pr.spin) pr.rot += pr.spin * dt;
-      if (pr.trail && Math.random() < 0.14) this.fx.add(pr.x, pr.y, rand(-15, 15), rand(-15, 15), 0.3, 6, pr.trail, 'star');
       if (pr.grow) pr.r += pr.grow * dt * 10;
       this.grid.query(pr.x, pr.y, pr.r + 40, Q);
       for (const e of Q) {
@@ -1487,6 +1487,7 @@ export class Game {
           this.fx.ring(pr.x, pr.y, 5, pr.explode, 0.25, '#ff7a95', 5);
           this.fx.burst(pr.x, pr.y, '#ff5f7a', 6, 160, 0.35, 10);
         }
+        if (pr.shot) shotHit(this.fx, pr);
         if (pr.onHit) pr.onHit(this, pr, e);
         pr.pierce--;
         if (pr.pierce < 0) { pr.life = 0; break; }
@@ -2826,19 +2827,10 @@ export class Game {
         }
         ctx.globalAlpha = 1;
         ctx.globalCompositeOperation = 'source-over';
+        if (pr.petal && !this.ultraMode) drawFlamePetal(ctx, pr, t);
         continue;
       }
-      if (!pr.sprite) continue;
-      const spr = pr.sprite;
-      const Ls = pr.size ? spr.logical * (pr.size / (spr.base || spr.logical)) : spr.logical;
-      ctx.save();
-      ctx.translate(pr.x, pr.y);
-      let rot = pr.rot;
-      if (pr.rotToVel) rot = Math.atan2(pr.vy, pr.vx) + (pr.rotOff || Math.PI / 2);
-      if (pr.coinFlip) ctx.scale(Math.abs(Math.cos(this.time * 12 + pr.tx)) * 0.8 + 0.2, 1);
-      ctx.rotate(rot);
-      ctx.drawImage(spr, -Ls / 2, -Ls / 2, Ls, Ls);
-      ctx.restore();
+      if (pr.shot) drawShot(ctx, pr, this.time, this.fx.lite || this.fx.ultra);
     }
 
     this.fx.draw(ctx, this.time);

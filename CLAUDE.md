@@ -61,6 +61,7 @@
 | js/elements.js | 属性（効果の説明文 `ELEMENTS` もここ） |
 | js/render.js / gem-art.js / artifact-art.js / shop-art.js / scene-art.js / case-art.js / medal-art.js | スプライト・アイコン・ステージの風景・ジュエル選択の額装・実績のメダルの絵（キャッシュ付き） |
 | js/enemy-art.js / enemy-art1〜4.js | 敵の絵。土台（部品の描き方）と、第1〜4章の敵ごとの絵。描き方は `docs/ui.md`「敵の絵」 |
+| js/shot-art.js | ウェポンの攻撃の絵（弾・刃・波・畑・光の尾・破片）。描き方は `docs/ui.md`「ウェポンの攻撃の絵」 |
 | js/enemy-old.js | 敵の旧グラ（描き直す前の絵。図鑑の「旧グラ」だけで使う） |
 | js/gem-gl.js | 宝石の光線追跡（WebGL2）。見た目の数値 `GEM_LOOK`、その場で描く `mountLiveGem`、画像の書き出し `bakeGem` |
 | js/gem-view.js | 宝石の鑑賞モード（コレクションの宝石の詳細から開く） |
@@ -122,7 +123,7 @@
 ## 6. リリース手順
 
 1. 作業ブランチはセッションで指定されたもの。main に取り込むときに origin/main から作り直すので、先に `git status` で未コミットの新規ファイルを確認する。
-2. sw.js の `CACHE` の版数を 1 つ上げる（現在 `jewel-survivor-v283`）。新しいファイルは `ASSETS` にも足す。
+2. sw.js の `CACHE` の版数を 1 つ上げる（現在 `jewel-survivor-v284`）。新しいファイルは `ASSETS` にも足す。
 3. `node --check` と、変えた箇所だけのテスト。
 4. 取り込み：
    ```sh
