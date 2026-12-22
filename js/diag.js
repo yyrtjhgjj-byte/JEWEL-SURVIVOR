@@ -5,6 +5,8 @@
 // =====================================================================
 const KEY = 'jewel-survivor-diag';
 const MAX = 10; // 残す記録の数
+const QUALITY_MAX = 3; // そのうち、画質の自動調整の記録の数（重いランが続いても、ほかの記録を押し出さないように）
+const STEP_MAX = 12; // 画質の自動調整の記録 1 件に残す、上げ下げの数
 const BEAT = 3000; // 様子を書き残す間隔（ミリ秒）
 
 const t0 = performance.now();
@@ -74,6 +76,28 @@ export function diagNote(rec) {
   notes.unshift({ ts: Date.now(), up: Math.round((performance.now() - t0) / 1000), ...rec, ...info });
   notes.length = Math.min(notes.length, MAX);
   write();
+  return notes[0];
+}
+// 画質の自動調整（game.js の autoRes）の記録。1 つのランを 1 件にまとめ、上げ下げのたびに書き足す。
+// rec は前に返した記録（初めてなら空）。step は上げ下げ 1 回の様子
+export function diagQuality(rec, step) {
+  if (!rec || !diagNotes().includes(rec)) {
+    let n = 0;
+    data.notes = diagNotes().filter((x) => x.kind !== 'quality' || ++n < QUALITY_MAX);
+    rec = diagNote({ kind: 'quality', log: [] });
+  }
+  rec.log.push(step);
+  // 多すぎるときは真ん中を捨てて、始まりと最近を残す
+  if (rec.log.length > STEP_MAX) {
+    rec.log.splice(STEP_MAX / 2, 1);
+    rec.cut = (rec.cut || 0) + 1;
+  }
+  write();
+  return rec;
+}
+// 今の様子（記録をコピーするときに添える。設定や画質がわかる）
+export function diagNow() {
+  try { return getInfo() || {}; } catch (e) { return {}; }
 }
 export function diagNotes() { return data.notes || []; }
 export function diagCrashes() { return data.crashes; }

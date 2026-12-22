@@ -77,7 +77,7 @@
 | js/artifacts.js / rank.js | 秘宝、ユーザーランク |
 | js/jukebox.js | ジュークボックス（BGM を聴く画面） |
 | js/biz-data.js / biz.js / biz-map.js / biz-ui.js | 経営（地名と施設の定義・放置の計算・大陸の形・画面）。biz.js は DOM もセーブも読まないので Node から動かせる（tools/test/biz-sim.js） |
-| js/diag.js | 動作の記録（落ちたら次の起動で直前の様子を残す。設定画面で見る・コピーする） |
+| js/diag.js | 動作の記録（落ちたら次の起動で直前の様子を残す。画質が自動で下がったときの記録も。設定画面で見る・コピーする） |
 | js/howto.js | 遊び方とヘルプの本文（項目 `helpTopics()`・一覧の見出し `HELP_GROUPS`・最初の流れ `HOWTO_LOOP`）と描き方 |
 | js/gem-facts.js | 実在の宝石の情報（研磨コレクションの詳細画面） |
 | js/save.js | localStorage（キー `jewel-survivor-save-v1`、転生の前世は `jewel-survivor-past-v1`）とバックアップ |
@@ -123,8 +123,8 @@
 ## 6. リリース手順
 
 1. 作業ブランチはセッションで指定されたもの。main に取り込むときに origin/main から作り直すので、先に `git status` で未コミットの新規ファイルを確認する。
-2. sw.js の `CACHE` の版数を 1 つ上げる（現在 `jewel-survivor-v289`）。新しいファイルは `ASSETS` にも足す。
-3. `node --check` と、変えた箇所だけのテスト。
+2. sw.js の `CACHE` の版数を 1 つ上げる（現在 `jewel-survivor-v290`）。新しいファイルは `ASSETS` にも足す。
+3. `node --check` と、変えた箇所だけのテスト。`fonts.js` と `quality.js`（§7。合わせて 15 秒ほど）は毎回回す。
 4. 取り込み：
    ```sh
    git fetch origin main && git stash && git checkout -B <branch> origin/main && git stash pop
@@ -164,6 +164,8 @@ node tools/test/biz-sim.js 50 1500                 # 経営のバランス（日
 node tools/test/slot-sim.js 3000000 0              # ジュエル・スロットの還元率（回数、賭け金の番号。ブラウザ不要）
 node tools/test/audit.js <フォルダ> [375x667,375x600,390x844]   # 全画面の点検（文字の切れ・単語の途中の折れ・はみ出し・重なり・横スクロール。桁の大きい所持数で回す。画像も残す）
 node tools/test/enemy-sheet.js 出力.png rebis:2,slime@#3a8fb8 [列数] [マスの大きさ]   # 敵の絵の一覧（名前[:コマ][@色]。all で全部。右下はラン中の大きさ）
+node tools/test/fonts.js                           # 書体の点検（名前を出している書体・太さが全部読み込まれているか）
+node tools/test/quality.js                         # 画質の自動調整の点検（低電力モード・途中だけ重いなど、端末の条件をまねる）
 node tools/test/flicker.js [shop,stage …]          # 押したときに画面や絵を作り直すところ（チラつき）を拾う
 node tools/test/scrollback.js [legends,library …]  # 途中までスクロール → 項目を押す → ‹ で戻ったとき、元の位置に戻るか
 node tools/test/chip-check.js [title,boss]         # BGM の楽譜（小節の長さ・ループ・旋律と和音のぶつかり、曲の長さ）。ブラウザ不要

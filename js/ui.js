@@ -7,7 +7,7 @@ import {
 } from './data.js';
 import { gemIcon, coinIcon, roughIcon, artifactIcon, enemyImg, setEnemyImg, fillEnemyIcons, shopIcon, pickaxeIcon } from './render.js';
 import { mountLiveGem, GEM_LOOK } from './gem-gl.js';
-import { diagCrashes, diagLaunches, diagNotes, clearDiag, diagNote } from './diag.js';
+import { diagCrashes, diagLaunches, diagNotes, clearDiag, diagNote, diagNow } from './diag.js';
 import { ARTIFACTS, ARTIFACT_BY_ID, artifactUnlocked, unlockedArtifacts } from './artifacts.js';
 import { STAGES, STAGE_BY_ID, HEAT_MAX, heatMods, CHAPTERS, enemyChapter, FINALE_STAGES, stageTag, rushStep } from './stages.js';
 import { fmt, fmtTime, pick, todayStr, setHTML } from './util.js';
@@ -1756,7 +1756,7 @@ function setupBackup(node) {
   };
 }
 
-// 動作の記録（diag.js）：途中で終了したときと、音を立て直したとき（notes）の直前の様子
+// 動作の記録（diag.js）：途中で終了したときと、音を立て直した・画質を自動で下げたとき（notes）の様子
 function diagRow(c) {
   const d = new Date(c.ts);
   const pad = (n) => String(n).padStart(2, '0');
@@ -1764,7 +1764,7 @@ function diagRow(c) {
   const r = c.run;
   const where = r ? `${STAGE_BY_ID[r.stage] ? stageTag(STAGE_BY_ID[r.stage]) : r.stage} ${fmtTime(r.time)}・敵 ${r.enemies}` : (c.screen || '-');
   const GL = { context: '宝石の描画を作れない', lost: '宝石の描画が失われた', 'lost-at-start': '宝石の描画が失われた', shader: '宝石の描画の失敗' };
-  const what = c.kind === 'gl' ? `<i class="dg-kind">${GL[c.what] || '宝石の描画'}</i>` : c.kind === 'audio' ? '<i class="dg-kind">音の立て直し</i>' : c.kind === 'weapon' ? `<i class="dg-kind">${WEAPONS[c.id] ? GEMS[WEAPONS[c.id].gem].jp : c.id}が止まった</i>` : '';
+  const what = c.kind === 'gl' ? `<i class="dg-kind">${GL[c.what] || '宝石の描画'}</i>` : c.kind === 'audio' ? '<i class="dg-kind">音の立て直し</i>' : c.kind === 'weapon' ? `<i class="dg-kind">${WEAPONS[c.id] ? GEMS[WEAPONS[c.id].gem].jp : c.id}が止まった</i>` : c.kind === 'quality' ? '<i class="dg-kind">画質を下げた</i>' : '';
   return `<div class="dg-row"><b>${when}</b><span>${what}${where}</span><small>起動から ${Math.round(c.up / 60)} 分</small></div>`;
 }
 
@@ -1775,8 +1775,8 @@ function setupDiag(node) {
   const draw = () => {
     const cs = diagCrashes(), ns = diagNotes();
     // 区切りの間でだけ折り返す
-    const na = ns.filter((n) => n.kind === 'audio').length, nw = ns.length - na;
-    $('#dghead', node).innerHTML = `<span>途中で終了 ${cs.length} 回</span>${na ? `・<wbr><span>音の立て直し ${na} 回</span>` : ''}${nw ? `・<wbr><span>ほか ${nw} 件</span>` : ''}<wbr><span>（起動 ${diagLaunches()} 回）</span>`;
+    const na = ns.filter((n) => n.kind === 'audio').length, nq = ns.filter((n) => n.kind === 'quality').length, nw = ns.length - na - nq;
+    $('#dghead', node).innerHTML = `<span>途中で終了 ${cs.length} 回</span>${na ? `・<wbr><span>音の立て直し ${na} 回</span>` : ''}${nq ? `・<wbr><span>画質の低下 ${nq} 回</span>` : ''}${nw ? `・<wbr><span>ほか ${nw} 件</span>` : ''}<wbr><span>（起動 ${diagLaunches()} 回）</span>`;
     const all = [...cs, ...ns].sort((x, y) => y.ts - x.ts);
     list.innerHTML = all.length ? all.map(diagRow).join('') : '<div class="dg-none">記録はありません</div>';
     reset.disabled = !all.length;
@@ -1786,7 +1786,7 @@ function setupDiag(node) {
   draw();
   $('#dgcopy', node).onclick = async () => {
     audio.tap();
-    const text = JSON.stringify({ launches: diagLaunches(), crashes: diagCrashes(), notes: diagNotes() });
+    const text = JSON.stringify({ now: diagNow(), launches: diagLaunches(), crashes: diagCrashes(), notes: diagNotes() });
     try {
       await navigator.clipboard.writeText(text);
       banner('COPIED', 'item', '記録をコピーしました');
