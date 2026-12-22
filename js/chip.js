@@ -283,7 +283,7 @@ export function compileSong(song, lib = {}) {
       out.push({ ...base, pan: pan === undefined ? -base.pan : pan, ev: ec });
     }
   }
-  return { song: { bpm: song.bpm, T, loop, ch: out, inst: instList, reverb: song.reverb || null, gain: song.gain || 1 }, warnings };
+  return { song: { bpm: song.bpm, bar, T, loop, ch: out, inst: instList, reverb: song.reverb || null, gain: song.gain || 1 }, warnings };
 }
 
 // ---------------------------------------------------------------- 合成
@@ -475,6 +475,10 @@ class Voice {
   }
   wrap() {
     this.idx = this.loopIdx;
+  }
+  seek(tick) {
+    const k = this.ev.findIndex((e) => e.t >= tick);
+    this.idx = k < 0 ? this.ev.length : k;
   }
 }
 
@@ -989,6 +993,10 @@ class PolyChannel {
     this.loopIdx = k;
   }
   wrap() { this.idx = this.loopIdx; }
+  seek(tick) {
+    const k = this.ev.findIndex((e) => e.t >= tick);
+    this.idx = k < 0 ? this.ev.length : k;
+  }
   nextTick() {
     const e = this.ev[this.idx];
     let t = e ? e.t : Infinity;
@@ -1123,6 +1131,13 @@ class Reverb {
   }
 }
 
+// 続きから流す位置：フレーズ（4 小節）の途中から始めると唐突なので、その頭へ戻す
+export function resumeTick(c, t) {
+  if (!(t > c.loop && t < c.T)) return 0;
+  const ph = c.bar * 4;
+  return c.loop + Math.floor((t - c.loop) / ph) * ph;
+}
+
 export class ChipSynth {
   constructor(sr) {
     this.sr = sr;
@@ -1133,6 +1148,8 @@ export class ChipSynth {
     this.fade = 1;
     this.fadeTo = 1;
     this.next = null;
+    // 曲ごとの、最後に鳴っていた位置（tick）
+    this.pos = new Map();
     this.master = 0.7;
     this.frameLen = sr / FPS;
     this.sm = 1 - Math.exp(-1 / (0.0008 * sr));
@@ -1142,10 +1159,12 @@ export class ChipSynth {
     this.rv = new Float32Array(4096);
     this.reverb = null;
   }
-  // メッセージ：{ song, lib } 曲を流す  { tempo } 速さの倍率  { stop } 止める
+  // メッセージ：{ song, lib, name, resume } 曲を流す（resume：同じ name の曲を前に止めたところから）  { tempo } 速さの倍率  { stop } 止める
   message(m) {
     if (m.song) {
       const c = compileSong(m.song, m.lib).song;
+      c.name = m.name;
+      c.resume = !!m.resume;
       if (this.song && this.fade > 0) { this.next = c; this.fadeTo = 0; }
       else this.start(c);
     }
@@ -1153,17 +1172,21 @@ export class ChipSynth {
     if (m.stop) { this.next = null; this.fadeTo = 0; }
   }
   start(c) {
+    this.leave();
     this.song = c;
-    this.tick = 0;
+    this.tick = c.resume ? resumeTick(c, this.pos.get(c.name)) : 0;
     this.fade = 1;
     this.fadeTo = 1;
     this.voices = c.ch.map((ch) => {
       const v = ch.type === 'inst' || ch.type === 'perc' ? new PolyChannel(ch, c.inst, this.sr) : new Voice(ch, c.inst, this.sr);
       v.setLoop(c.loop);
+      if (this.tick) v.seek(this.tick);
       return v;
     });
     this.reverb = c.ch.some((ch) => ch.rev > 0) ? new Reverb(this.sr, c.reverb || {}) : null;
   }
+  // 鳴っていた曲の位置を覚える
+  leave() { if (this.song && this.song.name) this.pos.set(this.song.name, this.tick); }
   render(L, R, n) {
     L.fill(0);
     R.fill(0);
@@ -1200,7 +1223,7 @@ export class ChipSynth {
           // 消えきったら次の曲へ（新しい曲は次のブロックから鳴る）
           this.fade = 0;
           if (this.next) { const c = this.next; this.next = null; this.start(c); }
-          else this.song = null;
+          else { this.leave(); this.song = null; }
           L.fill(0, s);
           R.fill(0, s);
           return;

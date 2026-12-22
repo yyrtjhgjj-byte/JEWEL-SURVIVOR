@@ -149,7 +149,7 @@ class AudioEngine {
     const ready = (node) => {
       this.chip = node;
       node.port.postMessage({ tempo: this.tempo });
-      if (this.bgmTrack) node.port.postMessage({ song: SONGS[this.bgmTrack.name], lib: INST });
+      if (this.bgmTrack) node.port.postMessage({ song: SONGS[this.bgmTrack.name], lib: INST, name: this.bgmTrack.name });
     };
     const fallback = () => import('./chip.js').then(({ ChipSynth }) => {
       const syn = new ChipSynth(c.sampleRate);
@@ -629,7 +629,8 @@ class AudioEngine {
   }
 
   // ------------------------------------------------------------------ BGM
-  playBgm(name) {
+  // resume：前に止めたところから流す（ボス戦のあと、ステージの曲に戻るとき）
+  playBgm(name, resume = false) {
     // 一度流れた曲は、ジュークボックスで聴けるようにする
     if (SONGS[name]) (save.seen.bgm || (save.seen.bgm = {}))[name] = true;
     if (!this.ready) { this.pendingTrack = name; return; }
@@ -637,7 +638,7 @@ class AudioEngine {
     if (!SONGS[name]) { this.stopBgm(); return; }
     if (this.old) this.old.stop();
     this.bgmTrack = { name };
-    if (this.chip) this.chip.port.postMessage({ song: SONGS[name], lib: INST });
+    if (this.chip) this.chip.port.postMessage({ song: SONGS[name], lib: INST, name, resume });
   }
   // 旧曲（ジュークボックスの「旧曲」）。js/bgm-old.js はこのときに読み込む
   playOldBgm(name) {
