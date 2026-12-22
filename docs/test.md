@@ -38,6 +38,7 @@ node tools/test/perf-diff.js "A=stage=void&t=500&chaos&build=all:evo" [画像を
 ```sh
 node tools/test/fonts.js      # 名前を出している書体・太さが読み込まれているか、キャンバスの書体が起動だけで使えるか
 node tools/test/quality.js    # autoRes を端末の条件（普通・低電力・途中だけ重い …）で動かし、下がる・戻る・動作の記録が正しいか
+node tools/test/growth.js     # 弾速 20 倍でも火力が落ちないか、分光プリズムの範囲がなめらかか（弾・当たり判定・攻撃範囲を変えたとき。10 秒ほど）
 ```
 
 「なんか前と違う」という報告から原因がわかったら、同じ種類のものを拾う点検をここに足す。

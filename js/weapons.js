@@ -1,7 +1,7 @@
 // =====================================================================
 //  ぶきの うごき
 // =====================================================================
-import { WEAPONS, AREA_CAP, areaEff } from './data.js';
+import { WEAPONS, AREA_CAP, SHOT_VMAX, areaEff } from './data.js';
 import { TAU, rand, randi, chance, ease } from './util.js';
 import { starSprite, dolphinSprite } from './render.js';
 import { audio } from './audio.js';
@@ -212,7 +212,7 @@ export const LOGIC = {
       burst(w, s.amount, 0.09, () => {
         const vx = rand(-170, 170) + p.face * 40;
         g.addProj({
-          x: p.x, y: p.y, vx, vy: -rand(430, 530) * Math.sqrt(s.speed), gravity: 900,
+          x: p.x, y: p.y, vx, vy: -rand(430, 530) * Math.min(2, Math.sqrt(s.speed)), gravity: 900,
           r: 12 * s.area, dmg: s.dmg, pierce: s.pierce, life: 2.4, wid: 'garnet',
           heal: 0.4, knock: 60,
           shot: { kind: 'heart', id: 'garnet', half: 12.5 * Math.min(2.2, s.area), y0: p.y },
@@ -636,7 +636,7 @@ export const LOGIC = {
       });
     },
     bolt(g, s, x, y, a, bounces, evo, dmg, hit) {
-      const spd = 520 * s.speed;
+      const spd = Math.min(SHOT_VMAX, 520 * s.speed);
       g.addProj({
         hit: hit ? new Set(hit) : undefined,
         x, y, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd, r: 7 * s.area, dmg, pierce: 999, life: 1.2,
@@ -911,7 +911,7 @@ LOGIC.amethyst = {
       }
       const e = sh.tgt;
       const dx = e.x - sh.x, dy = e.y - sh.y, d = Math.hypot(dx, dy) || 1;
-      const step = 760 * s.speed * dt;
+      const step = Math.min(SHOT_VMAX, 760 * s.speed) * dt;
       sh.a = Math.atan2(dy, dx);
       if (d <= step + e.r * 0.6) {
         this.strike(g, w, s, e, dx / d, dy / d);

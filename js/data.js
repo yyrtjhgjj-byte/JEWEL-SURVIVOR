@@ -447,6 +447,8 @@ export const WEAPON_IDS = Object.keys(WEAPONS);
 export const WEAPON_MAX = 8;
 // 攻撃範囲の上限（キャラ・工房・チャーム・秘宝などの合計と、武器ごとのリミットブレイクを掛けた値）。超えた分は攻撃力に変える（game.js の computeStats）
 export const AREA_CAP = 2;
+// 弾が飛ぶ速さの上限（px/秒）。弾速はリミットブレイクでいくらでも重なるので、これが無いと 1〜2 コマで画面の外へ出て見えなくなる
+export const SHOT_VMAX = 2400;
 // 攻撃範囲の伸びの係数：表示の数値（+3.5% など）はそのままで、実際の伸びはこの係数を掛けた分だけにする（範囲のインフレを抑える）
 // 狭める側（分光プリズムの谷など）はそのまま
 export const AREA_K = 0.8;

@@ -803,13 +803,19 @@ const hsl = (h, s, l) => { const a = s * Math.min(l, 1 - l), f = (n) => { const 
 const BT = 512, BH = 128;
 let beamTex = null;
 // 横につなぎ目なく繰り返す 2 枚の絵（光の帯と、色のかけら）
+// オパールの光線の彩度（1 で原色の虹。下げるほど乳白色に寄る）
+const BEAM_SAT = 0.62;
+const soften = (hex) => {
+  const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)), g = c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11;
+  return `rgb(${c.map((v) => Math.round(g + (v - g) * BEAM_SAT))})`;
+};
 function beamPatterns(ctx) {
   if (beamTex) return beamTex;
   const make = (draw) => { const c = document.createElement('canvas'); c.width = BT; c.height = BH; draw(c.getContext('2d')); return ctx.createPattern(c, 'repeat'); };
   const body = make((x) => {
     const im = x.createImageData(BT, BH);
     for (let i = 0; i < BT; i++) {
-      const col = hsl((720 - (i / BT) * 360) % 360, 0.95, 0.58), flow = 0.85 + 0.15 * Math.sin((i / BT) * TAU * 3);
+      const col = hsl((720 - (i / BT) * 360) % 360, 0.95 * BEAM_SAT, 0.58), flow = 0.85 + 0.15 * Math.sin((i / BT) * TAU * 3);
       for (let j = 0; j < BH; j++) {
         const v = Math.abs(j - BH / 2 + 0.5) / (BH / 2), core = Math.exp(-((v * 5.2) ** 2)), rim = Math.exp(-(((v - 0.6) * 22) ** 2)) * 0.5, wide = Math.exp(-((v * 1.5) ** 8)) * 0.5 + Math.exp(-((v * 1.5) ** 2)) * 0.22 + rim, o = (j * BT + i) * 4;
         for (let q = 0; q < 3; q++) im.data[o + q] = col[q] + (255 - col[q]) * Math.min(1, core * 0.92 + rim * 0.7);
@@ -823,7 +829,7 @@ function beamPatterns(ctx) {
       const cx = (i / 12) * BT + ((i * 7) % 5) * 6, cy = BH * (0.5 + (((i * 5) % 7) / 7 - 0.43) * 0.74), w = 22 + ((i * 3) % 4) * 10, h = 8 + ((i * 5) % 3) * 4;
       for (const off of [-BT, 0, BT]) {
         const P = [[cx + w + off, cy], [cx + w * 0.1 + off, cy - h], [cx - w + off, cy - h * 0.2], [cx - w * 0.2 + off, cy + h]];
-        x.globalAlpha = 0.95; poly(x, P); x.fillStyle = c; x.fill();
+        x.globalAlpha = 0.95; poly(x, P); x.fillStyle = soften(c); x.fill();
         x.globalAlpha = 0.55; poly(x, [P[0], P[1], [cx + off, cy]]); x.fillStyle = '#ffffff'; x.fill();
       }
     });

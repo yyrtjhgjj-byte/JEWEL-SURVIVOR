@@ -2,7 +2,7 @@
 //  ゲーム本体
 // =====================================================================
 import {
-  GEMS, WEAPONS, WEAPON_IDS, WEAPON_MAX, AREA_CAP, areaEff, PASSIVES, PASSIVE_IDS, MAX_WEAPONS, MAX_CHARMS, BASE_STATS, CHARACTERS, ENEMIES, SHOP, UPPER_SHOP, LIMIT_BREAK,
+  GEMS, WEAPONS, WEAPON_IDS, WEAPON_MAX, AREA_CAP, SHOT_VMAX, areaEff, PASSIVES, PASSIVE_IDS, MAX_WEAPONS, MAX_CHARMS, BASE_STATS, CHARACTERS, ENEMIES, SHOP, UPPER_SHOP, LIMIT_BREAK,
   charmLbMax, charmLbPer,
 } from './data.js';
 import { TAU, rand, randi, pick, chance, weightedPick, mix, ease } from './util.js';
@@ -364,7 +364,6 @@ export class Game {
       s.speed += 0.1 * n;
       s.duration += 0.1 * n;
     }
-    if (this.artSet && this.artSet.has('prism')) s.area *= 1.75 + 1.25 * Math.sin((this.time / 10) * TAU);
     s.greed *= rankCoinMul(); // ユーザーランクによる獲得コインの倍率
     // ヒート・HYPER のコインの倍率もラン中に掛ける（HUD のコインとリザルトの獲得コインが一致するように）
     s.greed *= (1 + (0.3 + s.heatCoin) * this.heat) * (this.hyper ? 1.5 : 1); // ヒート 1 段階ごとに +30%（上位工房のヒートの報酬で上乗せ）
@@ -372,11 +371,13 @@ export class Game {
     // 上限を超えた分は攻撃力（ラン中の枠）に変える。攻撃範囲の上限（AREA_CAP）は、範囲のインフレと、描画が重くなって古い iPhone で落ちるのを防ぐため
     let over = 0;
     if (s.cooldown < 0.35) { over += 0.35 - s.cooldown; s.cooldown = 0.35; }
-    if (s.area > AREA_CAP) { over += (s.area - AREA_CAP) * 0.2; s.area = AREA_CAP; }
     if (s.guard > 0.6) { over += s.guard - 0.6; s.guard = 0.6; }
     if (s.crit > 1) { over += s.crit - 1; s.crit = 1; }
-    s.overMight = over;
-    s.might = mightOut * (s.might + over);
+    s.areaIn = s.area;
+    s.overIn = over;
+    s.mightIn = s.might;
+    s.mightOut = mightOut;
+    this.applyArea(s);
     const oldMax = this.stats ? this.stats.maxHp : s.maxHp;
     this.stats = s;
     const p = this.player;
@@ -486,6 +487,16 @@ export class Game {
     this.viewW = W / this.zoom;
     this.viewH = H / this.zoom;
     this.viewR = Math.hypot(this.viewW, this.viewH) / 2;
+  }
+
+  // 攻撃範囲（分光プリズムの波と上限）と、上限を超えた分を足した攻撃力。computeStats の最後と、分光プリズムを持っている間は毎コマ
+  applyArea(s) {
+    let area = s.areaIn, over = s.overIn;
+    if (this.artSet && this.artSet.has('prism')) area *= 1.75 + 1.25 * Math.sin((this.time / 10) * TAU);
+    if (area > AREA_CAP) { over += (area - AREA_CAP) * 0.2; area = AREA_CAP; }
+    s.area = area;
+    s.overMight = over;
+    s.might = s.mightOut * (s.mightIn + over);
   }
 
   // ---------------------------------------------------------------- メインループ
@@ -1439,6 +1450,13 @@ export class Game {
   addProj(pr) {
     if (pr.wid) this.projAt[pr.wid] = this.time;
     pr.hit = pr.hit || new Set();
+    const v = Math.hypot(pr.vx || 0, pr.vy || 0);
+    if (v > SHOT_VMAX) {
+      const k = SHOT_VMAX / v;
+      pr.vx *= k;
+      pr.vy *= k;
+      if (pr.spd) pr.spd *= k;
+    }
     pr.max = pr.life;
     pr.rot = pr.rot || 0;
     pr.age = 0;
@@ -1478,7 +1496,8 @@ export class Game {
           let da = Math.atan2(pr.tgt.y - pr.y, pr.tgt.x - pr.x) - cur;
           while (da > Math.PI) da -= TAU;
           while (da < -Math.PI) da += TAU;
-          const turn = pr.homing * dt;
+          // 速い弾ほど大回りになって外れるので、速さに合わせて曲がりやすくする
+          const turn = pr.homing * dt * Math.max(1, pr.spd / 800);
           const na = cur + Math.max(-turn, Math.min(turn, da));
           pr.vx = Math.cos(na) * pr.spd;
           pr.vy = Math.sin(na) * pr.spd;
@@ -1498,17 +1517,28 @@ export class Game {
           if (d < 18) pr.life = 0;
         }
       }
+      const x0 = pr.x, y0 = pr.y;
       pr.x += pr.vx * dt;
       pr.y += pr.vy * dt;
       if (pr.spin) pr.rot += pr.spin * dt;
       if (pr.grow) pr.r += pr.grow * dt * 10;
-      this.grid.query(pr.x, pr.y, pr.r + 40, Q);
+      // 速い弾は 1 コマで敵を飛び越えるので、通った道の全部で当たりを見る（手前の敵から順に当てる）
+      const x1 = pr.x, y1 = pr.y, step = Math.hypot(x1 - x0, y1 - y0), fast = step > pr.r + 8;
+      if (fast) this.sweep(x0, y0, x1, y1, step, pr, Q);
+      else this.grid.query(pr.x, pr.y, pr.r + 40, Q);
       for (const e of Q) {
         if (!e.alive || pr.hit.has(e)) continue;
+        if (fast) {
+          // 前の敵に当たって向きを変えた弾（トルマリンの跳ね返り）は、そこから次のコマに進む
+          if (pr.x !== x1 || pr.y !== y1) break;
+          pr.x = x0 + (x1 - x0) * e.swT;
+          pr.y = y0 + (y1 - y0) * e.swT;
+        }
         const rr = pr.r + e.r;
         const dx = e.x - pr.x, dy = e.y - pr.y;
         if (dx * dx + dy * dy > rr * rr) continue;
         pr.hit.add(e);
+        const cx = pr.x, cy = pr.y;
         const sp = Math.hypot(pr.vx, pr.vy) || 1;
         this.damage(e, pr.dmg, { wid: pr.wid, kx: pr.vx / sp, ky: pr.vy / sp, kb: pr.knock || 40, heal: pr.heal, forceCrit: pr.forceCrit });
         if (pr.explode) {
@@ -1520,9 +1550,25 @@ export class Game {
         if (pr.onHit) pr.onHit(this, pr, e);
         pr.pierce--;
         if (pr.pierce < 0) { pr.life = 0; break; }
+        // 当たった所から、このコマの行き先へ戻す
+        if (fast && pr.x === cx && pr.y === cy) { pr.x = x1; pr.y = y1; }
       }
     }
     this.projs = this.projs.filter((pr) => pr.life > 0);
+  }
+  // 弾が 1 コマで通った線に触れる敵を、当たる順に out へ入れる。swT は線の上のいちばん近い所（0〜1）
+  sweep(x0, y0, x1, y1, step, pr, out) {
+    this.grid.query((x0 + x1) / 2, (y0 + y1) / 2, step / 2 + pr.r + 40, out);
+    const dx = (x1 - x0) / step, dy = (y1 - y0) / step;
+    let n = 0;
+    for (const e of out) {
+      const u = Math.max(0, Math.min(step, (e.x - x0) * dx + (e.y - y0) * dy)), rr = pr.r + e.r;
+      if ((x0 + dx * u - e.x) ** 2 + (y0 + dy * u - e.y) ** 2 > rr * rr) continue;
+      e.swT = u / step;
+      out[n++] = e;
+    }
+    out.length = n;
+    if (n > 1) out.sort((a, b) => a.swT - b.swT);
   }
 
   updateAreas(dt) {
@@ -1982,10 +2028,14 @@ export class Game {
       this.spawnEnemy(pick(types), x, y, { elite: true });
       this.hooks.banner('ELITE', 'elite', '呪われた宝石が強敵を呼んだ');
     }
-    // 分光プリズム：攻撃範囲の変動を反映
+    // 分光プリズム：攻撃範囲の変動を反映。範囲だけは毎コマ（とびとびに計算すると、回る石や光の輪の大きさがガクガク変わって見える）
     if (this.artSet.has('prism')) {
       this.prismT -= dt;
       if (this.prismT <= 0) { this.prismT = 0.25; this.computeStats(); }
+      else {
+        this.applyArea(this.stats);
+        for (const w of this.weapons) w.s = weaponStats(this, w);
+      }
     }
     // 黄金の天秤
     if (this.goldFeverT > 0) {
