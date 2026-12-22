@@ -5,7 +5,7 @@ import {
   ACH_GROUPS, GEMS, WEAPONS, WEAPON_IDS, WEAPON_MAX, PASSIVES, PASSIVE_IDS, MAX_WEAPONS, MAX_CHARMS, CHARACTERS, CHAR_IDS, ENEMIES, SHOP, UPPER_SHOP, shopCost,
   ACHIEVEMENTS, GACHA_COST, GACHA10_COST, GACHA100_COST, GACHA100_UR, GACHA_TABLE, EXCHANGE, AWAKEN_MAX, LIMIT_BREAK, charmLbText, charmLbMax,
 } from './data.js';
-import { gemIcon, coinIcon, roughIcon, artifactIcon, enemyIcon, enemyImg, fillEnemyIcons, shopIcon, pickaxeIcon } from './render.js';
+import { gemIcon, coinIcon, roughIcon, artifactIcon, enemyImg, setEnemyImg, fillEnemyIcons, shopIcon, pickaxeIcon } from './render.js';
 import { mountLiveGem, GEM_LOOK } from './gem-gl.js';
 import { diagCrashes, diagLaunches, diagNotes, clearDiag, diagNote } from './diag.js';
 import { ARTIFACTS, ARTIFACT_BY_ID, artifactUnlocked, unlockedArtifacts } from './artifacts.js';
@@ -1515,15 +1515,28 @@ export function showZukan(tab = save.tabs.zukan, ch = save.tabs.zukanCh) {
     const sub = el(`<div class="tabs">${CHAPTERS.map((c) => `<button class="tab ${c.no === ch ? 'on' : ''}" data-c="${c.no}">${c.name}</button>`).join('')}</div>`);
     sub.querySelectorAll('.tab').forEach((b) => (b.onclick = () => { audio.tap(); showZukan('enemies', +b.dataset.c); }));
     zl.appendChild(sub);
+    // 新グラと旧グラ（描き直す前の絵）の切り替え。save.tabs.monOld に覚える
+    const mode = el(`<div class="tabs sub mon-mode">${[[0, '新グラ'], [1, '旧グラ']].map(([k, n]) => `<button class="tab ${!!k === !!save.tabs.monOld ? 'on' : ''}" data-m="${k}">${n}</button>`).join('')}</div>`);
+    zl.appendChild(mode);
     const grid = el('<div class="mon-grid"></div>');
+    mode.querySelectorAll('.tab').forEach((b) => (b.onclick = () => {
+      const old = b.dataset.m === '1';
+      if (old === !!save.tabs.monOld) return;
+      audio.tap();
+      save.tabs.monOld = old;
+      persist();
+      mode.querySelectorAll('.tab').forEach((x) => x.classList.toggle('on', x === b));
+      grid.querySelectorAll('.mon').forEach((m) => { const e = ENEMIES[m.dataset.id]; setEnemyImg(m.querySelector('.mon-art img'), e.sprite || m.dataset.id, e.r, e.tint, old); });
+      fillEnemyIcons(grid);
+    }));
     zl.appendChild(grid);
     for (const id of Object.keys(ENEMIES)) {
       const e = ENEMIES[id];
       if (e.prop || e.segment || e.dummy || enemyChapter(id) !== ch) continue;
       const seen = save.seen.enemies[id];
-      const card = el(`<button class="mon ${seen ? '' : 'unk'} ${e.boss ? 'boss' : ''}" style="--mc:${e.tint || e.color || '#7a64a8'}">
+      const card = el(`<button class="mon ${seen ? '' : 'unk'} ${e.boss ? 'boss' : ''}" data-id="${id}" style="--mc:${e.tint || e.color || '#7a64a8'}">
         ${e.boss ? '<i class="mon-rib">BOSS</i>' : ''}
-        <div class="mon-art">${enemyImg(e.sprite || id, e.r, e.tint)}</div>
+        <div class="mon-art">${enemyImg(e.sprite || id, e.r, e.tint, save.tabs.monOld)}</div>
         <div class="mon-name">${seen ? e.name : '???'}</div>
         <div class="mon-kill">${seen ? `撃破 ${fmt(save.kills[id] || 0)}` : '未遭遇'}</div>
       </button>`);
@@ -1648,16 +1661,17 @@ function elemColor(gem) {
 }
 // 図鑑の敵の詳細
 function monsterDetail(id) {
-  const e = ENEMIES[id], icon = enemyIcon(e.sprite || id, e.r, e.tint);
+  const e = ENEMIES[id];
   const ov = el(`<div class="screen dim at-over">
     <div class="panel mon-detail ${e.boss ? 'boss' : ''}" style="--mc:${e.tint || e.color || '#7a64a8'}">
-      <div class="mon-art big"><img src="${icon}"></div>
+      <div class="mon-art big">${enemyImg(e.sprite || id, e.r, e.tint, save.tabs.monOld)}</div>
       <div class="zname">${e.name}${e.kana ? `<span class="en">${e.kana}</span>` : ''}${e.boss ? '<span class="rarbadge r-SSR">BOSS</span>' : ''}</div>
       <div class="ztext">${phrase(e.desc)}</div>
       <div class="ztext muted">撃破数 <b style="color:#fff">${fmt(save.kills[id] || 0)}</b></div>
       <button class="btn" id="ok">閉じる</button>
     </div></div>`);
   $('#screens').appendChild(ov);
+  if (ov.querySelector('[data-enemy]')) fillEnemyIcons($('#screens'));
   $('#ok', ov).onclick = () => { audio.tap(); ov.remove(); };
   ov.onclick = (ev) => { if (ev.target === ov) ov.remove(); };
 }
