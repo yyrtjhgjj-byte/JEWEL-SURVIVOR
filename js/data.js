@@ -372,7 +372,7 @@ export const WEAPONS = {
       { bounce: 2, t: '跳弾 +2' },
       { dmg: 50, amount: 1, t: 'ダメージ +50 / 雷光 +1' },
     ],
-    evo: { mul: 1.08, with: 'citrine', name: 'グランド・アドベンチャー', desc: '跳弾が大幅に増え、跳ねるたびに分岐する' },
+    evo: { mul: 1.25, with: 'citrine', name: 'グランド・アドベンチャー', desc: '跳弾が大幅に増え、跳ねるたびに分岐する' },
   },
   moonstone: {
     gem: 'moonstone', name: 'ルナ・ハロ',

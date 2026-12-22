@@ -90,6 +90,9 @@ function hitReady(g, e, key, iv) {
 // 進化後の伸び：ダイヤモンドの列の数と 1 秒あたりの破片の数の上限、増えた弾数 1 つごとのエンジェライトの威力とペクトライトの着水の波
 const DIA_ARMS = 5, DIA_RATE = 66, ANGEL_AMT = 0.25, WAVE_AMT = 0.1;
 
+// トルマリンが当てた敵へ戻るときに使う跳ね返りの回数と、そのときのダメージの倍率
+const TOUR_BACK = 4, TOUR_BACK_DMG = 0.4;
+
 export const LOGIC = {
   // ------------------------------------------------------------- ルビー
   ruby: {
@@ -673,8 +676,9 @@ export const LOGIC = {
         onHit: (g2, pr, e) => {
           if (pr.bounces <= 0) { pr.life = 0; return; }
           const nx = g2.nearestEnemies(e.x, e.y, 1, 230, pr.hit)[0];
-          if (!nx) { pr.life = 0; return; }
+          if (!nx) { this.back(g2, pr, e, spd, dmg); return; }
           pr.bounces--;
+          pr.dmg = dmg;
           g2.fx.bolt(e.x, e.y, nx.x, nx.y, pr.bounces % 2 ? '#ff8fbf' : '#8fffc0', 0.18, 2.5);
           const d = Math.hypot(nx.x - e.x, nx.y - e.y) || 1;
           pr.x = e.x; pr.y = e.y;
@@ -687,6 +691,25 @@ export const LOGIC = {
           }
         },
       });
+    },
+    // まだ当てていない敵が近くにいないとき：残りの回数を使って、もう当てた敵へ戻る（近くにほかの敵がいればそちら、1 体だけなら同じ敵）
+    back(g, pr, e, spd, dmg) {
+      pr.hit.clear();
+      pr.hit.add(e);
+      const o = g.nearestEnemies(e.x, e.y, 1, 230, pr.hit)[0], t = o || (e.alive ? e : null);
+      if (!t || pr.bounces < TOUR_BACK) { pr.life = 0; return; }
+      pr.bounces -= TOUR_BACK;
+      pr.dmg = dmg * TOUR_BACK_DMG;
+      // 同じ敵へ戻るときは、いったん外へ弾けてから折り返す
+      const a = rand(TAU), far = e.r + 62;
+      const x = o ? e.x : e.x + Math.cos(a) * far, y = o ? e.y : e.y + Math.sin(a) * far;
+      if (!o) pr.hit.clear();
+      g.fx.bolt(e.x, e.y, o ? o.x : x, o ? o.y : y, pr.bounces % 2 ? '#ff8fbf' : '#8fffc0', 0.18, 2.5);
+      const d = Math.hypot(t.x - x, t.y - y) || 1;
+      pr.x = x; pr.y = y;
+      pr.vx = ((t.x - x) / d) * spd;
+      pr.vy = ((t.y - y) / d) * spd;
+      pr.life = Math.max(pr.life, 0.6);
     },
   },
 
@@ -747,6 +770,8 @@ export const LOGIC = {
 // ------------------------------------------------------------- オブシディアン
 // 間近の敵を扇状に薙ぎ払う（進化後は全周＋斬った跡に闇の裂け目）
 const OBS_ARC = 1.25; // 扇の半分の角度
+// 進化後の 1 振りで残る裂け目の数の上限。裂け目は周りの敵にも当たるので、斬った敵の数だけ残すと群れで火力が敵の数の 2 乗に伸びる
+const RIFT_MAX = 2;
 LOGIC.obsidian = {
   update(g, w, s, dt) {
     runBurst(w, dt);
@@ -761,6 +786,7 @@ LOGIC.obsidian = {
       // 近い敵から順に狙う（敵が 1 体なら同じ敵を何度も斬る）。振る向きは交互
       const a = aimAt(g, p.x, p.y, i);
       (w.slashes || (w.slashes = [])).push({ a, t: 0, R, full: evo, dir: i % 2 ? -1 : 1 });
+      const rifts = [];
       g.grid.query(p.x, p.y, R + 40, Q);
       for (const e of Q) {
         if (!e.alive) continue;
@@ -774,10 +800,11 @@ LOGIC.obsidian = {
         }
         g.damage(e, s.dmg, { wid: 'obsidian', kx: dx / d, ky: dy / d, kb: 30 * s.knock });
         shatter(g.fx, 'obsidian', e.x, e.y, Math.atan2(dy, dx), 2, 240, 5);
-        if (evo && !e.prop && chance(0.35)) {
-          g.addArea({ x: e.x, y: e.y, r: 26 * s.area, life: 1.2, tick: 0.3, dmg: s.dmg * 0.126, wid: 'obsidian', kind: 'rift', seed: rand(TAU) });
-        }
+        // 裂け目を残す候補（ボスを優先、ほかは偏らないように無作為）
+        if (evo && !e.prop && chance(0.35)) rifts.push({ x: e.x, y: e.y, k: e.boss ? 2 : Math.random() });
       }
+      if (rifts.length > RIFT_MAX) rifts.sort((m, n) => n.k - m.k).length = RIFT_MAX;
+      for (const c of rifts) g.addArea({ x: c.x, y: c.y, r: 26 * s.area, life: 1.2, tick: 0.3, dmg: s.dmg * 0.126, wid: 'obsidian', kind: 'rift', seed: rand(TAU) });
       audio.whoosh();
     });
   },
