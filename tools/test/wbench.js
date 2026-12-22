@@ -64,6 +64,7 @@ const REPS = +(process.env.REPS || 1);
             e.x = e.px; e.y = e.py; e.vx = e.vy = 0; if (mode !== 'crowd') e.hp = 1e12; e.charmT = 0; e.frozenT = 0; e.fearT = 0;
           }
           g.time += step;
+          g.clock += step;
         }
         const dmg = g.dmgBy[id] || 0; // 倒しきる分を超えたダメージは数えない（damage() の dealt）
         window.__game = old;

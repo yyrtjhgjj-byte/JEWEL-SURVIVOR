@@ -167,7 +167,7 @@ export const WEAPONS = {
       { dmg: 40, t: 'ダメージ +40' },
       { amount: 1, dmg: 30, t: 'オーブ +1 / ダメージ +30' },
     ],
-    evo: { mul: 0.65, with: 'nephrite', lbSkip: ['cd', 'dur'], name: 'エターナル・ボンド', desc: '二重の軌道が途切れることなく回り続ける' },
+    evo: { mul: 0.65, with: 'nephrite', lbSkip: ['cd', 'dur'], name: 'エターナル・ボンド', desc: '二重の軌道が途切れることなく回り続け、蒼玉がそれぞれ攻撃する' },
   },
   garnet: {
     gem: 'garnet', name: 'アムール・ハート',
@@ -269,7 +269,7 @@ export const WEAPONS = {
       { dmg: 45, t: 'ダメージ +45' },
       { amount: 2, t: '破片 +2' },
     ],
-    evo: { mul: 0.27, with: 'topaz', lbSkip: ['cd', 'amount'], name: 'スターダスト・カリスマ', desc: '螺旋状に破片を連射。全弾クリティカル' },
+    evo: { mul: 0.27, with: 'topaz', name: 'スターダスト・カリスマ', desc: '螺旋状に破片を連射。全弾クリティカル' },
   },
   emerald: {
     gem: 'emerald', name: 'ハーモニー・フィールド',
