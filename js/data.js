@@ -487,7 +487,7 @@ export const PASSIVES = {
   iolite: { gem: 'iolite', name: 'アイオライト', max: 5, per: { cooldown: -0.08 }, t: 'クールダウン短縮 8%' },
   prase: { gem: 'prase', name: 'クリソプレーズ', max: 5, per: { growth: 0.1 }, t: '経験値 +10%' },
   granite: { gem: 'granite', name: 'グラナイト', max: 5, per: { armor: 1.5 }, t: 'アーマー +1.5' },
-  coal: { gem: 'coal', name: 'コール', max: 5, per: { regen: 0.4 }, t: 'HP自然回復 +0.4/秒' },
+  coal: { gem: 'coal', name: 'コール', max: 5, per: { regen: 0.6 }, t: 'HP自然回復 +0.6/秒' },
   titanite: { gem: 'titanite', name: 'チタナイト', max: 5, per: { greed: 0.2 }, t: '獲得コイン +20%' },
   redberyl: { gem: 'redberyl', name: 'レッドベリル', max: 5, per: { magnet: 0.3 }, t: '回収範囲 +30%' },
   turquoise: { gem: 'turquoise', name: 'ターコイズ', max: 5, per: { guard: 0.08 }, t: '被ダメージ -8%' },

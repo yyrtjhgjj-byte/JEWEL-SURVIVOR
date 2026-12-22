@@ -112,6 +112,10 @@ const BREAK_LOCK = 10;
 const STEADY = new Set(['ruby', 'diamond']);
 // トレーニングの的が魅了されたときに歩く速さ（雑魚の平均くらい）と、元の場所へ戻る速さ（px/秒）
 const TRAIN_WALK = 60, TRAIN_BACK = 200;
+// 当てるたびの回復（ガーネット）の 1 秒あたりの上限：固定の分と、最大 HP に掛ける分
+const HIT_HEAL = 8, HIT_HEAL_HP = 0.01;
+// しずくを吸い寄せる範囲（回収範囲の何倍か）
+const DEW_PULL = 1.6;
 // トレーニングの DPS（直近）を何秒分で割るか
 const TRAIN_WIN = 10;
 // トレーニングの木人の HP：STAGE n の最終ボスと同じ（ヒート 0）
@@ -603,7 +607,7 @@ export class Game {
       this.fx.update(dt);
       return;
     }
-    this.healCap = Math.max(0, this.healCap - dt * 6);
+    this.healCap = Math.max(0, this.healCap - dt * this.hitHealCap());
     updateElements(this, dt);
     // 回復量をまとめて緑の数字で表示
     this.healShowT -= dt;
@@ -2100,18 +2104,22 @@ export class Game {
   }
 
   // ---------------------------------------------------------------- プレイヤー
+  // 当てるたびの回復の上限（1 秒あたり）。最大 HP が伸びても回復が置いていかれないように、最大 HP の分も足す
+  hitHealCap() { return HIT_HEAL + HIT_HEAL_HP * this.stats.maxHp; }
   heal(v, silent) {
     const p = this.player;
-    // トレーニング：回復しようとした量を数える（HP が満タンでも）
-    if (this.trainStat) this.trainStat.heal += v * (this.artSet.has('grail') ? 2 : 1);
-    if (p.hp >= p.maxHp) return;
+    // トレーニングは HP が満タンでも、回復できたはずの量を数える
+    const full = p.hp >= p.maxHp;
+    if (full && !this.trainStat) return;
     if (!silent) {
-      // ハートかいふくは 1びょうに ちょっとまで
-      if (this.healCap > 6) return;
+      // 当てるたびの回復（ガーネット）には、1 秒あたりの上限がある
+      if (this.healCap > this.hitHealCap()) return;
       this.healCap += v;
     }
     if (this.artSet.has('grail')) v *= 2; // 秘宝「癒しの聖杯」
     v *= 1 + this.stats.healUp; // 百獣（アルパカ）
+    if (this.trainStat) this.trainStat.heal += v;
+    if (full) return;
     const before = p.hp;
     p.hp = Math.min(p.maxHp, p.hp + v);
     this.healShow += p.hp - before;
@@ -2206,7 +2214,8 @@ export class Game {
     const p = this.player;
     // フィーバー中は回収範囲が 10 秒かけて外側へ広がる（近い石から順に少しずつ集まる）
     const mR = 62 * this.stats.magnet * (this.feverT > 0 ? 2 : 1) + (this.feverT > 0 ? (1 - this.feverT / (this.feverDur || 10)) * 1500 : 0);
-    const mR2 = mR * mR;
+    // しずく（ペクトライト）は回復のために拾うものなので、ほかより遠くから吸い寄せる
+    const mR2 = mR * mR, dewR2 = mR2 * DEW_PULL * DEW_PULL;
     const autoChest = this.stats.chestAuto > 0;
     const farItem2 = (this.viewR * 3) ** 2;
     let keep = 0;
@@ -2229,7 +2238,7 @@ export class Game {
       if (!isChest && !rushPull && pk.kind !== 'rough' && pk.kind !== 'xp' && d2 > farItem2) continue;
       // ペクトライトのしずくは、出たところが見えるように少し長く地面に残してから吸い寄せる
       // 上位工房「宝箱の自動回収」：落ちたところが見えるように少し置いてから、どこにあっても飛んでくる
-      if (isChest ? autoChest && pk.t > 0.8 : rushPull ? pk.t > 0.6 : pk.t > (pk.kind === 'dew' ? 0.7 : 0.25) && (d2 < mR2 || pk.vac)) {
+      if (isChest ? autoChest && pk.t > 0.8 : rushPull ? pk.t > 0.6 : pk.t > (pk.kind === 'dew' ? 0.7 : 0.25) && (d2 < (pk.kind === 'dew' ? dewR2 : mR2) || pk.vac)) {
         pk.vac = true;
         const d = Math.sqrt(d2) || 1;
         pk.sp = (pk.sp || 120) + 900 * dt;
