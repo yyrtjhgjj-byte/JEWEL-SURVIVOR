@@ -307,9 +307,9 @@ export const LOGIC = {
       if (!(w.scale > 0.05)) return;
       const p = g.player;
       const L = 175 * s.area * w.scale;
-      const W = 12 * s.area * (0.85 + 0.15 * Math.sin(g.time * 30));
+      const W = 12 * s.area * (0.93 + 0.07 * Math.sin(g.time * 30));
       const n = s.amount + (w.evolved ? 1 : 0);
-      drawBeams(ctx, p, w.ang, n, L, W, g.time);
+      drawBeams(ctx, p, w.ang, n, L, W, g.time, g.fx.lite || g.fx.ultra, w.evolved);
       if (Math.random() < 0.15 * n) {
         const a = w.ang + (randi(0, n - 1) / n) * TAU;
         g.fx.add(p.x + Math.cos(a) * L, p.y + Math.sin(a) * L, rand(-40, 40), rand(-40, 40), 0.35, 6, 'rainbow', 'star');
@@ -990,11 +990,11 @@ LOGIC.amethyst = {
 };
 
 // 地面エリア（エメラルドのクローバー・炎の跡・闇の裂け目）の絵
-export function drawArea(ctx, a, time) {
+export function drawArea(ctx, a, time, lite) {
   const t = a.life / a.max;
   const fadeIn = Math.min(1, (a.max - a.life) / 0.15);
   const alpha = Math.min(1, t * 3) * fadeIn;
-  if (a.kind === 'clover') drawClovers(ctx, a, time, alpha);
+  if (a.kind === 'clover') drawClovers(ctx, a, time, alpha, lite);
   else if (a.kind === 'rift') drawRift(ctx, a, alpha * 0.9, time);
   else if (a.kind === 'fire') drawFire(ctx, a, time, alpha);
   ctx.globalAlpha = 1;

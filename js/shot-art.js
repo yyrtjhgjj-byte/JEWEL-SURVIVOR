@@ -2,7 +2,7 @@
 //  ウェポンの攻撃の絵（弾・刃・波・畑・光の尾・破片。イルカは render.js の dolphinSprite）
 //  座標は半径 1。石は平らな面に分け、面の向きで明暗をつける（光は左上から。敵の絵の「結晶カット」と同じ考え方）
 // =====================================================================
-import { TAU, rand } from './util.js';
+import { TAU, rand, ease } from './util.js';
 import { softSprite, dotSprite, starSprite } from './render.js';
 
 // [いちばん暗い, 暗い, 中間, 明るい, 光]、edge：外の縁、rim：内の縁、glow：まわりの光
@@ -252,12 +252,21 @@ function drawPetal(x, u) {
   edges(x, P, C, u);
   P.forEach((a, i) => facet(x, [a, P[(i + 1) % P.length], q], shade(C.ramp, [0.85, 0.95, 0.8, 0.6, 0.4, 0.3, 0.42, 0.55, 0.7][i])));
 }
-function drawCloverDot(x, four) {
-  const k = four ? 4 : 3;
-  x.fillStyle = four ? '#ffe14d' : '#2fd47a';
-  for (let i = 0; i < k; i++) { x.rotate(TAU / k); x.beginPath(); x.arc(0, -0.5, 0.46, 0, TAU); x.fill(); }
+// 光を帯びたクローバー（葉ごとに明るい面と暗い面）
+function drawCloverLeaf(x, u, four) {
+  const ramp = four ? ['#a87408', '#e0ac1c', '#ffd83e', '#fff0a0', '#ffffff'] : ['#0a6a3c', '#17a860', '#36e08c', '#a4ffcd', '#ffffff'];
+  const k = four ? 4 : 3, L = [[0, 0], [-0.3, -0.28], [-0.46, -0.62], [-0.32, -0.9], [-0.1, -0.92], [0, -0.78]], M = L.map(([a, b]) => [-a, b]);
+  for (let i = 0; i < k; i++) {
+    x.save();
+    x.rotate((i / k) * TAU);
+    poly(x, [...L, ...M.slice(1).reverse()]);
+    x.strokeStyle = four ? '#5a3a00' : '#04331c'; x.lineWidth = 1.8 * u; x.stroke();
+    facet(x, L, shade(ramp, 0.78 - i * 0.05));
+    facet(x, M, shade(ramp, 0.52 - i * 0.05));
+    x.restore();
+  }
   x.fillStyle = '#ffffff';
-  x.beginPath(); x.arc(0, 0, 0.17, 0, TAU); x.fill();
+  x.beginPath(); x.arc(0, 0, 0.14, 0, TAU); x.fill();
 }
 // 紅と翠が半分ずつの石（アレキサンドライトの進化後）
 const CUSH = ring(8, 1, UP - Math.PI / 8), CUSH_T = ring(8, 0.55, UP - Math.PI / 8);
@@ -697,24 +706,62 @@ export function drawRift(ctx, a, alpha, time) {
   ctx.restore();
 }
 
-// エメラルド：光の畑（縁ほど明るい）と、その中をゆっくり巡る小さなクローバーの光
-export function drawClovers(ctx, a, time, alpha) {
-  const c = big('field', 170, 1.02, (x) => {
-    x.fillStyle = radial(x, 0, 1, [[0, 'rgba(120,255,180,0.15)'], [0.8, 'rgba(40,210,120,0.35)'], [1, 'rgba(20,180,100,0.6)']]);
+// エメラルド：光の畑（縁ほど明るい）。小さなクローバーがゆっくり巡り、光の粒が立ちのぼる
+export function drawClovers(ctx, a, time, alpha, lite) {
+  const c = big('field', 200, 1.06, (x, u) => {
+    x.fillStyle = radial(x, 0, 1, [[0, 'rgba(120,255,180,0.10)'], [0.62, 'rgba(40,214,124,0.24)'], [0.9, 'rgba(30,196,110,0.46)'], [1, 'rgba(60,232,140,0.7)']]);
     x.beginPath(); x.arc(0, 0, 1, 0, TAU); x.fill();
-  }), s = a.r * c.pad;
+    // 縁の光（外は明るい線、内は細い線と、線の上の小さな葉）
+    x.strokeStyle = '#a8ffd0'; x.lineWidth = 2 * u; x.globalAlpha = 0.9; x.beginPath(); x.arc(0, 0, 0.992, 0, TAU); x.stroke();
+    x.strokeStyle = '#6dffb0'; x.lineWidth = 1.1 * u; x.globalAlpha = 0.45; x.beginPath(); x.arc(0, 0, 0.9, 0, TAU); x.stroke();
+    x.globalAlpha = 0.75;
+    for (let i = 0; i < 24; i++) {
+      x.save();
+      x.rotate((i / 24) * TAU);
+      x.translate(0.9, 0);
+      x.rotate(Math.PI / 2 + (i % 2 ? 0.5 : -0.5));
+      facet(x, [[0, 0], [0.03, -0.017], [0.075, 0]], '#b4ffd8');
+      facet(x, [[0, 0], [0.03, 0.017], [0.075, 0]], '#38d88a');
+      x.restore();
+    }
+  });
+  const age = a.max - a.life, s = a.r * c.pad * (0.7 + 0.3 * ease.outBack(Math.min(1, age / 0.25)));
+  ctx.save();
+  ctx.translate(a.x, a.y);
+  ctx.save();
+  ctx.rotate(a.seed + time * 0.12);
   ctx.globalAlpha = alpha * 0.9;
-  ctx.drawImage(c, a.x - s, a.y - s, s * 2, s * 2);
-  // 範囲が大きくても描く数は 10 まで
-  const n = Math.min(10, Math.max(3, Math.floor(a.r / 14)));
+  ctx.drawImage(c, -s, -s, s * 2, s * 2);
+  ctx.restore();
+  // クローバー（範囲が大きくても描く数は 9 まで）。後ろにやわらかい光
+  const n = Math.min(9, Math.max(4, Math.floor(a.r / 13)));
   for (let i = 0; i < n; i++) {
-    const four = a.clover && i % 4 === 0, ang = a.seed + i * 2.4 + time * 0.5, d = a.r * (0.25 + ((i * 37) % 10) / 14);
+    const four = a.clover && i % 4 === 0, ang = a.seed + i * 2.4 + time * 0.4, d = a.r * (0.2 + ((i * 37) % 10) / 14);
+    const pop = ease.outBack(Math.min(1, Math.max(0.01, (age - i * 0.03) / 0.25))), h = (7 + (i % 3) * 1.3) * (four ? 1.15 : 1) * pop, x = Math.cos(ang) * d, y = Math.sin(ang) * d;
+    if (!lite) {
+      const g = h * 2.3;
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = alpha * (0.5 + 0.25 * Math.sin(time * 3 + i * 2));
+      ctx.drawImage(softSprite(four ? '#ffd23e' : '#2fe08a'), x - g, y - g, g * 2, g * 2);
+      ctx.globalCompositeOperation = 'source-over';
+    }
     ctx.save();
-    ctx.translate(a.x + Math.cos(ang) * d, a.y + Math.sin(ang) * d);
-    ctx.rotate((time + i) * 0.8);
-    put(ctx, sprite(four ? 'clover4' : 'clover3', 12, (x) => drawCloverDot(x, four)), (5 + (i % 3)) * 1.2);
+    ctx.translate(x, y);
+    ctx.rotate((time + i) * 0.7);
+    ctx.globalAlpha = alpha;
+    put(ctx, sprite(four ? 'clover4' : 'clover3', 12, (q, u) => drawCloverLeaf(q, u, four)), h);
     ctx.restore();
   }
+  // 立ちのぼる光の粒（1 粒ずつ、出る場所と間隔をずらしてまたたく）
+  const m = lite ? 5 : Math.min(18, Math.max(9, Math.floor(a.r / 6)));
+  ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < m; i++) {
+    const t = time * (0.45 + (i % 5) * 0.07) + i * 0.618, f = t - Math.floor(t), q = i * 2.39996 + Math.floor(t) * 1.7 + a.seed, d = a.r * Math.sqrt(((i * 0.618 + Math.floor(t) * 0.37) % 1) * 0.86);
+    const h = (i % 4 === 0 ? 9 : 5.5) * (0.6 + 0.4 * Math.sin(f * Math.PI)), gold = a.clover && i % 5 === 0;
+    ctx.globalAlpha = alpha * Math.sin(f * Math.PI) * (0.75 + 0.25 * Math.sin(time * 17 + i * 3));
+    ctx.drawImage((i % 4 === 0 ? starSprite : dotSprite)(gold ? '#ffe27a' : i % 3 ? '#7dffb8' : '#d8ffe6'), Math.cos(q) * d + Math.sin(f * 5 + i) * 3 - h, Math.sin(q) * d + 8 - f * 26 - h, h * 2, h * 2);
+  }
+  ctx.restore();
   ctx.globalAlpha = 1;
 }
 // 火だまり：ゆらめく炎の舌
@@ -746,28 +793,77 @@ export function drawFlamePetal(ctx, pr, t) {
   ctx.restore();
 }
 
-// オパール：虹色が流れる光線（太い光と、細く明るい芯）
-export function drawBeams(ctx, p, ang, n, L, W, time) {
-  const st = starSprite('#ffffff');
+// オパール：太い光線。虹色の光が外へ流れ、その中をオパールの色のかけら（遊色）が駆け抜ける
+const hsl = (h, s, l) => { const a = s * Math.min(l, 1 - l), f = (n) => { const k = (n + h / 30) % 12; return 255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1))); }; return [f(0), f(8), f(4)]; };
+const BT = 512, BH = 128;
+let beamTex = null;
+// 横につなぎ目なく繰り返す 2 枚の絵（光の帯と、色のかけら）
+function beamPatterns(ctx) {
+  if (beamTex) return beamTex;
+  const make = (draw) => { const c = document.createElement('canvas'); c.width = BT; c.height = BH; draw(c.getContext('2d')); return ctx.createPattern(c, 'repeat'); };
+  const body = make((x) => {
+    const im = x.createImageData(BT, BH);
+    for (let i = 0; i < BT; i++) {
+      const col = hsl((720 - (i / BT) * 360) % 360, 0.95, 0.58), flow = 0.85 + 0.15 * Math.sin((i / BT) * TAU * 3);
+      for (let j = 0; j < BH; j++) {
+        const v = Math.abs(j - BH / 2 + 0.5) / (BH / 2), core = Math.exp(-((v * 5.2) ** 2)), rim = Math.exp(-(((v - 0.6) * 22) ** 2)) * 0.5, wide = Math.exp(-((v * 1.5) ** 8)) * 0.5 + Math.exp(-((v * 1.5) ** 2)) * 0.22 + rim, o = (j * BT + i) * 4;
+        for (let q = 0; q < 3; q++) im.data[o + q] = col[q] + (255 - col[q]) * Math.min(1, core * 0.92 + rim * 0.7);
+        im.data[o + 3] = 255 * Math.min(1, wide * flow * Math.min(1, (1 - v) * 4) + core * 0.85);
+      }
+    }
+    x.putImageData(im, 0, 0);
+  });
+  const fire = make((x) => {
+    ['#ff5f8f', '#ffb03a', '#7dff8a', '#3fd8ff', '#8f7bff', '#ff7fe0', '#4ff5c8', '#ffe75a', '#5f9bff', '#ff8a5a', '#b8ff6a', '#d07bff'].forEach((c, i) => {
+      const cx = (i / 12) * BT + ((i * 7) % 5) * 6, cy = BH * (0.5 + (((i * 5) % 7) / 7 - 0.43) * 0.74), w = 22 + ((i * 3) % 4) * 10, h = 8 + ((i * 5) % 3) * 4;
+      for (const off of [-BT, 0, BT]) {
+        const P = [[cx + w + off, cy], [cx + w * 0.1 + off, cy - h], [cx - w + off, cy - h * 0.2], [cx - w * 0.2 + off, cy + h]];
+        x.globalAlpha = 0.95; poly(x, P); x.fillStyle = c; x.fill();
+        x.globalAlpha = 0.55; poly(x, [P[0], P[1], [cx + off, cy]]); x.fillStyle = '#ffffff'; x.fill();
+      }
+    });
+  });
+  return (beamTex = { body, fire });
+}
+export function drawBeams(ctx, p, ang, n, L, W, time, lite, evo) {
+  const T = beamPatterns(ctx), tile = 190, hw = W * (evo ? 1.75 : 1.5);
+  const flow = (pat, h, speed, alpha, len) => {
+    const kx = len / BT, off = (time * speed) % len;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.scale(kx, (h * 2) / BH);
+    ctx.translate(off / kx, -BH / 2);
+    ctx.fillStyle = pat;
+    ctx.fillRect(-off / kx, 0, L / kx, BH);
+    ctx.restore();
+  };
   ctx.save();
   ctx.translate(p.x, p.y);
-  ctx.globalCompositeOperation = 'lighter';
-  ctx.lineCap = 'round';
   ctx.rotate(ang);
+  ctx.globalCompositeOperation = 'lighter';
   for (let k = 0; k < n; k++) {
-    const h = time * 300 + k * 60;
-    const line = (steps, hue, sat, li, a0, da, w) => {
-      const g = ctx.createLinearGradient(0, 0, L, 0);
-      for (let i = 0; i <= steps; i++) g.addColorStop(i / steps, `hsla(${(h + i * hue) % 360},${sat}%,${li}%,${a0 - i * da})`);
-      ctx.strokeStyle = g;
-      ctx.lineWidth = w;
-      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(L, 0); ctx.stroke();
-    };
-    line(6, 55, 95, 62, 0.32, 0.03, W * 1.1);
-    line(4, 80, 100, 75, 0.75, 0.1, 2.2);
-    ctx.globalAlpha = 0.7;
-    ctx.drawImage(st, L - 11, -11, 22, 22);
-    ctx.globalAlpha = 1;
+    flow(T.body, hw, 260, 0.95, tile);
+    flow(T.fire, hw * 0.74, 430, 0.62, tile * 0.8);
+    if (!lite) {
+      // 光線に巻きつく 2 本の細い光
+      ctx.lineWidth = 1.1;
+      for (const [c, q] of [['#ffc2ea', 0], ['#b0f4ff', Math.PI]]) {
+        ctx.strokeStyle = c;
+        ctx.globalAlpha = 0.4;
+        ctx.beginPath();
+        for (let x = 0; x <= L; x += hw * 0.3) ctx[x ? 'lineTo' : 'moveTo'](x, Math.sin((x * 1.3) / hw - time * 20 + q) * hw * 0.5 * Math.min(1, x / 40));
+        ctx.stroke();
+      }
+    }
+    // 先端ではじける光
+    const f = W * (2.1 + 0.25 * Math.sin(time * 40 + k)), st = starSprite('#e8dcff');
+    ctx.globalAlpha = 0.9;
+    ctx.drawImage(softSprite('#c8b0ff'), L - f, -f, f * 2, f * 2);
+    ctx.save();
+    ctx.translate(L, 0);
+    ctx.rotate(time * 2.4);
+    ctx.drawImage(st, -f, -f, f * 2, f * 2);
+    ctx.restore();
     ctx.rotate(TAU / n);
   }
   ctx.restore();
