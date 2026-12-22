@@ -47,7 +47,7 @@
 
 - STAGE 1 クリアで解放。装備・Lv・進化・LB を自由設定（`save.trainCfg`、数字タップで最小／最大切替、「まとめて」は `ui.js` の `trBulk`、LB 抽選は固定乱数で再現性あり）。
 - 的は木人（`dummy`、ボス扱い、`trainDummyHp`＝STAGE n 最終ボス相当。`trainCfg.inf` は `damage` で `e.infHp` の HP を戻し全与ダメ計測、`trainCfg.noBreak` は `e.noBreak` でブレイク停止）か群れ（`dummy_s` 40 体、`trainCfg.crowdInf` も `e.infHp` で不死）。的は動かず押されず攻撃しない（`updateEnemies` で位置戻し。魅了中だけ `TRAIN_WALK` で近くの的へ歩き、解けたら `TRAIN_BACK` で歩いて戻る）、自機無敵、HP 25% 固定可。
-- 経験値・アイテム・フィーバー・ギミックなし（アイテムは非表示カウント、ペクトライトのしずくのみ出現）。左パネル `ui.js` の `trainPanel`、早送り `trainSpeed`（`main.js` の `step`）。
+- 経験値・アイテム・フィーバー・ギミックなし（アイテムは非表示カウント、ペクトライトのしずくのみ出現）。左パネル `ui.js` の `trainPanel`、表の下にコピー（`trainText`。全ウェポン・タブ区切り）と一時停止（`trainHold`。`frame` が更新も描画も止め、`main.js` の `step` がスティックを切る。`trainReset` で解除）、早送り `trainSpeed`（`main.js` の `step`）。
 - CHAOS（解放済みのみ `trainCfg.chaos`）：枠上限なし・的 HP `CHAOS` 倍（`trainHpMul`）、専用設定 `trainCfg.cw`・`cp`（初期最大進化済み、`ui.js` の `trainStartCfg`）、HUD 9 列、左パネルは DPS 上位 6＋「ほか」。
 - 精算・途中保存・実績・記録・`stats.runs` 対象外。木人は図鑑に出さない（`ENEMIES` の `dummy`）。ポーズ「数値リセット」は `trainReset`、「装備を変える」は `quitRun` で TRAINING タブへ戻す。
 

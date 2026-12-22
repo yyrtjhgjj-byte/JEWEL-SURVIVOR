@@ -7,7 +7,7 @@
 //  5. スティック：指を離した合図が届かなくても、次の指で動かせるか
 //  6. 連打：行を素早く 2 回押しても、開いたシートの購入ボタンまで押されないか
 //  7. セーブ：壊れたとき・数でない値・書けないとき
-//  8. トレーニング：HP 無限の群れが、CHAOS の全装備でも倒れず、画面から消えず、瞬間移動しないか
+//  8. トレーニング：HP 無限の群れが、CHAOS の全装備でも倒れず、画面から消えず、瞬間移動しないか。左のパネルの一時停止とコピー
 //  9. 経営：端末の時計を戻したあとの後押しと来客、再上場の直後に伝説の宝石へ払える額
 const { chromium } = require('playwright');
 const BASE = process.env.BASE || 'http://localhost:8123';
@@ -250,6 +250,22 @@ const freeze = () => {
       return { 倒れた: g.trainStat.kills, 見えている割合: +(now / home).toFixed(2), 瞬間移動: jump };
     });
     say(!r.倒れた && r.見えている割合 > 0.9 && !r.瞬間移動, 'トレーニングの群れ（HP 無限・CHAOS）', r);
+    const h = await p.evaluate(async () => {
+      const U = await import('/js/ui.js'), { WEAPON_IDS } = await import('/js/data.js'), g = window.__game;
+      const wait = (ms) => new Promise((f) => setTimeout(f, ms));
+      const run = async () => { for (let k = 0; k < 3; k++) { for (let i = 0; i < 20; i++) g.frame(1 / 60); await wait(280); } };
+      const look = () => JSON.stringify([document.querySelector('.tp-body').innerText, g.time, g.enemies.map((e) => [e.x, e.y]), g.projs.length, g.fx.parts.length]);
+      await run();
+      const b = document.querySelector('#tphold');
+      b.click();
+      const a = look(), t = U.trainText(g).split('\n');
+      await run();
+      const still = look() === a;
+      b.click();
+      await run();
+      return { 止まった: still, 動き出した: look() !== a, コピーの行: t.length, 数字が同じ: t[1].endsWith('\t' + JSON.parse(a)[0].match(/[\d,]+/)[0]), 全ウェポン: t.length === 3 + WEAPON_IDS.length + 4 };
+    });
+    say(h.止まった && h.動き出した && h.数字が同じ && h.全ウェポン, 'トレーニングの一時停止とコピー', h);
     await p.context().close();
   };
 

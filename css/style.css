@@ -446,6 +446,13 @@ button { font-family: inherit; cursor: pointer; color: inherit; }
 .tp-rest span { flex: none; font-family: var(--font-jp); font-size: 10px; }
 .tp-rest b { font-size: 10px; }
 .tp-rest i { width: 22px; }
+/* 表の下：コピーと一時停止 */
+.tp-acts { display: flex; gap: 6px; margin-top: 6px; }
+.tp-acts button { pointer-events: auto; flex: 1; height: 34px; display: grid; place-items: center; padding: 0; border: 1px solid var(--line2); background: var(--panel); color: #fff; }
+.tp-acts button.on { background: #fff; color: #0b0d12; border-color: #fff; }
+.tp-acts button:active { transform: scale(0.96); }
+.tp-acts svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: miter; }
+.tp-acts svg .f { fill: currentColor; stroke: none; }
 .stat { display: flex; align-items: center; gap: 6px; font-size: 14px; color: #d6d3e8; letter-spacing: 0.05em; }
 .stat .k { font-size: 10px; color: var(--muted); letter-spacing: 0.2em; width: 34px; }
 .stat.bump { animation: bump 0.25s; }
