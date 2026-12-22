@@ -629,42 +629,93 @@ const enemyCache = new Map();
 // ランの始めに敵の絵を捨てる（ステージごとに敵が違うので、遊ぶほど溜まり続けないように。
 // iOS の Safari はキャンバスのメモリの上限が小さい。渾沌は穴の数ごとに大きな絵を作る）
 export function clearEnemySprites() {
-  for (const c of enemyCache.values()) c.width = c.height = 1;
-  enemyCache.clear();
+  for (const m of [enemyCache, bakes]) {
+    for (const c of m.values()) c.width = c.height = 1;
+    m.clear();
+  }
   clearTimeout(warmTimer);
 }
-// ボスの絵は線が多く、1 枚描くのに数十ミリ秒かかる。出てきた瞬間に止まらないよう、ランの始めに間を空けて 1 枚ずつ描いておく。
-// list は [絵の名前, 半径, 色違いの色]
+// 敵の絵は、雑魚で数ミリ秒、線の多いボスで数十ミリ秒かかる。出てきた瞬間に止まらないよう、ランの始めに間を空けて 1 枚ずつ描いておく。
+// list は [絵の名前, 半径, 色違いの色, コマの数の上限（雑魚だけ。当たったときの白い絵も作る）]。先に出るものから並べる
 let warmTimer = 0;
 const WARM_FRAMES = { konton: 7, bufo: 4, rebis: 3, homunculus: 3 };
 export function warmEnemySprites(list) {
   const q = [];
-  for (const [type, r, col] of list) {
-    const a = ENEMY_ART[type], n = !a || a.f.length < 3 ? 1 : WARM_FRAMES[type] || 2;
-    for (let f = 0; f < n; f++) q.push([type, r, f, false, col]);
+  for (const [type, r, col, frames] of list) {
+    const a = ENEMY_ART[type], n = !a || a.f.length < 3 ? 1 : frames || WARM_FRAMES[type] || 2;
+    for (let f = 0; f < n; f++) q.push([type, r, f, !!frames, col]);
   }
   const next = () => {
+    while (q.length && enemyCache.has(enemyKey(...q[0]))) q.shift();
     if (!q.length) return;
-    enemySprite(...q.shift());
-    warmTimer = setTimeout(next, 260);
+    const it = q.shift();
+    enemySprite(...it);
+    warmTimer = setTimeout(next, it[3] ? 90 : 260);
   };
   clearTimeout(warmTimer);
   warmTimer = setTimeout(next, 400);
 }
+const enemyKey = (type, r, frame, flash, col) => type + ':' + r + ':' + frame + ':' + (flash ? 1 : 0) + ':' + (col || '');
 export function enemySprite(type, r, frame = 0, flash = false, colOverride) {
   // コマで変わらない絵（f を受け取らない）は 1 枚で済ませる
   if (ENEMY_ART[type] && ENEMY_ART[type].f.length < 3) frame = 0;
-  const key = type + ':' + r + ':' + frame + ':' + (flash ? 1 : 0) + ':' + (colOverride || '');
+  const key = enemyKey(type, r, frame, flash, colOverride);
   let c = enemyCache.get(key);
   if (c) return c;
   const S = r * EXT;
-  if (flash) c = flashSprite(enemySprite(type, r, frame, false, colOverride));
-  else {
+  if (flash) {
+    const src = enemySprite(type, r, frame, false, colOverride);
+    c = flashSprite(src);
+    c.box = src.box;
+  } else {
     c = makeCanvas(S * RES, S * RES);
     paintEnemy(c, type, r, frame, colOverride);
+    trimSprite(c, S);
   }
-  c.logical = S;
   enemyCache.set(key, c);
+  return c;
+}
+// まわりの透明な余白を切り落とす（貼る面積とメモリを減らす）。box は、絵の中心から見た [左, 上, 幅, 高さ]
+function trimSprite(c, S) {
+  const W = c.width, k = S / W;
+  outlineSrc.width = outlineSrc.height = W;
+  const t = outlineSrc.getContext('2d');
+  t.drawImage(c, 0, 0);
+  const d = new Uint32Array(t.getImageData(0, 0, W, W).data.buffer);
+  const row = (y) => { for (let i = y * W, e = i + W; i < e; i++) if (d[i]) return true; return false; };
+  let y0 = 0, y1 = W - 1, x0 = W, x1 = 0;
+  while (y0 < y1 && !row(y0)) y0++;
+  while (y1 > y0 && !row(y1)) y1--;
+  for (let y = y0; y <= y1; y++) {
+    const o = y * W;
+    for (let x = 0; x < x0; x++) if (d[o + x]) { x0 = x; break; }
+    for (let x = W - 1; x > x1; x--) if (d[o + x]) { x1 = x; break; }
+  }
+  // 縁がなめらかに消えるよう、透明な 2 画素を残す
+  x0 = Math.max(0, x0 - 2); y0 = Math.max(0, y0 - 2); x1 = Math.min(W - 1, x1 + 2); y1 = Math.min(W - 1, y1 + 2);
+  if (x1 <= x0) { x0 = y0 = 0; x1 = y1 = W - 1; }
+  c.width = x1 - x0 + 1; c.height = y1 - y0 + 1;
+  c.getContext('2d').drawImage(outlineSrc, -x0, -y0);
+  c.box = [x0 * k - S / 2, y0 * k - S / 2, c.width * k, c.height * k];
+}
+// 敵の絵を (x, y) を中心に貼る。sx・sy は伸び縮み
+export function putEnemy(ctx, spr, x, y, sx = 1, sy = 1) {
+  const b = spr.box;
+  ctx.drawImage(spr, x + b[0] * sx, y + b[1] * sy, b[2] * sx, b[3] * sy);
+}
+// 光のにじみ（shadowBlur）のある絵や、たくさん並ぶ線の絵を、画面の細かさの 2 倍で 1 度だけ描いておく。half は中心から端まで、z は 1 あたりの画素数。
+// paint の 2 つ目の引数は、にじみの大きさ（画面の画素数）に掛ける倍率
+const bakes = new Map();
+export function bakedArt(key, half, z, paint) {
+  let c = bakes.get(key);
+  if (c && c.z === z) return c;
+  if (!c) bakes.set(key, c = makeCanvas(1, 1));
+  c.width = c.height = Math.ceil(half * 2 * z * 2);
+  c.z = z;
+  c.half = c.width / (z * 4);
+  const x = c.getContext('2d');
+  x.setTransform(z * 2, 0, 0, z * 2, c.width / 2, c.height / 2);
+  paint(x, 2);
   return c;
 }
 // 当たったときの白い絵。元の絵を写して白く塗る（自分の形で 2 回抜いて、まわりの薄い光は消す）
@@ -853,7 +904,44 @@ function silhouette(ctx, r) {
   ctx.closePath();
 }
 
-export function drawPlayer(ctx, p, time, gemId) {
+// 体・輪郭の光・瞳（動かない絵なので、描いておいて貼る）
+function paintPlayer(ctx, r, g, glow, hurt, blur) {
+  // からだ（黒地）
+  silhouette(ctx, r);
+  ctx.fillStyle = hurt ? '#3a0a14' : '#060609';
+  ctx.fill();
+  // 輪郭
+  ctx.shadowColor = hurt ? '#ff2d55' : glow;
+  ctx.shadowBlur = 10 * blur;
+  ctx.strokeStyle = hurt ? '#ff8aa0' : '#ffffff';
+  ctx.lineWidth = 1.8;
+  ctx.lineJoin = 'round';
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+  // 瞳（ジュエル）
+  for (const s of [-1, 1]) {
+    const ex = s * r * 0.36 + r * 0.08, ey = -r * 0.02;
+    ctx.save();
+    ctx.shadowColor = glow;
+    ctx.shadowBlur = 8 * blur;
+    const eg = ctx.createLinearGradient(ex, ey - r * 0.35, ex, ey + r * 0.35);
+    eg.addColorStop(0, g.rainbow ? '#8a6fc4' : g.dark);
+    eg.addColorStop(0.5, g.rainbow ? '#e0c9ff' : g.color);
+    eg.addColorStop(1, g.rainbow ? '#9ff6ff' : g.light);
+    ctx.beginPath();
+    ctx.ellipse(ex, ey, r * 0.19, r * 0.3, 0, 0, TAU);
+    ctx.fillStyle = eg;
+    ctx.fill();
+    ctx.restore();
+    ctx.fillStyle = '#fff';
+    ctx.beginPath();
+    ctx.arc(ex - r * 0.06, ey - r * 0.12, r * 0.075, 0, TAU);
+    ctx.fill();
+    sparkle(ctx, ex + r * 0.06, ey + r * 0.11, r * 0.07, '#fff');
+  }
+}
+// z：1 あたりの画素数（ラン中は game.js の zoom × dpr）
+export function drawPlayer(ctx, p, time, gemId, z = ctx.getTransform().a) {
   const g = GEMS[gemId] || GEMS.ruby;
   const glow = g.rainbow ? '#d9c4ff' : g.glow || g.color;
   const r = 15;
@@ -876,39 +964,8 @@ export function drawPlayer(ctx, p, time, gemId) {
 
   ctx.translate(0, bob - 2);
   ctx.scale(p.face, 1);
-  // からだ（黒地）
-  silhouette(ctx, r);
-  ctx.fillStyle = hurt ? '#3a0a14' : '#060609';
-  ctx.fill();
-  // 輪郭
-  ctx.shadowColor = hurt ? '#ff2d55' : glow;
-  ctx.shadowBlur = 10;
-  ctx.strokeStyle = hurt ? '#ff8aa0' : '#ffffff';
-  ctx.lineWidth = 1.8;
-  ctx.lineJoin = 'round';
-  ctx.stroke();
-  ctx.shadowBlur = 0;
-  // 瞳（ジュエル）
-  for (const s of [-1, 1]) {
-    const ex = s * r * 0.36 + r * 0.08, ey = -r * 0.02;
-    ctx.save();
-    ctx.shadowColor = glow;
-    ctx.shadowBlur = 8;
-    const eg = ctx.createLinearGradient(ex, ey - r * 0.35, ex, ey + r * 0.35);
-    eg.addColorStop(0, g.rainbow ? '#8a6fc4' : g.dark);
-    eg.addColorStop(0.5, g.rainbow ? '#e0c9ff' : g.color);
-    eg.addColorStop(1, g.rainbow ? '#9ff6ff' : g.light);
-    ctx.beginPath();
-    ctx.ellipse(ex, ey, r * 0.19, r * 0.3, 0, 0, TAU);
-    ctx.fillStyle = eg;
-    ctx.fill();
-    ctx.restore();
-    ctx.fillStyle = '#fff';
-    ctx.beginPath();
-    ctx.arc(ex - r * 0.06, ey - r * 0.12, r * 0.075, 0, TAU);
-    ctx.fill();
-    sparkle(ctx, ex + r * 0.06, ey + r * 0.11, r * 0.07, '#fff');
-  }
+  const c = bakedArt(`player:${gemId}:${hurt ? 1 : 0}`, r * 1.8 + 16 / z, z, (x, blur) => paintPlayer(x, r, g, glow, hurt, blur));
+  ctx.drawImage(c, -c.half, -c.half, c.half * 2, c.half * 2);
   ctx.restore();
 }
 

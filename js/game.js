@@ -19,7 +19,7 @@ const CAM_SCALE = +new URLSearchParams(location.search).get('cam') || 1; // 試�
 import { ELEMENTS, recalcElements, procElement, elementVs, tickElements, elementMove, blindDt, touchMul, onElementHit, onElementKill, updateElements, earthGuard, earthBreak } from './elements.js';
 import { LOGIC, weaponStats, drawArea } from './weapons.js';
 import { drawShot, shotHit, drawFlamePetal } from './shot-art.js';
-import { enemySprite, drawPlayer, xpSprite, itemSprite, roughSprite, backgroundTile, starSprite, dotSprite, softSprite, gemSprite } from './render.js';
+import { enemySprite, putEnemy, bakedArt, drawPlayer, xpSprite, itemSprite, roughSprite, backgroundTile, starSprite, dotSprite, softSprite, gemSprite } from './render.js';
 import { audio, FEVER_TEMPO } from './audio.js';
 import { diagNote } from './diag.js';
 import { save } from './save.js';
@@ -2616,6 +2616,14 @@ export class Game {
     c.sort((a, b) => b.hp - a.hp);
     return c.slice(0, n);
   }
+  // ランの始めに描いておく敵の絵（render.js の warmEnemySprites。出てくる順に、雑魚 → ボス → 大きいエリート）
+  warmList() {
+    const st = this.stage, mobs = [...new Set((st.waves || []).flatMap((w) => w[1]))].filter((id) => ENEMIES[id]);
+    const mob = (id, k) => { const d = ENEMIES[id], spr = d.sprite || id; return [spr, Math.round(d.r * k), d.tint || (st.tint && !d.ai ? TINT(id, st.tint) : null), 2]; };
+    const bosses = [...new Set(st.events.filter((e) => e.type === 'boss').map((e) => e.enemy))];
+    const elites = [...new Set(st.events.filter((e) => e.type === 'elite').map((e) => e.enemy))].filter((id) => ENEMIES[id]);
+    return [...mobs.map((id) => mob(id, 1)), ...bosses.map((id) => [ENEMIES[id].sprite || id, ENEMIES[id].r, ENEMIES[id].tint || null]), ...elites.map((id) => mob(id, 1.5))];
+  }
   inView(e, pad = 0) {
     const p = this.player;
     return Math.abs(e.x - p.x) < this.viewW / 2 + pad && Math.abs(e.y - p.y) < this.viewH / 2 + pad;
@@ -2719,6 +2727,7 @@ export class Game {
     const camX = p.x + this.fx.shakeX, camY = p.y + this.fx.shakeY;
     ctx.setTransform(z, 0, 0, z, this.canvas.width / 2 - camX * z, this.canvas.height / 2 - camY * z);
     const L = camX - this.viewW / 2, T = camY - this.viewH / 2;
+    this.fx.view = { x: camX, y: camY, w: this.viewW / 2, h: this.viewH / 2, z, ex: this.canvas.width / 2 - camX * z, ey: this.canvas.height / 2 - camY * z };
 
     // はいけい
     if (!this.bgPattern) this.bgPattern = ctx.createPattern(backgroundTile(this.stage.pal), 'repeat');
@@ -2737,6 +2746,16 @@ export class Game {
     for (const w of this.weapons) if (w.id === 'angelite') LOGIC.angelite.draw(this, w, w.s, ctx);
 
     // アイテム（宝箱だけは自機の攻撃に埋もれないよう、あとで敵弾の下に描く）
+    // ペクトライトのしずく：イルカの光（星形）と見分けやすいよう、丸い光で脈打たせる。
+    // 数百個になるので、光だけを先にまとめて描く（合成の切り替えを 1 回で済ませる）
+    let dews = false;
+    for (const pk of this.pickups) {
+      if (pk.kind !== 'dew' || !this.inView(pk, 30)) continue;
+      if (!dews) { dews = true; ctx.globalCompositeOperation = 'lighter'; }
+      ctx.globalAlpha = 0.55 + 0.25 * Math.sin(this.time * 7 + pk.x * 0.05);
+      ctx.drawImage(softSprite('#6fe0ff'), pk.x - 20, pk.y - 20 + Math.sin(this.time * 5 + pk.x * 0.1) * 2, 40, 40);
+    }
+    if (dews) { ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
     const drawPickup = (pk) => {
       const bob = Math.sin(this.time * 5 + pk.x * 0.1) * 2;
       let spr;
@@ -2744,15 +2763,7 @@ export class Game {
       else if (pk.kind === 'rough') spr = roughSprite(pk.value, ROUGH[pk.value].color, 13);
       else spr = itemSprite(pk.kind === 'coin' ? 'coin' : pk.kind);
       const L2 = spr.logical;
-      if (pk.kind === 'dew') {
-        // ペクトライトのしずく：イルカの光（星形）と見分けやすいよう、丸い光で脈打たせる
-        ctx.globalCompositeOperation = 'lighter';
-        ctx.globalAlpha = 0.55 + 0.25 * Math.sin(this.time * 7 + pk.x * 0.05);
-        const s = 20;
-        ctx.drawImage(softSprite('#6fe0ff'), pk.x - s, pk.y - s + bob, s * 2, s * 2);
-        ctx.globalAlpha = 1;
-        ctx.globalCompositeOperation = 'source-over';
-      } else if (pk.kind !== 'xp' && pk.kind !== 'coin' && !this.ultraMode) {
+      if (pk.kind !== 'dew' && pk.kind !== 'xp' && pk.kind !== 'coin' && !this.ultraMode) {
         ctx.globalCompositeOperation = 'lighter';
         const st = starSprite(pk.kind === 'heart' ? '#ff7ab8' : pk.kind === 'rough' ? ROUGH[pk.value].color : '#ffe9a0');
         const s = 26 + Math.sin(this.time * 6) * 4;
@@ -2795,9 +2806,13 @@ export class Game {
       else if (w.id === 'amethyst') LOGIC.amethyst.draw(this, w, w.s, ctx);
     }
 
-    // たま
+    // たま（炎は続けて何十個も並ぶので、合成の切り替えと変換をまとめる）
+    const V = this.fx.view;
+    let fire = false;
+    const calm = () => { if (!fire) return; fire = false; ctx.setTransform(z, 0, 0, z, V.ex, V.ey); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; };
     for (const pr of this.projs) {
       if (!this.inView(pr, 60)) continue;
+      if (!pr.flame) calm();
       if (pr.fall) {
         // かげ
         const t = Math.min(1, pr.ft / pr.fall);
@@ -2808,30 +2823,27 @@ export class Game {
       }
       if (pr.flame) {
         const t = pr.life / pr.max;
-        ctx.globalCompositeOperation = 'lighter';
+        if (!fire) { fire = true; ctx.globalCompositeOperation = 'lighter'; }
         const spr = softSprite(t > 0.6 ? '#ffb84a' : t > 0.3 ? '#ff6a3d' : '#d62d6a');
         const s = pr.r * 0.9;
         ctx.globalAlpha = Math.min(1, t * 2.2) * (pr.fa || 1);
         // 進行方向に引き伸ばして、玉が途切れず炎の帯に見えるように
         const L = s + Math.hypot(pr.vx, pr.vy) * 0.09;
-        ctx.save();
-        ctx.translate(pr.x, pr.y);
-        ctx.rotate(Math.atan2(pr.vy, pr.vx));
+        const q = Math.atan2(pr.vy, pr.vx), cs = Math.cos(q) * z, sn = Math.sin(q) * z;
+        ctx.setTransform(cs, sn, -sn, cs, pr.x * z + V.ex, pr.y * z + V.ey);
         ctx.drawImage(spr, -L, -s, L * 2, s * 2);
-        ctx.restore();
         if (t > 0.25) {
           // 芯（白飛びしない程度の明るいオレンジ）
           const c = pr.r * 0.5;
           ctx.globalAlpha = Math.min(0.85, (t - 0.25) * 2) * (pr.fa || 1);
-          ctx.drawImage(softSprite('#ffcf6a'), pr.x - c, pr.y - c, c * 2, c * 2);
+          ctx.drawImage(softSprite('#ffcf6a'), -c, -c, c * 2, c * 2);
         }
-        ctx.globalAlpha = 1;
-        ctx.globalCompositeOperation = 'source-over';
-        if (pr.petal && !this.ultraMode) drawFlamePetal(ctx, pr, t);
+        if (pr.petal && !this.ultraMode) { calm(); drawFlamePetal(ctx, pr, t); }
         continue;
       }
       if (pr.shot) drawShot(ctx, pr, this.time, this.fx.lite || this.fx.ultra);
     }
+    calm();
 
     this.fx.draw(ctx, this.time);
 
@@ -2844,7 +2856,6 @@ export class Game {
       const spr = enemySprite(e.spr, Math.round(e.r), fr, e.flash > 0, e.tint);
       if (e.fade > 0) ctx.globalAlpha = Math.abs(e.fade - 0.25) * 3.5;
       const sq = Math.sin(this.time * 9 + e.anim) * 0.06;
-      const Ls = spr.logical;
       if (e.elite || e.boss || e.ai === 'thief') {
         ctx.globalCompositeOperation = 'lighter';
         const g = starSprite(e.boss ? '#ff3ddc' : '#ffd24a');
@@ -2862,8 +2873,8 @@ export class Game {
         ctx.stroke();
         ctx.setLineDash([]);
       }
-      if (e.segment) ctx.drawImage(spr, e.x - Ls / 2, e.y - Ls / 2, Ls, Ls);
-      else ctx.drawImage(spr, e.x - (Ls * (1 + sq)) / 2, e.y - (Ls * (1 - sq)) / 2, Ls * (1 + sq), Ls * (1 - sq));
+      if (e.segment) putEnemy(ctx, spr, e.x, e.y);
+      else putEnemy(ctx, spr, e.x, e.y, 1 + sq, 1 - sq);
       ctx.globalAlpha = 1;
       if (e.breakT > 0) {
         // ブレイク中：頭の上を星が回る
@@ -2892,12 +2903,10 @@ export class Game {
       // 属性の状態異常：色の細い輪を 1 つだけ（画面がうるさくならないように）
       const st = e.burnT > 0 ? 'fire' : e.shockT > 0 ? 'thunder' : e.fearT > 0 ? 'dark' : e.wetT > 0 ? 'water' : e.parT > 0 ? 'grass' : e.blindT > 0 ? 'light' : e.chillT > 0 ? 'ice' : null;
       if (st && !(e.frozenT > 0)) {
-        ctx.strokeStyle = ELEMENTS[st].color;
+        // 輪は描いておいた絵を貼る（属性の攻撃が広がると、画面じゅうの敵に付くため）
+        const R = e.r * 1.12 + 2, c = bakedArt(`status:${st}:${e.r}`, R + 2, z, (x) => { x.strokeStyle = ELEMENTS[st].color; x.lineWidth = 2; x.beginPath(); x.arc(0, 0, R, 0, TAU); x.stroke(); });
         ctx.globalAlpha = 0.5 + 0.25 * Math.sin(this.time * 10 + e.phase);
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.arc(e.x, e.y, e.r * 1.12 + 2, 0, TAU);
-        ctx.stroke();
+        ctx.drawImage(c, e.x - c.half, e.y - c.half, c.half * 2, c.half * 2);
         ctx.globalAlpha = 1;
       }
       // 凍った敵（黄金の波で金になって止まった敵は、氷を描かない）
@@ -2925,7 +2934,7 @@ export class Game {
     // プレイヤー（いちばん うえ）
     if (this.state !== 'dying' && this.state !== 'over') {
       if (p.iT > 0 && Math.floor(this.time * 20) % 2 === 0) ctx.globalAlpha = 0.5;
-      drawPlayer(ctx, p, this.time, this.charId);
+      drawPlayer(ctx, p, this.time, this.charId, z);
       if (this.earthT > 0) {
         // 土の加護：足元に回る土色の輪
         ctx.strokeStyle = ELEMENTS.earth.color;
@@ -3001,10 +3010,16 @@ export class Game {
     };
     disc(2.6, '#000000');
     disc(1.3, '#ffffff');
-    for (const b of vis) {
-      ctx.fillStyle = b.color || '#ff3ddc';
+    // 芯は同じ色をまとめて塗る（弾幕では 1 色が数十〜数百発になる）
+    for (let i = 0; i < vis.length;) {
+      const col = vis[i].color || '#ff3ddc';
+      ctx.fillStyle = col;
       ctx.beginPath();
-      ctx.arc(b.x, b.y, b.r * 0.55, 0, TAU);
+      for (; i < vis.length && (vis[i].color || '#ff3ddc') === col; i++) {
+        const b = vis[i], r = b.r * 0.55;
+        ctx.moveTo(b.x + r, b.y);
+        ctx.arc(b.x, b.y, r, 0, TAU);
+      }
       ctx.fill();
     }
 

@@ -63,20 +63,27 @@ window.addEventListener('resize', resizeCanvas);
 window.addEventListener('orientationchange', () => setTimeout(resizeCanvas, 200));
 resizeCanvas();
 
-let titleT = 0;
+let titleT = 0, titleAt = 0, titleGrad = null;
 function renderTitle(dt) {
   titleT += dt;
+  // ゆっくり瞬くだけの背景なので、1 秒に約 30 回描けば足りる（メニューを開いている間の電池と発熱を抑える）
+  const now = performance.now();
+  if (now - titleAt < 30) return;
+  titleAt = now;
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   const W = innerWidth, H = innerHeight;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.fillStyle = '#07080c';
   ctx.fillRect(0, 0, W, H);
   // 画面奥のわずかな光学グラデーション（UIと宝石を邪魔しない静かな地）
-  const cg = ctx.createRadialGradient(W / 2, H * 0.36, 0, W / 2, H * 0.36, Math.max(W, H) * 0.58);
-  cg.addColorStop(0, 'rgba(72, 86, 130, 0.14)');
-  cg.addColorStop(0.55, 'rgba(18, 22, 36, 0.06)');
-  cg.addColorStop(1, 'rgba(0, 0, 0, 0)');
-  ctx.fillStyle = cg;
+  if (!titleGrad || titleGrad.W !== W || titleGrad.H !== H) {
+    const cg = ctx.createRadialGradient(W / 2, H * 0.36, 0, W / 2, H * 0.36, Math.max(W, H) * 0.58);
+    cg.addColorStop(0, 'rgba(72, 86, 130, 0.14)');
+    cg.addColorStop(0.55, 'rgba(18, 22, 36, 0.06)');
+    cg.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    titleGrad = { cg, W, H };
+  }
+  ctx.fillStyle = titleGrad.cg;
   ctx.fillRect(0, 0, W, H);
   // 極微細な光の粒子（背景ノイズにならない控えめな瞬き）
   ctx.globalCompositeOperation = 'lighter';
@@ -204,7 +211,7 @@ function startGame(charId, opt = {}) {
   document.getElementById('hud').classList.toggle('chaos', !!game.chaos || !!(game.train && game.train.chaos));
   if (opt.resume) game.restore(opt.resume); // 中断したランの続き（HUD の準備のあとに）
   else if (opt.rush) game.rushBegin(opt.rush.from || 0); // BOSS モードの開始時の宝箱（CHECKPOINT ならまとめて）
-  if (!opt.train) warmEnemySprites([...new Set(stage.events.filter((e) => e.type === 'boss').map((e) => e.enemy))].map((id) => [ENEMIES[id].sprite || id, ENEMIES[id].r, ENEMIES[id].tint || null]));
+  if (!opt.train) warmEnemySprites(game.warmList());
   moveHint = document.getElementById('movehint');
   moveHint.classList.remove('hidden', 'gone');
   audio.tempoMul = 1;
