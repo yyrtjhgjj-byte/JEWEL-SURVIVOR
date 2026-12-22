@@ -110,6 +110,8 @@ export const BREAK_TIME = 3;
 const BREAK_LOCK = 10;
 // 相手がいなくても決まった間隔で弾を出すウェポン（weaponWatch で見張る）
 const STEADY = new Set(['ruby', 'diamond']);
+// トレーニングの的が魅了されたときに歩く速さ（雑魚の平均くらい）と、元の場所へ戻る速さ（px/秒）
+const TRAIN_WALK = 60, TRAIN_BACK = 200;
 // トレーニングの木人の HP：STAGE n の最終ボスと同じ（ヒート 0）
 export function trainDummyHp(n) {
   const st = STAGES[Math.max(0, Math.min(STAGES.length - 1, n - 1))];
@@ -1162,7 +1164,8 @@ export class Game {
         if (!stop && !(h.breakT > 0) && Math.hypot(e.x - p.x, e.y - p.y) < e.r + p.r - 2) this.hurtPlayer(e.dmg * touchMul(this, h), { src: 'touch:worm' });
         continue;
       }
-      // ノックバック
+      // ノックバック（トレーニングの的は押されない。魅了の間に画面の外まで押し出され、倒れたように見えないように）
+      if (e.trainDummy) e.vx = e.vy = 0;
       e.x += e.vx * dt;
       e.y += e.vy * dt;
       const damp = Math.pow(0.82, dt * 60);
@@ -1189,9 +1192,9 @@ export class Game {
         } else {
           const tgt = e.charmTgt && e.charmTgt.alive && !e.charmTgt.charmT ? e.charmTgt : (e.charmTgt = this.nearestEnemies(e.x, e.y, 2, 260).find((o) => o !== e && !o.charmT));
           if (tgt && !stop) {
-            const tx = tgt.x - e.x, ty = tgt.y - e.y, td = Math.hypot(tx, ty) || 1;
-            e.x += (tx / td) * e.speed * 1.3 * dt;
-            e.y += (ty / td) * e.speed * 1.3 * dt;
+            const tx = tgt.x - e.x, ty = tgt.y - e.y, td = Math.hypot(tx, ty) || 1, sp = e.trainDummy ? TRAIN_WALK : e.speed;
+            e.x += (tx / td) * sp * 1.3 * dt;
+            e.y += (ty / td) * sp * 1.3 * dt;
             if (td < e.r + tgt.r && (e.hitT.charm || 0) < this.clock) {
               e.hitT.charm = this.clock + 0.4;
               this.damage(tgt, this.charmDmg(), { wid: 'moonstone', kb: 80, kx: tx / td, ky: ty / td });
@@ -1200,9 +1203,14 @@ export class Game {
           continue;
         }
       }
-      // トレーニングの的は動かず、攻撃もしない（魅了されたときだけ動き、解けると元の場所に戻る）。
+      // トレーニングの的は動かず、攻撃もしない（魅了されたときだけ雑魚と同じ速さで近くの的へ歩き、解けると元の場所へ歩いて戻る）。
       // ブレイクの時間だけはここで進める（HP 無限の木人は倒れないので、進めないとダウンしたままになる）
-      if (e.trainDummy) { e.x = e.px; e.y = e.py; e.vx = e.vy = 0; if (e.breakT > 0 && !stop) e.breakT -= dt; continue; }
+      if (e.trainDummy) {
+        const hx = e.px - e.x, hy = e.py - e.y, hd = Math.hypot(hx, hy), k = hd > TRAIN_BACK * dt ? (TRAIN_BACK * dt) / hd : 1;
+        e.x += hx * k; e.y += hy * k;
+        if (e.breakT > 0 && !stop) e.breakT -= dt;
+        continue;
+      }
       if (!stop && e.frozenT <= 0) {
         mv.spd = e.speed * (e.slowT > 0 ? e.slowMul : 1);
         mv.mx = dx / dist; mv.my = dy / dist;

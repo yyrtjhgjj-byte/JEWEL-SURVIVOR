@@ -1968,6 +1968,9 @@ function trainPanel(g) {
     body.querySelectorAll('img[data-g]').forEach((im) => { const src = gemIcon(WEAPONS[list[+im.dataset.g].id].gem, 40); if (im.getAttribute('src') !== src) im.setAttribute('src', src); });
   }
   body.querySelectorAll('[data-f]').forEach((x) => { const t = v[x.dataset.f]; if (t !== undefined && x.textContent !== t) x.textContent = t; });
+  // DPS は桁が増えたら字を小さくして、見出しにくっつかないようにする
+  const dl = v.dps5.length, big = $('.tp-big b', body), fs = dl >= 11 ? '13px' : dl >= 9 ? '15px' : '';
+  if (big.style.fontSize !== fs) big.style.fontSize = fs;
 }
 
 const LIFE_HEART = '<svg viewBox="0 0 24 22" aria-hidden="true"><path d="M12 20.5C5.2 15.2 1.2 11.6 1.2 7A5.3 5.3 0 0 1 12 4.6 5.3 5.3 0 0 1 22.8 7c0 4.6-4 8.2-10.8 13.5Z"/></svg>';
