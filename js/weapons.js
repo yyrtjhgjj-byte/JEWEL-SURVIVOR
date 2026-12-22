@@ -1,7 +1,7 @@
 // =====================================================================
 //  ぶきの うごき
 // =====================================================================
-import { WEAPONS, AREA_CAP, SHOT_VMAX, SHOT_V, areaEff } from './data.js';
+import { WEAPONS, AREA_CAP, SHOT_VMAX, SHOT_V, CD_MIN, RUBY_EVO_CD, RUBY_EVO_MIN, areaEff } from './data.js';
 import { TAU, rand, randi, chance, ease } from './util.js';
 import { starSprite, dolphinSprite } from './render.js';
 import { audio } from './audio.js';
@@ -20,7 +20,7 @@ export function weaponStats(g, w) {
   const lb = w.lb || {}; // リミットブレイク
   return {
     dmg: s.dmg * P.might * (def.dmgMul || 1) * (w.evolved ? def.evo.mul || 1 : 1 + (def.lowBoost || 0) * Math.max(0, 8 - w.level) / 7) * (1 + (lb.dmg || 0)),
-    cd: Math.max(0.08, s.cd * P.cooldown * (1 - (lb.cd || 0))),
+    cd: Math.max(CD_MIN, s.cd * P.cooldown * (1 - (lb.cd || 0))),
     amount: (s.amount || 0) + P.amount + (lb.amount || 0) + (g.hasArt && g.hasArt('crown') && w.id === g.startWeapon ? 3 : 0), // 秘宝「職人の王冠」
     speed: (s.speed || 1) * P.speed * (1 + (lb.speed || 0)),
     // 全体の攻撃範囲とリミットブレイクを掛けた値にも上限をかける（武器ごとのレベルアップの範囲は別）
@@ -78,7 +78,7 @@ export const LOGIC = {
       w.t -= dt;
       if (w.t > 0) return;
       const evo = w.evolved;
-      w.t = evo ? Math.max(0.2, s.cd * 0.55) : s.cd;
+      w.t = evo ? Math.max(RUBY_EVO_MIN, s.cd * RUBY_EVO_CD) : s.cd;
       const n = s.amount + (evo ? 1 : 0);
       const p = g.player;
       burst(w, n, evo ? 0.03 : 0.07, (i) => {
@@ -144,8 +144,8 @@ export const LOGIC = {
           const rr = hitR + e.r;
           const dx = e.x - o.x, dy = e.y - o.y;
           if (dx * dx + dy * dy > rr * rr) continue;
-          if ((e.hitT.sapphire || 0) > g.time) continue;
-          e.hitT.sapphire = g.time + 0.45;
+          if ((e.hitT.sapphire || 0) > g.clock) continue;
+          e.hitT.sapphire = g.clock + 0.45;
           const d = Math.hypot(e.x - p.x, e.y - p.y) || 1;
           g.damage(e, dmg, { wid: 'sapphire', kx: (e.x - p.x) / d, ky: (e.y - p.y) / d, kb: 120 });
           shatter(g.fx, 'sapphire', e.x - dx * 0.5, e.y - dy * 0.5, o.a + o.d * Math.PI / 2, 2, 190, 4.5);
@@ -179,7 +179,7 @@ export const LOGIC = {
       // 見た目の大きさは範囲 2 倍ぶんまで（当たり判定はそのまま）。範囲が大きいとオーブ 1 つずつが巨大な絵になり、
       // 数が多いと描画が重くなって古い iPhone で落ちる原因になっていた
       const size = 22 * Math.min(2, s.area) * (w.evolved ? 1.25 : 1);
-      drawOrbs(ctx, p, orbs, s.amount, size / 2 * 1.08, g.time, Math.min(1, w.scale), g.fx.ultra);
+      drawOrbs(ctx, p, orbs, s.amount, size / 2 * 1.08, g.clock, Math.min(1, w.scale), g.fx.ultra);
     },
   },
 
@@ -296,8 +296,8 @@ export const LOGIC = {
           if (!e.alive) continue;
           const rr = W + e.r;
           if (segDist2(e.x, e.y, p.x, p.y, bx, by) > rr * rr) continue;
-          if ((e.hitT.opal || 0) > g.time) continue;
-          e.hitT.opal = g.time + 0.2;
+          if ((e.hitT.opal || 0) > g.clock) continue;
+          e.hitT.opal = g.clock + 0.2;
           const miracle = chance(mir);
           g.damage(e, s.dmg * (miracle ? 10 : 1), { wid: 'opal', miracle, kb: 20, kx: Math.cos(a + 1.57), ky: Math.sin(a + 1.57) });
         }
@@ -307,9 +307,9 @@ export const LOGIC = {
       if (!(w.scale > 0.05)) return;
       const p = g.player;
       const L = 175 * s.area * w.scale;
-      const W = 12 * s.area * (0.93 + 0.07 * Math.sin(g.time * 30));
+      const W = 12 * s.area * (0.93 + 0.07 * Math.sin(g.clock * 30));
       const n = s.amount + (w.evolved ? 1 : 0);
-      drawBeams(ctx, p, w.ang, n, L, W, g.time, g.fx.lite || g.fx.ultra);
+      drawBeams(ctx, p, w.ang, n, L, W, g.clock, g.fx.lite || g.fx.ultra);
       if (Math.random() < 0.15 * n) {
         const a = w.ang + (randi(0, n - 1) / n) * TAU;
         g.fx.add(p.x + Math.cos(a) * L, p.y + Math.sin(a) * L, rand(-40, 40), rand(-40, 40), 0.35, 6, 'rainbow', 'star');
@@ -395,7 +395,7 @@ export const LOGIC = {
       const rr = R * (1 + (w.pulse || 0) * 0.06);
       // ピンチのときは薔薇色、進化後は金色の羽根
       const col = w.pinch ? 'angeliteP' : w.evolved ? 'angeliteE' : 'angelite';
-      drawAura(ctx, p, rr, col, g.time);
+      drawAura(ctx, p, rr, col, g.clock);
       if (Math.random() < 0.12 && !g.fx.ultra) {
         const a = rand(TAU), d = rr * Math.sqrt(rand(0.05, 0.9));
         g.fx.add(p.x + Math.cos(a) * d, p.y + Math.sin(a) * d, rand(-14, 14), -46, rand(0.9, 1.4), rand(5, 7.5), col, 'feather', { drag: 0.985, vr: rand(-1.6, 1.6) });
@@ -679,8 +679,8 @@ export const LOGIC = {
         g.grid.query(x, y, hitR + 30, Q2);
         for (const e of Q2) {
           if (!e.alive || (e.x - x) ** 2 + (e.y - y) ** 2 > (hitR + e.r) ** 2) continue;
-          if ((e.hitT.moon || 0) > g.time) continue;
-          e.hitT.moon = g.time + 0.4;
+          if ((e.hitT.moon || 0) > g.clock) continue;
+          e.hitT.moon = g.clock + 0.4;
           g.damage(e, s.dmg, { wid: 'moonstone', kb: 60 });
           if (e.alive && !e.boss && !e.segment && e.ai !== 'thief' && !e.charmT && chance(s.charm * 2.4)) this.charm(g, e, 4, true);
         }
@@ -865,7 +865,7 @@ LOGIC.pectolite = {
       } else {
         ctx.strokeStyle = '#9fe6ff';
         ctx.lineWidth = 1.5;
-        ctx.ellipse(d.x, d.y + 5, 16 + Math.sin(g.time * 6 + d.x * 0.05) * 2, 5, 0, 0, TAU);
+        ctx.ellipse(d.x, d.y + 5, 16 + Math.sin(g.clock * 6 + d.x * 0.05) * 2, 5, 0, 0, TAU);
         ctx.stroke();
       }
       ctx.globalAlpha = 1;
@@ -945,7 +945,7 @@ LOGIC.amethyst = {
     const dealt = g.damage(e, s.dmg, { wid: 'amethyst', kx, ky, kb: 15 });
     if (!e.alive || !(dealt > 0)) return;
     e.amCr = (e.amCr || 0) + 1;
-    e.amT = g.time;
+    e.amT = g.clock;
     (w.marked || (w.marked = [])).includes(e) || w.marked.push(e);
     if (e.amCr < (evo ? AME_NEED_EVO : AME_NEED)) return;
     e.amCr = 0;
@@ -976,7 +976,7 @@ LOGIC.amethyst = {
         if (!e.alive || !(e.amCr > 0) || !g.inView(e, 40)) continue;
         for (let k = 0; k < e.amCr; k++) {
           const a = -Math.PI / 2 + (k - (need - 1) / 2) * 0.62;
-          const pop = k === e.amCr - 1 ? ease.outBack(Math.min(1, (g.time - e.amT) / 0.18)) : 1;
+          const pop = k === e.amCr - 1 ? ease.outBack(Math.min(1, (g.clock - e.amT) / 0.18)) : 1;
           const h = 13 * (0.7 + 0.12 * k) * pop * Math.min(1.6, 0.6 + e.r / 30);
           drawQuartz(ctx, e.x + Math.cos(a) * e.r * 0.82, e.y + Math.sin(a) * e.r * 0.82, a, h);
         }

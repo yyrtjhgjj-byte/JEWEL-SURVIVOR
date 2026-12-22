@@ -118,6 +118,7 @@ export function openLegend(id, back, afterShow) {
       <div class="lg-steps" id="lgs"></div>
     </div>`);
   show(node);
+  guard(node); // 一覧のカードを素早く 2 回押したとき、2 回目で工程の支払いまで押さないように
   $('#back', node).onclick = () => { audio.tap(); showLegends(back); };
   // 高い支払いは同じボタンを 2 回押す（armed は「工程の番号:払い方」）
   let armed = '';

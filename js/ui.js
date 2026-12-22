@@ -95,12 +95,16 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // 下から上がるシート（一覧の行を押すと、くわしい中身と操作をここに出す。UI 2.0 の共通の部品）。
 // html はシートの中身。閉じる関数を返す。bind(sheet, close) で中のボタンをつなぐ
+const SHEET_GUARD = 400;
 export function openSheet(html, bind) {
+  const t0 = performance.now();
   const ov = el(`<div class="screen dim sht-over"><div class="bsheet"><div class="sht-grab"></div><button class="sht-x" data-close aria-label="閉じる">✕</button>${html}</div></div>`);
   screens().appendChild(ov);
   const sh = $('.bsheet', ov);
   requestAnimationFrame(() => ov.classList.add('on'));
   const close = () => { ov.classList.remove('on'); setTimeout(() => ov.remove(), 220); };
+  // 開いた直後の操作は受けない（行を素早く 2 回押したとき、2 回目でシートの購入ボタンを押したり、閉じたりしないように）
+  ov.addEventListener('click', (e) => { if (performance.now() - t0 < SHEET_GUARD) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
   ov.addEventListener('click', (e) => { if (e.target === ov || e.target.closest('[data-close]')) { audio.tap(); close(); } });
   if (bind) bind(sh, close);
   return close;

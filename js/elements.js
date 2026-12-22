@@ -59,8 +59,8 @@ export function procElement(g, e, wid, dealt) {
   const el = elemOf(def.gem);
   if (!el) return;
   const cd = g.procCd || (g.procCd = {});
-  if ((cd[wid] || 0) > g.time) return;
-  cd[wid] = g.time + PROC_CD;
+  if ((cd[wid] || 0) > g.clock) return;
+  cd[wid] = g.clock + PROC_CD;
   if (!chance(PROC)) return;
   const m = g.elemMul[el];
   const col = ELEMENTS[el].color;

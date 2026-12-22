@@ -2,6 +2,9 @@
 const KEY = 'jewel-survivor-save-v1';
 // 転生でしまった前世（rebirth.js）。ラン中の保存を重くしないよう、ふだんのセーブとは別にしまう
 const PAST_KEY = 'jewel-survivor-past-v1';
+// 前回の起動で読めたセーブの控えと、読めなかったセーブの中身（セーブが壊れていたときに使う）
+const PREV_KEY = 'jewel-survivor-prev-v1';
+const BROKEN_KEY = 'jewel-survivor-broken-v1';
 
 export function defaults() {
   return {
@@ -55,6 +58,8 @@ function merge(base, over) {
     if (!(k in over)) continue;
     const b = base[k], o = over[k];
     if (b && typeof b === 'object' && !Array.isArray(b)) base[k] = merge(b, o);
+    // 数のはずの項目が数でなければ（数でない値は JSON では null になる）、初期値のままにする
+    else if (typeof b === 'number' && !Number.isFinite(o)) continue;
     else base[k] = o;
   }
   // 未知のキー（ずかんの中身など）も残す
@@ -62,22 +67,42 @@ function merge(base, over) {
   return base;
 }
 
-function load() {
+const readKey = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+const writeKey = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* 書けなくても続ける */ } };
+function parse(raw) {
   try {
-    const raw = localStorage.getItem(KEY);
-    if (raw) return merge(defaults(), JSON.parse(raw));
-  } catch (e) { /* 使えないときは まっさらで */ }
-  return defaults();
+    const d = JSON.parse(raw);
+    return d && typeof d === 'object' && !Array.isArray(d) ? merge(defaults(), d) : null;
+  } catch (e) { return null; }
+}
+// セーブが読めなかったとき：'prev' 前回の起動の控えで始めた ／ 'lost' 控えもない。中身は BROKEN_KEY に残す
+export let loadIssue = '';
+function load() {
+  const raw = readKey(KEY);
+  if (!raw) return defaults();
+  const d = parse(raw);
+  if (d) { writeKey(PREV_KEY, raw); return d; }
+  writeKey(BROKEN_KEY, raw);
+  const prev = parse(readKey(PREV_KEY));
+  loadIssue = prev ? 'prev' : 'lost';
+  return prev || defaults();
 }
 
 export const save = load();
 
-// 書けたかを返す（転生と合流は、書けたのを確かめてから次へ進む）
+// 書けたかを返す（転生と合流は、書けたのを確かめてから次へ進む）。書けなくなったら、1 回だけ onSaveFail の関数を呼ぶ
+let failCb = null, failed = false;
+export function onSaveFail(fn) { failCb = fn; if (failed) fn(); }
 export function persist() {
   try {
     localStorage.setItem(KEY, JSON.stringify(save));
+    failed = false;
     return true;
-  } catch (e) { return false; }
+  } catch (e) {
+    if (!failed && failCb) failCb();
+    failed = true;
+    return false;
+  }
 }
 
 export function resetSave() {
@@ -85,6 +110,7 @@ export function resetSave() {
   for (const k of Object.keys(save)) delete save[k];
   Object.assign(save, d);
   clearPast();
+  try { localStorage.removeItem(PREV_KEY); localStorage.removeItem(BROKEN_KEY); } catch (e) { /* ignore */ }
   persist();
 }
 

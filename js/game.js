@@ -2,7 +2,7 @@
 //  ゲーム本体
 // =====================================================================
 import {
-  GEMS, WEAPONS, WEAPON_IDS, WEAPON_MAX, AREA_CAP, SHOT_VMAX, shotFull, areaEff, PASSIVES, PASSIVE_IDS, MAX_WEAPONS, MAX_CHARMS, BASE_STATS, CHARACTERS, ENEMIES, SHOP, UPPER_SHOP, LIMIT_BREAK,
+  GEMS, WEAPONS, WEAPON_IDS, WEAPON_MAX, AREA_CAP, SHOT_VMAX, shotFull, cdFull, areaEff, PASSIVES, PASSIVE_IDS, MAX_WEAPONS, MAX_CHARMS, BASE_STATS, CHARACTERS, ENEMIES, SHOP, UPPER_SHOP, LIMIT_BREAK,
   charmLbMax, charmLbPer,
 } from './data.js';
 import { TAU, rand, randi, pick, chance, weightedPick, mix, ease } from './util.js';
@@ -240,6 +240,7 @@ export class Game {
     this.passives = [];
     this.input = { x: 0, y: 0 };
     this.time = opts.startTime || 0;
+    this.clock = this.time; // 実際に進んだ秒数の時計。time は画面の時計で、HURRY では 2 倍で進む。当たりの間隔・攻撃の見張り・蛇行・見た目の動きはこちらで数える
     this.hurt = 0; // 受けたダメージの合計（アーマーなどで減らした後。実績「かすり傷」）
     this.state = 'play';
     this.modalQueue = [];
@@ -435,20 +436,20 @@ export class Game {
     this.watchT = 1;
     for (const w of this.weapons) {
       if (!STEADY.has(w.id) || !w.s) continue;
-      const last = this.projAt[w.id] ?? w.bornT ?? this.time;
-      if (this.time - last < Math.max(6, w.s.cd * 5)) continue;
+      const last = this.projAt[w.id] ?? w.bornT ?? this.clock;
+      if (this.clock - last < Math.max(6, w.s.cd * 5)) continue;
       if (!w.stallNoted) {
         w.stallNoted = true;
         diagNote({ kind: 'weapon', why: 'stall', id: w.id, lv: w.level, evo: !!w.evolved, wt: w.t, cd: w.s.cd, amount: w.s.amount, speed: w.s.speed, life: w.s.life, bq: (w.bq || []).slice(0, 4).map((b) => b.t), bqN: (w.bq || []).length, px: this.player.x, py: this.player.y });
       }
       w.bq = [];
       w.t = 0;
-      this.projAt[w.id] = this.time;
+      this.projAt[w.id] = this.clock;
     }
   }
 
   addWeapon(id) {
-    const w = { id, level: 1, t: 0, evolved: false, bornT: this.time };
+    const w = { id, level: 1, t: 0, evolved: false, bornT: this.clock };
     this.weapons.push(w);
     w.s = weaponStats(this, w);
     if (!this.dmgBy[id]) this.dmgBy[id] = 0;
@@ -492,7 +493,7 @@ export class Game {
   // 攻撃範囲（分光プリズムの波と上限）と、上限を超えた分を足した攻撃力。computeStats の最後と、分光プリズムを持っている間は毎コマ
   applyArea(s) {
     let area = s.areaIn, over = s.overIn;
-    if (this.artSet && this.artSet.has('prism')) area *= 1.75 + 1.25 * Math.sin((this.time / 10) * TAU);
+    if (this.artSet && this.artSet.has('prism')) area *= 1.75 + 1.25 * Math.sin((this.clock / 10) * TAU);
     if (area > AREA_CAP) { over += (area - AREA_CAP) * 0.2; area = AREA_CAP; }
     s.area = area;
     s.overMight = over;
@@ -506,7 +507,8 @@ export class Game {
       this.acc += Math.min(realDt, 0.1);
       const step = 1 / 60;
       let n = 0;
-      while (this.acc >= step && n < 5) {
+      // 途中でレベルアップの画面が開いたり倒れたりしたら、残りの分は進めない
+      while (this.acc >= step && n < 5 && (this.state === 'play' || this.state === 'dying')) {
         this.update(step * this.timeScale);
         this.acc -= step;
         n++;
@@ -583,6 +585,7 @@ export class Game {
 
   update(dt) {
     this.time += dt * (this.hurry ? 2 : 1);
+    this.clock += dt;
     const p = this.player;
     // スローモーション
     if (this.slowT > 0) {
@@ -1189,8 +1192,8 @@ export class Game {
             const tx = tgt.x - e.x, ty = tgt.y - e.y, td = Math.hypot(tx, ty) || 1;
             e.x += (tx / td) * e.speed * 1.3 * dt;
             e.y += (ty / td) * e.speed * 1.3 * dt;
-            if (td < e.r + tgt.r && (e.hitT.charm || 0) < this.time) {
-              e.hitT.charm = this.time + 0.4;
+            if (td < e.r + tgt.r && (e.hitT.charm || 0) < this.clock) {
+              e.hitT.charm = this.clock + 0.4;
               this.damage(tgt, this.charmDmg(), { wid: 'moonstone', kb: 80, kx: tx / td, ky: ty / td });
             }
           }
@@ -1218,14 +1221,14 @@ export class Game {
           mv.my = v.cy + Math.sin(v.a) * v.r - e.y;
           mv.spd = Math.min(Math.hypot(mv.mx, mv.my) / dt, e.speed * 3);
         } else if (e.type === 'bat') {
-          const w = Math.sin(this.time * 5 + e.phase) * 0.6;
+          const w = Math.sin(this.clock * 5 + e.phase) * 0.6;
           const mx = mv.mx; mv.mx += -mv.my * w; mv.my += mx * w;
         } else if (e.type === 'ghost') {
-          const w = Math.sin(this.time * 2.5 + e.phase) * 0.9;
+          const w = Math.sin(this.clock * 2.5 + e.phase) * 0.9;
           const mx = mv.mx; mv.mx += -mv.my * w; mv.my += mx * w;
         } else if (e.weave) {
           // ふらつきながら寄ってくる（data.js の weave：[速さ, 振れ幅]）
-          const w = Math.sin(this.time * e.weave[0] + e.phase) * e.weave[1];
+          const w = Math.sin(this.clock * e.weave[0] + e.phase) * e.weave[1];
           const mx = mv.mx; mv.mx += -mv.my * w; mv.my += mx * w;
         }
         if (e.boss && e.breakT > 0) { e.breakT -= dt; mv.spd = 0; } // ブレイク中は動かず攻撃もしない
@@ -1448,7 +1451,7 @@ export class Game {
 
   // ---------------------------------------------------------------- たま
   addProj(pr) {
-    if (pr.wid) this.projAt[pr.wid] = this.time;
+    if (pr.wid) this.projAt[pr.wid] = this.clock;
     pr.hit = pr.hit || new Set();
     const v = Math.hypot(pr.vx || 0, pr.vy || 0);
     if (v > SHOT_VMAX) {
@@ -1590,8 +1593,8 @@ export class Game {
           this.damage(e, a.dmg, { wid: a.wid, kb: 0 });
           // エメラルドのクローバー畑で倒すと、ときどきアイテム（進化前 3%・進化後 5%。間隔は 3 秒以上あける）。
           // 中身はコインと回復が多く、爆弾と磁石はまれ。畑は 1 分に 150〜300 体ほど倒すので、回復が多すぎないようにしてある
-          if (a.kind === 'clover' && wasAlive && !e.alive && this.time - (this.cloverItemAt ?? -9) >= 3 && chance((a.clover ? 0.05 : 0.03) * this.stats.luck)) {
-            this.cloverItemAt = this.time;
+          if (a.kind === 'clover' && wasAlive && !e.alive && this.clock - (this.cloverItemAt ?? -9) >= 3 && chance((a.clover ? 0.05 : 0.03) * this.stats.luck)) {
+            this.cloverItemAt = this.clock;
             const r = Math.random();
             if (r < 0.5) this.dropPickup('coin', e.x, e.y, 5);
             else if (r < 0.85) this.dropPickup('heart', e.x, e.y);
@@ -1717,10 +1720,10 @@ export class Game {
       } else {
         // 通常ヒットは敵ごとにまとめて表示（数字の洪水を防ぐ）
         e.dmgAcc = (e.dmgAcc || 0) + dmg;
-        if (this.time - (e.dmgShowT || -1) > 0.3 || e.hp <= 0) {
+        if (this.clock - (e.dmgShowT || -1) > 0.3 || e.hp <= 0) {
           this.fx.text(e.x, e.y - e.r, e.dmgAcc, { size: 15, color: '#ece8ff', life: 0.55 });
           e.dmgAcc = 0;
-          e.dmgShowT = this.time;
+          e.dmgShowT = this.clock;
         }
       }
       audio.hit();
@@ -2214,6 +2217,8 @@ export class Game {
         pk.y += (dy / d) * pk.sp * dt;
       }
       if (d2 < (p.r + (isChest ? 16 : 10)) ** 2) {
+        // 拾った印（同じコマで落ちた経験値を、もう拾った石にまとめて消さないように。dropXp）
+        pk.vac = true;
         this.collect(pk);
         continue;
       }
@@ -2413,6 +2418,7 @@ export class Game {
     const skip = w.evolved ? [...(def.evo.lbSkip || [])] : [];
     if (this.stats.area * (1 + (lb.area || 0)) >= AREA_CAP) skip.push('area'); // 攻撃範囲が上限に届いていれば出さない
     if (w.s && shotFull(w.id, w.s.speed)) skip.push('speed'); // 弾の速さが上限に届いていれば出さない
+    if (w.s && cdFull(w.id, w.evolved, w.s.cd)) skip.push('cd'); // 撃つ間隔が下限に届いていれば出さない
     const opts = LIMIT_BREAK.filter((o) => (!o.need || has(o.need)) && (!o.max || (lb[o.k] || 0) < o.max) && (!o.cap || (lb[o.k] || 0) < o.cap) && !skip.includes(o.k));
     if (!opts.length) return null;
     const o = weightedPick(opts, (x) => x.w);
@@ -2817,7 +2823,7 @@ export class Game {
     ctx.fillStyle = this.bgPattern;
     ctx.fillRect(L - 2, T - 2, this.viewW + 4, this.viewH + 4);
     if (this.feverT > 0) {
-      ctx.fillStyle = `hsla(${(this.time * 120) % 360},100%,60%,0.06)`;
+      ctx.fillStyle = `hsla(${(this.clock * 120) % 360},100%,60%,0.06)`;
       ctx.fillRect(L - 2, T - 2, this.viewW + 4, this.viewH + 4);
     }
 
@@ -2825,7 +2831,7 @@ export class Game {
 
     // じめん
     this.hazards.drawGround(ctx);
-    for (const a of this.areas) if (this.inView(a, a.r)) drawArea(ctx, a, this.time, this.fx.lite || this.fx.ultra);
+    for (const a of this.areas) if (this.inView(a, a.r)) drawArea(ctx, a, this.clock, this.fx.lite || this.fx.ultra);
     for (const w of this.weapons) if (w.id === 'angelite') LOGIC.angelite.draw(this, w, w.s, ctx);
 
     // アイテム（宝箱だけは自機の攻撃に埋もれないよう、あとで敵弾の下に描く）
@@ -2835,12 +2841,12 @@ export class Game {
     for (const pk of this.pickups) {
       if (pk.kind !== 'dew' || !this.inView(pk, 30)) continue;
       if (!dews) { dews = true; ctx.globalCompositeOperation = 'lighter'; }
-      ctx.globalAlpha = 0.55 + 0.25 * Math.sin(this.time * 7 + pk.x * 0.05);
-      ctx.drawImage(softSprite('#6fe0ff'), pk.x - 20, pk.y - 20 + Math.sin(this.time * 5 + pk.x * 0.1) * 2, 40, 40);
+      ctx.globalAlpha = 0.55 + 0.25 * Math.sin(this.clock * 7 + pk.x * 0.05);
+      ctx.drawImage(softSprite('#6fe0ff'), pk.x - 20, pk.y - 20 + Math.sin(this.clock * 5 + pk.x * 0.1) * 2, 40, 40);
     }
     if (dews) { ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
     const drawPickup = (pk) => {
-      const bob = Math.sin(this.time * 5 + pk.x * 0.1) * 2;
+      const bob = Math.sin(this.clock * 5 + pk.x * 0.1) * 2;
       let spr;
       if (pk.kind === 'xp') spr = xpSprite(pk.value);
       else if (pk.kind === 'rough') spr = roughSprite(pk.value, ROUGH[pk.value].color, 13);
@@ -2849,7 +2855,7 @@ export class Game {
       if (pk.kind !== 'dew' && pk.kind !== 'xp' && pk.kind !== 'coin' && !this.ultraMode) {
         ctx.globalCompositeOperation = 'lighter';
         const st = starSprite(pk.kind === 'heart' ? '#ff7ab8' : pk.kind === 'rough' ? ROUGH[pk.value].color : '#ffe9a0');
-        const s = 26 + Math.sin(this.time * 6) * 4;
+        const s = 26 + Math.sin(this.clock * 6) * 4;
         ctx.drawImage(st, pk.x - s, pk.y - s + bob, s * 2, s * 2);
         ctx.globalCompositeOperation = 'source-over';
       }
@@ -2924,21 +2930,21 @@ export class Game {
         if (pr.petal && !this.ultraMode) { calm(); drawFlamePetal(ctx, pr, t); }
         continue;
       }
-      if (pr.shot) drawShot(ctx, pr, this.time, this.fx.lite || this.fx.ultra);
+      if (pr.shot) drawShot(ctx, pr, this.clock, this.fx.lite || this.fx.ultra);
     }
     calm();
 
-    this.fx.draw(ctx, this.time);
+    this.fx.draw(ctx, this.clock);
 
     // 敵と自機は攻撃エフェクトより上に描く（エフェクトが重なっても見失わないように）
     // てき
     for (const e of this.enemies) {
       if (!e.alive || !this.inView(e, e.r * 2)) continue;
       // 絵のコマ：羽ばたく敵は交互、渾沌は開いた穴の数（sprFrame）、ほかは攻撃の構えで 1
-      const fr = e.sprFrame !== undefined ? e.sprFrame : FLAP.has(e.type) ? Math.floor(this.time * 9 + e.anim) % 2 : (e.charging || e.fuse !== undefined) ? 1 : 0;
+      const fr = e.sprFrame !== undefined ? e.sprFrame : FLAP.has(e.type) ? Math.floor(this.clock * 9 + e.anim) % 2 : (e.charging || e.fuse !== undefined) ? 1 : 0;
       const spr = enemySprite(e.spr, Math.round(e.r), fr, e.flash > 0, e.tint);
       if (e.fade > 0) ctx.globalAlpha = Math.abs(e.fade - 0.25) * 3.5;
-      const sq = Math.sin(this.time * 9 + e.anim) * 0.06;
+      const sq = Math.sin(this.clock * 9 + e.anim) * 0.06;
       if (e.elite || e.boss || e.ai === 'thief') {
         ctx.globalCompositeOperation = 'lighter';
         const g = starSprite(e.boss ? '#ff3ddc' : '#ffd24a');
@@ -2963,7 +2969,7 @@ export class Game {
         // ブレイク中：頭の上を星が回る
         ctx.globalCompositeOperation = 'lighter';
         for (let i = 0; i < 3; i++) {
-          const a = this.time * 4 + (i / 3) * TAU;
+          const a = this.clock * 4 + (i / 3) * TAU;
           const sx = e.x + Math.cos(a) * e.r * 0.7, sy = e.y - e.r * 1.05 + Math.sin(a) * e.r * 0.22;
           ctx.drawImage(starSprite('#ffe39a'), sx - 12, sy - 12, 24, 24);
         }
@@ -2988,7 +2994,7 @@ export class Game {
       if (st && !(e.frozenT > 0)) {
         // 輪は描いておいた絵を貼る（属性の攻撃が広がると、画面じゅうの敵に付くため）
         const R = e.r * 1.12 + 2, c = bakedArt(`status:${st}:${e.r}`, R + 2, z, (x) => { x.strokeStyle = ELEMENTS[st].color; x.lineWidth = 2; x.beginPath(); x.arc(0, 0, R, 0, TAU); x.stroke(); });
-        ctx.globalAlpha = 0.5 + 0.25 * Math.sin(this.time * 10 + e.phase);
+        ctx.globalAlpha = 0.5 + 0.25 * Math.sin(this.clock * 10 + e.phase);
         ctx.drawImage(c, e.x - c.half, e.y - c.half, c.half * 2, c.half * 2);
         ctx.globalAlpha = 1;
       }
@@ -3016,15 +3022,15 @@ export class Game {
 
     // プレイヤー（いちばん うえ）
     if (this.state !== 'dying' && this.state !== 'over') {
-      if (p.iT > 0 && Math.floor(this.time * 20) % 2 === 0) ctx.globalAlpha = 0.5;
-      drawPlayer(ctx, p, this.time, this.charId, z);
+      if (p.iT > 0 && Math.floor(this.clock * 20) % 2 === 0) ctx.globalAlpha = 0.5;
+      drawPlayer(ctx, p, this.clock, this.charId, z);
       if (this.earthT > 0) {
         // 土の加護：足元に回る土色の輪
         ctx.strokeStyle = ELEMENTS.earth.color;
         ctx.globalAlpha = Math.min(1, this.earthT) * 0.7;
         ctx.lineWidth = 2;
         ctx.setLineDash([6, 5]);
-        ctx.lineDashOffset = -this.time * 20;
+        ctx.lineDashOffset = -this.clock * 20;
         ctx.beginPath();
         ctx.arc(p.x, p.y, p.r + 10, 0, TAU);
         ctx.stroke();
@@ -3044,7 +3050,7 @@ export class Game {
       const bx = o.x + Math.cos(L.a) * len, by = o.y + Math.sin(L.a) * len;
       ctx.lineCap = 'round';
       if (L.tele > 0) {
-        ctx.globalAlpha = 0.5 + 0.4 * Math.sin(this.time * 30);
+        ctx.globalAlpha = 0.5 + 0.4 * Math.sin(this.clock * 30);
         ctx.strokeStyle = L.color;
         ctx.lineWidth = 2;
         ctx.setLineDash([10, 8]);
@@ -3106,7 +3112,7 @@ export class Game {
       ctx.fill();
     }
 
-    this.fx.drawTexts(ctx, this.time);
+    this.fx.drawTexts(ctx, this.clock);
     if (this.stoneFx) this.drawStoneFx(ctx);
 
     // HP バー
@@ -3138,7 +3144,7 @@ export class Game {
     }
     const hpR = p.hp / p.maxHp;
     if (hpR < 0.3 && this.state === 'play') {
-      const a = (0.3 - hpR) * 1.6 * (0.7 + Math.sin(this.time * 8) * 0.3);
+      const a = (0.3 - hpR) * 1.6 * (0.7 + Math.sin(this.clock * 8) * 0.3);
       const g = ctx.createRadialGradient(CW / 2, CH / 2, Math.min(CW, CH) * 0.3, CW / 2, CH / 2, Math.max(CW, CH) * 0.7);
       g.addColorStop(0, 'rgba(255,0,60,0)');
       g.addColorStop(1, `rgba(255,0,60,${a})`);
@@ -3149,7 +3155,7 @@ export class Game {
       const bw = 3 * this.dpr;
       ctx.lineWidth = bw;
       ctx.globalAlpha = 0.85;
-      ctx.strokeStyle = `hsl(${(this.time * 360) % 360},100%,65%)`;
+      ctx.strokeStyle = `hsl(${(this.clock * 360) % 360},100%,65%)`;
       ctx.strokeRect(bw / 2, bw / 2, CW - bw, CH - bw);
       ctx.globalAlpha = 1;
     }
