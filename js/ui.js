@@ -1931,7 +1931,7 @@ const trSum = (n) => n.by.reduce((a, b) => a + b.dps, 0);
 function trainVals(n) {
   const sec = (v) => (v == null ? '-' : v.toFixed(1) + ' 秒');
   return {
-    dps5: fmt(Math.round(n.dps5)), dps: fmt(Math.round(n.dps)), crit: Math.round(n.crit * 100) + '%',
+    dpsNow: fmt(Math.round(n.dpsNow)), dps: fmt(Math.round(n.dps)), crit: Math.round(n.crit * 100) + '%',
     kpm: fmt(Math.round(n.kills / (n.elapsed / 60))), kill: sec(n.lastKill), brk: sec(n.lastBreak),
     heal: n.heal.toFixed(1), items: n.items.toFixed(1),
   };
@@ -1944,7 +1944,7 @@ export function trainText(g) {
   const aim = crowd ? `群れ 40 体・HP ${t.crowdInf ? '∞' : fmt(Math.round((t.crowdHp || 1500) * g.trainHpMul))}` : `木人（STAGE ${t.stage || 1} 基準）・HP ${t.inf ? '∞' : fmt(Math.round(g.trainDummyHp()))}`;
   return [
     `トレーニング${t.chaos ? '（CHAOS）' : ''}　${aim}　計測 ${n.elapsed.toFixed(1)} 秒`,
-    `DPS（直近 5 秒）\t${v.dps5}`, `平均 DPS\t${v.dps}`,
+    `DPS（直近 ${n.win} 秒）\t${v.dpsNow}`, `平均 DPS\t${v.dps}`,
     ...[...n.by].sort((a, b) => b.dps - a.dps).map((w) => `${GEMS[WEAPONS[w.id].gem].jp}\t${fmt(Math.round(w.dps))}\t${trPct(w.dps, tot)}`),
     ...trainRows(crowd).map(([label, f]) => `${label}\t${v[f]}`),
   ].join('\n');
@@ -1999,7 +1999,7 @@ function trainPanel(g) {
   if (body.dataset.key !== key) {
     body.dataset.key = key;
     const row = (label, f) => `<div class="tp-row"><span>${label}</span><b data-f="${f}"></b></div>`;
-    body.innerHTML = `<div class="tp-big"><span>DPS</span><b data-f="dps5"></b></div>
+    body.innerHTML = `<div class="tp-big"><span>DPS</span><b data-f="dpsNow"></b></div>
       ${row('平均', 'dps')}
       ${list.map((w, i) => `<div class="tp-w"><img data-g="${i}" src="${gemIcon(WEAPONS[w.id].gem, 40)}"><b data-f="w${i}"></b><i data-f="p${i}"></i></div>`).join('')}
       ${many ? `<div class="tp-w tp-rest"><span>ほか ${n.by.length - TP_TOP}</span><b data-f="wr"></b><i data-f="pr"></i></div>` : ''}
@@ -2015,7 +2015,7 @@ function trainPanel(g) {
   }
   body.querySelectorAll('[data-f]').forEach((x) => { const t = v[x.dataset.f]; if (t !== undefined && x.textContent !== t) x.textContent = t; });
   // DPS は桁が増えたら字を小さくして、見出しにくっつかないようにする
-  const dl = v.dps5.length, big = $('.tp-big b', body), fs = dl >= 11 ? '13px' : dl >= 9 ? '15px' : '';
+  const dl = v.dpsNow.length, big = $('.tp-big b', body), fs = dl >= 11 ? '13px' : dl >= 9 ? '15px' : '';
   if (big.style.fontSize !== fs) big.style.fontSize = fs;
 }
 
