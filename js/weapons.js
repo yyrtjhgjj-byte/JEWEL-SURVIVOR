@@ -18,9 +18,13 @@ export function weaponStats(g, w) {
   }
   const P = g.stats;
   const lb = w.lb || {}; // リミットブレイク
-  return {
+  const out = {
     dmg: s.dmg * P.might * (def.dmgMul || 1) * (w.evolved ? def.evo.mul || 1 : 1 + (def.lowBoost || 0) * Math.max(0, 8 - w.level) / 7) * (1 + (lb.dmg || 0)),
     cd: Math.max(CD_MIN, s.cd * P.cooldown * (1 - (lb.cd || 0))),
+    // 進化して CD を使わなくなったウェポンでも、クールダウン短縮を手数に乗せるための倍率（短縮なしで 1）
+    cdk: Math.max(0.1, P.cooldown * (1 - (lb.cd || 0))),
+    // 工房・チャーム・リミットブレイクで増えた弾数（ウェポン自身のレベルの分は含まない）
+    extra: 0,
     amount: (s.amount || 0) + P.amount + (lb.amount || 0) + (g.hasArt && g.hasArt('crown') && w.id === g.startWeapon ? 3 : 0), // 秘宝「職人の王冠」
     speed: (s.speed || 1) * P.speed * (1 + (lb.speed || 0)),
     // 全体の攻撃範囲とリミットブレイクを掛けた値にも上限をかける（武器ごとのレベルアップの範囲は別）
@@ -33,6 +37,8 @@ export function weaponStats(g, w) {
     bounce: s.bounce || 0,
     charm: s.charm || 0,
   };
+  out.extra = out.amount - (s.amount || 0);
+  return out;
 }
 
 // 射撃を すこしずつ ずらして「ダダダッ」とうつ
@@ -69,6 +75,20 @@ function segDist2(px, py, ax, ay, bx, by) {
 }
 
 const Q = []; // 使いまわしの クエリ配列
+
+// 同じ敵に続けて当たる間隔を、石や光線 1 つごとに数えるときの名前（毎回つくると重いので先に並べておく）
+const KEYS = {};
+const hitKey = (id, k) => (KEYS[id] || (KEYS[id] = Array.from({ length: 64 }, (_, i) => id + i)))[k & 63];
+// 当たってよければ次の時刻を入れて true。コマの端数は次に持ち越す（間隔が短いとき、コマの切り上げで手数が減らないように）
+function hitReady(g, e, key, iv) {
+  const t = e.hitT[key] || 0;
+  if (t > g.clock) return false;
+  e.hitT[key] = (g.clock - t < 1 / 30 ? t : g.clock) + iv;
+  return true;
+}
+
+// 進化後の伸び：ダイヤモンドの列の数と 1 秒あたりの破片の数の上限、増えた弾数 1 つごとのエンジェライトの威力とペクトライトの着水の波
+const DIA_ARMS = 5, DIA_RATE = 66, ANGEL_AMT = 0.25, WAVE_AMT = 0.1;
 
 export const LOGIC = {
   // ------------------------------------------------------------- ルビー
@@ -120,15 +140,16 @@ export const LOGIC = {
       // ともだちも たまを うって てつだう
       w.st = (w.st || 0) - dt;
       if (w.on && w.st <= 0) {
+        // 進化後は、内側の蒼玉が全部撃つ
         w.st = 1.6 * g.stats.cooldown;
-        for (let k = 0; k < Math.min(orbs.length, 3); k++) {
+        for (let k = 0; k < (evo ? s.amount : Math.min(orbs.length, 3)); k++) {
           const o = orbs[k];
           const e = g.nearestEnemies(o.x, o.y, 1, 320)[0];
           if (!e) break;
           const a = Math.atan2(e.y - o.y, e.x - o.x);
           const spd = SHOT_V.sapphire * s.speed;
           g.addProj({
-            x: o.x, y: o.y, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd, r: 6 * s.area, dmg: s.dmg * 0.7, pierce: 0,
+            x: o.x, y: o.y, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd, r: 6 * s.area, dmg: s.dmg * (evo ? 1 : 0.7), pierce: 0,
             life: 0.9, wid: 'sapphire', knock: 40,
             shot: { kind: 'bolt', id: 'sapphire', half: 9 * Math.min(2, s.area) },
           });
@@ -137,15 +158,16 @@ export const LOGIC = {
       }
       const hitR = 13 * s.area * (evo ? 1.3 : 1);
       const dmg = s.dmg * (evo ? 1.5 : 1);
-      for (const o of orbs) {
+      for (let k = 0; k < orbs.length; k++) {
+        const o = orbs[k];
         g.grid.query(o.x, o.y, hitR + 30, Q);
         for (const e of Q) {
           if (!e.alive) continue;
           const rr = hitR + e.r;
           const dx = e.x - o.x, dy = e.y - o.y;
           if (dx * dx + dy * dy > rr * rr) continue;
-          if ((e.hitT.sapphire || 0) > g.clock) continue;
-          e.hitT.sapphire = g.clock + 0.45;
+          // 進化前は全部の蒼玉あわせて、進化後は蒼玉 1 つごとに 0.45 秒に 1 回（弾数がそのまま手数になる）
+          if (!hitReady(g, e, evo ? hitKey('sapphire', k) : 'sapphire', 0.45)) continue;
           const d = Math.hypot(e.x - p.x, e.y - p.y) || 1;
           g.damage(e, dmg, { wid: 'sapphire', kx: (e.x - p.x) / d, ky: (e.y - p.y) / d, kb: 120 });
           shatter(g.fx, 'sapphire', e.x - dx * 0.5, e.y - dy * 0.5, o.a + o.d * Math.PI / 2, 2, 190, 4.5);
@@ -288,6 +310,8 @@ export const LOGIC = {
       const W = 12 * s.area;
       const n = s.amount + (evo ? 1 : 0);
       const mir = (evo ? 0.18 : 0.05) * g.stats.luck;
+      // 進化後は、クールダウン短縮の半分だけ当たる間隔が縮む（光線の数も手数になるので、全部乗せると伸びすぎる）
+      const iv = evo ? 0.1 + 0.1 * s.cdk : 0.2;
       g.grid.query(p.x, p.y, L + 30, Q);
       for (let k = 0; k < n; k++) {
         const a = w.ang + (k / n) * TAU;
@@ -296,8 +320,8 @@ export const LOGIC = {
           if (!e.alive) continue;
           const rr = W + e.r;
           if (segDist2(e.x, e.y, p.x, p.y, bx, by) > rr * rr) continue;
-          if ((e.hitT.opal || 0) > g.clock) continue;
-          e.hitT.opal = g.clock + 0.2;
+          // 進化前は光線が何本でも共通、進化後は光線 1 本ごとに数える（弾数がそのまま手数になる）
+          if (!hitReady(g, e, evo ? hitKey('opal', k) : 'opal', iv)) continue;
           const miracle = chance(mir);
           g.damage(e, s.dmg * (miracle ? 10 : 1), { wid: 'opal', miracle, kb: 20, kx: Math.cos(a + 1.57), ky: Math.sin(a + 1.57) });
         }
@@ -375,6 +399,8 @@ export const LOGIC = {
       }
       w.t = s.cd;
       w.pulse = 1;
+      // 進化後は、増えた弾数 1 つごとに威力が上がる
+      const dmg = s.dmg * (evo ? 1 + ANGEL_AMT * s.extra : 1);
       g.grid.query(p.x, p.y, R + 30, Q);
       for (const e of Q) {
         if (!e.alive) continue;
@@ -385,7 +411,7 @@ export const LOGIC = {
           g.damage(e, e.hp + 1, { wid: 'angelite', silent: true });
           continue;
         }
-        g.damage(e, s.dmg, { wid: 'angelite', kx: (e.x - p.x) / (d || 1), ky: (e.y - p.y) / (d || 1), kb: 50 * s.knock });
+        g.damage(e, dmg, { wid: 'angelite', kx: (e.x - p.x) / (d || 1), ky: (e.y - p.y) / (d || 1), kb: 50 * s.knock });
       }
     },
     draw(g, w, s, ctx) {
@@ -410,10 +436,12 @@ export const LOGIC = {
       if (w.evolved) {
         w.t -= dt;
         w.ang = (w.ang || 0) + dt * 5;
+        // 増えた弾数の分だけ列が増える。画面の破片が増えすぎないよう、列と 1 秒あたりの数に上限があり、超えた分は威力に回す
+        const n = 2 + s.extra, arms = Math.min(n, DIA_ARMS), want = 0.13 * s.cdk, iv = Math.max(want, arms / DIA_RATE);
+        const mul = (n / arms) * (iv / want);
         while (w.t <= 0) {
-          w.t += 0.13 * g.stats.cooldown;
-          const arms = 2;
-          for (let k = 0; k < arms; k++) this.shard(g, s, p, w.ang + (k / arms) * TAU, true);
+          w.t += iv;
+          for (let k = 0; k < arms; k++) this.shard(g, s, p, w.ang + (k / arms) * TAU, true, mul);
           audio.shoot();
         }
         return;
@@ -427,10 +455,10 @@ export const LOGIC = {
       g.fx.ring(p.x, p.y, 5, 40, 0.25, '#e6fbff', 3);
       audio.crit();
     },
-    shard(g, s, p, a, evo) {
+    shard(g, s, p, a, evo, mul = 1) {
       const spd = SHOT_V.diamond * s.speed;
       g.addProj({
-        x: p.x, y: p.y, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd, r: 7 * s.area, dmg: s.dmg * (evo ? 1.7 : 1),
+        x: p.x, y: p.y, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd, r: 7 * s.area, dmg: s.dmg * (evo ? 1.7 : 1) * mul,
         pierce: s.pierce + (evo ? 1 : 0), life: s.life * (evo ? 1.4 : 1), wid: 'diamond',
         shot: { kind: 'dart', id: 'diamond', half: 11 * Math.min(2, s.area) }, forceCrit: evo, knock: 50,
       });
@@ -799,7 +827,7 @@ LOGIC.pectolite = {
           d.vy = L.dy * 120;
           g.fx.ring(d.x, d.y, 6, 30 * s.area * (evo ? 1.6 : 1), 0.35, '#9fe6ff', 3);
           g.fx.burst(d.x, d.y, '#bff1ff', evo ? 8 : 5, 120, 0.4, 7);
-          if (evo) g.aoe(d.x, d.y, 48 * s.area, s.dmg * 0.6, 'pectolite', { kb: 60 });
+          if (evo) g.aoe(d.x, d.y, 48 * s.area, s.dmg * (0.6 + WAVE_AMT * s.extra), 'pectolite', { kb: 60 });
           audio.splash();
         }
         continue;
@@ -823,7 +851,8 @@ LOGIC.pectolite = {
     const skip = { has: (e) => e.asleep || !g.inView(e, -16) };
     const near = (n) => g.nearestEnemies(p.x, p.y, n, 260, skip);
     if (!near(1)[0]) { w.t = 0.2; return; }
-    burst(w, free, 0.1, (i) => {
+    // イルカが多いほど、続けて跳ぶ間を詰める（全部が跳び終わる前に次の番が来て、跳べないイルカが出ないように）
+    burst(w, free, Math.min(0.1, w.t / Math.max(1, free)), (i) => {
       const d = w.dol.find((x) => !x.leap);
       const targets = near(free);
       if (!d || !targets.length) return;

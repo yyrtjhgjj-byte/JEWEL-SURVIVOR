@@ -23,7 +23,8 @@ const freeze = () => {
 };
 
 (async () => {
-  const b = await chromium.launch();
+  // タイトルの宝石（WebGL）を CPU で描くと数秒止まり、待ち時間に間に合わないことがあるので、WebGL なしで動かす
+  const b = await chromium.launch({ args: ['--disable-gpu', '--disable-software-rasterizer'] });
   const page = async (q, init) => {
     const ctx = await b.newContext({ serviceWorkers: 'block', viewport: { width: 390, height: 844 }, hasTouch: true });
     const p = await ctx.newPage();
@@ -101,6 +102,18 @@ const freeze = () => {
         for (let i = 0; i < 400 && !best; i++) { g.modalQueue.length = 0; g.state = 'play'; last = w.t; g.update(1 / 60); if (w.t > last + 0.01) best = w.t; }
         return best;
       };
+      // 撃つ間隔だけでは分からない進化（ダイヤモンドは連射が上限に届くと威力に回る）は、体に重ねた敵へ 6 秒に当てた威力の合計で見る
+      const BY_DMG = new Set(['diamond']);
+      const dealt = (w) => {
+        g.computeStats();
+        const od = g.damage, luck = g.stats.luck;
+        let sum = 0;
+        w.t = 0; g.projs.length = 0; e.hitT = {};
+        g.damage = function (t, a, o) { if (t === e) sum += a; return od.call(this, t, a, o); };
+        for (let i = 0; i < 360; i++) { g.modalQueue.length = 0; g.state = 'play'; g.stats.luck = 0; e.x = g.player.x + 5; e.y = g.player.y; g.update(1 / 60); }
+        g.damage = od; g.stats.luck = luck; e.x = g.player.x + 80;
+        return sum;
+      };
       for (const id of Object.keys(WEAPONS)) for (const evolved of [false, true]) {
         g.weapons = []; g.passives = [];
         const w = g.addWeapon(id);
@@ -110,7 +123,8 @@ const freeze = () => {
           let seen = false;
           for (let k = 0; k < 150 && !seen; k++) { const c = g.limitBreakChoice(w, true); seen = !!c && LIMIT_BREAK[c.stat].k === 'cd'; }
           if (!seen) continue;
-          const a = gap(w); w.lb = { cd: cd + 0.03 }; const z = gap(w);
+          const byDmg = evolved && BY_DMG.has(id), see = byDmg ? (x) => -dealt(x) : gap;
+          const a = see(w); w.lb = { cd: cd + 0.03 }; const z = see(w);
           if (!(z < a)) NG.push(`${id}${evolved ? '★' : ''} ${a}→${z}`);
         }
       }
