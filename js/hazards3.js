@@ -549,7 +549,7 @@ const CHUOU = {
           if (!e.alive || e.prop || e.segment) continue;
           const dx = e.x - p.x, dy = e.y - p.y, d = Math.hypot(dx, dy) || 1;
           if (d > R + e.r) continue;
-          g.damage(e, e.maxHp * (e.boss ? 0.01 : mul), { kb: 220, kx: dx / d, ky: dy / d });
+          g.damage(e, e.maxHp * (e.boss ? 0.005 : mul), { kb: 220, kx: dx / d, ky: dy / d });
         }
         s.burst.push({ x: p.x, y: p.y, R, t: 0 });
         g.fx.text(p.x, p.y - 30, `♪ ×${s.combo}`, { size: 16 + s.combo * 2, color: '#ffc070', life: 0.7 });

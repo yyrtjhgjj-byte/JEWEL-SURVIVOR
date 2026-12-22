@@ -5,22 +5,22 @@
 
 // ステージ1（従来）の出現表
 const WAVES_WASTES = [
-  [0, ['slime'], 35, 3],
-  [30, ['slime', 'bat'], 50, 4],
-  [60, ['slime', 'bat', 'bat'], 65, 5],
-  [90, ['slime', 'bat', 'ghost'], 80, 5.5],
-  [120, ['bat', 'ghost', 'ghost', 'slime'], 95, 6.5],
-  [150, ['ghost', 'toge', 'bat'], 110, 7],
-  [180, ['slime', 'ghost'], 70, 4],
-  [210, ['toge', 'ghost', 'bat'], 130, 8],
-  [240, ['toge', 'golem', 'ghost'], 145, 8.5],
-  [300, ['golem', 'toge', 'bat', 'ghost'], 170, 10],
-  [360, ['bat', 'ghost'], 100, 5],
-  [390, ['knight', 'toge', 'golem', 'bat'], 190, 11],
-  [450, ['knight', 'golem', 'ghost', 'toge'], 210, 12],
-  [510, ['knight', 'knight', 'golem', 'bat', 'toge'], 240, 14],
-  [570, ['knight', 'golem', 'ghost', 'toge', 'bat'], 260, 15],
-  [600, ['bat', 'ghost', 'knight'], 130, 6],
+  [0, ['slime'], 26, 2.6],
+  [30, ['slime', 'bat'], 36, 3.4],
+  [60, ['slime', 'bat', 'slime'], 46, 4.2],
+  [90, ['slime', 'bat', 'ghost'], 56, 4.8],
+  [120, ['bat', 'ghost', 'slime', 'slime'], 66, 5.4],
+  [150, ['ghost', 'slime', 'bat'], 76, 6],
+  [180, ['slime', 'bat'], 50, 3.5],
+  [210, ['ghost', 'bat', 'slime'], 90, 6.5],
+  [240, ['toge', 'ghost', 'bat', 'ghost'], 100, 7],
+  [300, ['toge', 'ghost', 'bat', 'slime'], 115, 8],
+  [360, ['bat', 'ghost'], 70, 4],
+  [390, ['golem', 'toge', 'bat', 'ghost', 'ghost'], 130, 9],
+  [450, ['golem', 'ghost', 'toge', 'bat'], 145, 10],
+  [510, ['knight', 'golem', 'toge', 'ghost', 'bat'], 165, 11],
+  [570, ['knight', 'golem', 'ghost', 'toge', 'bat'], 180, 12],
+  [600, ['bat', 'ghost'], 90, 5],
 ];
 
 // 共通の時間割。数字は pools の添字、'b' はボス戦中の軽い出現
@@ -388,7 +388,55 @@ for (const st of STAGES) {
   st.events.sort((a, b) => a.t - b.t);
 }
 
+// 通常のランの敵の強さ。ここの 1 枚だけで決める（hp：雑魚の HP の倍率、dmg：敵の攻撃力の倍率、boss：ボスの HP。単位は千、出る順）。
+// ボスの HP は「その時刻にふつうに育てた自機（game.js の POWER_REF）が、目標の秒数で倒せる値」を tools/test/boss-time.js で測って決める。
+// ステージの hp・dmg と data.js のボスの hp は、BOSS モード・CHAOS・トレーニングで使う
+const RUN = {
+  wastes: [0.48, 0.4, [12, 56, 210]],
+  cavern: [0.5, 0.58, [22, 84, 485]],
+  magma: [0.45, 0.65, [24, 89, 1760]],
+  tundra: [0.5, 0.7, [21, 91, 795]],
+  void: [0.55, 0.78, [20, 91, 150, 505]],
+  deep: [0.7, 0.9, [45, 140, 750]],
+  rlyeh: [0.8, 1, [46, 165, 1300]],
+  lake: [0.85, 1.08, [49, 170, 850]],
+  carcosa: [0.85, 1.12, [48, 180, 865]],
+  space: [1.05, 1.3, [65, 255, 2805]],
+  azathoth: [1.15, 1.3, [59, 205, 3300]],
+  yushu: [1.4, 1.45, [70, 205, 1280]],
+  uzan: [1.6, 1.5, [115, 350, 2015]],
+  sanki: [1.9, 1.6, [105, 405, 2285]],
+  chuou: [2.2, 1.4, [190, 700, 5060]],
+  calcinatio: [2.8, 1.9, [125, 450, 2240]],
+  solutio: [3.2, 2.05, [115, 440, 3600]],
+  separatio: [3.5, 2.15, [135, 505, 4455]],
+  coniunctio: [3.9, 2.2, [155, 465, 2425]],
+  fermentatio: [4.3, 2.3, [110, 520, 3905]],
+  distillatio: [4.7, 2.35, [130, 560, 3660]],
+  coagulatio: [5.2, 2.5, [115, 450, 20010]],
+};
+for (const st of STAGES) {
+  const [hp, dmg, boss] = RUN[st.id];
+  const evs = st.events.filter((e) => e.type === 'boss');
+  // coin：ラン中のコインの倍率。先のステージほど多い。予定表の bm（mul）は出現のときに掛かるので、ここで割っておく（表の値がそのまま HP になる）
+  st.run = { hp, dmg, coin: 1 + 0.03 * (st.no - 1), boss: Object.fromEntries(evs.map((e, i) => [e.enemy, boss[i] * 1000 / (e.mul || 1)])) };
+}
+
 export const STAGE_BY_ID = Object.fromEntries(STAGES.map((s) => [s.id, s]));
+
+// ヒートを入れた通常のランの敵の強さ（heatMods を掛ける前）。ヒートが高いほど、前のステージでも最後のステージの強さに近づける
+// （育ちきっていても、ヒートを上げればどのステージでも歯ごたえが出るように）。HEAT_PULL：最大のヒートで近づく割合
+const HEAT_PULL = 0.5;
+export function runPower(st, heat) {
+  const L = STAGES[STAGES.length - 1].run, k = HEAT_PULL * Math.min(1, heat / HEAT_MAX);
+  const up = (L.hp / st.run.hp) ** k;
+  return { ...st.run, hp: st.run.hp * up, dmg: st.run.dmg * (L.dmg / st.run.dmg) ** k, boss: Object.fromEntries(Object.entries(st.run.boss).map(([id, v]) => [id, v * up])) };
+}
+
+// 新しく始めた人に、画面を少しずつ開く（save.gates）：何番のステージをクリアすると開くか
+export const GATES = { mining: 1, exchange: 1, auction: 2, beasts: 3, biz: 4 };
+export const GATE_NAME = { mining: '採掘', exchange: '交換所', auction: 'オークション', beasts: '百獣', biz: '経営' };
+export const gateOpen = (save, id) => !save.gates || !GATES[id] || !!(save.stages[STAGES[GATES[id] - 1].id] || {}).cleared;
 
 // 章（ステージ選択と敵図鑑のタブ）。ステージの chapter で分ける
 export const CHAPTERS = [...new Set(STAGES.map((s) => s.chapter))].map((no) => ({ no, name: `第${no}章`, en: `CHAPTER ${no}` }));

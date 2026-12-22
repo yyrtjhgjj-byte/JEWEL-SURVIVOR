@@ -715,11 +715,11 @@ export const SHOP = [
   { id: 'might', name: '攻撃力', gem: 'topaz', max: 5, base: 120, per: { might: 0.05 }, t: '攻撃力 +5%' },
   { id: 'maxHp', name: '最大HP', gem: 'jasper', max: 5, base: 100, per: { maxHp: 10 }, t: '最大HP +10' },
   { id: 'armor', name: 'アーマー', gem: 'granite', max: 3, base: 250, per: { armor: 1 }, t: '被ダメージ -1' },
-  { id: 'regen', name: '自然回復', gem: 'coal', max: 5, base: 150, per: { regen: 0.1 }, t: 'HP回復 +0.1/秒' },
+  { id: 'regen', name: '自然回復', gem: 'coal', max: 5, base: 150, per: { regen: 0.2 }, t: 'HP回復 +0.2/秒' },
   { id: 'cooldown', name: 'クールダウン', gem: 'iolite', max: 3, base: 400, per: { cooldown: -0.03 }, t: 'クールダウン短縮 3%' },
-  { id: 'area', name: '攻撃範囲', gem: 'milkyquartz', max: 3, base: 300, per: { area: 0.035 }, t: '攻撃範囲 +3.5%' },
-  { id: 'speed', name: '弾速', gem: 'kyanite', max: 3, base: 150, per: { speed: 0.05 }, t: '弾速 +5%' },
-  { id: 'duration', name: '持続', gem: 'aquamarine', max: 3, base: 200, per: { duration: 0.07 }, t: '効果時間 +7%' },
+  { id: 'area', name: '攻撃範囲', gem: 'milkyquartz', max: 3, base: 300, per: { area: 0.05 }, t: '攻撃範囲 +5%' },
+  { id: 'speed', name: '弾速', gem: 'kyanite', max: 3, base: 150, per: { speed: 0.08 }, t: '弾速 +8%' },
+  { id: 'duration', name: '持続', gem: 'aquamarine', max: 3, base: 200, per: { duration: 0.1 }, t: '効果時間 +10%' },
   { id: 'moveSpeed', name: '移動速度', gem: 'peridot', max: 3, base: 200, per: { moveSpeed: 0.04 }, t: '移動速度 +4%' },
   { id: 'magnet', name: '回収範囲', gem: 'redberyl', max: 3, base: 150, per: { magnet: 0.15 }, t: '回収範囲 +15%' },
   { id: 'luck', name: '幸運', gem: 'coral', max: 3, base: 300, per: { luck: 0.06 }, t: '幸運 +6%' },
@@ -727,7 +727,7 @@ export const SHOP = [
   { id: 'greed', name: '強欲', gem: 'titanite', max: 5, base: 150, per: { greed: 0.1 }, t: '獲得コイン +10%' },
   { id: 'crit', name: 'クリティカル', gem: 'diamond', max: 5, base: 250, per: { crit: 0.02 }, t: 'クリティカル率 +2%' },
   { id: 'critDmg', name: 'クリティカル威力', gem: 'ruby', max: 5, base: 250, per: { critDmg: 0.1 }, t: 'クリティカル威力 +10%' },
-  { id: 'reroll', name: 'リロール', gem: 'labradorite', max: 5, base: 200, per: { reroll: 1 }, t: 'リロール回数 +1' },
+  { id: 'reroll', name: 'リロール', gem: 'labradorite', max: 5, base: 120, per: { reroll: 1 }, t: 'リロール回数 +1' },
   { id: 'skip', name: 'スキップ', gem: 'peridot', max: 3, base: 150, per: { skip: 1 }, t: 'スキップ回数 +1' },
   { id: 'banish', name: 'バニッシュ', gem: 'obsidian', max: 3, base: 250, per: { banish: 1 }, t: 'バニッシュ回数 +1' },
   { id: 'revive', name: 'リバイブ', gem: 'angelite', max: 1, base: 3000, per: { revive: 1 }, t: '倒れても1度だけ復活' },
@@ -736,25 +736,25 @@ export const SHOP = [
 export function shopCost(item, lv) {
   return Math.round(item.base * [1, 2.2, 3.8, 6, 9, 13][lv] / 10) * 20;
 }
-// 上位工房：工房をすべて最大にすると解放されるやり込み用の強化。工房にはない、ランの遊び方を変える強化だけを置く。
+// 上位工房：第1章をクリアするか、工房をすべて最大にすると解放されるやり込み用の強化。工房にはない、ランの遊び方を変える強化だけを置く。
 // cost はレベルごとの値段（Lv0→1, 1→2, …）。効果は per の値 × レベル（BASE_STATS に初期値 0）
 export const UPPER_SHOP = [
-  { id: 'startLv', name: '初期強化', max: 3, cost: [40000, 80000, 120000], per: { startLv: 1 }, t: '開始時のレベルアップ +1' },
-  { id: 'choice', name: '選択肢', max: 1, cost: [150000], per: { choice: 1 }, t: 'レベルアップ選択肢 +1' },
-  { id: 'art2', name: '秘宝の持ち込み', max: 1, cost: [120000], per: { art2: 1 }, t: '秘宝の持込 2 枠（最大所持 +1）' },
-  { id: 'chestPlus', name: '宝箱の中身', max: 2, cost: [30000, 60000], per: { chestPlus: 1 }, t: '宝箱から出る強化 +1' },
-  { id: 'bossChest', name: 'ボスの宝箱', max: 1, cost: [50000], per: { bossChest: 1 }, t: 'ボスの宝箱から必ず 5 つ出る' },
+  { id: 'startLv', name: '初期強化', max: 3, cost: [15000, 30000, 60000], per: { startLv: 1 }, t: '開始時のレベルアップ +1' },
+  { id: 'choice', name: '選択肢', max: 1, cost: [60000], per: { choice: 1 }, t: 'レベルアップ選択肢 +1' },
+  { id: 'art2', name: '秘宝の持ち込み', max: 1, cost: [50000], per: { art2: 1 }, t: '秘宝の持込 2 枠（最大所持 +1）' },
+  { id: 'chestPlus', name: '宝箱の中身', max: 2, cost: [20000, 40000], per: { chestPlus: 1 }, t: '宝箱から出る強化 +1' },
+  { id: 'bossChest', name: 'ボスの宝箱', max: 1, cost: [30000], per: { bossChest: 1 }, t: 'ボスの宝箱から必ず 5 つ出る' },
   { id: 'heatCoin', name: 'ヒートの報酬', max: 5, cost: [8000, 12000, 16000, 20000, 24000], per: { heatCoin: 0.06 }, t: 'ヒートごとの獲得コイン +6%' },
   { id: 'roughUp', name: '原石の目利き', max: 5, cost: [6000, 9000, 12000, 15000, 18000], per: { roughUp: 0.2 }, t: '原石の出やすさ +20%' },
   { id: 'feverUp', name: 'フィーバー延長', max: 5, cost: [5000, 8000, 11000, 14000, 17000], per: { feverUp: 1 }, t: 'フィーバーの時間 +1秒' },
   { id: 'breakUp', name: 'ブレイク強化', max: 5, cost: [5000, 8000, 11000, 14000, 17000], per: { breakUp: 0.1 }, t: 'ブレイク蓄積 +10%' },
-  { id: 'lbUp', name: 'リミットブレイク強化', max: 2, cost: [25000, 50000], per: { lbUp: 0.5 }, t: 'ウェポン LB 強化量 +50%' },
-  { id: 'charmLb', name: 'チャーム・リミットブレイク', max: 1, cost: [100000], per: { charmLb: 1 }, t: '最大 Lv チャームの LB 解放' },
-  { id: 'autoPick', name: 'オートコレクト', max: 1, cost: [50000], per: { autoPick: 1 }, t: 'LvUP・宝箱を自動取得（切替可）' },
+  { id: 'lbUp', name: 'リミットブレイク強化', max: 2, cost: [20000, 40000], per: { lbUp: 0.5 }, t: 'ウェポン LB 強化量 +50%' },
+  { id: 'charmLb', name: 'チャーム・リミットブレイク', max: 1, cost: [60000], per: { charmLb: 1 }, t: '最大 Lv チャームの LB 解放' },
+  { id: 'autoPick', name: 'オートコレクト', max: 1, cost: [20000], per: { autoPick: 1 }, t: 'LvUP・宝箱を自動取得（切替可）' },
   { id: 'chestAuto', name: '宝箱の自動回収', max: 1, cost: [5000000], per: { chestAuto: 1 }, t: '盤面の宝箱を自動で引き寄せ' },
   // ここから下はラン外の強化（採掘・研磨工房）。効果は ui.js ／ atelier-ui.js で upperLv を見て切り替える
-  { id: 'mine100', name: '採掘の極意', max: 1, cost: [60000], per: {}, t: '採掘 100 連解放（秘石 5 確定）' },
-  { id: 'blackAuction', name: '裏オークション', max: 1, cost: [80000], per: {}, t: '高品質の裏オークション解放' },
+  { id: 'mine100', name: '採掘の極意', max: 1, cost: [30000], per: {}, t: '採掘 100 連解放（秘石 5 確定）' },
+  { id: 'blackAuction', name: '裏オークション', max: 1, cost: [50000], per: {}, t: '高品質の裏オークション解放' },
 ];
 
 // ---------------------------------------------------------------------

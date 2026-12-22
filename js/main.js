@@ -10,7 +10,7 @@ import { isBiz2, fromOld, runBoost } from './biz.js';
 import { checkPast } from './rebirth.js';
 import { ACHIEVEMENTS, GEMS, ENEMIES, SHOP, UPPER_SHOP, shopCost } from './data.js';
 import { ARTIFACTS } from './artifacts.js';
-import { STAGES, STAGE_BY_ID, stageTag, rushStep } from './stages.js';
+import { STAGES, STAGE_BY_ID, stageTag, rushStep, GATES, GATE_NAME } from './stages.js';
 import { starSprite, clearEnemySprites, warmEnemySprites } from './render.js';
 import { preloadImages } from './util.js';
 import { paintMedals } from './medal-art.js';
@@ -307,10 +307,12 @@ function settleRun(res, cleared) {
     newBest[k] = v > (save.best[k] || 0) && save.stats.runs > 1;
     if (v > (save.best[k] || 0)) save.best[k] = v;
   }
+  // このクリアで開いた画面の名前（リザルトに出す）
+  const opened = save.gates && firstClear ? Object.keys(GATES).filter((id) => STAGES[GATES[id] - 1].id === stage.id).map((id) => GATE_NAME[id]).join('・') : '';
   const rankUp = DEBUG.bot ? null : addRankExp(runExp(res, cleared)); // ユーザーランクの経験値
   const newAch = checkAchievements(res, false);
   persist();
-  return { coinsEarned, newBest, newAch, firstClear, unlocked, nextStage, rankUp, rushBest, chaosBest };
+  return { coinsEarned, newBest, newAch, firstClear, unlocked, opened, nextStage, rankUp, rushBest, chaosBest };
 }
 
 // 途中保存：ラン中の成績と状態を数秒ごとにセーブへ書いておく。アプリが落ちたり終了させられたりしても、

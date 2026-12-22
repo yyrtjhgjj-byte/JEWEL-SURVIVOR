@@ -31,7 +31,7 @@
 
 - 章と解放：1〜5 第1章、6〜11 第2章、12〜15 第3章、16〜22 第4章（`chapter`）。前ステージクリアで次解放。第1章 2〜5 と STAGE 6 は初回クリアでキャラ解放（`unlockChar`、後追加キャラはクリア済みセーブなら `main.js` 起動時に解放）。
 - 時間割と進行：中ボス 2:00・4:00、最終ボス 7:00（虚空聖堂は中ボス 6:00 追加・最終 8:00）、8 秒前予告、5:00 ごろからジュエルシーフと大群。予定表は 10 分（虚空聖堂 12 分）基準を `TIME_SCALE` で短縮し分単位切捨て、難易度曲線は `progress()`（経過時間 ÷ `TIME_SCALE`）。
-- モード：ヒート（0〜20・ステージ別記憶・`heatMods`）、ENDLESS（最終ボス撃破でクリア記録し継続）、HYPER（移動・敵弾高速＋コイン増）、HURRY（画面の時計 `time` だけ 2 倍速。当たりの間隔や動きは `clock` で数えるので変わらない）。ヒート・HYPER のコイン倍率はラン中コイン（`greed`）に掛け、`settleRun` はクリア報酬のみ加算。
+- モード：ヒート（0〜20・ステージ別記憶・`heatMods`）、ENDLESS（最終ボス撃破でクリア記録し継続）、HYPER（移動・敵弾高速＋コイン増）、HURRY（画面の時計 `time` だけ 2 倍速。当たりの間隔や動きは `clock` で数えるので変わらない）。ヒート・HYPER のコイン倍率はラン中コイン（`greed`）に掛け、`settleRun` はクリア報酬のみ加算。通常のランは先のステージほどコインが増える（`run.coin`）。
 - CHAOS（`g.chaos`、全ステージクリア解放、一度開くと章追加でも閉じない `save.chaosOpen`、`migrateSave` で救済、切替 `save.chaos`）：全ウェポン・全チャーム Lv1 開始。LvUP 1 回で `CHAOS`（`game.js`、5）回選択（`modalQueue` に `pick`、演出は初回のみ）、宝箱中身（コイン除く）と敵 HP・攻撃力も `CHAOS` 倍（`spawnEnemy`）。記録は `save.chaosRec` のみで通常記録・初クリア報酬は更新せず。HUD 装備は 9 列（`#hud.chaos`、LB 済みは `+n` のみ）、LB 仕様は通常どおり。
 
 ### BOSS モード（コード上は rush）
@@ -73,11 +73,15 @@
 ## バランス・武器・ボス
 
 ### バランスの考え方
-計測は CLAUDE.md §7 の `sim.js`（ラン計測）と `wbench.js`（武器潜在火力）。
-- ステージ難度は `stages.js` の `hp`・`dmg`・`bm` で素直に調整。
+計測は CLAUDE.md §7 の `stage-curve.js`（ステージの並び・腕前別）、`boss-time.js`（ボス戦の秒数）、`sim.js`（ラン計測）、`wbench.js`（武器潜在火力）。
+- 通常のランの敵の強さは `stages.js` の `RUN` の表 1 枚で決める（`[雑魚 HP, 攻撃力, [ボスの HP（千）を出る順]]` → `st.run`）。ステージ・ボスの強さを変えるときはここだけを触る。`st.hp`・`st.dmg`・`bm` と `data.js` のボスの `hp` は、BOSS モード・CHAOS・トレーニング用（`Game.normal` が false のとき）。
 - ギミックは主張させる（ユーザーの希望。控えめだと単調になる）。移動を変える地形＋旗予告の全体イベントの 2 段構えで、危険（自機も雑魚も巻き込む、必ず円か線で予告）と恩恵を両方置く。部品（`hazards2.js` 等の kind オブジェクト）は `init`・`terrain`・`update`・`ground`/`objects`/`overlay`/`screen`・補正（`speedMul`・`xpMul`・`dmgMul`・`fireMul`・`spawnMul`）・壁（`collide`・`blocks`・`rayCut`）・`onKill`・自動回避 `avoid`。
-- 雑魚 HP：`hpScale` × `trashMul`（大群・シーフ・エリート除外）× ステージ × ヒート。「終盤雑魚が序盤より少し相対的に弱い」程度を保つ。敵攻撃力は時間伸び（`spawnEnemy` の `progress`）、ボス戦中は雑魚抑制（`BOSS_TRASH`）。きついと言われたら基本値より時間伸び緩和が第一候補。
-- ボス HP：`data.js` の `hp` × `BOSS_HP` × ステージ × ヒート ×（Lv20 超補正）× `bossPowerMul`（同時刻の工房半分 `estPower` との比の平方根を `BOSS_POWER` 0.8〜5 倍に制限。育ちすぎ即溶けと初心者硬すぎの両方を防ぐ。BOSS・トレーニング・CHAOS は掛けない）。ボス戦の手応え優先で高め（ユーザーの要望）。共通ボスは `bm` 補正。
+- 目標（ふつうの育ち＝`tools/test/stage-growth.mjs` で測った秒数）：中ボス 2:00 は 19〜26 秒、4:00 は 24〜34 秒、最終ボスは STAGE 2 の 55 秒から STAGE 22 の 105 秒へ。STAGE 1 は工房ゼロで 14・20・45 秒。胴の長いボスは多段で当たるぶん表の HP が大きい。合わせ直すときは `NOGIM=1` の `boss-time.js` で測り、HP ×（目標 ÷ 実測）を 2〜3 回くり返す。
+- STAGE 1 は初めて遊ぶ人（工房ゼロ）がクリアできる強さを保つ（ユーザーの希望。`REAL=1 stage-curve.js 1 16 nov` で 4 割前後、`mid` で 8〜9 割。8 回では運のブレが大きい）。硬い敵の出る時刻は `WAVES_WASTES`。
+- 雑魚 HP：`hpScale`（時間の伸び × `run.hp` × ヒート）× `trashPower`（時刻ごとの基準 `refPower` の平方根 × `adapt`。大群・シーフは掛けない。エリートは `ELITE_HP` 倍）。敵の攻撃力は `run.dmg` × 時間の伸び（`spawnEnemy` の `progress`）、ボス戦中は雑魚を抑える（`BOSS_TRASH`）。
+- 自機の強さとの連動は `adapt` の 1 本だけで、雑魚とボスに同じ値を掛ける：`estPower` と `POWER_REF`（その時刻のふつうの強さ）の比が 1 より小さければ `POWER_DOWN` 乗（下限 `POWER_MIN`）、大きければ `POWER_UP` 乗。上限で切らない。`POWER_UP` は小さく保つ（育てたら前のステージが楽になるように）。
+- ヒート：`heatMods` のほかに `runPower` が、前のステージの強さを最後のステージへ近づける（`HEAT_PULL`）。
+- ボス HP：`run.boss[種類]` × ヒート × `adapt`（`bossHp`）。ボスが呼ぶ仲間は、最終ボスとの HP の比で決める。BOSS モード・CHAOS・トレーニングは `data.js` の `hp` × `BOSS_HP` × `st.hp` ×（Lv20 を超えた分の補正）。
 - 武器は各 Lv で群れ＋単体の総合点を揃える（`wbench.js`、補助強み武器は目標低め）。攻撃系進化相方（ガーネット・オパール・ダイヤモンド・ラブラドライト）は一段上のぶっ壊れ枠仕様。調整は `dmgMul`・`lowBoost`・`evo.mul`。進化後の横並びだけでなく、弾数・クールダウン短縮が育ったときの伸びも揃える（弾数や CD を使わない進化は置いていかれる。サファイア・オパールは石・光線ごとの当たり `hitKey`、ダイヤモンドは列 `DIA_ARMS`・`DIA_RATE`、エンジェライトは `ANGEL_AMT`、ペクトライトは `WAVE_AMT` で弾数が乗る。`weaponStats` の `extra` は増えた弾数、`cdk` は CD の倍率）。純火力は中央値並み、足止め・回復を持つものはその分低め。ボットは人間より下手なので生存感は実プレイ感想優先。
 
 ### 武器・チャーム・レベルアップ
@@ -117,4 +121,4 @@
 
 ## 調整の目安
 
-- 主な調整値（すべて `game.js`）：`trashMul`（雑魚 HP と自機強さの連動）、`BOSS_HP`（ボス HP 全体倍率）、`BOSS_TRASH`（ボス戦中雑魚）、`BREAK_NEED` / `BREAK_GROW` / `BREAK_EASE` / `BREAK_TIME` / `BREAK_LOCK`（ブレイク）、`xpFor`（必要経験値）。
+- 主な調整値（すべて `game.js`）：`POWER_REF` / `POWER_UP` / `POWER_DOWN`（自機の強さとの連動）、`trashMul`・`BOSS_HP`（CHAOS・BOSS モードの雑魚とボスの HP）、`BOSS_TRASH`（ボス戦中雑魚）、`BREAK_NEED` / `BREAK_GROW` / `BREAK_EASE` / `BREAK_TIME` / `BREAK_LOCK`（ブレイク）、`xpFor`（必要経験値）。

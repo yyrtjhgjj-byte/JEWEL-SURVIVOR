@@ -78,6 +78,7 @@ export function mergeLives(P, N) {
   }
   R.chaosOpen = !!(P.chaosOpen || N.chaosOpen);
   R.upperShop = !!(P.upperShop || N.upperShop);
+  R.gates = false;
   R.rank = rankFromXp(rankXp(P.rank) + rankXp(N.rank));
   R.lastBackup = Math.max(num(P.lastBackup), num(N.lastBackup));
   for (const k of ['biz', 'login', 'settings', 'slot']) { const v = N[k] === undefined ? P[k] : N[k]; R[k] = v === undefined ? undefined : clone(v); }
@@ -117,6 +118,7 @@ function freshLife(id, n) {
   d.lastBackup = save.lastBackup;
   d.migrated = { ...save.migrated };
   d.seen.polishTut = (save.seen || {}).polishTut;
+  d.gates = false;
   d.life = { id, n };
   return d;
 }

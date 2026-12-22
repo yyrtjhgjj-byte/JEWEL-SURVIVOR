@@ -1,5 +1,5 @@
 // 古いセーブの再現：育ったセーブから項目を 1 つずつ欠けさせて読み込み（移行も通す）、全画面を開いて短いランまで通す
-// 使い方：node tools/test/fuzz-save.js   （セーブに項目を足したら回す。経営の内部の項目は migrateBiz が見るので欠けさせない）
+// 使い方：node tools/test/fuzz-save.js   （PART=1/4 のように分けて並べて回せる。セーブに項目を足したら回す。経営の内部の項目は migrateBiz が見るので欠けさせない）
 const { chromium } = require('playwright');
 const BASE = process.env.BASE || 'http://localhost:8123';
 (async () => {
@@ -72,9 +72,11 @@ const BASE = process.env.BASE || 'http://localhost:8123';
     }
   }
   console.log(`base save ${JSON.stringify(base).length} bytes, ${muts.length} mutations`);
+  const [part, parts] = (process.env.PART || '1/1').split('/').map(Number);
+  const mine = muts.filter((_, i) => i % parts === part - 1);
   const found = new Map();
   let n = 0;
-  for (const [name, fn] of muts) {
+  for (const [name, fn] of mine) {
     const data = fn(JSON.parse(JSON.stringify(base)));
     perr.length = 0;
     let res;
@@ -138,9 +140,9 @@ const BASE = process.env.BASE || 'http://localhost:8123';
     await page.waitForTimeout(80);
     const all = [...res.errs, ...res.bad.map((b) => 'NaN ' + b), ...perr.map((p) => 'async ' + p)];
     for (const e of all) { const key = e.replace(/\d{3,}/g, '#').slice(0, 300); if (!found.has(key)) found.set(key, []); found.get(key).push(name); }
-    if (++n % 25 === 0) console.log(`  ${n}/${muts.length} … ${found.size} kinds so far`);
+    if (++n % 25 === 0) console.log(`  ${n}/${mine.length} … ${found.size} kinds so far`);
   }
   for (const [k, names] of found) console.log(`x${names.length} ${k}\n     when: ${names.slice(0, 8).join(', ')}`);
-  console.log(`save fuzz: ${muts.length} mutations, ${found.size} kinds of problems`);
+  console.log(`save fuzz: ${mine.length} mutations, ${found.size} kinds of problems`);
   await browser.close();
 })();

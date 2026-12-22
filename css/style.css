@@ -1438,6 +1438,7 @@ button { font-family: inherit; cursor: pointer; color: inherit; }
 #mnav .mn-glyph { font-size: 20px; line-height: 1; color: #8f8aa8; }
 #mnav .mn-en { font-family: var(--font); font-size: 8.5px; letter-spacing: 0.14em; opacity: 0.75; }
 #mnav button.on { color: #fff; }
+#mnav button.shut { opacity: 0.35; }
 #mnav .mn-ic img, #mnav .mn-glyph, #mnav .mn-svg { transition: transform 0.18s; }
 #mnav button.on .mn-ic img { filter: none; transform: translateY(-2px) scale(1.08); }
 #mnav button.on .mn-glyph { color: #fff; transform: translateY(-2px) scale(1.08); }

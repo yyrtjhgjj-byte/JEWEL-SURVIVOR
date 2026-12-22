@@ -6,7 +6,7 @@ import {
   charmLbMax, charmLbPer,
 } from './data.js';
 import { TAU, rand, randi, pick, chance, weightedPick, mix, ease } from './util.js';
-import { STAGES, STAGE_BY_ID, heatMods, TIME_SCALE, rushStep } from './stages.js';
+import { STAGES, STAGE_BY_ID, heatMods, runPower, TIME_SCALE, rushStep } from './stages.js';
 import { AI, onEnemyKilled, thiefTick, spillEaten } from './enemies.js';
 import { Hazards } from './hazards.js';
 import { collectionStats, eliteDrop, bossDrop, upgradeTier, ROUGH } from './atelier.js';
@@ -93,10 +93,21 @@ const BOSS_HP = 2.7;
 export const CHAOS = 5;
 // ボスが生きている間の雑魚の同時出現数と出現ペースの倍率（ボス戦に集中できるように）
 const BOSS_TRASH = 0.5;
+// 通常のランのエリートの HP（同じ時刻の雑魚の何倍か）
+const ELITE_HP = 1.5;
 // 画面の外の敵へのダメージの倍率（damage）
 const OFFSCREEN_DMG = 0.5;
-// ボスの HP の自機の強さによる倍率の下限と上限（bossPowerMul）
-const BOSS_POWER = [0.8, 5];
+// 通常のランの強さ連動（雑魚とボスで共通。adapt）。その時刻にふつうに育てた強さ（estPower）：[ランの秒数, 強さ]
+const POWER_REF = [[0, 600], [60, 1000], [120, 2500], [180, 7000], [240, 18000], [300, 35000], [360, 60000], [420, 90000], [480, 120000]];
+// ふつうより弱いときは敵をしっかり柔らかく、強いときは少しだけ硬くする（育てた分は無双できる）：弱いときの指数・強いときの指数・下限
+const POWER_DOWN = 0.6, POWER_UP = 0.2, POWER_MIN = 0.25;
+function refPower(t) {
+  const R = POWER_REF;
+  let i = 1;
+  while (i < R.length - 1 && t > R[i][0]) i++;
+  const [t0, a] = R[i - 1], [t1, b] = R[i];
+  return a * (b / a) ** Math.min(1, (t - t0) / (t1 - t0));
+}
 // 賢者の石の完成の演出：クリア画面までの秒数と、背景がもとに戻るまでの秒数（ENDLESS で続くとき）
 const STONE_FX = 4.5;
 const STONE_BG = 14;
@@ -211,7 +222,10 @@ export class Game {
     this.heat = opts.heat || 0;
     this.heatM = heatMods(this.heat);
     this.stageTime = this.stage.time;
-    this.stageDmg = this.stage.dmg * this.heatM.dmg;
+    // 通常のラン（BOSS モード・CHAOS・トレーニングではない）の敵の強さは stages.js の RUN、ほかはステージの hp・dmg と data.js のボスの hp
+    this.normal = !opts.rush && !opts.train && !opts.chaos;
+    this.run = this.normal ? runPower(this.stage, this.heat) : null;
+    this.stageDmg = (this.run || this.stage).dmg * this.heatM.dmg;
     this.lasers = [];
     this.warns = [];
     // BOSS モード：雑魚は出さず、ステージのボス（中ボス・最終ボス）を順に出し続ける。1 周するたびに 2 倍。ギミックはなし
@@ -375,6 +389,7 @@ export class Game {
       s.duration += 0.1 * n;
     }
     s.greed *= rankCoinMul(); // ユーザーランクによる獲得コインの倍率
+    if (this.run) s.greed *= this.run.coin;
     // ヒート・HYPER のコインの倍率もラン中に掛ける（HUD のコインとリザルトの獲得コインが一致するように）
     s.greed *= (1 + (0.3 + s.heatCoin) * this.heat) * (this.hyper ? 1.5 : 1); // ヒート 1 段階ごとに +30%（上位工房のヒートの報酬で上乗せ）
     recalcElements(this);
@@ -397,16 +412,28 @@ export class Game {
       p.hp = Math.min(p.hp, p.maxHp);
     }
     for (const w of this.weapons) w.s = weaponStats(this, w);
-    // 雑魚の硬さを自機の強さに少しだけ連動させる（強さの平方根。完全には連動させず、育てた実感は残す）
-    this.trashMul = Math.min(10, Math.max(1, Math.sqrt(this.estPower() / 3500)));
+    this.est = this.estPower();
+    // CHAOS・BOSS モードの雑魚の硬さ：自機の強さの平方根に連動させる
+    this.trashMul = Math.min(10, Math.max(1, Math.sqrt(this.est / 3500)));
   }
 
-  // ボスの HP を自機の強さに合わせる：その時刻にふつうに育てた強さ（工房を半分ほど。tools/test/sim.js の estPower の中央値）との比の平方根。
-  // 育ちきっていればボスは硬く、育っていなければ少し柔らかく（BOSS_POWER の範囲）。BOSS モード・トレーニング・CHAOS は掛けない
-  bossPowerMul() {
-    if (this.rush || this.train || this.chaos) return 1;
-    const ref = 2400 * Math.exp(Math.min(this.progress(), 900) / 214);
-    return Math.max(BOSS_POWER[0], Math.min(BOSS_POWER[1], Math.sqrt(this.estPower() / ref)));
+  // 通常のランの強さ連動：その時刻のふつうの強さ（POWER_REF）と比べた倍率。雑魚とボスで共通
+  adapt() {
+    const r = this.est / refPower(this.time);
+    return r < 1 ? Math.max(POWER_MIN, r ** POWER_DOWN) : r ** POWER_UP;
+  }
+  // 雑魚の HP の、自機の育ちによる倍率。通常のランは、ふつうの強さの伸び（平方根）× 強さ連動
+  trashPower() {
+    return this.normal ? Math.sqrt(Math.max(1, refPower(this.time) / 3500)) * this.adapt() : this.trashMul;
+  }
+  // ボスの HP（ヒートと CHAOS の倍率を掛ける前）。st：強さの元のステージ、mul：ENDLESS などの補正
+  bossHp(type, st, mul) {
+    const hp = ENEMIES[type].hp;
+    // BOSS モード・CHAOS・トレーニング（レベルが 20 を超えた分だけ 1%/Lv 硬くなる）
+    if (!this.normal) return hp * BOSS_HP * mul * st.hp * (1 + Math.max(0, this.level - 20) * 0.01);
+    // 予定表にないボス（ボスが呼ぶ仲間）は、最終ボスとの HP の比で決める
+    const B = this.run.boss, F = st.finalBoss;
+    return (B[type] || hp * B[F] / ENEMIES[F].hp) * mul * this.adapt();
   }
 
   // 自機の火力の目安（武器 1 つの群れへの DPS の目安：Lv1 約 300、Lv4 約 700、Lv8 約 6500、進化後 約 20000。wbench.js の計測とほぼ同じ桁）
@@ -721,7 +748,7 @@ export class Game {
     let s = 1 + 0.35 * m + 0.06 * m * m; // もとの 10 分で 10.5 倍
     if (pt > 600) s *= 1 + (pt - 600) / 60 * 0.1; // もとの 10 分以降（虚空聖堂）
     if (this.time > this.stageTime && !this.rush) s *= 1 + (this.time - this.stageTime) / 60 * 0.15; // エンドレス
-    return s * (this.rushHome || this.stage).hp * this.heatM.hp;
+    return s * (this.run || this.rushHome || this.stage).hp * this.heatM.hp;
   }
 
   director(dt) {
@@ -1098,17 +1125,17 @@ export class Game {
   spawnEnemy(type, x, y, o = {}) {
     const d = ENEMIES[type];
     const elite = !!o.elite;
-    // ボスの HP は段階ごとの基本値（data.js）× ステージ × ヒート（自機のレベルが 20 を超えた分だけ 1%/Lv 硬くなる）。
-    // 雑魚は時間の伸び（hpScale）× 自機の強さ（trashMul。大群イベント・エリート・シーフは連動させない）、エリートは雑魚の 2 倍
+    // ボスの HP は bossHp × ヒート。
+    // 雑魚は時間の伸び（hpScale）× 自機の育ち（trashPower。大群イベント・シーフは連動させない）。エリートは雑魚より硬い
     // 最終ボス連戦では、いま戦っているボスのもとのステージの倍率を使う（ボスが呼ぶ雑魚も同じ）
     const st = this.rushHome || this.stage;
     // CHAOS は HP と攻撃力を CHAOS 倍（地形の小物は除く）
     const cm = this.chaos && !d.prop ? CHAOS : 1;
-    const mul = cm * (d.boss ? BOSS_HP * (o.mul || 1) * (1 + Math.max(0, this.level - 20) * 0.01) * this.bossPowerMul() * st.hp * this.heatM.hp
-      : d.prop ? 1 : this.hpScale() * (elite ? 2 : 1) * (o.soft || elite || d.ai === 'thief' ? 1 : this.trashMul || 1));
+    const hp = cm * (d.boss ? this.bossHp(type, st, o.mul || 1) * this.heatM.hp
+      : d.hp * (d.prop ? 1 : this.hpScale() * (elite ? (this.normal ? ELITE_HP * this.trashPower() : 2) : o.soft || d.ai === 'thief' ? 1 : this.trashPower())));
     // 敵の攻撃力（dmg）：雑魚・エリート 2 倍、ボス 1.5 倍（弾・レーザーもこれをもとにする）
     const e = {
-      id: ++this.eid, type, x, y, r: d.r * (elite ? 1.5 : 1), hp: d.hp * mul, maxHp: d.hp * mul,
+      id: ++this.eid, type, x, y, r: d.r * (elite ? 1.5 : 1), hp, maxHp: hp,
       speed: d.speed * rand(0.9, 1.1) * (elite ? 0.9 : 1) * this.heatM.speed * (this.hyper ? 1.65 : 1), dmg: d.dmg * (1 + Math.min(this.progress(), 900) / 600) * (this.rushHome ? this.rushHome.dmg * this.heatM.dmg : this.stageDmg) * (d.boss ? 1.5 : 2) * cm, xp: d.xp,
       vx: 0, vy: 0, flash: 0, hitT: {}, alive: true, elite, boss: !!d.boss, prop: !!d.prop, segment: !!d.segment,
       frozenT: 0, slowT: 0, slowMul: 1, anim: rand(10), phase: rand(TAU),

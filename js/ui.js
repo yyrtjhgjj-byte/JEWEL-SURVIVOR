@@ -9,7 +9,7 @@ import { gemIcon, coinIcon, roughIcon, artifactIcon, enemyImg, setEnemyImg, fill
 import { mountLiveGem, GEM_LOOK } from './gem-gl.js';
 import { diagCrashes, diagLaunches, diagNotes, clearDiag, diagNote, diagNow } from './diag.js';
 import { ARTIFACTS, ARTIFACT_BY_ID, artifactUnlocked, unlockedArtifacts } from './artifacts.js';
-import { STAGES, STAGE_BY_ID, HEAT_MAX, heatMods, CHAPTERS, enemyChapter, FINALE_STAGES, stageTag, rushStep } from './stages.js';
+import { STAGES, STAGE_BY_ID, HEAT_MAX, heatMods, runPower, CHAPTERS, enemyChapter, FINALE_STAGES, stageTag, rushStep } from './stages.js';
 import { fmt, fmtTime, pick, todayStr, setHTML } from './util.js';
 import { ELEMENTS, elemOf, elementMul } from './elements.js';
 import { rankClass, rankNeed, rankCoinMul, rankState, RANK_CLASSES } from './rank.js';
@@ -374,7 +374,7 @@ function showHowTo() {
 // 画面を初めて開いたときだけ出す、ひとことの吹き出し（そこで何をして、何がうれしいか）。出したら見た印を付け、押すと閉じる
 const HINTS = {
   workshop: 'コインで永続強化。すべてのランに反映されます。',
-  masterworks: '工房の全強化を最大にすると開く上位強化です。',
+  masterworks: 'ランの遊び方が変わる上位強化です。',
   mining: 'コインで原石を採掘。「研磨」で宝石になります。',
   exchange: 'ジェムダストを原石や覚醒と交換できます。',
   polish: '原石を磨いて宝石を入手。練度で永続ボーナス獲得。',
@@ -893,11 +893,11 @@ export function showStageSelect() {
         const maxHeat = rec.cleared ? Math.min(HEAT_MAX, (rec.heat ?? 0) + 1) : 0;
         const hs = save.heatSels || (save.heatSels = {});
         const h = Math.min(maxHeat, hs[sel] ?? 0);
-        const m = heatMods(h);
-        const coinMul = 1 + (0.3 + 0.06 * upperLv('heatCoin')) * h;
+        const m = heatMods(h), base = STAGE_BY_ID[sel].run, rp = save.chaos ? base : runPower(STAGE_BY_ID[sel], h);
+        const coinMul = (1 + (0.3 + 0.06 * upperLv('heatCoin')) * h) * (save.chaos ? 1 : STAGE_BY_ID[sel].run.coin);
         const body = $('#stg-sht-body', sh);
         setHTML(body, `${artHTML()}
-          <div class="toggle-row"><span>HEAT<small>${rec.cleared ? `敵HP ×${m.hp.toFixed(2)} ／ 敵攻撃 ×${m.dmg.toFixed(2)} ／ 獲得コイン ×${coinMul.toFixed(1)}` : 'このステージをクリアすると解放'}</small></span>
+          <div class="toggle-row"><span>HEAT<small>${rec.cleared ? `敵HP ×${(m.hp * rp.hp / base.hp).toFixed(2)} ／ 敵攻撃 ×${(m.dmg * rp.dmg / base.dmg).toFixed(2)} ／ 獲得コイン ×${coinMul.toFixed(1)}` : 'このステージをクリアすると解放'}</small></span>
             <div class="heat-ctl"><button class="iconbtn" id="hm" ${h <= 0 ? 'disabled' : ''}>−</button><b class="heat-val h${h}">${h}</b><button class="iconbtn" id="hp" ${h >= maxHeat ? 'disabled' : ''}>＋</button></div></div>
           ${rec.cleared ? `<div class="toggle-row" style="margin-top:10px"><span>ENDLESS<small>最終ボス撃破後も続行（敵が際限なく強化）</small></span><button class="switch ${save.endless ? 'on' : ''}" id="en"></button></div>
           <div class="toggle-row" style="margin-top:10px"><span>HYPER<small>自機・敵の移動速度 ×1.65、敵弾 ×1.2、獲得コイン ×1.5</small></span><button class="switch ${save.hyper ? 'on' : ''}" id="hy"></button></div>
@@ -1088,10 +1088,10 @@ function shopEffectNext(it, lv) {
 }
 const lvPips = (lv, max) => `<span class="pips ${lv >= max ? 'max' : ''}">${Array.from({ length: max }, (_, i) => `<i class="${i < lv ? 'on' : ''}"></i>`).join('')}</span>`;
 
-// upper = true で上位工房（工房をすべて最大にすると解放）
-// 上位工房：工房の強化をすべて最大にすると開く（返金しても閉じない）。開いているかを返す
+// upper = true で上位工房
+// 上位工房：第1章をクリアするか、工房の強化をすべて最大にすると開く（返金しても閉じない）。開いているかを返す
 export function checkUpperShop() {
-  if (!save.upperShop && SHOP.every((it) => (save.upgrades[it.id] || 0) >= it.max)) {
+  if (!save.upperShop && (STAGES.filter((st) => st.chapter === 1).every((st) => (save.stages[st.id] || {}).cleared) || SHOP.every((it) => (save.upgrades[it.id] || 0) >= it.max))) {
     save.upperShop = true;
     persist();
   }
@@ -2717,7 +2717,7 @@ export function results(res, cleared, extra) {
         ${res.rush ? '<div class="big-title prism-text">BOSS RUSH</div>' : cleared ? '<div class="big-title prism-text">STAGE CLEAR</div>' : '<div class="big-title lose">GAME OVER</div>'}
         <div class="sub-title" style="margin-top:6px">${res.rush ? 'BOSS ・ ' : ''}${stageTag(STAGE_BY_ID[res.stageId])}　${STAGE_BY_ID[res.stageId].name}${res.heat ? `　HEAT ${res.heat}` : ''}${res.endless ? '　ENDLESS' : ''}${res.hyper ? '　HYPER' : ''}${res.hurry ? '　HURRY' : ''}${res.chaos ? '　CHAOS' : ''}</div>
         ${extra.chaosBest ? '<div class="hint" style="margin-top:6px;color:#ffe39a">CHAOS の最長記録を更新</div>' : ''}
-        ${extra.firstClear ? `<div class="hint" style="margin-top:6px;color:#ffe39a">初クリア報酬 ${fmt(STAGE_BY_ID[res.stageId].reward)} コイン${extra.unlocked ? ` ／ ${GEMS[extra.unlocked].jp} 解放` : ''}${extra.nextStage ? ` ／ ${extra.nextStage} 解放` : ''}</div>` : ''}
+        ${extra.firstClear ? `<div class="hint" style="margin-top:6px;color:#ffe39a">初クリア報酬 ${fmt(STAGE_BY_ID[res.stageId].reward)} コイン${extra.opened ? ` ／ ${extra.opened} 解放` : ''}${extra.unlocked ? ` ／ ${GEMS[extra.unlocked].jp} 解放` : ''}${extra.nextStage ? ` ／ ${extra.nextStage} 解放` : ''}</div>` : ''}
       </div>
       <div class="panel" id="rows"></div>
       <div class="rcoins">${coinIco}<span id="rc">+0</span></div>
