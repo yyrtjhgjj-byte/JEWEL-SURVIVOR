@@ -103,7 +103,7 @@ export const LEGENDS = [
   },
   {
     id: 'sunrise', name: 'サンライズ・ルビー', en: 'SUNRISE RUBY', gem: 'ruby', stone: 'ルビー',
-    cut: 'クッション', ct: 25.59, color: 'ビルマ産「鳩の血」の赤', home: '個人蔵',
+    cut: 'クッション（上はブリリアント、下は段）', ct: 25.59, color: 'ビルマ産「鳩の血」の赤', home: '個人蔵',
     steps: [
       { y: '', t: '掘り出す', d: 'ミャンマーで掘られる。名前は 13 世紀の詩人ルーミーの詩から。', cost: 13000, est: true },
       { y: '', t: '磨く', d: 'この大きさのビルマのルビーには珍しい色・透明さ・形のよさに磨き上げる。', cost: 27000, est: true, game: 'polish' },

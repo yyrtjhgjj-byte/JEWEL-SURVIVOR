@@ -68,6 +68,7 @@
 | js/shot-art.js | ウェポンの攻撃の絵（弾・刃・波・畑・光の尾・破片）。描き方は `docs/ui.md`「ウェポンの攻撃の絵」 |
 | js/enemy-old.js | 敵の旧グラ（描き直す前の絵。図鑑の「旧グラ」だけで使う） |
 | js/gem-gl.js | 宝石の光線追跡（WebGL2）。見た目の数値 `GEM_LOOK`、その場で描く `mountLiveGem`、画像の書き出し `bakeGem` |
+| js/mughal-art.js | ムガル・エメラルドの彫り（表の祈りの言葉と裏の花）の地図。gem-gl.js が読む |
 | js/gem-view.js | 宝石の鑑賞モード（コレクションの宝石の詳細から開く） |
 | js/gem-spec.js | 武器・チャームのくわしいページ（図鑑のカードから開く）。くわしい動きの文 `WEAPON_SPEC`・`CHARM_SPEC` |
 | img/gems/ / img/beasts/ | 宝石のアイコンと百獣の絵（書き出した画像。tools/gem-bake.html・tools/beast-art.js・tools/test/gem-bake.js） |
@@ -101,7 +102,7 @@
 
 | 触るファイル | 先に読む手引き | 中身 |
 |---|---|---|
-| `index.html`・`css/style.css`・`js/ui.js`・`js/menu.js`・`js/howto.js`・`js/util.js`（`setHTML`・`imgUrl`・`preloadImages`）・`js/render.js`・`js/*-art.js`・`js/serpent.js`・`js/gem-gl.js`・`js/gem-view.js`・`js/gem-spec.js`・`img/` | `docs/ui.md` | 各画面の UI 仕様・UI 2.0 から戻した好み・描画・宝石の光線追跡・鑑賞・WebGL／低負荷の重さ対策 |
+| `index.html`・`css/style.css`・`js/ui.js`・`js/menu.js`・`js/howto.js`・`js/util.js`（`setHTML`・`imgUrl`・`preloadImages`）・`js/render.js`・`js/*-art.js`・`js/serpent.js`・`js/gem-gl.js`・`js/mughal-art.js`・`js/gem-view.js`・`js/gem-spec.js`・`img/` | `docs/ui.md` | 各画面の UI 仕様・UI 2.0 から戻した好み・描画・宝石の光線追跡・鑑賞・WebGL／低負荷の重さ対策 |
 | `js/game.js`・`js/stages.js`・`js/weapons.js`・`js/enemies.js`・`js/ouroboros.js`・`js/hazards*.js`・`js/gimmick-kit.js`・`js/elements.js`・`js/fx.js`・`js/input.js`・`js/main.js`（ラン・途中保存）・`js/data.js`（武器・敵・LB） | `docs/battle.md` | ステージ一覧・BOSS／トレーニング・第2〜4章・バランス・武器／チャーム・ボス／フィーバー・途中保存と再開・戦闘の注意・調整値 |
 | `js/biz*.js`・`js/atelier*.js`・`js/auction.js`・`js/beasts.js`・`js/artifacts.js`・`js/rank.js`・`js/jukebox.js`・`js/rebirth.js`・`js/slot*.js`・`js/legends*.js`・`js/gem-facts.js`・`js/save.js`・`js/data.js`（工房・採掘・実績・宝石追加）・`js/main.js`（`migrateSave`） | `docs/meta.md` | 工房・採掘・研磨・百獣・オークション・ジュークボックス・転生・スロット・伝説の宝石・経営・セーブ移行／バックアップ・宝石追加手順・経営の調整値 |
 | `js/audio.js`・`js/chip.js`・`js/songs.js`・`js/bgm-old.js` | `docs/audio.md` | 効果音・BGM の音源と楽譜（MML）・旋律の書き方・第4章の東方風 BGM・AudioWorklet 録音・音の見張り |
@@ -129,7 +130,7 @@
 ## 6. リリース手順
 
 1. 作業ブランチはセッションで指定されたもの。main に取り込むときに origin/main から作り直すので、先に `git status` で未コミットの新規ファイルを確認する。
-2. sw.js の `CACHE` の版数を 1 つ上げる（現在 `jewel-survivor-v344`）。新しいファイルは `ASSETS`（ボスの絵は `BOSS_PICS`）にも足す。
+2. sw.js の `CACHE` の版数を 1 つ上げる（現在 `jewel-survivor-v345`）。新しいファイルは `ASSETS`（ボスの絵は `BOSS_PICS`）にも足す。
 3. `node --check` と、変えた箇所だけのテスト。`fonts.js` と `quality.js`（§7。合わせて 15 秒ほど）は毎回回す。
 4. 取り込み：
    ```sh
