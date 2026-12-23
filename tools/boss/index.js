@@ -20,5 +20,7 @@ import { worm, wormseg } from './worm.js';
 import { lich } from './lich.js';
 import { boss3 } from './queen.js';
 import { emperor } from './emperor.js';
+import { boss1 } from './slimeking.js';
+import { boss2 } from './dragon.js';
 const frames = (name, fn, n) => Object.fromEntries(Array.from({ length: n }, (_, f) => [`${name}_${f}`, () => fn(f)]));
-export const BOSSES = { boss3, prism, worm, wormseg, lich, ...frames('emperor', emperor, 3), dagon, glaaki, monolith, leoruber, cthulhu, kingyellow, ...frames('kyuki', kyuki, 2), ...frames('tokotsu', tokotsu, 2), ...frames('totetsu', totetsu, 2), ...frames('konton', konton, 7), ...frames('azathoth', azathoth, 2), ...frames('leoviridis', leoviridis, 2), ...frames('aquila', aquila, 2), ...frames('bufo', bufo, 4), ...frames('rebis', rebis, 3), ...frames('pavo', pavo, 2), ...frames('homunculus', homunculus, 3) };
+export const BOSSES = { boss1, boss2, boss3, prism, worm, wormseg, lich, ...frames('emperor', emperor, 3), dagon, glaaki, monolith, leoruber, cthulhu, kingyellow, ...frames('kyuki', kyuki, 2), ...frames('tokotsu', tokotsu, 2), ...frames('totetsu', totetsu, 2), ...frames('konton', konton, 7), ...frames('azathoth', azathoth, 2), ...frames('leoviridis', leoviridis, 2), ...frames('aquila', aquila, 2), ...frames('bufo', bufo, 4), ...frames('rebis', rebis, 3), ...frames('pavo', pavo, 2), ...frames('homunculus', homunculus, 3) };
