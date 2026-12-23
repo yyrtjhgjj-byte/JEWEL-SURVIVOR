@@ -2,12 +2,12 @@
 import { W, D2R, paint, scales, warts, wet, maskOf, solid, shade, tubes, path, ink, horn, BONE, css, tone, mix, clamp, lerp, curve, rng, fbm, glow } from './kit.js';
 import { V, form } from './rig.js';
 
-// 鱗の肌を塗って 1 枚重ねる。cols は色の段、または (x, y) => 色の段
 // 体の一部の色替え：立体の線 left と right（上から下へ、同じ数の点）にはさまれた所だけ cols2 にする
 export function zone(R, left, right, cols, cols2, soft = 26) {
   const A = R.l(left), B = R.l(right), at = (l, Y) => { if (Y <= l[0][1]) return l[0][0]; for (let i = 1; i < l.length; i++) if (Y <= l[i][1]) { const t = (Y - l[i - 1][1]) / (l[i][1] - l[i - 1][1] || 1), k = t * t * (3 - 2 * t); return lerp(l[i - 1][0], l[i][0], k); } return l[l.length - 1][0]; }, top = Math.min(A[0][1], B[0][1]);
   return (X, Y) => { const a = at(A, Y), b = at(B, Y), n = (fbm(X * 0.035, Y * 0.035) - 0.5) * soft * 1.6, k = clamp((Math.min(X - a, b - X) + n) / soft + 0.5) * clamp((Y - top) / 40); return k <= 0 ? cols : k >= 1 ? cols2 : cols.map((c, i) => mix(c, cols2[i], k)); };
 }
+// 鱗の肌を塗って 1 枚重ねる。cols は色の段、または (x, y) => 色の段
 export const scaly = (S, f, cols, o = {}) => S.layer((x) => {
   const at = typeof cols === 'function' ? cols : () => cols;
   paint(x, f, typeof cols === 'function' ? (X, Y) => cols(X, Y) : cols, { gain: 0.7 * (o.gain || 1), rim: o.rim });
@@ -48,7 +48,7 @@ export function eyes(S, R, E, skin, o = {}) {
       const N = Math.max(12, Math.round(r * 0.9)); for (let k = 0; k < N; k++) { const a = k / N * 6.283, d = 0.3 + rr() * 0.2, e2 = 0.72 + rr() * 0.22; x.strokeStyle = css(k % 2 ? hi : dk, 0.55); x.lineWidth = Math.max(0.8, r * 0.022); x.beginPath(); x.moveTo(Math.cos(a) * ir * d, Math.sin(a) * ir * d); x.lineTo(Math.cos(a) * ir * e2, Math.sin(a) * ir * e2); x.stroke(); }
       x.rotate(-an); x.fillStyle = '#04000a'; x.beginPath(); if (e.slit) x.ellipse(0, 0, ir * 0.17, ir * 0.78, (e.slitA || 0) * D2R, 0, 7); else x.arc(0, 0, ir * (e.pupil || 0.36), 0, 7); x.fill(); x.restore();
       // 上まぶたの影と、照り
-      const s = x.createLinearGradient(0, e.y - r, 0, e.y + r * 0.1); s.addColorStop(0, 'rgba(6,0,16,.85)'); s.addColorStop(1, 'rgba(6,0,16,0)'); x.fillStyle = s; x.fillRect(e.x - r * 1.1, e.y - r * 1.1, r * 2.2, r * 1.3);
+      const s = x.createLinearGradient(0, e.y - r, 0, e.y + r * 0.1); s.addColorStop(0, `rgba(6,0,16,${o.dim ?? 0.85})`); s.addColorStop(1, 'rgba(6,0,16,0)'); x.fillStyle = s; x.fillRect(e.x - r * 1.1, e.y - r * 1.1, r * 2.2, r * 1.3);
       x.fillStyle = 'rgba(255,255,255,.95)'; x.beginPath(); x.ellipse(e.x - r * 0.3, e.y - r * 0.3, r * 0.17, r * 0.11, -0.6, 0, 7); x.fill(); x.fillStyle = 'rgba(255,255,255,.5)'; x.beginPath(); x.arc(e.x + r * 0.34, e.y + r * 0.34, r * 0.07, 0, 7); x.fill(); x.restore();
     }
   }, { ol: 0, sh: 0 });

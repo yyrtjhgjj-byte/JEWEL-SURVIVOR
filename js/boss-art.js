@@ -17,6 +17,13 @@ export const BOSS_ART = {
   tokotsu: { n: 2, c: [0.42, 0.6], k: 1 },
   totetsu: { n: 2, c: [0.5, 0.45], k: 0.95 },
   konton: { n: 7, c: [0.44, 0.55], k: 0.98 },
+  leoruber: { n: 1, c: [0.46, 0.52], k: 1 },
+  leoviridis: { n: 2, c: [0.5, 0.5], k: 1 },
+  bufo: { n: 4, c: [0.48, 0.7], k: 1.12 },
+  aquila: { n: 2, c: [0.42, 0.55], k: 1.1 },
+  rebis: { n: 3, c: [0.5, 0.5], k: 1.16 },
+  pavo: { n: 2, c: [0.42, 0.58], k: 1.1 },
+  homunculus: { n: 3, c: [0.53, 0.56], k: 1.05 },
 };
 const file = (type, f) => `img/bosses/${type}${BOSS_ART[type].n > 1 ? '_' + f : ''}.webp`;
 export const bossFrames = (type) => (BOSS_ART[type] ? BOSS_ART[type].n : 0);
