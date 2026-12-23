@@ -149,7 +149,7 @@ export const WEAPONS = {
     ],
     evo: {
       mul: 0.54, with: 'jasper', name: 'ブレイブハート・バースト',
-      desc: '着弾時に爆発。HP50%以下でダメージ2倍',
+      desc: '着弾時に爆発。HP50%未満でダメージ2倍',
     },
   },
   sapphire: {
