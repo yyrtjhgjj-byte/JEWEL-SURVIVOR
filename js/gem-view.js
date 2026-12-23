@@ -46,7 +46,7 @@ export function openGemView(id, onClose, meta) {
   const look = gemLook(id), g = meta || GEMS[id] || (look && look.meta);
   if (!g || !look) return;
   const clear = look.mode === 'trace';
-  const S = { yaw: 0, pitch: 0, zoom: 1, ...defaults(look), rock: true, drag: false, vx: 0, vy: 0, clock: 0, at: 0, dirty: true, still: false };
+  const S = { yaw: 0, pitch: 0, zoom: 1, ...defaults(look), rock: true, drag: false, vx: 0, vy: 0, clock: 0, hue: 0, at: 0, dirty: true, still: false };
   // ファイアの強い石（チタナイト）は元の値がふつうの上限を超えるので、その石だけ上限を広げる
   const sliders = SLIDERS.filter(([k]) => k !== 'fire' || clear).map(([k, name, lo, hi, st]) => [k, name, lo, Math.max(hi, k === 'fire' ? S.fire * 1.5 : 0), st]);
   const node = el(`
@@ -86,7 +86,7 @@ export function openGemView(id, onClose, meta) {
   $('#gvrock', node).onclick = () => { audio.tap(); S.rock = !S.rock; S.dirty = true; syncUi(); };
   $('#gvreset', node).onclick = () => {
     audio.tap();
-    Object.assign(S, { yaw: 0, pitch: 0, zoom: 1, vx: 0, vy: 0, clock: 0, ...defaults(gemLook(id)), dirty: true });
+    Object.assign(S, { yaw: 0, pitch: 0, zoom: 1, vx: 0, vy: 0, clock: 0, hue: 0, ...defaults(gemLook(id)), dirty: true });
     syncUi();
   };
   const close = () => {
@@ -166,6 +166,8 @@ export function openGemView(id, onClose, meta) {
         moving = true;
       }
       if (S.rock && !S.drag) { S.clock += dt; moving = true; }
+      // 変色する石の色は、ゆらしている間だけ進む（止めるとその色のまま回して見られる）
+      if (S.rock) S.hue += dt;
       if (!moving && !force) {
         if (S.still) return null;
         S.still = true;
@@ -177,6 +179,7 @@ export function openGemView(id, onClose, meta) {
         still: S.still,
         rockT: 10 * Math.sin(S.clock * 0.9),
         rockS: 14 * Math.cos(S.clock * 0.6),
+        sec: S.hue,
         o: { yaw: S.yaw, pitch: S.pitch, zoom: S.zoom, exp: S.exp, fire: S.fire, glint: S.glint },
       };
     },
