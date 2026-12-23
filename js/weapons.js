@@ -79,8 +79,11 @@ const Q = []; // 使いまわしの クエリ配列
 // 同じ敵に続けて当たる間隔を、石や光線 1 つごとに数えるときの名前（毎回つくると重いので先に並べておく）
 const KEYS = {};
 const hitKey = (id, k) => (KEYS[id] || (KEYS[id] = Array.from({ length: 64 }, (_, i) => id + i)))[k & 63];
+// 「もう当てた敵か」を覚えるときの体：胴の長いボス（ワーム・ウロボロス）は、どの節に当てても頭 1 つとして数える
+export const bodyOf = (e) => (e.segment && e.parent) || e;
 // 当たってよければ次の時刻を入れて true。コマの端数は次に持ち越す（間隔が短いとき、コマの切り上げで手数が減らないように）
 function hitReady(g, e, key, iv) {
+  e = bodyOf(e);
   const t = e.hitT[key] || 0;
   if (t > g.clock) return false;
   e.hitT[key] = (g.clock - t < 1 / 30 ? t : g.clock) + iv;
@@ -599,10 +602,10 @@ export const LOGIC = {
         wv.r = r;
         g.grid.query(p.x, p.y, r + 40, Q);
         for (const e of Q) {
-          if (!e.alive || wv.hit.has(e)) continue;
+          if (!e.alive || wv.hit.has(bodyOf(e))) continue;
           const d = Math.hypot(e.x - p.x, e.y - p.y);
           if (d > r + e.r) continue;
-          wv.hit.add(e);
+          wv.hit.add(bodyOf(e));
           g.damage(e, s.dmg, { wid: 'aquamarine', kx: (e.x - p.x) / (d || 1), ky: (e.y - p.y) / (d || 1), kb: 160 * s.knock });
           if (evo && !e.boss && e.ai !== 'thief') e.frozenT = 1.2;
         }
@@ -695,7 +698,7 @@ export const LOGIC = {
     // まだ当てていない敵が近くにいないとき：残りの回数を使って、もう当てた敵へ戻る（近くにほかの敵がいればそちら、1 体だけなら同じ敵）
     back(g, pr, e, spd, dmg) {
       pr.hit.clear();
-      pr.hit.add(e);
+      pr.hit.add(bodyOf(e));
       const o = g.nearestEnemies(e.x, e.y, 1, 230, pr.hit)[0], t = o || (e.alive ? e : null);
       if (!t || pr.bounces < TOUR_BACK) { pr.life = 0; return; }
       pr.bounces -= TOUR_BACK;
@@ -841,9 +844,9 @@ LOGIC.pectolite = {
         // 跳ぶ道筋の敵に当たる（1 回のジャンプで同じ敵には 1 度だけ）
         g.grid.query(d.x, d.y, hitR + 40, Q);
         for (const e of Q) {
-          if (!e.alive || L.hit.includes(e)) continue;
+          if (!e.alive || L.hit.includes(bodyOf(e))) continue;
           if (segDist2(e.x, e.y, ox, oy, d.x, d.y) > (hitR + e.r) ** 2) continue;
-          L.hit.push(e);
+          L.hit.push(bodyOf(e));
           // しずくはダメージが通ったときだけ（眠りや無敵の敵からは出ない）
           if (g.damage(e, s.dmg, { wid: 'pectolite', kx: L.dx, ky: L.dy, kb: 50 * s.knock }) > 0) this.dew(g, w, e.x, e.y);
         }

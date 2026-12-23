@@ -32,11 +32,11 @@
 - 章と解放：1〜5 第1章、6〜11 第2章、12〜15 第3章、16〜22 第4章（`chapter`）。前ステージクリアで次解放。第1章 2〜5 と STAGE 6 は初回クリアでキャラ解放（`unlockChar`、後追加キャラはクリア済みセーブなら `main.js` 起動時に解放）。
 - 時間割と進行：中ボス 2:00・4:00、最終ボス 7:00（虚空聖堂は中ボス 6:00 追加・最終 8:00）、8 秒前予告、5:00 ごろからジュエルシーフと大群。予定表は 10 分（虚空聖堂 12 分）基準を `TIME_SCALE` で短縮し分単位切捨て、難易度曲線は `progress()`（経過時間 ÷ `TIME_SCALE`）。
 - モード：ヒート（0〜20・ステージ別記憶・`heatMods`）、ENDLESS（最終ボス撃破でクリア記録し継続）、HYPER（移動・敵弾高速＋コイン増）、HURRY（画面の時計 `time` だけ 2 倍速。当たりの間隔や動きは `clock` で数えるので変わらない）。ヒート・HYPER のコイン倍率はラン中コイン（`greed`）に掛け、`settleRun` はクリア報酬のみ加算。通常のランは先のステージほどコインが増える（`run.coin`）。
-- CHAOS（`g.chaos`、全ステージクリア解放、一度開くと章追加でも閉じない `save.chaosOpen`、`migrateSave` で救済、切替 `save.chaos`）：全ウェポン・全チャーム Lv1 開始。LvUP 1 回で `CHAOS`（`game.js`、5）回選択（`modalQueue` に `pick`、演出は初回のみ）、宝箱中身（コイン除く）と敵 HP・攻撃力も `CHAOS` 倍（`spawnEnemy`）。記録は `save.chaosRec` のみで通常記録・初クリア報酬は更新せず。HUD 装備は 9 列（`#hud.chaos`、LB 済みは `+n` のみ）、LB 仕様は通常どおり。
+- CHAOS（`g.chaos`、全ステージクリア解放、一度開くと章追加でも閉じない `save.chaosOpen`、`migrateSave` で救済、切替 `save.chaos`）：全ウェポン・全チャーム Lv1 開始。LvUP 1 回で `CHAOS`（`game.js`、5）回選択（`modalQueue` に `pick`、演出は初回のみ）、宝箱中身（コイン除く）と敵 HP・攻撃力も `CHAOS` 倍（`spawnEnemy`）。敵の強さは通常のランの表（`RUN`）と `adapt` をそのまま使い、前のステージは最後のステージへ近づける（`runPower` に `HEAT_MAX` を渡す）。ボスの HP はさらに `CHAOS_BOSS` 倍（全ウェポンの火力が 1 体に集まるぶん）。先のステージほど増えるコイン（`run.coin`）は掛けない。記録は `save.chaosRec` のみで通常記録・初クリア報酬は更新せず。HUD 装備は 9 列（`#hud.chaos`、LB 済みは `+n` のみ）、LB 仕様は通常どおり。
 
 ### BOSS モード（コード上は rush）
 
-- STAGE 1 クリアで解放（章タブは解放章＋次章 🔒 まで、折り畳みは `save.tabs.rushOpen`）。クリア済みステージのボス（中ボス→最終ボス）と連戦、1 周ごとに HP・攻撃力 2 倍（最終ボス連戦は 3 倍、`rushMul`、召喚雑魚にも適用）。
+- STAGE 1 クリアで解放（章タブは解放章＋次章 🔒 まで、折り畳みは `save.tabs.rushOpen`）。クリア済みステージのボス（中ボス→最終ボス）と連戦、1 周ごとに HP・攻撃力 2 倍（最終ボス連戦は 3 倍、`rushMul`、召喚雑魚にも適用）。HP は `RUN` の 4 列目（`st.run.rush`）、攻撃力は `st.dmg`。Lv1 の装備が宝箱で育つまでの数体は `RUSH_WARM`（倒した数ごと）で割り引き、最終ボス連戦は後のボスほど増やす（`stages.js` の `FINALE_RAMP`）。CHECKPOINT で途中から始めるときは倒した数を引き継ぐので割引が付かない。
 - 装備・HUD：武器 4・チャーム 6 を Lv1 から自由編成（`save.rushLoadout`）。選択武器の進化相方チャームは薄い武器色枠＋右上印（`ui.js` の `pickHTML`・`pairsOf`、トレーニング共通）。雑魚・経験値・フィーバー・ギミックなし（`#hud.rush` で隠す）。
 - BOSS TREASURE：開始時 1 個（`rushBegin`）＋撃破ごと 1 個、k 体目は枠 `+k−1`（`rushChestPlus`→`plus`、`rollChest` 第 2 引数、追加枠にコインなし）。最終ボス連戦（3 倍周）は `log2(3)` 倍換算でまとめて 1 個（CHECKPOINT の `rushWarp` 共通）。撃破時のコインは 0.6 秒後に全距離から自機へ飛来（`updatePickups` の `rushPull`）。撃破演出（`slowT`）後に即開く（`modalQueue` で途中保存対応）。6 枠以上は同石まとめ表示（`chestTiles`・`.chest-screen.many`）、演出短縮（`fast`、全宝箱とも途中タップでスキップ可）。左上（KILL・COIN 下）に周・体目表示（`#rushlap`、`rushCur`）。
 - 進行・報酬・記録：次ボスは `RUSH_GAP` 秒後（モーダル待機中は停止、残り 3 秒から `hooks.rushCount` で 3・2・1）。BGM はボスごとに切替（`keepBgm` はステージ曲へ戻す）。原石は盤面に落とさず `roughGot` へ加算（`rushRough`、周回で高品質化）。記録は最高撃破数 `save.bossRush[stageId]`（通常クリア・最長外）、周倍率は `stages.js` の `rushStep`、実績は最終ボス連戦 3・5・7 周（末尾 `_6`・`_10` が 5・7 周、`data.js` の `rushLaps`、報酬最大）。
@@ -73,15 +73,15 @@
 ## バランス・武器・ボス
 
 ### バランスの考え方
-計測は CLAUDE.md §7 の `stage-curve.js`（ステージの並び・腕前別）、`boss-time.js`（ボス戦の秒数）、`sim.js`（ラン計測）、`wbench.js`（武器潜在火力）。
-- 通常のランの敵の強さは `stages.js` の `RUN` の表 1 枚で決める（`[雑魚 HP, 攻撃力, [ボスの HP（千）を出る順]]` → `st.run`）。ステージ・ボスの強さを変えるときはここだけを触る。`st.hp`・`st.dmg`・`bm` と `data.js` のボスの `hp` は、BOSS モード・CHAOS・トレーニング用（`Game.normal` が false のとき）。
+計測は CLAUDE.md §7 の `stage-curve.js`（ステージの並び・腕前別）、`boss-time.js`（ボス戦の秒数）、`rush-time.js`（BOSS モードの連戦の秒数）、`sim.js`（ラン計測）、`wbench.js`（武器潜在火力）。
+- 敵の強さは `stages.js` の `RUN` の表 1 枚で決める（`[雑魚 HP, 攻撃力, [ボスの HP], [BOSS モードのボスの HP]]`、ボスは千単位で出る順 → `st.run`）。ステージ・ボスの強さを変えるときはここだけを触る。`Game.run` は通常のランと CHAOS の値（BOSS モード・トレーニングでは null）。`st.dmg` は BOSS モードの攻撃力、`st.hp` と `data.js` のボスの `hp` はトレーニングの的（`trainDummyHp`）とボスが呼ぶ仲間の比に使う。
 - ギミックは主張させる（ユーザーの希望。控えめだと単調になる）。移動を変える地形＋旗予告の全体イベントの 2 段構えで、危険（自機も雑魚も巻き込む、必ず円か線で予告）と恩恵を両方置く。部品（`hazards2.js` 等の kind オブジェクト）は `init`・`terrain`・`update`・`ground`/`objects`/`overlay`/`screen`・補正（`speedMul`・`xpMul`・`dmgMul`・`fireMul`・`spawnMul`）・壁（`collide`・`blocks`・`rayCut`）・`onKill`・自動回避 `avoid`。
-- 目標（ふつうの育ち＝`tools/test/stage-growth.mjs` で測った秒数）：中ボス 2:00 は 19〜26 秒、4:00 は 24〜34 秒、最終ボスは STAGE 2 の 55 秒から STAGE 22 の 105 秒へ。STAGE 1 は工房ゼロで 14・20・45 秒。胴の長いボスは多段で当たるぶん表の HP が大きい。合わせ直すときは `NOGIM=1` の `boss-time.js` で測り、HP ×（目標 ÷ 実測）を 2〜3 回くり返す。
+- 目標（ふつうの育ち＝`tools/test/stage-growth.mjs` で測った秒数）：中ボス 2:00 は 19〜26 秒、4:00 は 24〜34 秒、最終ボスは STAGE 2 の 55 秒から STAGE 22 の 105 秒へ。STAGE 1 は工房ゼロで 14・20・45 秒。BOSS モードの 1 周目は中ボス 13〜22・21〜31 秒、最終ボス 90〜140 秒（`rush-time.js`。3 周まで見る）、CHAOS は HEAT 0 で最終ボス 20〜80 秒（`CHAOS=1 stage-curve.js 1,11,22 1 pro 0 2`）。合わせ直すときは `NOGIM=1` の `boss-time.js` で測り、HP ×（目標 ÷ 実測）を 2〜3 回くり返す。
 - STAGE 1 は初めて遊ぶ人（工房ゼロ）がクリアできる強さを保つ（ユーザーの希望。`REAL=1 stage-curve.js 1 16 nov` で 4 割前後、`mid` で 8〜9 割。8 回では運のブレが大きい）。硬い敵の出る時刻は `WAVES_WASTES`。
 - 雑魚 HP：`hpScale`（時間の伸び × `run.hp` × ヒート）× `trashPower`（時刻ごとの基準 `refPower` の平方根 × `adapt`。大群・シーフは掛けない。エリートは `ELITE_HP` 倍）。敵の攻撃力は `run.dmg` × 時間の伸び（`spawnEnemy` の `progress`）、ボス戦中は雑魚を抑える（`BOSS_TRASH`）。
 - 自機の強さとの連動は `adapt` の 1 本だけで、雑魚とボスに同じ値を掛ける：`estPower` と `POWER_REF`（その時刻のふつうの強さ）の比が 1 より小さければ `POWER_DOWN` 乗（下限 `POWER_MIN`）、大きければ `POWER_UP` 乗。上限で切らない。`POWER_UP` は小さく保つ（育てたら前のステージが楽になるように）。
 - ヒート：`heatMods` のほかに `runPower` が、前のステージの強さを最後のステージへ近づける（`HEAT_PULL`）。
-- ボス HP：`run.boss[種類]` × ヒート × `adapt`（`bossHp`）。ボスが呼ぶ仲間は、最終ボスとの HP の比で決める。BOSS モード・CHAOS・トレーニングは `data.js` の `hp` × `BOSS_HP` × `st.hp` ×（Lv20 を超えた分の補正）。
+- ボス HP：`run.boss[種類]` × ヒート × `adapt`（`bossHp`）。ボスが呼ぶ仲間は、最終ボスとの HP の比で決める。BOSS モードは `run.rush[種類]` × `RUSH_WARM` × 周の倍率（`adapt` は掛けない）。
 - 武器は各 Lv で群れ＋単体の総合点を揃える（`wbench.js`、補助強み武器は目標低め）。攻撃系進化相方（ガーネット・オパール・ダイヤモンド・ラブラドライト）は一段上のぶっ壊れ枠仕様。調整は `dmgMul`・`lowBoost`・`evo.mul`。進化後の横並びだけでなく、弾数・クールダウン短縮が育ったときの伸びも揃える（弾数や CD を使わない進化は置いていかれる。サファイア・オパールは石・光線ごとの当たり `hitKey`、ダイヤモンドは列 `DIA_ARMS`・`DIA_RATE`、エンジェライトは `ANGEL_AMT`、ペクトライトは `WAVE_AMT` で弾数が乗る。`weaponStats` の `extra` は増えた弾数、`cdk` は CD の倍率）。純火力は中央値並み、足止め・回復を持つものはその分低め。ボットは人間より下手なので生存感は実プレイ感想優先。
 
 ### 武器・チャーム・レベルアップ
@@ -111,7 +111,7 @@
 - 最終ボス撃破〜クリア画面は被弾しない（`finishRun` は `res.cleared` も確認）。クリア時（ENDLESS 外）と撃破後リタイアは `sweepPickups` で全アイテム回収。
 - エンドレス再登場ボスにもステージ別 `bm` 補正を掛ける。時間停止中は敵・敵弾・レーザー・予告円・溶岩・裂け目停止＆接触ダメなし、ブレイク中ボス（ワーム胴含む）も接触ダメなし。復活直後（`player.reviveT`）は溶岩など無敵無視ダメも無効。
 - シーフは恐怖・凍結・魅了無効、逃走時間は `thiefTick`（AI 外）で進行。出現表・イベント外のボス召喚眷属はステージの `kin` に書く（図鑑章判定：`stages.js` の `enemyChapter`）。
-- 皇帝（形態）と渾沌（穴）は境目で HP を止める（超過分は与ダメ非計上）。AI 内で次段階へ進むため、ブレイク中（AI 停止）も境目で HP を止める（止めないと境目を飛ばして倒れる）。到達したら即復帰して次へ進める。ワーム胴ダメは弱めて頭へ渡す。
+- 皇帝（形態）と渾沌（穴）は境目で HP を止める（超過分は与ダメ非計上）。AI 内で次段階へ進むため、ブレイク中（AI 停止）も境目で HP を止める（止めないと境目を飛ばして倒れる）。到達したら即復帰して次へ進める。胴の長いボス（ワーム・ウロボロス）は、どの節に当てても頭 1 つとして数える：弾・波・石などの「もう当てた敵」は `bodyOf(e)`（`weapons.js`）で覚え、頭へは `SEG_PASS` 倍で渡し、同じコマに同じウェポンが何節にも当たったら 2 節目から急に弱める（`damage`）。当たりの履歴を持つウェポンを足すときも `bodyOf` を通す（節ごとに数えると、育つほど節の数だけ速く溶ける）。
 - `computeStats` はチャームを秘宝倍率（ペンダント・プリズム）より先に足す。実績の生存時間は時計 `time`、「かすり傷」は軽減後被ダメ `hurt`。
 - ウェポン見張り（`game.js` の `weaponWatch`）：無標的でも撃ち続ける `STEADY`（ルビー・ダイヤモンド）が止まったら立て直して動作記録へ（未再現報告あり、`ISSUES.md`）。
 
@@ -121,4 +121,4 @@
 
 ## 調整の目安
 
-- 主な調整値（すべて `game.js`）：`POWER_REF` / `POWER_UP` / `POWER_DOWN`（自機の強さとの連動）、`trashMul`・`BOSS_HP`（CHAOS・BOSS モードの雑魚とボスの HP）、`BOSS_TRASH`（ボス戦中雑魚）、`BREAK_NEED` / `BREAK_GROW` / `BREAK_EASE` / `BREAK_TIME` / `BREAK_LOCK`（ブレイク）、`xpFor`（必要経験値）。
+- 主な調整値（すべて `game.js`）：`POWER_REF` / `POWER_UP` / `POWER_DOWN`（自機の強さとの連動）、`trashMul`（BOSS モードで呼ばれる雑魚の HP）、`RUSH_WARM`（BOSS モードの始めの割引）、`CHAOS_BOSS`（CHAOS のボスの HP）、`SEG_PASS`（胴のダメージ）、`BOSS_TRASH`（ボス戦中雑魚）、`BREAK_NEED` / `BREAK_GROW` / `BREAK_EASE` / `BREAK_TIME` / `BREAK_LOCK`（ブレイク）、`xpFor`（必要経験値）。

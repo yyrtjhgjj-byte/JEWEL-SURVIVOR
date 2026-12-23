@@ -388,38 +388,40 @@ for (const st of STAGES) {
   st.events.sort((a, b) => a.t - b.t);
 }
 
-// 通常のランの敵の強さ。ここの 1 枚だけで決める（hp：雑魚の HP の倍率、dmg：敵の攻撃力の倍率、boss：ボスの HP。単位は千、出る順）。
+// 敵の強さ。ここの 1 枚だけで決める：[雑魚の HP の倍率, 敵の攻撃力の倍率, [ボスの HP], [BOSS モードのボスの HP]]（ボスの HP は千単位、出る順）。
 // ボスの HP は「その時刻にふつうに育てた自機（game.js の POWER_REF）が、目標の秒数で倒せる値」を tools/test/boss-time.js で測って決める。
-// ステージの hp・dmg と data.js のボスの hp は、BOSS モード・CHAOS・トレーニングで使う
+// BOSS モードの HP は、宝箱で育ちながら連戦したときに目標の秒数で倒せる値を tools/test/rush-time.js で測って決める。
+// CHAOS は通常のランの値を使う（game.js の CHAOS）。ステージの hp・dmg は BOSS モードの攻撃力と、トレーニングの的の HP で使う
 const RUN = {
-  wastes: [0.48, 0.4, [12, 56, 210]],
-  cavern: [0.5, 0.58, [22, 84, 485]],
-  magma: [0.45, 0.65, [24, 89, 1760]],
-  tundra: [0.5, 0.7, [21, 91, 795]],
-  void: [0.55, 0.78, [20, 91, 150, 505]],
-  deep: [0.7, 0.9, [45, 140, 750]],
-  rlyeh: [0.8, 1, [46, 165, 1300]],
-  lake: [0.85, 1.08, [49, 170, 850]],
-  carcosa: [0.85, 1.12, [48, 180, 865]],
-  space: [1.05, 1.3, [65, 255, 2805]],
-  azathoth: [1.15, 1.3, [59, 205, 3300]],
-  yushu: [1.4, 1.45, [70, 205, 1280]],
-  uzan: [1.6, 1.5, [115, 350, 2015]],
-  sanki: [1.9, 1.6, [105, 405, 2285]],
-  chuou: [2.2, 1.4, [190, 700, 5060]],
-  calcinatio: [2.8, 1.9, [125, 450, 2240]],
-  solutio: [3.2, 2.05, [115, 440, 3600]],
-  separatio: [3.5, 2.15, [135, 505, 4455]],
-  coniunctio: [3.9, 2.2, [155, 465, 2425]],
-  fermentatio: [4.3, 2.3, [110, 520, 3905]],
-  distillatio: [4.7, 2.35, [130, 560, 3660]],
-  coagulatio: [5.2, 2.5, [115, 450, 20010]],
+  wastes: [0.48, 0.4, [12, 56, 210], [75, 75, 215]],
+  cavern: [0.5, 0.58, [22, 84, 485], [105, 115, 310]],
+  magma: [0.45, 0.65, [24, 89, 1330], [105, 110, 485]],
+  tundra: [0.5, 0.7, [21, 91, 795], [110, 95, 550]],
+  void: [0.55, 0.78, [20, 91, 150, 505], [115, 115, 150, 425]],
+  deep: [0.7, 0.9, [45, 140, 750], [220, 250, 655]],
+  rlyeh: [0.8, 1, [46, 165, 1300], [230, 245, 880]],
+  lake: [0.85, 1.08, [49, 170, 850], [230, 305, 555]],
+  carcosa: [0.85, 1.12, [48, 180, 865], [245, 280, 600]],
+  space: [1.05, 1.3, [65, 255, 2805], [270, 360, 1175]],
+  azathoth: [1.15, 1.3, [59, 205, 3300], [260, 345, 1125]],
+  yushu: [1.4, 1.45, [70, 205, 1280], [325, 400, 870]],
+  uzan: [1.6, 1.5, [115, 350, 2015], [500, 640, 1510]],
+  sanki: [1.9, 1.6, [105, 405, 2285], [580, 625, 1765]],
+  chuou: [2.2, 1.4, [190, 700, 5060], [605, 715, 1790]],
+  calcinatio: [2.8, 1.9, [125, 450, 2240], [495, 710, 1775]],
+  solutio: [3.2, 2.05, [115, 440, 3600], [570, 690, 2535]],
+  separatio: [3.5, 2.15, [135, 505, 4455], [695, 665, 2050]],
+  coniunctio: [3.9, 2.2, [155, 465, 2425], [580, 835, 2475]],
+  fermentatio: [4.3, 2.3, [110, 520, 3905], [625, 825, 2895]],
+  distillatio: [4.7, 2.35, [130, 560, 3660], [690, 790, 2100]],
+  coagulatio: [5.2, 2.5, [115, 450, 6190], [605, 910, 3230]],
 };
 for (const st of STAGES) {
-  const [hp, dmg, boss] = RUN[st.id];
+  const [hp, dmg, boss, rush] = RUN[st.id];
   const evs = st.events.filter((e) => e.type === 'boss');
   // coin：ラン中のコインの倍率。先のステージほど多い。予定表の bm（mul）は出現のときに掛かるので、ここで割っておく（表の値がそのまま HP になる）
-  st.run = { hp, dmg, coin: 1 + 0.03 * (st.no - 1), boss: Object.fromEntries(evs.map((e, i) => [e.enemy, boss[i] * 1000 / (e.mul || 1)])) };
+  const table = (list) => Object.fromEntries(evs.map((e, i) => [e.enemy, list[i] * 1000 / (e.mul || 1)]));
+  st.run = { hp, dmg, coin: 1 + 0.03 * (st.no - 1), boss: table(boss), rush: table(rush) };
 }
 
 export const STAGE_BY_ID = Object.fromEntries(STAGES.map((s) => [s.id, s]));
@@ -450,12 +452,15 @@ const FINALE_NAMES = {
   3: ['四凶族ヲ流ス', '流四凶族'],
   4: ['斯くて世界は創られたり', 'Sic mundus creatus est'],
 };
+// 最終ボス連戦の 1 周の中で、最後のボスの HP を何倍にするか
+const FINALE_RAMP = 3;
 export const FINALE_STAGES = CHAPTERS.map((c) => {
   const sts = STAGES.filter((x) => x.chapter === c.no);
   const last = sts[sts.length - 1];
   return {
     ...last, id: `finale${c.no}`, finale: c.no, name: FINALE_NAMES[c.no][0], en: FINALE_NAMES[c.no][1], hazard: null, keepBgm: false, finalBgm: null, finalBoss: null, kin: null,
-    events: sts.map((x) => { const b = x.events.filter((e) => e.type === 'boss'); return { ...b[b.length - 1], home: x.id }; }),
+    // 1 周の中で後のボスほど HP を増やす（宝箱で育つ速さに合わせ、最後のボスがあっけなくならないように）
+    events: sts.map((x, i) => { const b = x.events.filter((e) => e.type === 'boss'); return { ...b[b.length - 1], home: x.id, mul: 1 + (FINALE_RAMP - 1) * (i / (sts.length - 1)) ** 2 }; }),
   };
 });
 for (const st of FINALE_STAGES) STAGE_BY_ID[st.id] = st;
