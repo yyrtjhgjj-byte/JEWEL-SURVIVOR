@@ -244,10 +244,10 @@ const ENV_CAB = { L: lightsOf([{ az: 135, el: 50, r: 15, I: 5.5 }, { az: 35, el:
 // ---------------------------------------------------------------- シェーダー
 const VS = `#version 300 es
 in vec2 a; void main(){ gl_Position = vec4(a, 0., 1.); }`;
-// 石の描き方の番号：0 透明石、1 模様のカボション、2 コハク、3 ジャスパー、4 ネフライトとクリソプレーズ、5 石炭、6 オブシディアン、7 御影石、
-// 8 オパール、9 ムーンストーン、10 ラブラドライト、11 サンゴとエンジェライト。
+// 石の描き方の番号：0 透明石、1 スター（伝説のルビーとサファイア）、2 コハク、3 ジャスパー、4 ネフライトとクリソプレーズ、5 石炭、6 オブシディアン、7 御影石、
+// 8 オパール、9 ムーンストーン、10 ラブラドライト、11 サンゴとエンジェライト、12 ターコイズ、13 ラリマー、14 インカローズ、15 マラカイト。
 // 番号ごとに別のプログラムにして、出ている石の分だけ準備する（1 本にまとめると、最初の 1 枚が出るまでが長くなる）
-const partOf = (g) => (g.mode === 'trace' ? 0 : g.mode === 'facet' ? (g.kind === 1 ? 5 : 6) : g.mode === 'tumble' ? 7 : { 0: 8, 1: 9, 2: 10, 4: 2, 6: 3, 7: 11, 8: 4, 9: 4, 10: 11 }[g.kind] || 1);
+const partOf = (g) => (g.mode === 'trace' ? 0 : g.mode === 'facet' ? (g.kind === 1 ? 5 : 6) : g.mode === 'tumble' ? 7 : { 0: 8, 1: 9, 2: 10, 3: 12, 4: 2, 5: 14, 6: 3, 7: 11, 8: 4, 9: 4, 10: 11, 11: 13, 12: 15 }[g.kind] || 1);
 const fsStone = (part) => `#version 300 es
 #define PART ${part}
 precision highp float; precision highp int;
@@ -347,46 +347,17 @@ float layerFlash(vec3 m, float k, out float al){
   return s;
 }
 
-// 石ごとの見た目：albedo（地の色）・emit（光の効果）・gloss・tr（半透明）
-void stone(vec2 q, vec3 n, vec3 r, out vec3 alb, out vec3 emit, out float tr){
-  float x = q.x, y = q.y; emit = vec3(0); tr = 0.;
-  if (uKind == 3) {
-    alb = mix(vec3(.04, .55, .55), vec3(.25, .8, .74), fbm(q * 3., 5, 61.));
-    float rv = 1. - abs(fbm(q * 2.4, 5, 71.) * 2. - 1.);
-    alb = mix(alb, vec3(.16, .1, .06), smoothstep(.9, .96, rv));
-  } else if (uKind == 5) {
-    float d = length(vec2(x * 1.1 + .25, y + .2)); float band = .5 + .5 * sin(d * 26. + fbm(q * 2., 4, 91.) * 7.);
-    alb = mix(vec3(.9, .18, .35), vec3(1., .72, .8), smoothstep(.55, .95, band)); tr = .1;
-  } else if (uKind == 11) {
-    // ペクトライト（ラリマー）：空色の地に、白い筋がぼんやりと網の目に広がる。網の目の中は濃い青がまだらに沈む
-    vec2 wq = q + (vec2(fbm(q * 1.3, 3, 191.), fbm(q.yx * 1.3, 3, 193.)) - .5) * .7;
-    vec3 vo = vor(wq * 1.7, 197.);
-    float e = vo.y - vo.x, ww = .07 + .1 * fbm(q * 4., 3, 199.);
-    float web = exp(-e * e / (ww * ww)) * (.55 + .45 * fbm(q * 7., 3, 203.));
-    float mot = fbm(q * 3.2 + vo.z * 7., 4, 211.);
-    vec3 body = mix(vec3(.03, .36, .66), vec3(.24, .68, .9), smoothstep(.28, .72, mot));
-    body = mix(body, vec3(.5, .82, .96), (1. - smoothstep(0., .35, e)) * .55);
-    alb = mix(body, vec3(.94, .98, 1.), clamp(web, 0., 1.) * .9); emit = body * .1; tr = .35;
-  } else if (uKind == 14 || uKind == 15) {
-    // スター（ルビー・サファイア）：中の針の結晶（3 方向）が光を細く返し、6 本の光の筋になる。
-    // 星の中心はいちばん強い照明の映り込みの側に寄り（傾けると星が動く）、そこから 3 本の線が伸びる
-    mat3 Rt = transpose(uR); vec3 lo = Rt * uL[0].xyz; vec2 c = lo.xy * .3; float st = 0.;
-    vec2 dq = q - c; float far = length(dq);
-    for (int k = 0; k < 3; k++) { float a = float(k) * 1.0472 + .2; float d = dot(dq, vec2(-sin(a), cos(a))); st += exp(-d * d / .0011) * (1. - smoothstep(.15, 1.15, far)); }
-    st = st * .55 + exp(-far * far / .006) * 1.2;
-    float silk = fbm(q * 5., 4, 211.);
-    if (uKind == 14) { alb = mix(vec3(.36, .015, .06), vec3(.62, .05, .13), silk); emit = vec3(1., .72, .8) * st + alb * .15; tr = .5; }
-    else { alb = mix(vec3(.12, .17, .3), vec3(.27, .35, .52), silk); emit = vec3(.92, .95, 1.) * st + alb * .12; tr = .55; }
-  } else {
-    // マラカイト（球）：濃い緑と明るい緑の縞が、同心円（目玉）と流れる帯になる。球の上の向き（n）で決めるので、回しても模様はつながる
-    vec3 w = n + vnoise33(n * 2.2) * .35;
-    float d = min(length(w - vec3(.45, .3, .85)), length(w - vec3(-.7, -.5, .2)) * 1.15);
-    float b = fract(d * 2.6 + vnoise3(n * 4. + 3.) * .3);
-    float st = .5 + .5 * sin(d * 30. + vnoise3(n * 6.) * 3.);
-    vec3 c = mix(vec3(0., .12, .06), vec3(.02, .36, .17), smoothstep(.12, .4, b));
-    c = mix(c, vec3(.2, .72, .43), smoothstep(.58, .64, b) * (1. - smoothstep(.8, .88, b)));
-    alb = c * (.85 + .15 * st); tr = .03;
-  }
+// スターの見た目：albedo（地の色）・emit（光の効果）・tr（半透明）
+void stone(vec2 q, out vec3 alb, out vec3 emit, out float tr){
+  // スター（ルビー・サファイア）：中の針の結晶（3 方向）が光を細く返し、6 本の光の筋になる。
+  // 星の中心はいちばん強い照明の映り込みの側に寄り（傾けると星が動く）、そこから 3 本の線が伸びる
+  mat3 Rt = transpose(uR); vec3 lo = Rt * uL[0].xyz; vec2 c = lo.xy * .3; float st = 0.;
+  vec2 dq = q - c; float far = length(dq);
+  for (int k = 0; k < 3; k++) { float a = float(k) * 1.0472 + .2; float d = dot(dq, vec2(-sin(a), cos(a))); st += exp(-d * d / .0011) * (1. - smoothstep(.15, 1.15, far)); }
+  st = st * .55 + exp(-far * far / .006) * 1.2;
+  float silk = fbm(q * 5., 4, 211.);
+  if (uKind == 14) { alb = mix(vec3(.36, .015, .06), vec3(.62, .05, .13), silk); emit = vec3(1., .72, .8) * st + alb * .15; tr = .5; }
+  else { alb = mix(vec3(.12, .17, .3), vec3(.27, .35, .52), silk); emit = vec3(.92, .95, 1.) * st + alb * .12; tr = .55; }
 }
 // 照明を法線のまわりで受ける量（大まかに）
 float irr(vec3 n){ float e = .5 * (uEnv.x + uEnv.y * .5) * (.5 + .5 * n.z); for (int i = 0; i < 24; i++) { if (i >= uNL) break; float s = 1. - .5 * (uLc[i].x + uLc[i].y); e += uL[i].w * s * max(0., dot(n, uL[i].xyz)); } return e; }
@@ -733,9 +704,11 @@ vec3 labra(vec3 h, vec3 n, vec3 rd){
 }
 #endif
 
-#if PART == 11
+#if PART >= 11
 // 光が少しもぐって広がる石の明るさ：赤い光ほど深く回り込む（s は色ごとの回り込み）
 vec3 softIrr(vec3 n, vec3 s){ vec3 l = uL[0].xyz, w = uR * n; return vec3(irr(normalize(w + l * s.x)), irr(normalize(w + l * s.y)), irr(normalize(w + l * s.z))); }
+#endif
+#if PART == 11
 // ---- サンゴ：桃色の地に白が混じり、つやの下で潤んで見える。成長の跡の細い筋がかすかに並ぶ
 vec3 coral(vec3 h, vec3 n, vec3 rd){
   vec3 q = h; float cv = max(0., -dot(n, rd)), F = .04 + .96 * pow(1. - cv, 5.);
@@ -776,6 +749,130 @@ vec3 angel(vec3 h, vec3 n, vec3 rd){
   return col * (1. - F) + F * (studio(rw, 1.25) * .55 + waxy(rw) * 1.3 + .03 + .06 * smoothstep(-.2, 1., rw.y));
 }
 #endif
+#if PART == 12
+// ---- ターコイズ：きめの細かい空色の石。割れ目と隙間を埋めた黒褐色の母岩が、網目と斑になって残る（少しくぼんで艶が弱い）
+float turqM(vec2 q, out float br){
+  vec2 w = q + (vec2(fbm(q * 2.4, 3, 11.), fbm(q * 2.4, 3, 17.)) - .45) * .42 + (vec2(vnoise(q * 14., 21.), vnoise(q * 14., 23.)) - .5) * .035 + (vec2(vnoise(q * 38., 25.), vnoise(q * 38., 27.)) - .5) * .012;
+  vec2 a = vorE(w * vec2(2.3, 2.7) + 3.4, 31.), b = vorE(w * vec2(5.6, 6.2) + 1.7, 37.);
+  float th = fbm(q * 1.9 + 4., 4, 41.), on = smoothstep(.3, .52, vnoise(q * 3.1 + 2., 43.));
+  float wa = .018 + .2 * pow(smoothstep(.3, .74, th), 1.6) * (.45 + 1.1 * vnoise(q * 7.5, 45.)), l1 = (1. - smoothstep(wa * .5, wa + .025, a.x)) * mix(.7, 1., on);
+  float l2 = (1. - smoothstep(.006, .034, b.x)) * smoothstep(.46, .6, vnoise(q * 2.3 + 9., 47.) * .6 + th * .5);
+  // 網の太い所に、母岩の塊が溜まる
+  float bl = smoothstep(.55, .6, th + .2 * vnoise(q * 11., 51.) - .6 * a.x - .05);
+  br = smoothstep(.4, .7, fbm(q * 5.2 + 8., 4, 53.) + .25 * bl);
+  return max(max(l1, l2 * .85), bl);
+}
+vec3 turq(vec3 h, vec3 n, vec3 rd){
+  vec3 q = h, w = q + .2 * vnoise33(q * 1.9 + 3.);
+  float a = am3(w * 1.7 + 3.), b = am3(w * vec3(5., 6., 5.) + 17.), g = vnoise3(q * 70.);
+  vec3 alb = mix(vec3(.04, .43, .59), vec3(.12, .6, .68), smoothstep(.2, .75, a * .7 + b * .35));
+  alb = mix(alb, vec3(.34, .75, .8), smoothstep(.52, .9, b) * .3); alb *= .95 + .1 * g;
+  float br, bx, by, e = .012, mk = turqM(q.xy, br), mx = turqM(q.xy + vec2(e, 0), bx), my = turqM(q.xy + vec2(0, e), by);
+  // 母岩のまわりは少し緑がかって濃い
+  vec3 mc = mix(vec3(.016, .013, .011), mix(vec3(.09, .042, .014), vec3(.3, .16, .05), vnoise(q.xy * 26., 57.)), br * (.55 + .45 * vnoise(q.xy * 60., 59.)));
+  alb = mix(alb, mc, mk * .96); n = normalize(n + vec3(mk - mx, mk - my, 0.) * -.07);
+  float cv = max(0., -dot(n, rd)), F = .045 + .955 * pow(1. - cv, 5.); vec3 E = softIrr(n, vec3(.1, .25, .3));
+  vec3 col = alb * (E * 1.2 + .05) + vec3(.1, .5, .56) * pow(1. - cv, 2.4) * .12 * (1. - mk);
+  vec3 rw = uR * (rd + 2. * cv * n);
+  return col * (1. - F) + F * ((studio(rw, 1.08) * .8 + waxy(rw) * .7) * (1. - .55 * mk) + .03 + .06 * smoothstep(-.2, 1., rw.y));
+}
+#endif
+
+#if PART == 13
+// ---- ラリマー：空色の地に、白い網の目と雲。白い所は少し中へもぐって、にじんで見える
+vec3 larim(vec3 h, vec3 n, vec3 rd){
+  float cv = max(0., -dot(n, rd)), F = .05 + .95 * pow(1. - cv, 5.);
+  vec3 v = refract(rd, n, 1. / 1.6); vec2 q = h.xy, p = (h + v * .06).xy;
+  vec2 w = p + (vec2(fbm(p * 1.8, 3, 11.), fbm(p * 1.8, 3, 13.)) - .45) * .2 + (vec2(vnoise(p * 9., 15.), vnoise(p * 9., 17.)) - .5) * .03;
+  w += (vec2(vnoise(p * 1.5 + 3., 18.), vnoise(p * 1.5 + 8., 19.)) - .5) * .2;
+  vec2 a = vorE(w * vec2(2.7, 2.9) + 6.3, 21.), b = vorE(w * vec2(8.4, 9.) + 2.1, 27.);
+  float cl = fbm(p * 2.2 + a.y * 5., 4, 31.), zn = smoothstep(.42, .58, fbm(p * 1.3 + 3., 3, 33.));
+  // 網の内側ほど濃い。網の線は芯が白く、外へなだらかににじむ
+  vec3 deep = mix(vec3(.045, .29, .49), vec3(.13, .47, .65), cl), mid = vec3(.29, .62, .76);
+  vec3 alb = mix(mid, deep, smoothstep(.02, .3, a.x) * (.75 + .5 * cl));
+  float wd = .3 + 1.25 * vnoise(p * 2.6, 35.), w1 = exp(-a.x * a.x / (.0035 * wd * wd)), w2 = exp(-a.x / (.11 * wd));
+  float s2 = exp(-b.x * b.x / .004) * (.12 + .88 * zn) * .42 + exp(-b.x / .06) * .2 * zn;
+  alb = mix(alb, vec3(.6, .8, .88), clamp(w2 * .62 + s2, 0., 1.)); alb = mix(alb, vec3(.84, .93, .96), w1 * .55);
+  // 端の方に、白い雲がかかる
+  float fg = smoothstep(.5, .75, fbm(p * vec2(1.4, 1.9) + 12., 4, 41.)); alb = mix(alb, vec3(.8, .91, .94), fg * .42);
+  // 放射状の細い繊維：ところどころ扇のように開く
+  for (int i = 0; i < 5; i++) {
+    vec3 a = rnd3(float(i) + 11.); vec2 d = q - (a.xy - .5) * vec2(1.7, 1.2); float r = length(d), an = atan(d.y, d.x), R = .16 + .24 * a.z;
+    float f = vnoise(vec2(an * 17., r * 2. + a.x * 30.), 71.) * .6 + vnoise(vec2(an * 41., r * 4. + a.y * 30.), 73.) * .4;
+    alb = mix(alb, vec3(.82, .92, .95), smoothstep(.55, .8, f) * smoothstep(.12 * R, .5 * R, r) * (1. - smoothstep(.45 * R, R, r)) * smoothstep(.1, .8, cos(an - a.x * 6.28)) * .3);
+  }
+  alb *= .97 + .06 * vnoise(q * 80., 75.);
+  vec3 E = softIrr(n, vec3(.15, .35, .45));
+  vec3 col = alb * (E * 1.08 + .05) + vec3(.3, .7, .85) * pow(1. - cv, 2.2) * .2;
+  vec3 rw = uR * (rd + 2. * cv * n);
+  return col * (1. - F) + F * (studio(rw, 1.) + .03 + .06 * smoothstep(-.2, 1., rw.y));
+}
+#endif
+
+#if PART == 14
+// ---- インカローズ：薔薇色の層が何重にも重なる。層の境目は小さな丸い山が並んで波打ち、白い層が細く挟まる
+vec3 rhodo(vec3 h, vec3 n, vec3 rd){
+  float cv = max(0., -dot(n, rd)), F = .053 + .947 * pow(1. - cv, 5.);
+  vec3 v = refract(rd, n, 1. / 1.65); vec2 q = (h + v * .02).xy;
+  // 層は少し傾いて、ゆるくうねる
+  vec2 u = mat2(.97, .24, -.24, .97) * q; float x = u.x, s = u.y + .2 * (fbm(u * vec2(1.1, .6) + 3., 3, 9.) - .45) + .06 * sin(u.x * 2.3 + 1.);
+  // 小さな山の並び（層をまたいで少しずつ形が変わる）
+  float c1 = vor(vec2(x * 8., s * 2.2) + 5., 11.).x, c2 = vor(vec2(x * 21., s * 4.) + 9., 13.).x;
+  s += .075 * c1 + .034 * c2 + .008 * vnoise(vec2(x * 70., s * 9.), 15.);
+  // 層の並び：太い層・細い層・糸のような層
+  float b1 = vnoise(vec2(s * 7.5, .5), 21.), b2 = vnoise(vec2(s * 19., 2.5), 23.), b3 = vnoise(vec2(s * 47., 4.5), 25.);
+  float fb = vnoise(vec2(x * 62., s * 13.), 27.) * .5 + vnoise(vec2(x * 130., s * 30.), 29.) * .5;
+  vec3 deep = vec3(.46, .02, .066), rose = vec3(.76, .115, .205), pink = vec3(.88, .37, .43), wht = vec3(.93, .8, .75);
+  float t = b1 * .5 + b2 * .34 + b3 * .16 + (fb - .5) * .05;
+  vec3 alb = mix(deep, rose, smoothstep(.22, .48, t)); alb = mix(alb, pink, smoothstep(.48, .72, t));
+  float l1 = smoothstep(.62, .74, b2) * smoothstep(.36, .56, b1 + (b3 - .5) * .3), l2 = smoothstep(.8, .88, b3) * smoothstep(.4, .6, b1);
+  alb = mix(alb, wht, clamp(l1 * .92 + l2 * .5, 0., 1.) * (.82 + .3 * fb));
+  // 白くにごった雲と、細かな割れ
+  alb = mix(alb, pink, smoothstep(.6, .85, fbm(q * 3.4 + 31., 4, 33.)) * .35);
+  vec2 ck = vorE(q * vec2(3.4, 2.6) + .1 * vec2(vnoise(q * 9., 35.), vnoise(q * 9., 36.)), 37.); alb *= 1. - .3 * (1. - smoothstep(.003, .016, ck.x)) * smoothstep(.55, .7, vnoise(q * 2.2 + 5., 39.));
+  vec3 gz = vor(q * vec2(17., 15.) + .5 * vec2(vnoise(q * 14., 41.), vnoise(q * 14., 43.)), 45.); float gr = vnoise(q * 5. + 3., 47.);
+  alb *= .8 + .22 * gz.z + .2 * gr; alb = mix(alb, pink, smoothstep(.72, .95, gz.z) * .16);
+  alb *= .96 + .08 * fb;
+  vec3 E = softIrr(n, vec3(.5, .2, .22)), lo = transpose(uR) * uL[0].xyz; float far = smoothstep(-.2, .9, dot(normalize(h.xy + 1e-4), -normalize(lo.xy + 1e-4)));
+  vec3 col = alb * (E * 1.12 + .05) + vec3(1., .22, .25) * pow(1. - cv, 2.2) * (.06 + .26 * far);
+  vec3 rw = uR * (rd + 2. * cv * n);
+  return col * (1. - F) + F * (studio(rw, 1.) + .03 + .06 * smoothstep(-.2, 1., rw.y));
+}
+#endif
+
+#if PART == 15
+// ---- マラカイト：丸い塊がいくつも育って重なった層。深い緑の細い縞が、目玉と流れる帯になる
+float malF(vec3 w){
+  float d = 9.;
+  for (int i = 0; i < 9; i++) {
+    vec3 a = rnd3(float(i) + 5.), c = normalize(a - .5) * (.72 + .2 * fract(a.x * 7.)); float s = .8 + .7 * fract(a.y * 9.);
+    // 正面に大小 2 つ、下に 1 つ。残りは裏と縁に寄せる
+    if (i == 0) { c = vec3(-.24, .02, .86); s = .92; } else if (i == 1) { c = vec3(.55, .56, .44); s = 1.25; } else if (i == 2) { c = vec3(.1, -.88, .1); s = 1.05; }
+    else { c.z = -abs(c.z) - .1; c = normalize(c) * .8; s = min(s, 1.15); }
+    d = min(d, length(w - c) * s + .1 * fract(a.z * 5.));
+  }
+  return d;
+}
+vec3 mala(vec3 h, vec3 n, vec3 rd){
+  vec3 q = h; float cv = max(0., -dot(n, rd)), F = .07 + .93 * pow(1. - cv, 5.);
+  vec3 w = q + .3 * vnoise33(q * 1.5 + 7.) + .09 * vnoise33(q * 4.1 + 3.) + .016 * vnoise33(q * 13.);
+  float z = malF(w) * 1.35 + .4;
+  // 縞の並び：太い帯の中に、細い帯と糸のような線が入る
+  float b1 = vnoise(vec2(z * 6.5, 1.5), 11.), b2 = vnoise(vec2(z * 17., 3.5), 13.), b3 = vnoise(vec2(z * 43., 5.5), 15.), b4 = vnoise(vec2(z * 96., 7.5), 17.);
+  float t = b1 * .36 + b2 * .32 + b3 * .22 + b4 * .1; t = .5 + (t - .5) * 1.3;
+  // 繊維のむら：縞に直角に走る、ごく細い筋
+  float fb = vnoise3(q * 60.) * .5 + vnoise3(q * 26. + 9.) * .5;
+  vec3 c0 = vec3(.002, .03, .02), c1 = vec3(.006, .12, .065), c2 = vec3(.022, .3, .16), c3 = vec3(.16, .56, .36);
+  vec3 alb = mix(c0, c1, smoothstep(.26, .4, t)); alb = mix(alb, c2, smoothstep(.42, .56, t)); alb = mix(alb, c3, smoothstep(.6, .74, t));
+  // 明るい糸のような線と、暗い細い線
+  alb = mix(alb, c3 * 1.1, smoothstep(.76, .86, b3) * .5); alb = mix(alb, c0, smoothstep(.8, .9, b4) * .35 + (1. - smoothstep(.1, .2, b2)) * .5);
+  alb *= .88 + .24 * fb;
+  // 絹のような照り：縞ごとに繊維の向きが違い、明るさが少しずつ変わる
+  vec3 rw = uR * (rd + 2. * cv * n); float sk = pow(max(0., dot(normalize(uR * n + .35 * (vec3(b2, b3, b1) - .5)), normalize(uL[0].xyz + vec3(0, 0, 1.)))), 9.);
+  vec3 col = alb * (softIrr(n, vec3(.05, .18, .1)) * 1.15 + .05) + alb * sk * .55;
+  return col * (1. - F) + F * (studio(rw, 1.) + .025 + .05 * smoothstep(-.2, 1., rw.y));
+}
+#endif
 vec4 cab(vec3 ro, vec3 rd){
   vec3 a2 = uAbc * uAbc;
   float qa = dot(rd * rd, 1. / a2), qb = 2. * dot(ro * rd, 1. / a2), qc = dot(ro * ro, 1. / a2) - 1.;
@@ -803,9 +900,17 @@ vec4 cab(vec3 ro, vec3 rd){
   return vec4(labra(h, n, rd), 1.);
 #elif PART == 11
   return vec4(uKind == 7 ? coral(h, n, rd) : angel(h, n, rd), 1.);
+#elif PART == 12
+  return vec4(turq(h, n, rd), 1.);
+#elif PART == 13
+  return vec4(larim(h, n, rd), 1.);
+#elif PART == 14
+  return vec4(rhodo(h, n, rd), 1.);
+#elif PART == 15
+  return vec4(mala(h, n, rd), 1.);
 #else
   float cv = -dot(n, rd); vec3 r = rd + 2. * cv * n;
-  vec3 alb, emit; float tr; stone(h.xy, n, r, alb, emit, tr);
+  vec3 alb, emit; float tr; stone(h.xy, alb, emit, tr);
   float F = .04 + .96 * pow(1. - clamp(cv, 0., 1.), 5.);
   float spec = env(uR * r), E = irr(uR * n);
   float rim = tr * pow(1. - cv, 2.) * .6;
