@@ -5,7 +5,7 @@ import { W, D2R, TAU, Scene, tubes, solid, addBumps, shade, paint, maskOf, path,
 
 const YL = ['#120804', '#5a3408', '#b87c18', '#ecc048', '#fff2b0'], IN = ['#050204', '#1e0f0a', '#4a2a10', '#8a5c1c', '#d0a040'], SKIN = ['#0c0c12', '#4a5058', '#a2aca8', '#e6ecd8', '#ffffff'], TN = ['#08040c', '#2c1a2c', '#6a4a58', '#b89a90', '#f4e6d0'];
 // ぼろぼろの裾：点の並びを、布の裂けた先にする
-const rag = (a, b, n, len, sd, drift = 0) => { const r = rng(sd), P = []; for (let i = 0; i < n; i++) { const t = (i + 0.5) / n, x = lerp(a[0], b[0], t), y = lerp(a[1], b[1], t), l = len * (0.45 + r() * 0.75); P.push([x + drift * l * 0.6 + (r() - 0.5) * 12, y + l, 1], [lerp(a[0], b[0], (i + 1) / n) + drift * l * 0.12, lerp(a[1], b[1], (i + 1) / n) + (r() - 0.3) * len * 0.22, 1]); } return P; };
+export const rag = (a, b, n, len, sd, drift = 0) => { const r = rng(sd), P = []; for (let i = 0; i < n; i++) { const t = (i + 0.5) / n, x = lerp(a[0], b[0], t), y = lerp(a[1], b[1], t), l = len * (0.45 + r() * 0.75); P.push([x + drift * l * 0.6 + (r() - 0.5) * 12, y + l, 1], [lerp(a[0], b[0], (i + 1) / n) + drift * l * 0.12, lerp(a[1], b[1], (i + 1) / n) + (r() - 0.3) * len * 0.22, 1]); } return P; };
 // 黄の印
 export function sign(x, px, py, k, col, lw = 7) {
   x.save(); x.translate(px, py); x.scale(k, k); x.lineCap = 'round'; x.strokeStyle = col; x.fillStyle = col;
