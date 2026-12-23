@@ -5,6 +5,7 @@
 // =====================================================================
 import { save, defaults, replaceSave, pastLife, writePast, clearPast, persist } from './save.js';
 import { rankNeed } from './rank.js';
+import { refundCut } from './data.js';
 import { BEAST_COST } from './beasts.js';
 import { STAGES, openedBefore } from './stages.js';
 import { fmt } from './util.js';
@@ -53,7 +54,8 @@ const paidCoins = (N) => num((N.shopPaid || {}).front) + num((N.shopPaid || {}).
 // 経営・ログインボーナス・設定は人生をまたいで続くので、今の人生のものを使う
 export function mergeLives(P, N) {
   const R = clone(P);
-  R.coins = num(P.coins) + num(N.coins) + paidCoins(N);
+  refundCut(R);
+  R.coins = num(R.coins) + num(N.coins) + paidCoins(N);
   R.totalCoins = num(P.totalCoins) + num(N.totalCoins);
   R.dust = num(P.dust) + num(N.dust);
   R.rough = addMap(P.rough, N.rough);
@@ -75,6 +77,11 @@ export function mergeLives(P, N) {
   R.bossRush = maxMap(P.bossRush, N.bossRush);
   R.achievements = orMap(P.achievements, N.achievements);
   R.unlocked = orMap(P.unlocked, N.unlocked);
+  // 賢者の石：両方の人生で精製していたら、今の人生で払った分は戻す
+  if (num(N.philosPaid)) {
+    if (num(R.philosPaid)) R.coins += N.philosPaid;
+    else R.philosPaid = N.philosPaid;
+  }
   R.migrated = orMap(P.migrated, N.migrated);
   const seen = R.seen || (R.seen = {});
   for (const k in N.seen || {}) {

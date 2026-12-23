@@ -401,6 +401,27 @@ const freeze = () => {
     await p.waitForFunction(() => window.__save);
     is('合流したあとの返還とジュエル', await state(), '247 false ruby+sapphire+garnet+amber+kyanite+opal crown');
     is('NEW（合流したあと）', await news(), 'opal kyanite');
+    // 上位工房の値下げ：前の値段で払っていたら差額を 1 度だけ返す。前世の側で払っていたら合流のときに返す
+    const purse = () => p.evaluate(() => { const s = window.__save; return [s.coins, s.shopPaid.upper, s.philosPaid || 0].join(' '); });
+    const again = async () => { await p.reload(); await p.waitForFunction(() => window.__save); return purse(); };
+    const { philosPaid, ...plain } = base;
+    const dear = { ...plain, coins: 10, upgrades2: { chestAuto: 1, charmLb: 1 }, shopPaid: { front: 0, upper: 5060000 }, unlocked: { ...base.unlocked, philos: true } };
+    const cheap = { ...plain, coins: 10, upgrades2: { chestAuto: 1 }, shopPaid: { front: 0, upper: 300000 }, unlocked: { ...base.unlocked, philos: true }, philosPaid: 1000000 };
+    await see(dear);
+    is('値下げの返金（前の値段で買った）', await purse(), '13700010 360000 1000000');
+    is('値下げの返金（開き直したあと）', await again(), '13700010 360000 1000000');
+    await see(cheap);
+    is('値下げの返金（今の値段で買った）', await purse(), '10 300000 1000000');
+    await see({ ...plain, coins: 5 });
+    is('値下げの返金（買っていない）', await purse(), '5 0 0');
+    const join = async (now, past) => {
+      await see({ ...now, life: { id: 'n', n: 1 } }, { ...past, folded: ['a'], next: 'n' });
+      await p.evaluate(async () => { const R = await import('/js/rebirth.js'); if (!R.mergePast()) throw new Error('合流できない'); });
+      return again();
+    };
+    is('値下げの返金（前世で買った）', await join({ ...plain, coins: 5 }, dear), '13700015 360000 1000000');
+    is('値下げの返金（どちらでも買った。今の分は全部戻る）', await join(cheap, dear), '15000020 360000 1000000');
+    is('値下げの返金（今の人生だけで買った）', await join(cheap, { ...plain, coins: 5 }), '300015 0 1000000');
     await p.context().close();
   };
 
