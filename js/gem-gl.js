@@ -36,29 +36,29 @@ let shaderBad = false;
 const badParts = new Set();
 
 // 見た目の数値。mode：trace（透明）・cab（カボション）・facet（石炭のかたまり）・jet（黒玉のカット）・tumble（御影石。kind 0 が丸石、1 がカット）・milk（乳白の、平らな面で囲まれた石）
-// t：長さ 1 進んだときに残る光の割合（RGB）、d：濃さ、pleo：横向きに進むときの色（多色性）、bi：バイカラーのもう一方の色
+// t：長さ 1 進んだときに残る光の割合（RGB）、d：濃さ、pleo：横向きに進むときの色（多色性）、bi：バイカラーのもう一方の色、lamp：電球の光で見える色（変色する石。照明の W とそろえて使う）
 // kind：シェーダーの石の番号、ri：屈折率（不透明な石）
-// env：その石だけの照明（ENVS の名前）。exp・fire：その石だけの明るさ・ファイア（省くと 1.2・1.6）、spin0：置く向き（度。旧アイコンの向きに合わせる）、spark：小さく鋭い照明（分散の強い石）、fill：照明のあいだの暗い空の明るさの倍率（中が黒く沈む石の地の色を見せる）、sheen：表の面の映り込みの強さ（省くと 1。大きな平らな面が白く光りすぎないように）
+// env：その石だけの照明（ENVS の名前）。exp・fire：その石だけの明るさ・ファイア（省くと 1.2・1.6）、spin0：置く向き（度。旧アイコンの向きに合わせる）、fill：照明のあいだの暗い空の明るさの倍率（中が黒く沈む石の地の色を見せる）、sheen：表の面の映り込みの強さ（省くと 1。大きな平らな面が白く光りすぎないように）
 const T = (cut, ior, disp, t, d, ex) => ({ mode: 'trace', cut, ior, disp, t, d, ...ex });
 const C = (cut, kind, ri) => ({ mode: 'cab', cut, kind, ri });
 // 名前の終わりが _raw のものは、カットした姿と原石の姿を切り替えられる宝石の、原石の方（isRaw）
 export const GEM_LOOK = {
-  diamond: T('brilliant', 2.42, 0.044, [0.98, 0.985, 1.0], 1, { exp: 0.6, fire: 0.7, spark: true, env: 'diamond' }),
-  topaz: T('brilliantDeep', 1.62, 0.014, [1.0, 0.7, 0.12], 1.0),
+  diamond: T('brilliant', 2.42, 0.044, [0.98, 0.985, 1.0], 1, { exp: 0.6, fire: 0.7, env: 'diamond' }),
+  topaz: T('brilliantDeep', 1.62, 0.014, [1.0, 0.66, 0.16], 1.0, { pleo: [0.98, 0.3, 0.14] }),
   ruby: T('oval', 1.77, 0.018, [0.95, 0.07, 0.2], 1.2),
   sapphire: T('oval', 1.77, 0.018, [0.12, 0.25, 0.95], 1.2),
-  amethyst: T('oval', 1.544, 0.013, [0.62, 0.28, 0.95], 1.3),
-  garnet: T('cushion', 1.76, 0.027, [0.82, 0.04, 0.16], 1.25),
-  alexandrite: T('cushion', 1.75, 0.015, [0.08, 0.85, 0.4], 1.25, { pleo: [0.85, 0.2, 0.5], env: 'alex' }),
-  redberyl: T('cushion', 1.57, 0.014, [0.95, 0.12, 0.4], 1.0),
+  amethyst: T('oval', 1.544, 0.013, [0.45, 0.2, 0.9], 1.3),
+  garnet: T('cushion', 1.76, 0.027, [0.58, 0.02, 0.06], 1.35),
+  alexandrite: T('cushion', 1.75, 0.015, [0.08, 0.85, 0.4], 1.25, { pleo: [0.85, 0.2, 0.5], env: 'alex', lamp: [0.74, 0.02, 0.22] }),
+  redberyl: T('cushion', 1.57, 0.014, [0.95, 0.12, 0.24], 1.05),
   emerald: T('step', 1.58, 0.014, [0.1, 0.8, 0.38], 1.1),
-  aquamarine: T('step', 1.58, 0.014, [0.55, 0.95, 0.97], 1.0),
+  aquamarine: T('step', 1.58, 0.014, [0.44, 0.88, 0.99], 1.3, { exp: 0.95, fire: 1 }),
   citrine: T('step', 1.55, 0.013, [1.0, 0.62, 0.1], 0.9),
   peridot: T('step', 1.67, 0.02, [0.6, 0.92, 0.12], 1.0),
-  iolite: T('pear', 1.54, 0.017, [0.32, 0.24, 0.95], 1.7, { pleo: [0.55, 0.48, 0.85], spin0: 180 }),
+  iolite: T('pear', 1.54, 0.017, [0.26, 0.24, 0.93], 1.8, { pleo: [0.56, 0.52, 0.76], spin0: 180 }),
   kyanite: T('baguette', 1.72, 0.02, [0.12, 0.32, 0.95], 1.1),
-  tourmaline: T('baguette', 1.63, 0.017, [1.0, 0.3, 0.58], 1.0, { bi: [0.25, 0.85, 0.4] }),
-  titanite: T('trillion', 1.95, 0.051, [0.8, 0.88, 0.2], 0.9, { spin0: 180, spark: true }),
+  tourmaline: T('baguette', 1.63, 0.017, [1.0, 0.19, 0.46], 1.4, { bi: [0.13, 0.82, 0.33], exp: 1.1 }),
+  titanite: T('trillion', 1.95, 0.051, [0.86, 0.88, 0.32], 0.8, { spin0: 180, fire: 6, env: 'titan' }),
   milkyquartz: { mode: 'milk', cut: 'asscher', kind: 1, ri: 1.544, env: 'diamond' },
   milkyquartz_raw: { mode: 'milk', cut: 'point', kind: 0, ri: 1.544, spin0: -18, tilt0: 8 },
   opal: C('cabOval', 0, 1.45),
@@ -78,13 +78,13 @@ export const GEM_LOOK = {
   // ムガル・エメラルドは彫りのある板（slab。彫りは mughal-art.js）。abc はカボションの楕円体の半径（高さが 0.79 以上なら裏も丸い）
   lg_starindia: { ...C('cabOval', 15, 1.77), abc: [1.0, 0.84, 0.8] },
   lg_delong: { ...C('cabOval', 14, 1.77), abc: [1.0, 0.82, 0.6] },
-  lg_kohinoor: T('lgKoh', 2.42, 0.044, [0.98, 0.985, 1.0], 1, { exp: 0.74, fire: 0.7, spark: true, env: 'diamond', fill: 5 }),
-  lg_regent: T('lgRegent', 2.42, 0.044, [0.955, 0.975, 1.0], 1, { exp: 0.6, fire: 0.7, spark: true, env: 'diamond' }),
-  lg_hope: T('lgHope', 2.42, 0.044, [0.26, 0.42, 0.74], 1.25, { exp: 0.85, fire: 0.5, spark: true, env: 'diamond' }),
-  lg_cullinan: T('lgCullinan', 2.42, 0.044, [0.99, 0.992, 1.0], 1, { exp: 0.6, fire: 0.7, spark: true, env: 'diamond', spin0: 180 }),
+  lg_kohinoor: T('lgKoh', 2.42, 0.044, [0.98, 0.985, 1.0], 1, { exp: 0.74, fire: 0.7, env: 'diamond', fill: 5 }),
+  lg_regent: T('lgRegent', 2.42, 0.044, [0.955, 0.975, 1.0], 1, { exp: 0.6, fire: 0.7, env: 'diamond' }),
+  lg_hope: T('lgHope', 2.42, 0.044, [0.26, 0.42, 0.74], 1.25, { exp: 0.85, fire: 0.5, env: 'diamond' }),
+  lg_cullinan: T('lgCullinan', 2.42, 0.044, [0.99, 0.992, 1.0], 1, { exp: 0.6, fire: 0.7, env: 'diamond', spin0: 180 }),
   lg_mughal: { mode: 'slab', ri: 1.58, tilt0: 10, exp: 0.86 },
   lg_sunrise: T('lgSunrise', 1.77, 0.018, [0.96, 0.04, 0.12], 1.3),
-  lg_pinkstar: T('lgPink', 2.42, 0.044, [1.0, 0.5, 0.69], 0.95, { exp: 0.66, fire: 0.6, spark: true, env: 'diamond', fill: 4 }),
+  lg_pinkstar: T('lgPink', 2.42, 0.044, [1.0, 0.5, 0.69], 0.95, { exp: 0.66, fire: 0.6, env: 'diamond', fill: 4 }),
   // 賢者の石：正八面体を真正面から見る（tilt0：手前へ傾ける角度。stand：揺れるとき、立ったまま縦の軸まわりに向きを変える）
   // 屈折率を低め・分散を強めにして、正面から見ても中の面が見え、縁に虹色が出るようにする（ユーザーが試作で選んだ見た目）
   philos: T('octa', 1.55, 0.05, [0.96, 0.1, 0.15], 1.0075, { exp: 0.715, fire: 2.4, env: 'philos', sheen: 0.25, tilt0: 0, stand: true }),
@@ -324,16 +324,16 @@ function lightsOf(list, soft) {
 const ring = (n, el, r, I, off = 0) => Array.from({ length: n }, (_, i) => ({ az: off + (i * 360) / n, el, r, I }));
 // flag：表の面で跳ね返る光だけに掛ける黒い板の広さ（度）。揺れて傾いた広い平らな面（エメラルドカットのテーブルなど）が照明の箱を丸ごと映して白く抜けないように
 const ENV_FACET = { L: lightsOf([...ring(6, 42, 13, 5, 15), ...ring(12, 68, 2.6, 30, 7), ...ring(4, 18, 9, 3, 40)], 1.3), sky0: 0.016, sky1: 0.04, floor: 0.035, head: 16, flag: 50 };
-// 分散の強い石（spark）：小さな強い光をもっと小さく鋭くする（明るさの合計は同じ）。光が波長ごとに分かれて、ファイアが虹色に見える
-const ENV_SPARK = { ...ENV_FACET, L: lightsOf([...ring(6, 42, 13, 5, 15), ...ring(12, 68, 0.6, 565, 7), ...ring(4, 18, 9, 3, 40)], 1.3) };
-// ダイヤモンド：大きな箱を高さ交互に置く（6 つを同じ高さに並べると、テーブルの真ん中に箱が丸く白く写り込むため）
-const ENV_DIAMOND = { ...ENV_SPARK, L: lightsOf([...ring(3, 50, 13, 5, 15), ...ring(3, 36, 13, 5, 75), ...ring(12, 68, 0.6, 565, 7), ...ring(4, 18, 9, 3, 40)], 1.3) };
+// ダイヤモンド：小さな強い光をもっと小さく鋭くして（光が波長ごとに分かれて、ファイアが虹色に見える）、大きな箱を高さ交互に置く（6 つを同じ高さに並べると、テーブルの真ん中に箱が丸く白く写り込むため）
+const ENV_DIAMOND = { ...ENV_FACET, L: lightsOf([...ring(3, 50, 13, 5, 15), ...ring(3, 36, 13, 5, 75), ...ring(12, 68, 0.6, 565, 7), ...ring(4, 18, 9, 3, 40)], 1.3) };
 // アレキサンドライト：見る向きの真正面に小さな光を置き、頭の影を消す（テーブルの奥で反射して戻る光が青緑に明るく出る。
-// 正面寄りでも大きな光にすると、表の面で跳ね返って白くなる）
-const ENV_ALEX = { ...ENV_FACET, head: 0.1, L: lightsOf([...ring(6, 42, 13, 5, 15), ...ring(12, 68, 2.6, 30, 7), ...ring(1, 89.9, 10, 3, 0)], 1.3) };
+// 正面寄りでも大きな光にすると、表の面で跳ね返って白くなる）。W は電球の光で、石の中を通ると赤紫になる（変色）
+const ENV_ALEX = { ...ENV_FACET, head: 0.1, L: lightsOf([...ring(6, 42, 13, 5, 15), ...ring(12, 68, 2.6, 30, 7), ...ring(1, 89.9, 10, 3, 0)], 1.3), W: lightsOf([...ring(3, 42, 10, 3.75, 45), ...ring(5, 20, 12, 3.75, 15)], 1.4) };
+// チタナイト：大きな箱を弱めて小さな強い光を残す（箱が明るいと、分かれた虹色が白に埋もれる）
+const ENV_TITAN = { ...ENV_FACET, L: lightsOf([...ring(6, 42, 12, 2.4, 15), ...ring(12, 68, 0.9, 420, 7), ...ring(4, 18, 9, 3, 40)], 1.25) };
 // 賢者の石：八面体は面が大きく傾いていて、ふだんの照明だけでは中が暗く沈むので、石の後ろから柔らかい光を 2 つ足す
 const ENV_PHILOS = { L: lightsOf([...ring(6, 42, 13, 5, 15), ...ring(12, 68, 0.8, 300, 7), ...ring(4, 18, 9, 3, 40), { az: 120, el: -70, r: 10, I: 1.4 }, { az: 300, el: -60, r: 8, I: 0.84 }], 1.8), sky0: 0.02, sky1: 0.045, floor: 0.05, head: 16, flag: 50 };
-const ENVS = { diamond: ENV_DIAMOND, alex: ENV_ALEX, philos: ENV_PHILOS };
+const ENVS = { diamond: ENV_DIAMOND, alex: ENV_ALEX, titan: ENV_TITAN, philos: ENV_PHILOS };
 const ENV_CAB = { L: lightsOf([{ az: 135, el: 50, r: 15, I: 5.5 }, { az: 35, el: 36, r: 9, I: 3 }, { az: 250, el: 28, r: 8, I: 2.4 }, { az: 200, el: 18, r: 10, I: 1.2 }], 1.7), sky0: 0.03, sky1: 0.08, floor: 0.015, head: 8 };
 
 // ---------------------------------------------------------------- シェーダー
@@ -350,6 +350,7 @@ out vec4 o;
 uniform vec2 uRes; uniform float uSpan, uExp; uniform mat3 uR; uniform int uKind, uSS;
 uniform vec4 uP[112]; uniform int uN;
 uniform vec3 uIor, uSig, uSig2, uPleo; uniform float uPleoOn, uBiOn, uBiAt;
+uniform vec3 uSigW; uniform vec4 uW[8]; uniform vec2 uWc[8]; uniform int uNLW;
 uniform vec2 uCau; uniform int uNW; uniform float uPersp;
 uniform vec3 uAbc; uniform float uSheen;
 uniform vec4 uL[24]; uniform vec2 uLc[24]; uniform int uNL; uniform vec4 uEnv; uniform vec2 uHead; uniform vec2 uFlag;
@@ -381,6 +382,12 @@ vec3 vor3(vec3 x){ vec3 i = floor(x); float d1 = 9., d2 = 9., id = 0.;
     if (d < d1) { d2 = d1; d1 = d; id = hash3(cc + 113.); } else if (d < d2) d2 = d; }
   return vec3(d1, d2, id); }
 // 1 つの波長の光線：外から入り、中で反射を繰り返して、出た光を足す（色の吸収は RGB でまとめて計算する）
+// 電球の光（変色する石だけ）：昼の光とは別の方向に置き、石の中を通ると uSigW の色になる
+float bulb(vec3 d){
+  float v = 0.;
+  for (int i = 0; i < 8; i++) { if (i >= uNLW) break; float c = dot(d, uW[i].xyz); if (c > uWc[i].y) v += uW[i].w * min(1., (c - uWc[i].y) / (uWc[i].x - uWc[i].y)); }
+  return v;
+}
 vec3 trace(vec3 ro, vec3 rd, vec3 rr, float ior, out bool hit){
   float tin = -1e9, tout = 1e9; int ni = -1;
   for (int i = 0; i < 112; i++) { if (i >= uN) break; vec4 p = uP[i]; float dn = dot(p.xyz, rd), dist = p.w - dot(p.xyz, ro);
@@ -393,20 +400,21 @@ vec3 trace(vec3 ro, vec3 rd, vec3 rr, float ior, out bool hit){
   vec3 rw = uR * (rr + 2. * dot(-n, rr) * n);
   vec3 outv = vec3(F * env(rw) * flagF(rw)) * uSheen;
   float k = 1. / ior, ct = sqrt(max(0., 1. - k * k * (1. - ci * ci)));
-  vec3 v = k * rd + (k * ci - ct) * n; vec3 T = vec3(1. - F);
+  vec3 v = k * rd + (k * ci - ct) * n; vec3 T = vec3(1. - F), Tw = T, red = vec3(0);
   for (int b = 0; b < 8; b++) {
-    if (max(T.x, max(T.y, T.z)) < .004) break;
+    if (max(max(T.x, uNLW > 0 ? Tw.x : 0.), max(T.y, T.z)) < .004) break;
     float tm = 1e9; int ei = -1;
     for (int i = 0; i < 112; i++) { if (i >= uN) break; vec4 q = uP[i]; float dn = dot(q.xyz, v); if (dn <= 1e-9) continue; float t = (q.w - dot(q.xyz, p)) / dn; if (t < tm) { tm = t; ei = i; } }
     if (ei < 0) break;
     vec3 s = uSig;
     if (uPleoOn > 0.) { float w = abs(v.z); s = uSig * w + uPleo * (1. - w); }
     if (uBiOn > 0.) { vec3 m = p + v * tm * .5; s = mix(uSig, uSig2, clamp((m.x - uBiAt) / .18 + .5, 0., 1.)); }
-    // 乳白：中の細かな粒で光が散る（根元ほど濃く、先は澄む）。散った光は上からの照明で少し明るい
-    T *= exp(-s * tm); p += v * tm; n = uP[ei].xyz; ci = dot(n, v); F = fres(ci, 1. / ior);
-    if (F < 1.) { k = ior; ct = sqrt(max(0., 1. - k * k * (1. - ci * ci))); outv += T * (1. - F) * env(uR * (k * v + (ct - k * ci) * n)); T *= F; }
+    T *= exp(-s * tm); if (uNLW > 0) Tw *= exp(-uSigW * tm);
+    p += v * tm; n = uP[ei].xyz; ci = dot(n, v); F = fres(ci, 1. / ior);
+    if (F < 1.) { k = ior; ct = sqrt(max(0., 1. - k * k * (1. - ci * ci))); vec3 w = uR * (k * v + (ct - k * ci) * n); outv += T * (1. - F) * env(w); if (uNLW > 0) red += Tw * (1. - F) * bulb(w); T *= F; Tw *= F; }
     v -= 2. * ci * n; p -= n * 1e-5;
   }
+  if (uNLW > 0) outv += red * max(0., 1. - 2.2 * max(outv.g, outv.b));
   return outv + T * .02;
 }
 // 波長（0＝赤の端 700nm 〜 1＝紫の端 400nm）の色の重み（RGB）。足した重みで割って、全部の波長で白になるようにする
@@ -1448,12 +1456,20 @@ void main(){
 // 宝石ごとの形・色・照明を、光線追跡のプログラムに送る（uni は uniform の場所。砂場も使う）
 export function applyLook(gl, uni, id) {
   const g = GEM_LOOK[id] || GEM_LOOK.ruby;
-  const E = ENVS[g.env] || (g.mode === 'cab' || g.mode === 'tumble' || g.mode === 'slab' || g.mode === 'milk' || g.mode === 'jet' ? ENV_CAB : g.spark ? ENV_SPARK : ENV_FACET);
+  const E = ENVS[g.env] || (g.mode === 'cab' || g.mode === 'tumble' || g.mode === 'slab' || g.mode === 'milk' || g.mode === 'jet' ? ENV_CAB : ENV_FACET);
   const L = new Float32Array(24 * 4), Lc = new Float32Array(24 * 2);
   E.L.forEach((l, i) => { L.set([...l.dir, l.I], i * 4); Lc.set([l.c0, l.c1], i * 2); });
   gl.uniform4fv(uni.uL, L);
   gl.uniform2fv(uni.uLc, Lc);
   gl.uniform1i(uni.uNL, E.L.length);
+  // 電球の光（変色する石だけ。lamp がその光で見える色）
+  const W = g.lamp ? E.W || [] : [];
+  gl.uniform1i(uni.uNLW, W.length);
+  if (W.length) {
+    gl.uniform3fv(uni.uSigW, sigmaOf(g.lamp, g.d));
+    gl.uniform4fv(uni.uW, W.flatMap((l) => [...l.dir, l.I]));
+    gl.uniform2fv(uni.uWc, W.flatMap((l) => [l.c0, l.c1]));
+  }
   const fill = g.fill || 1;
   gl.uniform4f(uni.uEnv, E.sky0 * fill, E.sky1 * fill, E.floor * fill, 0);
   gl.uniform2f(uni.uHead, Math.cos(E.head * D2R), Math.cos(E.head * 1.4 * D2R));
@@ -1486,7 +1502,7 @@ export function applyLook(gl, uni, id) {
 }
 
 // ---------------------------------------------------------------- 描く道具（キャンバス 1 枚に 1 つ）
-const UNIFORMS = ['uFlag', 'uRes', 'uSpan', 'uExp', 'uR', 'uKind', 'uSS', 'uP', 'uN', 'uIor', 'uCau', 'uNW', 'uPersp', 'uSig', 'uSig2', 'uPleo', 'uPleoOn', 'uBiOn', 'uBiAt', 'uAbc', 'uL', 'uLc', 'uNL', 'uEnv', 'uHead', 'uSheen'];
+const UNIFORMS = ['uFlag', 'uRes', 'uSpan', 'uExp', 'uR', 'uKind', 'uSS', 'uP', 'uN', 'uIor', 'uCau', 'uNW', 'uPersp', 'uSig', 'uSig2', 'uPleo', 'uPleoOn', 'uBiOn', 'uBiAt', 'uAbc', 'uL', 'uLc', 'uNL', 'uEnv', 'uHead', 'uSheen', 'uSigW', 'uW', 'uWc', 'uNLW'];
 
 // 彫りの地図を 2 番目のテクスチャに置く（1 番目は仕上げで使う）
 function carveTex(gl, prog) {
