@@ -17,12 +17,13 @@ export function crystal(x, R, a, b, r, cols, o = {}) {
   for (const f of vis.sort((g, h) => g.d - h.d)) {
     const l = clamp((o.lum || 0) + 0.03 + Math.max(0, V.dot(f.s, LT)) * 0.78 + (q() - 0.5) * 0.16), p = f.P, e = p[p.length > 3 ? 2 : 1], g = x.createLinearGradient(p[0][0], p[0][1], e[0], e[1]);
     g.addColorStop(0, css(tone(cols, clamp(l - 0.16)))); g.addColorStop(0.5, css(tone(cols, l))); g.addColorStop(1, css(tone(cols, clamp(l + 0.2)))); go(f); x.fillStyle = g; x.fill();
-    // 中を走る光の筋
+    // 中を走る光の筋（岩は、透けない面のざらつき）
+    if (o.rock) { x.save(); x.clip(); const X = p.map((c) => c[0]), Y = p.map((c) => c[1]), ax0 = Math.min(...X), ay0 = Math.min(...Y), W = Math.max(...X) - ax0, Z = Math.max(...Y) - ay0; for (let i = W * Z / 90 | 0; i > 0; i--) { x.beginPath(); x.ellipse(ax0 + q() * W, ay0 + q() * Z, 1 + q() * 3.4, 0.8 + q() * 1.6, q() * 3, 0, 7); x.fillStyle = css(tone(cols, clamp(l + (q() - 0.5) * 0.4)), 0.4); x.fill(); } x.restore(); continue; }
     x.save(); x.clip(); for (let i = 0; i < 3; i++) { const t = q(), s = [lerp(p[0][0], p[1][0], t), lerp(p[0][1], p[1][1], t)], z = p[p.length - 1], h = [lerp(z[0], e[0], clamp(t + (q() - 0.5) * 0.7)), lerp(z[1], e[1], t)]; x.beginPath(); x.moveTo(...s); x.lineTo(...h); x.lineWidth = 1 + q() * U * 0.1; x.strokeStyle = css(tone(cols, clamp(l + 0.35)), 0.16 + q() * 0.22); x.stroke(); } x.restore();
   }
   // 裏の稜線が透けて見える
-  x.save(); x.beginPath(); for (const f of vis) { x.moveTo(...f.P[0]); f.P.slice(1).forEach((p) => x.lineTo(p[0], p[1])); x.closePath(); } x.clip(); x.lineWidth = 1.4; x.strokeStyle = css(cols[cols.length - 1], 0.22); for (const f of faces) if (f.s[2] <= 0.02) { go(f); x.stroke(); } x.restore();
-  x.lineWidth = Math.max(1.3, U * 0.045); x.strokeStyle = css(mix(cols[cols.length - 1], cols[cols.length - 2], 0.3), 0.85); for (const f of vis) { go(f); x.stroke(); }
+  if (!o.rock) { x.save(); x.beginPath(); for (const f of vis) { x.moveTo(...f.P[0]); f.P.slice(1).forEach((p) => x.lineTo(p[0], p[1])); x.closePath(); } x.clip(); x.lineWidth = 1.4; x.strokeStyle = css(cols[cols.length - 1], 0.22); for (const f of faces) if (f.s[2] <= 0.02) { go(f); x.stroke(); } x.restore(); }
+  x.lineWidth = Math.max(1.3, U * 0.045); x.strokeStyle = css(mix(cols[cols.length - 1], cols[cols.length - 2], 0.3), o.rock ? 0.38 : 0.85); for (const f of vis) { go(f); x.stroke(); }
 }
 // 何本かをまとめて 1 枚に。list は [a, b, 太さ, 色, 追加の指定]。奥から描く
 export const cluster = (S, R, list, o = {}) => S.layer((x) => { for (const [a, b, r, c, q] of list.map((e) => [e, R.p(...V.add(e[0], V.sub(e[1], e[0]), 0.5))[3]]).sort((g, h) => g[1] - h[1]).map((e) => e[0])) crystal(x, R, a, b, r, c, { lum: o.lum, ...q }); }, { ol: 3, sh: o.sh ?? 0.75, shB: o.shB });
