@@ -377,7 +377,10 @@ export const STAGES = [
 export const TIME_SCALE = 0.7;
 for (const st of STAGES) {
   st.time = Math.floor((st.time * TIME_SCALE) / 60) * 60; // ステージの長さは分単位（秒は切り捨て）
-  st.waves = st.waves.map(([t, ...rest]) => [Math.round(t * TIME_SCALE), ...rest]);
+  // 虚空聖堂は、ボス戦中の軽い出現の始まりも、切り捨てたボスの時刻に合わせる（合わせないと最終ボスで 24 秒遅れる）。後ろに残った手前の出現は外す
+  const light = new Set(st.id === 'void' ? st.events.filter((e) => e.type === 'boss').map((e) => e.t) : []);
+  st.waves = st.waves.map(([t, ...rest]) => [light.has(t) ? Math.floor((t * TIME_SCALE) / 60) * 60 : Math.round(t * TIME_SCALE), ...rest])
+    .filter((w, i, a) => i === a.length - 1 || w[0] < a[i + 1][0]);
   st.events = st.events.map((e) => ({ ...e, t: Math.round(e.t * TIME_SCALE) }));
   for (const e of st.events) if (e.type === 'boss') e.t = Math.floor(e.t / 60) * 60; // ボスの時刻は分単位（秒は切り捨て）
   // 最終ボスを分単位に早めたぶん、その予告より後ろに来た出来事は外す（もとはすべて最終ボスより前の出来事）
