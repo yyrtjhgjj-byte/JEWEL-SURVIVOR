@@ -165,7 +165,17 @@ class AudioEngine {
     c.audioWorklet.addModule(new URL('./chip.js', import.meta.url)).then(() => {
       // 出力は 2 つ：BGM（ステレオ）と効果音（モノラル。sample が合図を送り、音源の中で混ぜる）
       const node = new AudioWorkletNode(c, 'chip', { numberOfInputs: 0, numberOfOutputs: 2, outputChannelCount: [2, 1] });
-      node.port.onmessage = (e) => { if (e.data && e.data.error) console.warn('chip:', e.data.error); };
+      // 音源の中の例外・非数（chip.js の reset）。続けて起きても記録があふれないよう、1 分に 1 回まで残す
+      node.port.onmessage = (e) => {
+        if (!e.data || !e.data.error) return;
+        console.warn('chip:', e.data.error);
+        const now = performance.now();
+        if (this.chipErrAt && now - this.chipErrAt < 60000) return;
+        this.chipErrAt = now;
+        this.note(`chip: ${String(e.data.error).slice(0, 80)}`);
+      };
+      // 音源が止まったとき（もう呼ばれない）は、音声ごと作り直す
+      node.onprocessorerror = () => { if (this.chip === node) this.rebuild('chip'); };
       node.connect(this.bgmBus, 0);
       node.connect(this.sfxBus, 1);
       node.sfx = true;

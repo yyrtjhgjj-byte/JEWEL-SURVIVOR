@@ -1658,8 +1658,9 @@ export class Game {
   aoe(x, y, R, dmg, wid, o = {}) {
     const Q = this._oq || (this._oq = []);
     this.grid.query(x, y, R + 40, Q);
+    const ex = o.exclude ? bodyOf(o.exclude) : null;
     for (const e of Q) {
-      if (!e.alive || e === o.exclude) continue;
+      if (!e.alive || bodyOf(e) === ex) continue;
       const dx = e.x - x, dy = e.y - y;
       if (dx * dx + dy * dy > (R + e.r) ** 2) continue;
       const d = Math.hypot(dx, dy) || 1;
@@ -1679,6 +1680,8 @@ export class Game {
     const p = this.player;
     // 画面の外の敵へのダメージは半分（育ちきると画面の外で倒れてしまい、倒すところが見えないため）。当たった体の位置で見る
     if (!o.fixed && !this.inView(e, e.r || 0)) amount *= OFFSCREEN_DMG;
+    // 実際に当たった体。胴・HP を共有する敵へのダメージは頭・代表へ渡すが、数字を出す所とブレイクの近さはこちらで見る（頭は画面の外にいることがある）
+    const at = e;
     if (e.shareTo) {
       // HP を共有する敵（アザトースの奏者）：ダメージは代表の 1 体へ
       this.hitGlow(e);
@@ -1760,25 +1763,25 @@ export class Game {
       e.vx += kx * o.kb * k;
       e.vy += ky * o.kb * k;
     }
-    if (e.boss && !(e.breakT > 0) && e.hp > 0 && !e.noBreak) this.addBreak(e, dealt);
+    if (e.boss && !(e.breakT > 0) && e.hp > 0 && !e.noBreak) this.addBreak(e, dealt, at);
     if (o.wid) this.dmgBy[o.wid] = (this.dmgBy[o.wid] || 0) + dealt;
     this.totalDmg += dealt;
     if (!o.silent) {
       if (o.miracle) {
         this.miracles++;
-        this.fx.text(e.x, e.y - e.r - 18, 'MIRACLE', { size: 18, rainbow: true, life: 0.9, vy: -80 });
-        this.fx.text(e.x, e.y - e.r, dmg, { size: 30, rainbow: true, life: 0.9, crit: true });
-        this.fx.burst(e.x, e.y, 'rainbow', 14, 260, 0.6, 14);
+        this.fx.text(at.x, at.y - at.r - 18, 'MIRACLE', { size: 18, rainbow: true, life: 0.9, vy: -80 });
+        this.fx.text(at.x, at.y - at.r, dmg, { size: 30, rainbow: true, life: 0.9, crit: true });
+        this.fx.burst(at.x, at.y, 'rainbow', 14, 260, 0.6, 14);
         audio.miracle();
         this.fx.shake(3);
       } else if (crit) {
-        this.fx.text(e.x, e.y - e.r, dmg, { size: 22, color: '#ffd23d', stroke: 'rgba(70,20,0,0.85)', life: 0.7, crit: true });
+        this.fx.text(at.x, at.y - at.r, dmg, { size: 22, color: '#ffd23d', stroke: 'rgba(70,20,0,0.85)', life: 0.7, crit: true });
         audio.crit();
       } else {
         // 通常ヒットは敵ごとにまとめて表示（数字の洪水を防ぐ）
         e.dmgAcc = (e.dmgAcc || 0) + dmg;
         if (this.clock - (e.dmgShowT || -1) > 0.3 || e.hp <= 0) {
-          this.fx.text(e.x, e.y - e.r, e.dmgAcc, { size: 15, color: '#ece8ff', life: 0.55 });
+          this.fx.text(at.x, at.y - at.r, e.dmgAcc, { size: 15, color: '#ece8ff', life: 0.55 });
           e.dmgAcc = 0;
           e.dmgShowT = this.clock;
         }
@@ -1793,10 +1796,10 @@ export class Game {
   }
 
   // ブレイクゲージ：ボスに与えたダメージでたまる。近くで戦うほど早くたまる
-  // （ボスの体の縁からの距離が 70 以内で 2 倍、320 以上で 0.4 倍）。満タンで BREAK_TIME 秒ダウンし、被ダメージ 2 倍
-  addBreak(e, dealt) {
+  // （当たった体の縁からの距離が 70 以内で 2 倍、320 以上で 0.4 倍。at は胴の長いボスなら当たった節）。満タンで BREAK_TIME 秒ダウンし、被ダメージ 2 倍
+  addBreak(e, dealt, at = e) {
     const p = this.player;
-    const d = Math.max(0, Math.hypot(e.x - p.x, e.y - p.y) - e.r);
+    const d = Math.max(0, Math.hypot(at.x - p.x, at.y - p.y) - at.r);
     const f = d <= 70 ? 2 : d >= 320 ? 0.4 : 2 - ((d - 70) / 250) * 1.6;
     e.breakNear = f;
     if (e.breakLock > 0) return;

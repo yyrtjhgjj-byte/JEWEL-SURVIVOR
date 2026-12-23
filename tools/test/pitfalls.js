@@ -10,6 +10,8 @@
 //  8. トレーニング：HP 無限の群れが、CHAOS の全装備でも倒れず、画面から消えず、瞬間移動しないか。左のパネルの一時停止とコピー
 //  9. 経営：端末の時計を戻したあとの後押しと来客、再上場の直後に伝説の宝石へ払える額
 // 10. 画面の解放：新規・転生中・古いセーブで開いているもの（stages.js の GATES）。古いセーブで開いていたものが閉じないか、転生と合流のあと
+// 11. 胴の長いボス：1 発が何節にも重ねて当たらないか、連鎖が周りの敵へ広がるか、数字が当たった節に出るか、ブレイクの近さを当たった節で見るか
+// 12. 音：BGM の音源が例外で止まっても、作り直して鳴り続け、動作の記録に残るか
 const { chromium } = require('playwright');
 const BASE = process.env.BASE || 'http://localhost:8123';
 const KEY = 'jewel-survivor-save-v1', PAST = 'jewel-survivor-past-v1';
@@ -25,7 +27,7 @@ const freeze = () => {
 
 (async () => {
   // タイトルの宝石（WebGL）を CPU で描くと数秒止まり、待ち時間に間に合わないことがあるので、WebGL なしで動かす
-  const b = await chromium.launch({ args: ['--disable-gpu', '--disable-software-rasterizer'] });
+  const b = await chromium.launch({ args: ['--disable-gpu', '--disable-software-rasterizer', '--autoplay-policy=no-user-gesture-required'] });
   const page = async (q, init) => {
     const ctx = await b.newContext({ serviceWorkers: 'block', viewport: { width: 390, height: 844 }, hasTouch: true });
     const p = await ctx.newPage();
@@ -416,10 +418,87 @@ const freeze = () => {
     await p.context().close();
   };
 
+  // 胴の長いボス：頭と胴を横 1 列に並べて止め、ウェポンごとの「もう当てた敵」が体ごとに数えられているか見る
+  const longBody = async (stage, boss) => {
+    const p = await page(`?auto=ruby&god&norender&stage=${stage}&build=labradorite,moonstone,kyanite,amethyst:evo`, freeze);
+    const r = await p.evaluate(async (id) => {
+      const { LOGIC } = await import('/js/weapons.js');
+      const g = window.__game, pl = g.player;
+      g.director = () => {};
+      g.enemies.length = 0;
+      const b = g.boss = g.spawnEnemy(id, 0, 0, {});
+      const tick = () => { g.modalQueue.length = 0; g.state = 'play'; g.update(1 / 60); };
+      const ws = g.weapons;
+      g.weapons = [];
+      for (let i = 0; i < 60; i++) tick();
+      const seg = g.enemies.filter((e) => e.segment && e.parent === b);
+      const lay = () => { pl.x = pl.y = 0; b.x = -700; b.y = 60; seg.forEach((s, i) => { s.x = -120 + i * 24; s.y = 60; }); };
+      const log = [], dmg = g.damage;
+      g.damage = function (t, v, o = {}) { const d = dmg.call(this, t, v, o); if (d > 0) log.push({ body: t === b || t.parent === b, o, at: g.clock }); return d; };
+      const regrid = () => { g.grid.clear(); for (const e of g.enemies) if (e.alive) g.grid.insert(e); };
+      const out = {};
+      b.hp = b.maxHp = 1e12;
+      b.invulnT = 0;
+      lay();
+      // ルビーなどの爆発：直撃した節の体には、爆発が重ねて入らない
+      regrid();
+      g.aoe(seg[4].x, seg[4].y, 70, 100, 'ruby', { exclude: seg[4] });
+      out.爆発の重なり = log.length;
+      // ラブラドライトの連鎖：同じ体には 1 度だけ。胴の横に並べた雑魚へ広がる
+      const w = ws.find((x) => x.id === 'labradorite');
+      for (let i = 0; i < 6; i++) { const m = g.spawnEnemy('golem', seg[4].x + 120 + i * 110, 160, {}); m.hp = m.maxHp = 1e9; }
+      regrid();
+      log.length = 0;
+      LOGIC.labradorite.strike(g, w.s, seg[4], true);
+      const chain = log.filter((x) => x.o.kb === undefined && x.o.wid === 'labradorite');
+      out.連鎖 = { 同じ体: chain.filter((x) => x.body).length, 雑魚: chain.filter((x) => !x.body).length };
+      // 数字は当たった節に、ブレイクの近さも当たった節で見る（頭は画面の外）
+      g.fx.texts.length = 0;
+      b.dmgShowT = -9;
+      b.breakG = b.breakLock = 0;
+      g.damage(seg[4], 50, { wid: 'ruby', kb: 0 });
+      const tx = g.fx.texts[g.fx.texts.length - 1];
+      out.数字のずれ = tx ? Math.round(Math.abs(tx.x - seg[4].x)) : -1;
+      out.近さ = b.breakNear;
+      // 満月：どの節に触れても 0.4 秒に 1 回
+      for (const e of g.enemies) if (!e.boss && !e.segment) e.alive = false;
+      g.weapons = [ws.find((x) => x.id === 'moonstone')];
+      g.weapons[0].t = 1e9;
+      log.length = 0;
+      for (let i = 0; i < 600; i++) { lay(); g.projs.length = 0; b.invulnT = 0; g.weapons[0].s.dmg = 10; regrid(); LOGIC.moonstone.update(g, g.weapons[0], g.weapons[0].s, 1 / 60); g.clock += 1 / 60; }
+      const at = log.filter((x) => x.body).map((x) => x.at);
+      out.満月 = { 回数: at.length, 最短の間隔: +Math.min(...at.slice(1).map((v, i) => v - at[i])).toFixed(2) };
+      return out;
+    }, boss);
+    say(r.爆発の重なり === 0 && r.連鎖.同じ体 === 0 && r.連鎖.雑魚 >= 4 && r.数字のずれ >= 0 && r.数字のずれ < 40 && r.近さ >= 1.5 && r.満月.回数 > 3 && r.満月.最短の間隔 >= 0.36, `胴の長いボス ${boss}`, r);
+    await p.context().close();
+  };
+
+  // 音源を本当に止める：足し算できない値（BigInt）の効果音を混ぜると、AudioWorklet の process が例外で終わり、そのままでは二度と呼ばれない
+  const soundStop = async () => {
+    const p = await page('');
+    const r = await p.evaluate(async () => {
+      const { audio } = await import('/js/audio.js'), D = await import('/js/diag.js');
+      const wait = (s) => new Promise((r) => setTimeout(r, s * 1000));
+      const loud = async () => { let m = 0; for (let i = 0; i < 30; i++) { await wait(0.05); const f = new Float32Array(audio.probeOut.fftSize); audio.probeOut.getFloatTimeDomainData(f); for (const v of f) m = Math.max(m, Math.abs(v)); } return +m.toFixed(3); };
+      audio.unlock();
+      audio.playBgm('cavern');
+      for (let i = 0; i < 40 && !audio.chip; i++) await wait(0.1);
+      await wait(1);
+      const before = await loud();
+      audio.chip.port.postMessage({ sfxBuf: 'x', data: [1n, 1n] });
+      audio.chip.port.postMessage({ sfxPlay: 'x' });
+      await wait(2.5);
+      return { 前: before, 後: await loud(), 記録: D.diagNotes().filter((x) => x.kind === 'audio').map((x) => x.why) };
+    });
+    say(r.前 > 0.005 && r.後 > 0.005 && r.記録.includes('chip'), '音源が止まったあとの BGM', r);
+    await p.context().close();
+  };
+
   const jobs = [
     ...['sapphire', 'opal', 'moonstone'].map((id) => () => hurry(id)),
     () => overlap('wastes', 'ruby,sapphire,garnet,opal'), () => overlap('rlyeh', 'diamond,kyanite,aquamarine,amethyst:evo'), () => overlap('coagulatio', 'emerald,alexandrite,tourmaline,pectolite:evo'),
-    limitBreak, stick, doubleTap, saves, training, biz, gates, notices,
+    limitBreak, stick, doubleTap, saves, training, biz, gates, notices, () => longBody('magma', 'worm'), () => longBody('coagulatio', 'ouroboros'), soundStop,
   ];
   await Promise.all([0, 1, 2].map(async () => { while (jobs.length) { const j = jobs.shift(); try { await j(); } catch (e) { say(false, '点検が止まった', e.message.slice(0, 300)); } } }));
   await b.close();

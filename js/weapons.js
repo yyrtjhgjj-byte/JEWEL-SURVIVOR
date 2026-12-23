@@ -277,12 +277,12 @@ export const LOGIC = {
       if (evo) {
         // れんさ カミナリ
         let cx = x, cy = y;
-        const hit = new Set([e]);
+        const hit = new Set([bodyOf(e)]);
         let dmg = s.dmg;
         for (let k = 0; k < 6; k++) {
           const nx = g.nearestEnemies(cx, cy, 1, 190, hit)[0];
           if (!nx) break;
-          hit.add(nx);
+          hit.add(bodyOf(nx));
           dmg *= 0.88;
           g.fx.bolt(cx, cy, nx.x, nx.y, '#c9a4ff', 0.25, 3.5);
           g.fx.burst(nx.x, nx.y, '#d8c4ff', 5, 150, 0.35, 8);
@@ -551,8 +551,9 @@ export const LOGIC = {
       w.t = s.cd;
       const p = g.player;
       // HP の高い順に別々の敵を狙う。ただし先頭の 1/4 に届かない弱い敵には分けない（槍が多いとボスの取り巻きへ散らばるため）。
-      // 眠っていて攻撃が効かない敵とワームの胴体は狙わない
-      const cand = g.strongestEnemies(p.x, p.y, s.amount + 8, 480).filter((e) => !e.asleep && !e.segment);
+      // 眠っていて攻撃が効かない敵は狙わない。胴の長いボスは頭を狙い、頭が遠くて胴だけが届くときは胴を狙う
+      const near = g.strongestEnemies(p.x, p.y, s.amount + 8, 480).filter((e) => !e.asleep), heads = near.filter((e) => !e.segment);
+      const cand = heads.length ? heads : near.slice(0, 1);
       const targets = cand.filter((e) => e.hp >= cand[0].hp * 0.25).slice(0, s.amount);
       burst(w, s.amount, 0.12, (i) => {
         let a;
@@ -573,7 +574,7 @@ export const LOGIC = {
         onHit: split ? (g2, pr, e) => {
           if (pr.split) return;
           pr.split = true;
-          for (let k = 0; k < 4; k++) this.lance(g2, s, e.x, e.y, a + (k / 4) * TAU + 0.4, 0.75, false, [e]);
+          for (let k = 0; k < 4; k++) this.lance(g2, s, e.x, e.y, a + (k / 4) * TAU + 0.4, 0.75, false, [bodyOf(e)]);
           g2.fx.ring(e.x, e.y, 5, 60, 0.3, '#9fb8ff', 5);
         } : null,
       });
@@ -733,8 +734,7 @@ export const LOGIC = {
         g.grid.query(x, y, hitR + 30, Q2);
         for (const e of Q2) {
           if (!e.alive || (e.x - x) ** 2 + (e.y - y) ** 2 > (hitR + e.r) ** 2) continue;
-          if ((e.hitT.moon || 0) > g.clock) continue;
-          e.hitT.moon = g.clock + 0.4;
+          if (!hitReady(g, e, 'moon', 0.4)) continue;
           g.damage(e, s.dmg, { wid: 'moonstone', kb: 60 });
           if (e.alive && !e.boss && !e.segment && e.ai !== 'thief' && !e.charmT && chance(s.charm * 2.4)) this.charm(g, e, 4, true);
         }
@@ -990,9 +990,9 @@ LOGIC.amethyst = {
     if (w.marked) w.marked = w.marked.filter((e) => e.alive && e.amCr > 0);
     w.t -= dt;
     if (w.t > 0) return;
-    // 狙いは倒れるか遠く離れるまで変えない（眠っていて攻撃が効かない敵は外す）
+    // 狙いは倒れるか遠く離れるまで変えない（眠っていて攻撃が効かない敵は外す。胴を狙うのは頭が遠い間だけなので、毎回選び直す）
     const far = (e) => (e.x - p.x) ** 2 + (e.y - p.y) ** 2 > 520 * 520;
-    if (!w.tgt || !w.tgt.alive || far(w.tgt) || w.tgt.asleep) w.tgt = pickAme(g, p);
+    if (!w.tgt || !w.tgt.alive || far(w.tgt) || w.tgt.asleep || w.tgt.segment) w.tgt = pickAme(g, p);
     if (!w.tgt) { w.t = 0.2; return; }
     w.t = s.cd * (evo ? 0.85 : 1);
     burst(w, s.amount, 0.08, () => {
@@ -1026,7 +1026,7 @@ LOGIC.amethyst = {
     for (let k = 0; k < n; k++) {
       const a = a0 + (k / n) * TAU;
       g.addProj({
-        hit: new Set([e]),
+        hit: new Set([bodyOf(e)]),
         x: e.x, y: e.y, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd, r: 8 * s.area, dmg: s.dmg * 0.8, pierce: 2,
         life: 0.55, wid: 'amethyst', shot: { kind: 'bolt', id: 'amethyst', half: 11 * Math.min(2, s.area) }, knock: 30,
       });
