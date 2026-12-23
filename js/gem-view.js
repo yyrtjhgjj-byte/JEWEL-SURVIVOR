@@ -47,7 +47,8 @@ export function openGemView(id, onClose, meta) {
   if (!g || !look) return;
   const clear = look.mode === 'trace';
   const S = { yaw: 0, pitch: 0, zoom: 1, ...defaults(look), rock: true, drag: false, vx: 0, vy: 0, clock: 0, at: 0, dirty: true, still: false };
-  const sliders = SLIDERS.filter(([k]) => k !== 'fire' || clear);
+  // ファイアの強い石（チタナイト）は元の値がふつうの上限を超えるので、その石だけ上限を広げる
+  const sliders = SLIDERS.filter(([k]) => k !== 'fire' || clear).map(([k, name, lo, hi, st]) => [k, name, lo, Math.max(hi, k === 'fire' ? S.fire * 1.5 : 0), st]);
   const node = el(`
     <div class="screen gem-view" style="--c:${meta ? meta.color : gemColor(id)}">
       ${topbar(g.en, g.jp, '', 'collection#view')}
