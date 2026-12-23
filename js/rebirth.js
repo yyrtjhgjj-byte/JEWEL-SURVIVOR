@@ -11,7 +11,7 @@ import { STAGES, openedBefore } from './stages.js';
 import { fmt } from './util.js';
 import { isBiz2, refundLegend } from './biz.js';
 import { audio } from './audio.js';
-import { show, el, $, topbar, coinPill, showTitle, banner, exportBackup, getApp } from './ui.js';
+import { show, el, $, topbar, coinPill, showTitle, notice, exportBackup, getApp } from './ui.js';
 
 const num = (v) => (typeof v === 'number' && isFinite(v) ? v : 0);
 const clone = (o) => JSON.parse(JSON.stringify(o));
@@ -281,6 +281,6 @@ function confirmBox(kind, back) {
     persist();
     audio.levelUp();
     showTitle();
-    banner(C.done[0], 'item', C.done[1]);
+    notice(...C.done);
   };
 }
