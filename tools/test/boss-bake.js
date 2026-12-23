@@ -15,7 +15,7 @@ const BASE = process.env.BASE || 'http://localhost:8123', SIZE = 640, DIR = path
     while (ids.length) {
       const id = ids.shift(), r = await p.evaluate(([i, s]) => window.bake(i, s, 'image/webp', 0.84), [id, SIZE]), buf = Buffer.from(r.url.split(',')[1], 'base64');
       fs.writeFileSync(path.join(DIR, `${id}.webp`), buf);
-      console.log(id, (buf.length / 1024).toFixed(1) + 'KB', r.ms + 'ms');
+      console.log(id, (buf.length / 1024).toFixed(1) + 'KB', r.ms + 'ms', r.head ? `頭/胴 ${r.head.toFixed(2)}${r.head > 0.8 ? ' ← 頭が大きい（0.8 まで）' : ''}` : '');
     }
   }));
   if (errs.length) console.log(errs.join('\n'));

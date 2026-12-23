@@ -10,7 +10,7 @@ window.bake = (id, size, type = 'image/webp', q = 0.9) => {
   const x = o.getContext('2d');
   x.imageSmoothingQuality = 'high';
   x.drawImage(c, 0, 0, size, size);
-  return { ms: Math.round(performance.now() - t), url: o.toDataURL(type, q) };
+  return { head: c.headRatio, ms: Math.round(performance.now() - t), url: o.toDataURL(type, q) };
 };
 window.ready = true;
 </script>

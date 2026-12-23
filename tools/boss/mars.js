@@ -37,7 +37,7 @@ export function mars() {
   // ---- 肩当て：重なる板
   const paul = (s, g) => { const c = W([1.02 * s, 1.7, 0.05]), arm = [[...c, 0.44], [...V.add(s2, V.sub(el, s2), 0.5), 0.42], [...el, 0.36]]; for (let i = 2; i >= 0; i--) cuff(S, R, arm, 0.14 + i * 0.13, 0.36 + i * 0.13, FE, { gain: g * (1 - i * 0.06), w: 1.34 - i * 0.05, trim: 7, deco: (x, a, b) => { for (const l of [a, b]) ink(x, l, 4, css(GD[3]), 0.6, 0.6); } }); steel([[[...V.add(c, [-0.3 * s, 0.22, -0.02]), 0.42], [...V.add(c, [0.08 * s, 0.1, 0.02]), 0.56]]], g, FE, { k: 8, bumps: [...seam([V.add(c, [-0.5 * s, 0.2, 0.42]), V.add(c, [0.05 * s, 0.3, 0.56]), V.add(c, [0.5 * s, 0.5, 0.2])], 0.05, 0.14)] }); const p = R.p(...V.add(c, [0.02 * s, 0.02, 0.62])), u = R.u(...c); S.layer((x) => { x.beginPath(); x.arc(p[0], p[1], u * 0.12, 0, 7); x.fillStyle = css(GD[2]); x.fill(); x.beginPath(); x.arc(p[0] - 2, p[1] - 2, u * 0.07, 0, 7); x.fillStyle = css(GD[4]); x.fill(); }, { ol: 2.4, sh: 0 }); };
   // ---- 頭：とさかの兜
-  const H = R.sub(W([-0.02, 2.62, 0.48]), -12, -4, -4, 0.66);
+  const H = R.sub(W([-0.02, 2.54, 0.44]), -12, -4, -4, 0.55);
   { // とさか：馬の毛を前から後ろへ
     const cr = (t) => { const a = lerp(52, 236, t) * D2R; return [0, 0.5 + Math.sin(a) * 1.08, -0.08 + Math.cos(a) * 1.1]; };
     S.layer((x) => { for (let j = 0; j < 3; j++) for (let i = 30; i >= 0; i--) { const t = i / 30, a = cr(t), v = V.norm(V.add(V.sub(a, [0, 0.45, 0]), [0.25 + (j - 1) * 0.2, 0.1, -0.55 - t * 0.4])), d = H.d([(j - 1) * 0.07, ...a.slice(1)], v), u = H.u(...a); lock(x, d[0], d[1], d[2] * D2R + (r() - 0.5) * 0.12, u * (0.95 + Math.sin(t * 2.6) * 0.35) * Math.max(0.6, d[3]), u * 0.24, 0.3, RD, { root: 0, lum: 0.36 + j * 0.13 + (i % 3) * 0.05, seed: i * 3 + j, wave: 0.6, lw: 1.8 }); } }, { ol: 3 });

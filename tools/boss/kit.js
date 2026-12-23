@@ -351,6 +351,7 @@ export class Scene {
     for (let i = 0; i < 24; i++) x.drawImage(b, Math.cos((i / 24) * TAU) * R0, Math.sin((i / 24) * TAU) * R0);
     x.drawImage(this.c, 0, 0);
     fade(c);
+    c.headRatio = this.head && this.torso ? this.head / this.torso : 0;
     return c;
   }
 }
