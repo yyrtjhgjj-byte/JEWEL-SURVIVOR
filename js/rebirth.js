@@ -1,13 +1,13 @@
 // =====================================================================
 //  転生：今のセーブを「前世」としてしまい、まっさらから遊び直す。前世はいつでも今の人生と合わせられる（合流）。
 //  合流は前世を土台に、今の人生の分を足す（財布は足す・使った分は戻して足す・記録はよい方・解放はどちらか）。
-//  経営・ログインボーナス・設定・スロットは人生をまたいで続く（転生でも消さない）
+//  経営・ログインボーナス・設定は人生をまたいで続く（転生でも消さない）。画面の解放は最初からで、開いたままなのは経営だけ
 // =====================================================================
 import { save, defaults, replaceSave, pastLife, writePast, clearPast, persist } from './save.js';
 import { rankNeed } from './rank.js';
 import { BEAST_COST } from './beasts.js';
 import { EXCHANGE } from './data.js';
-import { STAGES } from './stages.js';
+import { STAGES, openedBefore } from './stages.js';
 import { fmt } from './util.js';
 import { isBiz2, refundLegend } from './biz.js';
 import { audio } from './audio.js';
@@ -32,6 +32,12 @@ function recMap(a = {}, b = {}) {
     }
   }
   return r;
+}
+// スロット：積立・回した回数などは多い方。残っている FEVER は、賭け金と回数の多い方を続ける
+function slotMap(a, b) {
+  if (!a || !b) return clone(a || b || null);
+  const left = (x) => num(x.free) * num(x.freeBet), f = left(b) > left(a) ? b : a;
+  return { ...maxMap(a, b), bet: num(b.bet), free: num(f.free), freeBet: num(f.freeBet) };
 }
 // ユーザーランク：経験値の合計にして足し、ランクを数え直す
 const rankXp = (r) => { let t = num(r && r.xp); for (let l = 1; l < num(r && r.lv); l++) t += rankNeed(l); return t; };
@@ -78,10 +84,12 @@ export function mergeLives(P, N) {
   }
   R.chaosOpen = !!(P.chaosOpen || N.chaosOpen);
   R.upperShop = !!(P.upperShop || N.upperShop);
-  R.gates = false;
+  R.opened = orMap((P.migrated || {}).opened ? P.opened : openedBefore(P), N.opened);
+  delete R.gates;
+  R.slot = slotMap(P.slot, N.slot);
   R.rank = rankFromXp(rankXp(P.rank) + rankXp(N.rank));
   R.lastBackup = Math.max(num(P.lastBackup), num(N.lastBackup));
-  for (const k of ['biz', 'login', 'settings', 'slot']) { const v = N[k] === undefined ? P[k] : N[k]; R[k] = v === undefined ? undefined : clone(v); }
+  for (const k of ['biz', 'login', 'settings']) { const v = N[k] === undefined ? P[k] : N[k]; R[k] = v === undefined ? undefined : clone(v); }
   // 伝説の宝石：進んでいる方を残し、もう片方に払った分は戻す（コインはコインへ、会社の資金で払った分は会社へ）
   const PL = P.legends || {}, NL = N.legends || {};
   const prog = (x) => (x ? (x.done ? 1e9 : num(x.step)) : -1);
@@ -108,17 +116,16 @@ export function mergeLives(P, N) {
 // 次の起動の checkPast で、二重に足したり失ったりしないように直す
 const lifeOf = (s) => s.life || { id: null, n: 0 };
 
-// まっさらな人生（経営・ログインボーナス・設定・研磨の練習を見たかは引き継ぐ）
+// まっさらな人生（経営・ログインボーナス・設定・研磨の練習を見たかは引き継ぐ。会社があれば、経営の画面だけは最初から開けておく）
 function freshLife(id, n) {
   const d = defaults();
   d.biz = save.biz;
-  d.slot = save.slot;
   d.login = save.login;
   d.settings = save.settings;
   d.lastBackup = save.lastBackup;
   d.migrated = { ...save.migrated };
   d.seen.polishTut = (save.seen || {}).polishTut;
-  d.gates = false;
+  if (save.biz) d.opened.biz = true;
   d.life = { id, n };
   return d;
 }
@@ -221,9 +228,9 @@ export function showRebirth(back) {
       <div class="panel rb-panel">
         <p class="rb-lead">現在のデータを「前世」に退避し、初期状態から再開します。前世とはいつでも統合できます。</p>
         <div class="rb-h">初期化される項目</div>
-        <p class="rb-p rb-list">コイン・工房・ステージ・ジュエル・宝石と原石・百獣・実績・図鑑・ユーザーランク 等</p>
+        <p class="rb-p rb-list">コイン・工房・ステージ・画面の解放・ジュエル・宝石と原石・百獣・スロット・実績・図鑑・ユーザーランク 等</p>
         <div class="rb-h">引き継ぐ項目</div>
-        <p class="rb-p rb-list">経営・ログインボーナス・設定・スロット</p>
+        <p class="rb-p rb-list">経営・ログインボーナス・設定</p>
       </div>
       <div class="panel rb-panel"><div class="rb-h">現在のデータ</div>${rows(save)}</div>
       <button class="btn big primary rb-go" id="rb-go" ${busy ? 'disabled' : ''}>転生する</button>`}

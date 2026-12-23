@@ -10,7 +10,7 @@ import { show, el, $, coinPill, refreshCoinPill, haptic, getApp, toast, gemColor
 import { gemIcon, coinIcon, roughIcon } from './render.js';
 import { mountLiveGem } from './gem-gl.js';
 import { GEMS } from './data.js';
-import { STAGES } from './stages.js';
+import { gateOpen } from './stages.js';
 import { LEGENDS, legendTotal, legendsDone } from './legends-data.js';
 import { gradeBadge, polishMini } from './atelier-ui.js';
 import { refreshNav } from './menu.js';
@@ -52,7 +52,7 @@ const shopName = (id) => (SHOPS[id].name ? `${PLACES[id].name}・${SHOPS[id].nam
 // 地図の市場の小さな英字の名前と表示位置の微調整（欧州の重なり防止）
 const SHOP_EN = { tokyo: 'TOKYO', hongkong: 'HONG KONG', singapore: 'SINGAPORE', shanghai: 'SHANGHAI', dubai: 'DUBAI', newyork: 'NEW YORK', london: 'LONDON', paris: 'PARIS' };
 const SHOP_OFF = { london: [-14, -7], paris: [-10, 13], hongkong: [12, 12], shanghai: [14, -7], singapore: [0, 13] };
-const legendsOpen = () => STAGES.filter((x) => x.chapter === 3).every((x) => (save.stages[x.id] || {}).cleared);
+const legendsOpen = () => gateOpen(save, 'legends');
 const AUTO_TXT = { lv: '鉱山の自動強化', shop: '直営店の自動出店', mine: '新鉱山の自動開鉱（前回工場を継承）', off: `放置上限 +${B.B2.offPlus} 時間` };
 const BUY_MODES = ['1', 'next', 'max'];
 const BUY_LABEL = { 1: '×1', next: 'NEXT', max: 'MAX' };

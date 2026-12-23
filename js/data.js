@@ -736,7 +736,7 @@ export const SHOP = [
 export function shopCost(item, lv) {
   return Math.round(item.base * [1, 2.2, 3.8, 6, 9, 13][lv] / 10) * 20;
 }
-// 上位工房：第1章をクリアするか、工房をすべて最大にすると解放されるやり込み用の強化。工房にはない、ランの遊び方を変える強化だけを置く。
+// 上位工房（開く条件は stages.js の GATES。採掘の極意・裏オークションはさらに先のステージで買えるようになる）。工房にはない、ランの遊び方を変える強化だけを置く。
 // cost はレベルごとの値段（Lv0→1, 1→2, …）。効果は per の値 × レベル（BASE_STATS に初期値 0）
 export const UPPER_SHOP = [
   { id: 'startLv', name: '初期強化', max: 3, cost: [15000, 30000, 60000], per: { startLv: 1 }, t: '開始時のレベルアップ +1' },
