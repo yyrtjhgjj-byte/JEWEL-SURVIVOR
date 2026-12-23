@@ -6,7 +6,7 @@ import { TAU, mix, rgba } from './util.js';
 import { drawGem } from './render.js';
 
 // 専用の絵がなく、ほかの敵の絵を使っていた敵
-const ALIAS = { thief: 'ghost' };
+const ALIAS = { thief: 'ghost', byakheelord: 'byakhee', halcore: 'hal', migoqueen: 'migo', yog: 'eyes', cassilda: 'lady', outershoggoth: 'shoggoth' };
 export const hasOldEnemy = (type) => !!ENEMY_DRAW[ALIAS[type] || type];
 export const drawOldEnemy = (ctx, type, r, col) => ENEMY_DRAW[ALIAS[type] || type](ctx, r, col, 0);
 
