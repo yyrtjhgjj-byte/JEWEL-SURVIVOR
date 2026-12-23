@@ -376,6 +376,8 @@ float softbox(vec3 d, vec3 c, vec3 up, vec2 s){
 float studio(vec3 rw, float k){
   return softbox(rw, normalize(vec3(-.5, .52, .7)), vec3(.35, 1., 0.), vec2(.2, .34) * k) * 15. / (k * k) + softbox(rw, normalize(vec3(.8, .1, .5)), vec3(0, 1, 0), vec2(.07 * k, .5)) * 5. / k + softbox(rw, normalize(vec3(-.2, -.8, .45)), vec3(1, 0, 0), vec2(.09, .4) * k) * 2.2 / k;
 }
+// 楕円の面までの長さ（石の中の点 m から向き d へ）
+float exitLen(vec3 m, vec3 d, vec3 a2){ float a = dot(d * d, 1. / a2), b = dot(m * d, 1. / a2), c = dot(m * m, 1. / a2) - 1.; return (-b + sqrt(max(0., b * b - a * c))) / a; }
 vec3 amber(vec3 h, vec3 n, vec3 rd){
   mat3 Rt = transpose(uR); vec3 sg = vec3(.18853, 1.7839, 5.52856), a2 = uAbc * uAbc;
   float cv = max(0., -dot(n, rd)), F = .045 + .955 * pow(1. - cv, 5.);
@@ -383,6 +385,8 @@ vec3 amber(vec3 h, vec3 n, vec3 rd){
   // 平らな底に着くか、横の丸い面から抜けるか
   float qa = dot(v * v, 1. / a2), qb = 2. * dot(h * v, 1. / a2);
   float t1 = max(0., -qb / qa); if (v.z < -.001) t1 = min(t1, -h.z / v.z);
+  // 底から見るときは、底の点からドームの面まで
+  if (h.z < 1e-4 && v.z > 0.) t1 = exitLen(h, v, a2);
   // 光はドームで集まり、当たった側と反対の縁に寄って明るくなる
   vec2 k = -normalize(lo.xy + 1e-4);
   vec3 T = vec3(1), col = vec3(0); const int N = 18; float ds = t1 / float(N);
@@ -457,7 +461,6 @@ vec2 vorE(vec2 x, float s){
   for (int j = -2; j <= 2; j++) for (int k = -2; k <= 2; k++) { vec2 g = mg + vec2(k, j), c = i + g, r = g + vec2(hash(c, s), hash(c, s + 7.)) - f; if (dot(mr - r, mr - r) > 1e-5) md = min(md, dot(.5 * (mr + r), normalize(r - mr))); }
   return vec2(md, id);
 }
-float exitLen(vec3 m, vec3 d, vec3 a2){ float a = dot(d * d, 1. / a2), b = dot(m * d, 1. / a2), c = dot(m * m, 1. / a2) - 1.; return (-b + sqrt(max(0., b * b - a * c))) / a; }
 
 // ---- 軟玉・クリソプレーズ：細かな粒で光が散りながら染みる石。中を進んで、散った光を足す
 vec3 jade(vec3 h, vec3 n, vec3 rd){
