@@ -41,7 +41,7 @@ const T = (cut, ior, disp, t, d, ex) => ({ mode: 'trace', cut, ior, disp, t, d, 
 const C = (cut, kind, ri) => ({ mode: 'cab', cut, kind, ri });
 export const GEM_LOOK = {
   diamond: T('brilliant', 2.42, 0.044, [0.98, 0.985, 1.0], 1, { exp: 0.6, fire: 0.7, spark: true, env: 'diamond' }),
-  topaz: T('brilliant', 1.62, 0.014, [1.0, 0.7, 0.12], 1.0),
+  topaz: T('brilliantDeep', 1.62, 0.014, [1.0, 0.7, 0.12], 1.0),
   ruby: T('oval', 1.77, 0.018, [0.95, 0.07, 0.2], 1.2),
   sapphire: T('oval', 1.77, 0.018, [0.12, 0.25, 0.95], 1.2),
   amethyst: T('oval', 1.544, 0.013, [0.62, 0.28, 0.95], 1.3),
@@ -111,7 +111,23 @@ const OUT = {
     const l = Math.hypot(mx, my) || 1; return { x, y, mx: mx / l, my: my / l };
   },
   pear: () => numeric((t) => { const x = Math.cos(t), y = Math.sin(t) * Math.pow(Math.sin(t / 2), 1.1) * 0.78; return [y, -x + 0.08]; }),
-  trillion: () => numeric((t) => { const r = 0.78 / (1 + 0.22 * Math.cos(3 * (t - Math.PI / 2))); return [r * Math.cos(t) * 1.02, r * Math.sin(t) * 1.02 - 0.08]; }),
+  // 半円の頭（半径 w）と、なめらかにつながって先（真下へ L）で合う 2 本の弧。oy は縦のずれ
+  drop: (w, L, oy) => {
+    const R = (L * L + w * w) / (2 * w);
+    return numeric((t) => {
+      const c = Math.cos(t), s = Math.sin(t);
+      let r = w;
+      if (s < 0) { const m = (w - R) * Math.sign(c || 1), b = c * m; r = b + Math.sqrt(b * b - m * m + R * R); }
+      return [r * c, r * s + oy];
+    });
+  },
+  // ふくらんだ三角形（角は真下と左右の上）。3 辺への近さを p 乗で足す（p が大きいほど角が鋭い）。d は中心から辺まで
+  trillion: (d, p, oy) => numeric((t) => {
+    let q = 0;
+    for (let i = 0; i < 3; i++) q += Math.pow(Math.max(0, Math.cos(t - Math.PI / 2 - (i * TAU) / 3)), p);
+    const r = d / Math.pow(q, 1 / p);
+    return [r * Math.cos(t), r * Math.sin(t) + oy];
+  }),
 };
 // 数値微分で法線を求める輪郭。角度は 0〜2π に収めてから渡す（しずく形は負の角度で計算できないため）
 function numeric(f0) {
@@ -124,6 +140,43 @@ function numeric(f0) {
   };
 }
 const plane = (nx, ny, nz, px, py, pz) => { const l = Math.hypot(nx, ny, nz); nx /= l; ny /= l; nz /= l; return [nx, ny, nz, nx * px + ny * py + nz * pz]; };
+// ブリリアント系のカット（面の角どうしが 1 点で合う、本物の割り方）。at は輪郭、mains はメインの面の向き（度）。
+// メインの面は縁の点とテーブルの角（底は先の点）を通る平面にし、その交わりにスターと上下の細い面の角を合わせる。
+//   ta テーブルの広さ（数を並べるとメインの番号ごとに順に使う）、ch・pd 上と底の深さ、low 底の細い面の長さ、cu 底の先の平らな所の広さ、
+//   halves となりのメインとの継ぎ目（度。省くと真ん中）、oy 中心の縦のずれ
+// 底の深さは屈折率に合わせる（浅いと光が底から抜けて、真ん中が暗くなる）
+function meetCut(at, o) {
+  const N = o.mains.length, g = 0.05, oy = o.oy || 0, cu = o.cu || 0, low = o.low || 0.75, zc = -g - o.pd, zs = o.ch * 0.5, zl = -g - o.pd * low;
+  // 3 点を通る平面（石の外を向ける）
+  const through = (a, b, c) => {
+    const u = b.map((v, i) => v - a[i]), w = c.map((v, i) => v - a[i]);
+    const p = plane(u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0], ...a);
+    return p[3] < 0 ? p.map((v) => -v) : p;
+  };
+  // 2 枚の平面が高さ z で交わる点
+  const cross = (p, q, z) => { const D = p[0] * q[1] - p[1] * q[0], a = p[3] - p[2] * z, b = q[3] - q[2] * z; return [(a * q[1] - b * p[1]) / D, (p[0] * b - q[0] * a) / D, z]; };
+  const mid = (a, k) => (a[k] + (k + 1 < N ? a[k + 1] : a[0] + 360)) / 2;
+  const M = [], P = [[0, 0, 1, o.ch]];
+  if (cu) P.push([0, 0, -1, -zc]);
+  for (let k = 0; k < N; k++) {
+    const t = o.mains[k] * D2R, h = (o.halves ? o.halves[k] : mid(o.mains, k)) * D2R, t1 = (k + 1 < N ? o.mains[k + 1] : o.mains[0] + 360) * D2R;
+    const q = at(t), ta = [].concat(o.ta), r = ta[k % ta.length];
+    const T = [q.x * r, oy + (q.y - oy) * r, o.ch], side = (z) => [q.x - q.my, q.y + q.mx, z];
+    M.push({ q, h: at(h), T, up: through([q.x, q.y, 0], side(0), T), dn: through([q.x, q.y, -g], side(-g), [q.x * cu, oy + (q.y - oy) * cu, zc]) });
+    // 縁は細かく分けてなめらかに
+    for (const a of [t, (t + h) / 2, h, (h + t1) / 2]) { const e = at(a); P.push(plane(e.mx, e.my, 0, e.x, e.y, 0)); }
+  }
+  for (let k = 0; k < N; k++) {
+    const a = M[k], b = M[(k + 1) % N], S = cross(a.up, b.up, zs), L = cross(a.dn, b.dn, zl);
+    P.push(a.up, a.dn, through(a.T, b.T, S));
+    for (const { q } of [a, b]) P.push(through([q.x, q.y, 0], [a.h.x, a.h.y, 0], S), through([q.x, q.y, -g], [a.h.x, a.h.y, -g], L));
+  }
+  return P;
+}
+// 円を 8 等分したメインの向きと、ラウンド（pav は底の角度）
+const EIGHT = [0, 45, 90, 135, 180, 225, 270, 315];
+const round = (pav) => meetCut(OUT.round(), { mains: EIGHT, ta: 0.56, ch: 0.44 * Math.tan(34.5 * D2R), pd: Math.tan(pav * D2R), low: 0.77 });
+// 伝説の宝石のブリリアント：面を決まった角度で並べる
 function brilliant(at, o = {}) {
   const N = o.mains || 8, crown = 34.5 * D2R, pav = 40.8 * D2R, star = 20 * D2R, g = 0.025, tin = o.tableIn || 0.42;
   const zt = tin * Math.tan(crown), P = [[0, 0, 1, zt]];
@@ -207,8 +260,11 @@ function octa() {
 }
 export const CUTS = {
   point, lump, octa,
-  brilliant: () => brilliant(OUT.round()), oval: () => brilliant(OUT.oval()), cushion: () => brilliant(OUT.cushion(), { tableIn: 0.4 }),
-  pear: () => brilliant(OUT.pear(), { tableIn: 0.34, rot: Math.PI / 8 }), trillion: () => brilliant(OUT.trillion(), { mains: 6, tableIn: 0.36, rot: Math.PI / 2 }),
+  brilliant: () => round(41.4), brilliantDeep: () => round(43.8),
+  oval: () => meetCut(OUT.cushion(1, 0.75, 2.15), { mains: EIGHT, ta: 0.56, ch: 0.27, pd: 0.84, low: 0.78 }),
+  cushion: () => meetCut(OUT.cushion(0.95, 0.86, 2.7), { mains: EIGHT, ta: 0.56, ch: 0.28, pd: 0.91, low: 0.77 }),
+  pear: () => meetCut(OUT.drop(0.64, 1.18, 0.24), { oy: 0.24, mains: [-90, -40, 0, 45, 90, 135, 180, 220], halves: [-74, -19, 22.5, 67.5, 112.5, 157.5, 199, 254], ta: 0.56, ch: 0.17, pd: 0.7 }),
+  trillion: () => meetCut(OUT.trillion(0.6, 3.6, 0.12), { oy: 0.12, mains: [-90, -30, 30, 90, 150, 210], halves: [-83, 23, 37, 143, 157, 263], ta: [0.6, 0.68], ch: 0.22, pd: 0.62, cu: 0.05, low: 0.82 }),
   step: () => stepCut({ a: 1, b: 0.74, corner: 0.2 }), baguette: () => stepCut({ a: 1, b: 0.52, corner: 0, crownT: [46, 34, 22], pavT: [58, 50, 42, 36] }),
   // 伝説の宝石：実物の縦横の比（Wikipedia の寸法）に合わせる
   lgKoh: () => brilliant(OUT.oval(1, 0.89), { mains: 9, tableIn: 0.44 }),
