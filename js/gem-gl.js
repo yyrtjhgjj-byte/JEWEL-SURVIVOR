@@ -548,6 +548,8 @@ vec3 jade(vec3 h, vec3 n, vec3 rd){
   float cv = max(0., -dot(n, rd)), F = .05 + .95 * pow(1. - cv, 5.);
   vec3 v = refract(rd, n, 1. / 1.58), lo = Rt * uL[0].xyz, li = normalize(lo * .7 + vec3(0, 0, .35));
   float t1 = max(0., -2. * dot(h * v, 1. / a2) / dot(v * v, 1. / a2)); if (v.z < -.001) t1 = min(t1, -h.z / v.z);
+  // 裏から見たとき：平らな底から入って、丸い面まで進む
+  else { t1 = exitLen(h, v, a2); li = normalize(lo * .7 - vec3(0, 0, .35)); }
   vec2 k = -normalize(lo.xy + 1e-4);
   // 色の抜け方（1 進むごと）と、散る濃さ
   vec3 sg = ne ? vec3(2.9, 1.75, 3.7) : vec3(2.5, .42, 1.75);
@@ -566,7 +568,7 @@ vec3 jade(vec3 h, vec3 n, vec3 rd){
     } else { cl = am3(q * 2.2 + 5.); float r = am3(q * vec3(1.6, 3., 2.) + 9.); mk = .42 + .3 * smoothstep(.2, .8, vnoise3(q * 1.6 + 5.)) + .07 * (cl + r - 1.); }
     vec3 fc = ne ? mix(vec3(.028, .072, .032), vec3(.15, .27, .11), mk * mk * 1.5) : mix(vec3(.1, .4, .17), vec3(.5, .8, .52), mk * mk);
     float den = dens * (.55 + .9 * mk);
-    float dl = exitLen(m, li, a2), dz = exitLen(m, vec3(0, 0, 1), a2);
+    float dl = li.z < 0. ? min(exitLen(m, li, a2), -m.z / li.z) : exitLen(m, li, a2), dz = exitLen(m, vec3(0, 0, 1), a2);
     vec2 e = m.xy / uAbc.xy; float foc = pow(clamp(dot(e, k) * .5 + .5, 0., 1.), 2.5) * smoothstep(.1, .95, length(e));
     vec3 lit = exp(-(sg * .5 + den * .3) * dl) * (ne ? 1.15 : .5) + exp(-(sg * .5 + den * .4) * dz) * .13 + foc * (ne ? 1.5 : 1.7) * exp(-sg * .3);
     float tr = exp(-den * ds);
