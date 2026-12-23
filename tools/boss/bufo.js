@@ -1,5 +1,5 @@
 // 大蟇：岩のような体で踏み出し、大口を開ける。背の白鷲とは鎖でつながれている。f は 0 鷲がいる・1 その構え・2 鷲が飛び去った後・3 その構え
-import { D2R, Scene, paint, horn, gem, glow, ink, chain, GOLD, clamp, lerp, rng, fbm, mix, curve } from './kit.js';
+import { D2R, Scene, paint, horn, glow, ink, chain, GOLD, clamp, lerp, rng, fbm, mix, curve } from './kit.js';
 import { Rig, V, form, seam, hand, cuff } from './rig.js';
 import { slimy, eyes } from './parts.js';
 import { eagle } from './bird.js';
@@ -42,7 +42,6 @@ export function bufo(f = 0) {
   eyes(S, H, both((s) => [{ p: [0.86 * s, 1.2, 0.95], r: 0.47, look: [-0.3, 0.3], cols: ['#f0d890', '#fff4a0', '#ff9a1a', '#6a1a02'], open: 1, frown: f % 2 ? 0.05 : 0.3, roll: s * -12, iris: 0.8, slit: 1, slitA: 86 }]), lid, { glow: 0.45, lid: 1.2, ol: 3.6 });
   for (const s of [-1, 1]) skin(form(H, [[[0.3 * s, 1.26, 1.32, 0.1], [0.68 * s, 1.58, 1.18, 0.16], [1.14 * s, 1.84, 0.82, 0.18], [1.52 * s, 1.92, 0.3, 0.07]]], { k: 5, bumps: lumps([[0.68 * s, 1.72, 1.26, 0.1], [1.1 * s, 2.0, 0.92, 0.11]]) }), s < 0 ? 0.95 : 1.1, { wart: 0, ol: 3.2, sh: 0.8 });
   // 額の蟇石
-  { const g = H.p(0, 1.06, 1.42), u = H.u(0, 1, 1.4); S.layer((x) => gem(x, g[0], g[1], u * 0.15, u * 0.21, '#ff2a4a', { set: '#ffd88a', a: -0.05 }), { ol: 0, sh: 0.7 }); glow(S.x, g[0], g[1], u * 0.8, '#ff3a4a', 0.4); }
   // 舌：構えのときは、こちらへ打ち出す
   if (f % 2) {
     const t = form(R, [[...[[0, 2.0, 1.5, 0.42], [-0.2, 1.75, 2.8, 0.36], [-0.7, 1.9, 4.0, 0.27], [-1.4, 1.9, 4.9, 0.23], [-1.9, 1.5, 5.3, 0.26], [-1.9, 1.2, 5.3, 0.34]]]], { k: 8, bumps: seam([[0, 2.4, 1.6], [-0.2, 2.1, 2.9], [-0.7, 2.15, 4.0], [-1.4, 2.1, 4.9]], 0.06, -0.16) });

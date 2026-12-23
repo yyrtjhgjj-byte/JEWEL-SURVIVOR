@@ -58,7 +58,6 @@ export function rebis(f = 0) {
   const hold = (p, q, k, w, c, g, item) => { const e = R.p(...p), t = R.p(...q); grip(S, e, Math.atan2(t[1] - e[1], t[0] - e[0]), R.u(...p) * k, R.p(...w), (x, f, n) => paint(x, f, c, { gain: n * g }), item, { nail: c[4] }); };
   hold(at(-0.36), at(0.6), 0.8, [-2.36, 3.86, 1.7, 0.2], AU, day ? 1 : 0.8, sword);
   // 胸の石
-  { const g = R.p(0, 4.62, 0.98), u = R.u(0, 4.6, 1); glow(S.x, g[0], g[1], u * 1.1, '#ff3d6a', 0.6); S.layer((x) => gem(x, g[0], g[1], u * 0.2, u * 0.28, '#ff2a5a', { set: '#fff0c0' }), { ol: 3, sh: 0.6 }); }
   // ---- 女王の頭：髪は右へ流れる
   scalp(S, QH, HAIR, [[104, 16, 3.6, 0.42, night ? 0.44 : 0.3], [86, 16, 3.1, 0.38, night ? 0.54 : 0.36]], { wind: [1.1, -0.35], up: 0.3, out: 0.4, back: 0.5, curl: 0.5, wave: 1.5, seed: 4 });
   head3(S, QH, { cols: QS, eyes: night ? 'open' : 'shut', eye: ['#ffffff', '#6a9aff', '#1a1a8a'], lip: '#6a4ad8', lash: 1, brow: 5, angry: 0.5, nose: 0.85, shadow: '#3a2a8a', glow: 0.6, rim: '#cfdcff', gain: night ? 0.98 : 0.74 });

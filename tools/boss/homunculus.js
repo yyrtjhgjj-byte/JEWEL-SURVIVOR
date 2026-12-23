@@ -29,7 +29,6 @@ export function homunculus(f = 0) {
     }, { ol: 0, sh: 0 });
     // 目
     eyes(S, H, both((s) => [{ p: [0.36 * s, 0.24, 0.66], r: 0.25, look: [-0.25, 0.2], cols: EY, open: 1, frown: out ? 0.3 : 0.12, roll: s * (out ? -22 : -14), iris: 0.8, slit: out ? 1 : 0, pupil: 0.24 }]), (x, q) => paint(x, q, FL, { gain: 1.05 }), { glow: 0.7, lid: 1.2, ol: 0, sh: 0.35, dim: 0.5 });
-    const g3 = H.p(0, 0.98, 0.88), gu = H.u(0, 1, 0.8); S.layer((x) => gem(x, g3[0], g3[1], gu * 0.1, gu * 0.15, out ? '#ff2a7a' : '#2affd8', { set: '#fff0c0' }), { ol: 0, sh: 0.7 });
   };
   // ---- フラスコの奥の面
   const rimPts = (k) => Array.from({ length: 48 }, (_, i) => G(i / 48 * TAU, k)), lipY = (t) => 0.02 + 0.1 * Math.sin(t * 9) + (r() - 0.5) * 0.16;

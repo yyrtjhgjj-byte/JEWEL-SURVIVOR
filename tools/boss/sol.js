@@ -1,10 +1,10 @@
-// 太陽の金：両手のあいだで小さな太陽を燃やす若い王。頭の後ろに光の輪、金の髪は炎のように流れる
+// 太陽の金：両手のあいだで小さな太陽を燃やす王。頭の後ろに光の輪、金の髪とひげは炎のように流れる
 import { D2R, Scene, paint, path, glow, ink, css, tone, rng, lerp, lock, fbm, horn, gem, shade, solid, maskOf } from './kit.js';
 import { Rig, V, form, seam, cuff, hand } from './rig.js';
 import { head3, scalp, crown } from './human.js';
 import { suit, sigil, gloss, from, both, M } from './planet.js';
 
-const AU = ['#240c02', '#8a4a08', '#e6a428', '#ffe68a', '#fffff0'], WT = ['#2c1608', '#94683a', '#e4c48c', '#fff6da', '#ffffff'], OR = ['#1a0402', '#7a1c06', '#d8541a', '#ffa84a', '#ffeec0'], HR = ['#7a3002', '#d8800c', '#ffc22c', '#ffe670', '#fffac8', '#ffffff'], SU = ['#c83a04', '#ff8a14', '#ffd048', '#fff6b8', '#ffffff'];
+const AU = ['#240c02', '#8a4a08', '#e6a428', '#ffe68a', '#fffff0'], WT = ['#2c1608', '#94683a', '#e4c48c', '#fff6da', '#ffffff'], OR = ['#1a0402', '#7a1c06', '#d8541a', '#ffa84a', '#ffeec0'], HR = ['#7a3002', '#d8800c', '#ffc22c', '#ffe670', '#fffac8', '#ffffff'], BR = ['#5a1c02', '#b4480a', '#f08c1c', '#ffc850', '#fff0a8', '#ffffff'], SU = ['#c83a04', '#ff8a14', '#ffd048', '#fff6b8', '#ffffff'];
 export function sol() {
   const C = { robe: WT, dark: OR, trim: AU, skin: ['#301004', '#94540e', '#e8ac3c', '#ffeca0', '#ffffff'], rim: '#ffb84a', tex: gloss(0.08, 13) };
   const S = new Scene(), r = rng(23), R = new Rig({ yaw: -30, pitch: 7, k: 80, c: [540, 570], at: [0, 3.5, 0], eye: 20 }), { robe, skin, flesh, foot, waist } = suit(S, R, C);
@@ -38,7 +38,11 @@ export function sol() {
   // ---- 髪・頭・冠
   const H = R.sub(W([-0.04, 2.65, 0.39]), -4, -8, -4, 0.55), HL = { line: '#9a4a04', lw: 1.6, hull: '#4a1a02' };
   scalp(S, H, HR, [[110, 14, 3.2, 1.0, 0.34], [102, 22, 3.4, 0.52, 0.44], [88, 20, 2.6, 0.46, 0.56]], { arc: [-60, 240], wind: [1.2, 0.2], up: 0.4, out: 0.4, back: 0.5, curl: 0.5, wave: 2.0, seed: 4, ...HL });
-  head3(S, H, { cols: C.skin, eyes: 'open', eye: ['#ffffff', '#ffb01a', '#c83a00'], lip: '#c0701a', brow: 7, browCol: '#6a2c04', angry: 0.75, nose: 0.92, slim: 0.35, shadow: '#a8500c', glow: 1, rim: '#fff0a0', tex: gloss(0.06, 13), mouth: 0.6 });
+  const h = head3(S, H, { cols: C.skin, eyes: 'open', eye: ['#ffffff', '#ffb01a', '#c83a00'], lip: '#c0701a', brow: 7, browCol: '#6a2c04', angry: 0.75, nose: 0.92, slim: 0.35, shadow: '#a8500c', glow: 1, rim: '#fff0a0', tex: gloss(0.06, 13), mouth: 0.6 });
+  // 豊かなひげ：もみあげからあごを覆い、炎のように波打って胸まで垂れる。奥の長い束 → 手前の短い束 → 口ひげ
+  const beard = (n, l, w, lum, dy) => S.layer((x) => { for (const i of Array.from({ length: n }, (_, k) => k).sort((p, q) => Math.abs(q - (n - 1) / 2) - Math.abs(p - (n - 1) / 2))) { const t = i / (n - 1) * 2 - 1, k = 1 - t * t, p = [t * 0.66, -0.3 - k * 0.3 + dy, 0.16 + k * 0.58], d = H.d(p, [t * 0.42 + 0.08, -1, 0.02]), u = H.u(...p); lock(x, d[0], d[1], d[2] * D2R, u * l * (0.5 + 0.55 * k), u * w, (i % 2 ? 1 : -1) * 0.5, BR, { root: 1, lum: lum + (i % 3) * 0.06, seed: i + 40, wave: 2, lw: 1.6, line: HL.line }); } }, { ol: 2.4, sh: 0.6, shB: 5, line: HL.hull });
+  beard(17, 3.3, 0.46, 0.46, 0); beard(13, 2.0, 0.4, 0.58, 0.08); beard(9, 1.0, 0.32, 0.7, 0.16);
+  S.layer((x) => { for (const s of [-1, 1]) for (const [k, l] of [[0.1, 0.8], [0, 1]]) { const P = H.l([[0.04 * s, -0.3 - k * 0.3, 0.98], [0.28 * s, -0.37 - k, 0.88], [0.52 * s * l, -0.62 - k, 0.68], [0.74 * s * l, -0.62 - k * 0.6, 0.5], [0.88 * s * l, -0.44 - k * 0.5, 0.4]]), u = h.u; ink(x, P, u * 0.2, css(BR[0]), 0.7, 0); ink(x, P, u * 0.145, css(BR[3]), 0.7, 0); ink(x, P.map((p) => [p[0], p[1] + u * 0.03]), u * 0.03, css(BR[1]), 0.4, 0); } }, { ol: 1.8, sh: 0.5, shB: 4 });
   scalp(S, H, HR, [[74, 17, 1.3, 0.38, 0.64], [62, 13, 0.9, 0.32, 0.76]], { arc: [14, 172], wind: [0.8, 0.3], up: 0.9, out: 0.6, back: 0.6, curl: 0.5, wave: 1.8, seed: 9, ...HL });
   crown(S, H.l([[-0.8, 0.62, 0.22], [-0.42, 0.72, 0.66], [0, 0.76, 0.8], [0.42, 0.72, 0.66], [0.8, 0.62, 0.22]]), 11, [[0.03, 62, 9, -46], [0.17, 78, 10, -30], [0.33, 92, 11, -15], [0.5, 112, 13, -2], [0.67, 92, 11, 13], [0.83, 78, 10, 28], [0.97, 62, 9, 44]], AU, [[0.27, 0.8, '#ff5a1a'], [0.5, 1.2, '#ff3a1a'], [0.73, 0.8, '#ff5a1a']], { k: 0.76 });
   // ---- 太陽：炎の舌が渦を巻く

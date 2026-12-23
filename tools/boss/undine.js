@@ -45,7 +45,9 @@ export function undine() {
   // ---- 頭：耳のひれと、真珠と珊瑚の冠
   fin(S, H, [[-0.72, 0.4, 0.05], [-0.74, 0.2, 0.08], [-0.72, 0.0, 0.12]], [[-1.25, 0.8, -0.4], [-1.4, 0.3, -0.4], [-1.15, -0.1, -0.2]], FN, { cut: 0.3, gain: 0.85, rim: RIM, bone: TL, ol: 2.6 });
   scalp(S, H, HR, [[82, 13, 2.8, 0.44, 0.5]], { arc: [-50, 30], wind: [1.0, -0.5], up: 0, out: 0.2, back: 0.2, curl: 0.5, wave: 2.2, seed: 12, ...HL });
-  head3(S, H, { cols: C.skin, eyes: 'open', eye: ['#ffffff', '#2ae8ff', '#0a3a9a'], lip: '#2a7ab8', lash: 1.2, brow: 4.5, browCol: '#0a2a5a', angry: 0.35, nose: 0.76, slim: 0.6, shadow: '#3a7ac0', glow: 0.8, rim: C.rim, tex: C.tex, mouth: 1.2 });
+  // 若く澄んだ顔：大きな目、細いあご、頬と唇にほんのり紅
+  const blush = (x, Q, mir) => { for (const s of [-1, 1]) { const c = Q.p(0.42 * s, -0.16, 0.6), u = Q.u(0, 0, 0.6), g = x.createRadialGradient(c[0], c[1], 0, c[0], c[1], u * 0.24); g.addColorStop(0, 'rgba(255,130,190,.4)'); g.addColorStop(1, 'rgba(255,130,190,0)'); x.save(); x.globalCompositeOperation = 'source-atop'; x.fillStyle = g; x.beginPath(); x.arc(c[0], c[1], u * 0.24, 0, 7); x.fill(); x.restore(); } };
+  head3(S, H, { cols: ['#1a5a80', '#4a9cbc', '#94dce6', '#d8fbfa', '#ffffff'], fair: 1, eyes: 'open', eye: ['#eafcff', '#2ab4f4', '#0a2a7a'], iris: 0.105, lip: '#d8609a', lash: 1.5, brow: 3.4, browCol: '#1a4a80', nose: 0.6, slim: 1, shadow: '#5aa8d8', glow: 0.18, rim: C.rim, tex: () => 0, mouth: 0.8, muscle: blush });
   scalp(S, H, HR, [[80, 18, 2.2, 0.38, 0.58], [70, 14, 1.5, 0.3, 0.7]], { arc: [14, 172], wind: [1.0, 0.2], up: 0.9, out: 0.6, back: 1.0, curl: 0.2, wave: 1.7, seed: 9, ...HL });
   fin(S, H, [[0.74, 0.42, 0.02], [0.77, 0.2, 0.05], [0.74, -0.02, 0.1]], [[1.35, 0.95, -0.5], [1.6, 0.35, -0.5], [1.3, -0.15, -0.2]], FN, { cut: 0.3, gain: 1.08, rim: RIM, bone: TL, ol: 2.6 });
   crown(S, H.l([[-0.74, 0.68, 0.22], [-0.4, 0.8, 0.62], [0, 0.84, 0.76], [0.4, 0.8, 0.62], [0.74, 0.68, 0.22]]), 7, [[0.06, 30, 6, -30], [0.2, 46, 7, -18], [0.34, 40, 6, -6], [0.5, 70, 8, 0], [0.66, 40, 6, 10], [0.8, 46, 7, 20], [0.94, 30, 6, 30]], PL, [[0.5, 1.4, '#2ae0ff']], { k: 0.66 });
