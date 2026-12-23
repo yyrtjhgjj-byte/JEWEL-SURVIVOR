@@ -11,7 +11,7 @@ import { checkPast } from './rebirth.js';
 import { ACHIEVEMENTS, GEMS, ENEMIES, SHOP, UPPER_SHOP, shopCost } from './data.js';
 import { ARTIFACTS } from './artifacts.js';
 import { STAGES, STAGE_BY_ID, stageTag, rushStep, GATES, GATE_NAME, gateOpen, noteOpened, openedBefore } from './stages.js';
-import { starSprite, clearEnemySprites, warmEnemySprites } from './render.js';
+import { starSprite, clearEnemySprites, warmEnemySprites, readyBossArt } from './render.js';
 import { preloadImages } from './util.js';
 import { paintMedals } from './medal-art.js';
 import * as UI from './ui.js';
@@ -220,7 +220,7 @@ function startGame(charId, opt = {}) {
   document.getElementById('hud').classList.toggle('chaos', !!game.chaos || !!(game.train && game.train.chaos));
   if (opt.resume) game.restore(opt.resume); // 中断したランの続き（HUD の準備のあとに）
   else if (opt.rush) game.rushBegin(opt.rush.from || 0); // BOSS モードの開始時の宝箱（CHECKPOINT ならまとめて）
-  if (!opt.train) warmEnemySprites(game.warmList());
+  if (!opt.train) { const list = game.warmList(), g = game; readyBossArt(list.map((it) => it[0]).filter(Boolean)).then(() => { if (game === g) warmEnemySprites(list); }); }
   moveHint = document.getElementById('movehint');
   moveHint.style.animationPlayState = '';
   moveHint.classList.remove('hidden', 'gone');

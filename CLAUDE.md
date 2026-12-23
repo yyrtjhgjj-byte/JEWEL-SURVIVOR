@@ -44,7 +44,7 @@
 
 ## 3. 構成
 
-素の JavaScript（ES Modules）＋ Canvas 2D。ビルドも依存パッケージもなし。絵も音もすべてコードで生成（アプリのアイコン PNG は tools/icon.html、宝石のアイコン img/gems/*.webp は js/gem-gl.js、百獣の絵 img/beasts/*.webp は tools/beast-art.js の計算で書き出す）。iPhone の Safari（ホーム画面に追加した PWA）向け。
+素の JavaScript（ES Modules）＋ Canvas 2D。ビルドも依存パッケージもなし。絵も音もすべてコードで生成（アプリのアイコン PNG は tools/icon.html、宝石のアイコン img/gems/*.webp は js/gem-gl.js、百獣の絵 img/beasts/*.webp は tools/beast-art.js、ボスの絵 img/bosses/*.webp は tools/boss/ の計算で書き出す）。iPhone の Safari（ホーム画面に追加した PWA）向け。
 
 公開 URL：`https://yyrtjhgjj-byte.github.io/JEWEL-SURVIVOR/`（この環境からは開けない。デプロイの成否は GitHub Actions で確認する）
 
@@ -62,6 +62,7 @@
 | js/elements.js | 属性（効果の説明文 `ELEMENTS` もここ） |
 | js/render.js / gem-art.js / artifact-art.js / shop-art.js / scene-art.js / case-art.js / medal-art.js | スプライト・アイコン・ステージの風景・ジュエル選択の額装・実績のメダルの絵（キャッシュ付き） |
 | js/enemy-art.js / enemy-art1〜4.js | 敵の絵。土台（部品の描き方）と、第1〜4章の敵ごとの絵。描き方は `docs/ui.md`「敵の絵」 |
+| js/boss-art.js / img/bosses/ / tools/boss/ | ボスの描き込んだ絵。読み込みと貼り方 / 書き出した画像 / 絵を描く計算（描き方と足す手順は `docs/ui.md`「敵の絵」） |
 | js/shot-art.js | ウェポンの攻撃の絵（弾・刃・波・畑・光の尾・破片）。描き方は `docs/ui.md`「ウェポンの攻撃の絵」 |
 | js/enemy-old.js | 敵の旧グラ（描き直す前の絵。図鑑の「旧グラ」だけで使う） |
 | js/gem-gl.js | 宝石の光線追跡（WebGL2）。見た目の数値 `GEM_LOOK`、その場で描く `mountLiveGem`、画像の書き出し `bakeGem` |
@@ -126,7 +127,7 @@
 ## 6. リリース手順
 
 1. 作業ブランチはセッションで指定されたもの。main に取り込むときに origin/main から作り直すので、先に `git status` で未コミットの新規ファイルを確認する。
-2. sw.js の `CACHE` の版数を 1 つ上げる（現在 `jewel-survivor-v310`）。新しいファイルは `ASSETS` にも足す。
+2. sw.js の `CACHE` の版数を 1 つ上げる（現在 `jewel-survivor-v311`）。新しいファイルは `ASSETS`（ボスの絵は `BOSS_PICS`）にも足す。
 3. `node --check` と、変えた箇所だけのテスト。`fonts.js` と `quality.js`（§7。合わせて 15 秒ほど）は毎回回す。
 4. 取り込み：
    ```sh
@@ -166,6 +167,7 @@ node tools/test/clear.js [wastes void …]           # 最終ボス撃破〜リ�
 SIZES=375x667 node tools/test/wrap.js              # 折り返しとボタンの見切れ
 node tools/test/gem-bake.js [ruby,opal]            # 宝石のアイコンと百獣の絵を書き出す（img/gems・img/beasts。省くと全部）
 node tools/test/gem-bake.js all beasts             # 百獣の絵だけ書き出す
+node tools/test/boss-bake.js [kyuki,konton]       # ボスの絵を書き出す（img/bosses。省くと全部）
 node tools/test/biz-sim.js 50 1500                 # 経営のバランス（日数、1 ランの平均コイン。OFF=route,shop… で仕組みを外す・SET='{…}' で B2 を上書き・QUIET=1 で合否だけ。ブラウザ不要）
 node tools/test/slot-sim.js 3000000 0              # ジュエル・スロットの還元率（回数、賭け金の番号。ブラウザ不要）
 node tools/test/audit.js <フォルダ> [375x667,375x600,390x844]   # 全画面の点検（文字の切れ・単語の途中の折れ・はみ出し・重なり・横スクロール。桁の大きい所持数で回す。画像も残す）

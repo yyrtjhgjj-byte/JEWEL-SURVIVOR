@@ -1,0 +1,45 @@
+// ============================================================
+//  ボスの絵。tools/boss/ の計算で書き出した画像（img/bosses/*.webp）を読み込んで、敵の絵の代わりに貼る。
+//  読み込めるまで（または読み込めないとき）は null を返し、呼ぶ側が enemy-art の絵で描く
+// ============================================================
+import { imgUrl } from './util.js';
+
+// 絵の名前 → n コマの数（1 枚なら 1。2 枚以上は「名前_コマ.webp」）、
+// c 当たり判定の円の中心に置く点（体のまんなか。画像の幅を 1 とした位置）、k 大きさの倍率（翼や尾で体が小さく見える絵は大きく）
+export const BOSS_ART = {
+  kyuki: { n: 2, c: [0.46, 0.63], k: 1 },
+  tokotsu: { n: 2, c: [0.42, 0.6], k: 1 },
+  totetsu: { n: 2, c: [0.5, 0.45], k: 0.95 },
+  konton: { n: 7, c: [0.44, 0.55], k: 0.98 },
+};
+const file = (type, f) => `img/bosses/${type}${BOSS_ART[type].n > 1 ? '_' + f : ''}.webp`;
+export const bossFrames = (type) => (BOSS_ART[type] ? BOSS_ART[type].n : 0);
+export const bossFrame = (type, frame) => Math.max(0, Math.min(frame, BOSS_ART[type].n - 1));
+
+const pics = new Map();
+export function bossPic(type, frame = 0) {
+  if (!BOSS_ART[type]) return null;
+  const im = pics.get(file(type, bossFrame(type, frame)));
+  return im && im.complete && im.naturalWidth ? im : null;
+}
+// 敵の絵の枠（1 辺 S）に対して、体のまんなかを中心に貼るのに要る枠の倍率
+export const bossRoom = (type) => { const { c, k } = BOSS_ART[type]; return 2 * k * Math.max(c[0], 1 - c[0], c[1], 1 - c[1]); };
+// 原点に体のまんなかが来るように貼る。S はふつうの敵の絵の枠
+export function drawBossPic(ctx, im, type, S) {
+  const { c, k } = BOSS_ART[type];
+  ctx.drawImage(im, -S * k * c[0], -S * k * c[1], S * k, S * k);
+}
+// 読み込んだ画像を手放す（ランの始め。ステージごとに要る絵が違うので溜めない）
+export const dropBossArt = () => pics.clear();
+// types の絵を読み込む（first なら最初のコマだけ）。全部そろうか、失敗するかで終わる
+export function loadBossArt(types, first) {
+  return Promise.all(types.filter((t) => BOSS_ART[t]).flatMap((t) => Array.from({ length: first ? 1 : BOSS_ART[t].n }, (_, f) => {
+    const p = file(t, f), had = pics.get(p);
+    if (had) return had.ready;
+    const im = new Image();
+    pics.set(p, im);
+    im.src = imgUrl(p);
+    im.ready = im.decode().catch(() => { if (pics.get(p) === im) pics.delete(p); });
+    return im.ready;
+  })));
+}

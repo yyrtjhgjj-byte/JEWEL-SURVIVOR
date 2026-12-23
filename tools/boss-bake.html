@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>ラスボスの絵の書き出し</title>
+<script type="module">
+import { BOSSES } from './boss/index.js';
+window.bosses = Object.keys(BOSSES);
+window.bake = (id, size, type = 'image/webp', q = 0.9) => {
+  const t = performance.now(), c = BOSSES[id](), o = document.createElement('canvas');
+  o.width = o.height = size;
+  const x = o.getContext('2d');
+  x.imageSmoothingQuality = 'high';
+  x.drawImage(c, 0, 0, size, size);
+  return { ms: Math.round(performance.now() - t), url: o.toDataURL(type, q) };
+};
+window.ready = true;
+</script>

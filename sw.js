@@ -1,8 +1,8 @@
 // オフラインでも あそべるように キャッシュする
-const CACHE = 'jewel-survivor-v310';
+const CACHE = 'jewel-survivor-v311';
 const ASSETS = [
   './', './index.html', './css/style.css', './manifest.webmanifest',
-  './js/main.js', './js/game.js', './js/weapons.js', './js/data.js', './js/render.js', './js/enemy-art.js', './js/enemy-art1.js', './js/enemy-art2.js', './js/enemy-art3.js', './js/enemy-art4.js', './js/enemy-old.js', './js/fx.js', './js/shot-art.js',
+  './js/main.js', './js/game.js', './js/weapons.js', './js/data.js', './js/render.js', './js/enemy-art.js', './js/enemy-art1.js', './js/enemy-art2.js', './js/enemy-art3.js', './js/enemy-art4.js', './js/enemy-old.js', './js/boss-art.js', './js/fx.js', './js/shot-art.js',
   './js/audio.js', './js/chip.js', './js/songs.js', './js/bgm-old.js', './js/input.js', './js/ui.js', './js/save.js', './js/util.js',
   './js/stages.js', './js/enemies.js', './js/ouroboros.js', './js/serpent.js', './js/hazards.js', './js/hazards2.js', './js/hazards3.js', './js/hazards4.js', './js/gimmick-kit.js', './js/rebirth.js', './js/slot.js', './js/slot-core.js', './js/legends.js', './js/legends-data.js', './js/atelier.js', './js/atelier-ui.js', './js/auction.js', './js/beasts.js', './js/artifacts.js', './js/artifact-art.js', './js/shop-art.js', './js/gem-facts.js', './js/elements.js', './js/rank.js', './js/howto.js', './js/gem-art.js', './js/jukebox.js', './js/diag.js', './js/scene-art.js', './js/case-art.js', './js/medal-art.js', './js/menu.js', './js/gem-gl.js', './js/gem-view.js', './js/gem-spec.js', './js/biz-data.js', './js/biz.js', './js/biz-map.js', './js/biz-ui.js',
   './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png',
@@ -12,13 +12,19 @@ const ASSETS = [
   ...['ruby', 'sapphire', 'garnet', 'labradorite', 'angelite', 'peridot', 'diamond'].map((id) => `./img/beasts/${id}.webp`),
 ];
 
+// ボスの絵（tools/boss/ の計算で書き出した画像）。数が多く重いので別の入れ物に置き、版を上げても取り直さない。
+// 前に入れた絵を描き直したときだけ PICS の番号を上げる（足すだけなら上げない）
+const PICS = 'jewel-survivor-bosses-1';
+const BOSS_PICS = [['kyuki', 2], ['tokotsu', 2], ['totetsu', 2], ['konton', 7]].flatMap(([id, n]) => (n > 1 ? Array.from({ length: n }, (_, f) => `./img/bosses/${id}_${f}.webp`) : [`./img/bosses/${id}.webp`]));
+const savePics = () => caches.open(PICS).then((c) => Promise.all(BOSS_PICS.map((u) => c.match(u).then((r) => r || c.add(new Request(u, { cache: 'no-cache' })).catch(() => {})))));
+
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS.map((u) => new Request(u, { cache: 'no-cache' })))).then(() => self.skipWaiting()));
+  e.waitUntil(Promise.all([caches.open(CACHE).then((c) => c.addAll(ASSETS.map((u) => new Request(u, { cache: 'no-cache' })))), savePics()]).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (e) => {
   e.waitUntil(
-    caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()),
+    caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k !== PICS).map((k) => caches.delete(k)))).then(() => self.clients.claim()),
   );
 });
 
@@ -47,7 +53,7 @@ self.addEventListener('fetch', (e) => {
     return req.then((res) => {
       if ((res.ok || res.type === 'opaque') && cacheable) {
         const copy = res.clone();
-        caches.open(CACHE).then((c) => c.put(e.request, copy));
+        caches.open(url.pathname.includes('/img/bosses/') ? PICS : CACHE).then((c) => c.put(e.request, copy));
       }
       return res;
     });
