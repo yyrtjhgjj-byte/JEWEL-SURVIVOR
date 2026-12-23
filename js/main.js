@@ -8,7 +8,7 @@ import { audio } from './audio.js';
 import { save, persist, loadIssue, onSaveFail, pastLife } from './save.js';
 import { isBiz2, fromOld, runBoost } from './biz.js';
 import { checkPast } from './rebirth.js';
-import { ACHIEVEMENTS, CHAR_IDS, GEMS, ENEMIES, SHOP, UPPER_SHOP, shopCost } from './data.js';
+import { ACHIEVEMENTS, CHAR_IDS, GEMS, ENEMIES, SHOP, UPPER_SHOP, shopCost, refundCut } from './data.js';
 import { artifactByAch } from './artifacts.js';
 import { openByGem } from './atelier.js';
 import { STAGES, STAGE_BY_ID, stageTag, rushStep, GATES, GATE_NAME, gateOpen, noteOpened, openedBefore } from './stages.js';
@@ -478,6 +478,11 @@ function migrateSave() {
     save.upgrades2 = {};
     save.upgrades2Off = {};
     save.shopPaid.upper = 0;
+    persist();
+  }
+  const cut = refundCut(save);
+  if (cut) {
+    refunds.push(['上位工房の値下げに伴い返金', `+${cut.toLocaleString()} コイン`, 'MASTERWORKS']);
     persist();
   }
   // 流星のオルゴールの解放を Lv.50 から Lv.15 の実績に移した：Lv.30 以上の実績があれば Lv.15 も達成済みにする

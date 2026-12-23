@@ -1260,6 +1260,7 @@ export function showShop(upper = false) {
         if (!b || b.disabled || stoneGot() || save.coins < PHILOS.cost) return;
         save.coins -= PHILOS.cost;
         save.unlocked[PHILOS.id] = true;
+        save.philosPaid = PHILOS.cost;
         persist();
         refreshCoinPill();
         render();

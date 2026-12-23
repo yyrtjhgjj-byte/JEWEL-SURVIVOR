@@ -447,7 +447,7 @@ export const WEAPON_IDS = Object.keys(WEAPONS);
 // 賢者の石（ラピス・フィロソフォルム）：span 秒ごとにほかのウェポンに変化する（動きは philos.js）。
 // GEMS・WEAPONS・CHARACTERS には数え上げられない形で足す（Object.keys に出ないので、図鑑・コレクション・実績・候補・選択の一覧には載らず、id で引いたときだけ見つかる）。
 // 変化したウェポンに掛ける倍率：dmg 威力（4 枠ぶん。CHAOS は weapons.js の stoneMul）・area 攻撃範囲（上限 AREA_CAP の中で掛かる）・dur 持続
-export const PHILOS = { id: 'philos', span: 3, dmg: 4.5, area: 1.5, dur: 1.5, cost: 10000000 };
+export const PHILOS = { id: 'philos', span: 3, dmg: 4.5, area: 1.5, dur: 1.5, cost: 1000000 };
 const hide = (o, v) => Object.defineProperty(o, PHILOS.id, { value: v, enumerable: false });
 hide(GEMS, { jp: 'ラピス・フィロソフォルム', en: 'LAPIS PHILOSOPHORUM', word: '完全', kana: 'かんぜん', color: '#c80a1e', light: '#ff9a8c', dark: '#3a0006', glow: '#ff2436', cut: 'round',
   lore: '完全なる賢者の石。黒・白・黄を経て至った赤の極致は、あらゆる宝石の姿を写しとる。' });
@@ -754,6 +754,21 @@ export const SHOP = [
 export function shopCost(item, lv) {
   return Math.round(item.base * [1, 2.2, 3.8, 6, 9, 13][lv] / 10) * 20;
 }
+// 上位工房の値下げ：前の値段（宝箱の自動回収 500 万・賢者の石 1,000 万）で払っていたセーブに差額を返し、返した額を返す。
+// 払った記録（shopPaid.upper・philosPaid）で見分けるので、何度通しても 1 度しか返らない。前世にも合流のときに通す（rebirth.js）
+export function refundCut(s) {
+  let back = 0;
+  if ((s.upgrades2 || {}).chestAuto && (s.shopPaid || {}).upper >= 5000000) {
+    s.shopPaid.upper -= 4700000;
+    back += 4700000;
+  }
+  if ((s.unlocked || {})[PHILOS.id] && !s.philosPaid) {
+    s.philosPaid = 1000000;
+    back += 9000000;
+  }
+  if (back) s.coins = (s.coins || 0) + back;
+  return back;
+}
 // 上位工房（開く条件は stages.js の GATES。採掘の極意・裏オークションはさらに先のステージで買えるようになる）。工房にはない、ランの遊び方を変える強化だけを置く。
 // cost はレベルごとの値段（Lv0→1, 1→2, …）。効果は per の値 × レベル（BASE_STATS に初期値 0）
 export const UPPER_SHOP = [
@@ -769,7 +784,7 @@ export const UPPER_SHOP = [
   { id: 'lbUp', name: 'リミットブレイク強化', max: 2, cost: [20000, 40000], per: { lbUp: 0.5 }, t: 'ウェポン LB 強化量 +50%' },
   { id: 'charmLb', name: 'チャーム・リミットブレイク', max: 1, cost: [60000], per: { charmLb: 1 }, t: '最大 Lv チャームの LB 解放' },
   { id: 'autoPick', name: 'オートコレクト', max: 1, cost: [20000], per: { autoPick: 1 }, t: 'LvUP・宝箱を自動取得（切替可）' },
-  { id: 'chestAuto', name: '宝箱の自動回収', max: 1, cost: [5000000], per: { chestAuto: 1 }, t: '盤面の宝箱を自動で引き寄せ' },
+  { id: 'chestAuto', name: '宝箱の自動回収', max: 1, cost: [300000], per: { chestAuto: 1 }, t: '盤面の宝箱を自動で引き寄せ' },
   // ここから下はラン外の強化（採掘・研磨工房）。効果は ui.js ／ atelier-ui.js で upperLv を見て切り替える
   { id: 'mine100', name: '採掘の極意', max: 1, cost: [30000], per: {}, t: '採掘 100 連解放（秘石 5 確定）' },
   { id: 'blackAuction', name: '裏オークション', max: 1, cost: [50000], per: {}, t: '高品質の裏オークション解放' },
