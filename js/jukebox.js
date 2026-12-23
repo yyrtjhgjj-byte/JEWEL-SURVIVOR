@@ -22,7 +22,7 @@ const BOSS_BGM = {
   opus: ['大いなる業', 'MAGNUM OPUS', '#ffd27a'],
 };
 // 旧曲のない曲（作り直したあとに足した曲）
-export const NEW_ONLY = new Set(['casino', 'boss2', 'final2', 'boss3', 'calcinatio', 'solutio', 'separatio', 'coniunctio', 'fermentatio', 'distillatio', 'coagulatio', 'boss4', 'opus']);
+export const NEW_ONLY = new Set(['casino', 'boss2', 'final2', 'boss3', 'calcinatio', 'solutio', 'separatio', 'coniunctio', 'fermentatio', 'distillatio', 'coagulatio', 'boss4', 'opus', 'ouroboros']);
 // その章の中ボスに会ったか・ステージをどれかクリアしたか
 const midSeen = (ch) => STAGES.some((s) => s.chapter === ch && s.events.some((e) => e.type === 'boss' && e.enemy !== s.finalBoss && save.seen.enemies && save.seen.enemies[e.enemy]));
 const chCleared = (ch) => STAGES.some((s) => s.chapter === ch && save.stages[s.id] && save.stages[s.id].cleared);
@@ -46,6 +46,10 @@ export function trackList() {
       if (st.id === 'azathoth') {
         const cl = save.stages.azathoth && save.stages.azathoth.cleared;
         list.push({ id: 'azathoth', name: `${ENEMIES.azathoth.name}（目覚め）`, en: 'AWAKENING', no: st.no, color: '#ff5fd2', open: open && (heard('azathoth') || cl) });
+      }
+      if (st.id === 'coagulatio') {
+        const cl = save.stages.coagulatio && save.stages.coagulatio.cleared;
+        list.push({ id: 'ouroboros', name: `${ENEMIES.ouroboros.name}（円環）`, en: 'HEN TO PAN', no: st.no, color: '#ffd24a', open: open && (heard('ouroboros') || cl) });
       }
     }
     // 章のボス戦の曲。一度流れるか、中ボスは会うと・最終ボスはその章のステージをどれかクリアすると聴ける

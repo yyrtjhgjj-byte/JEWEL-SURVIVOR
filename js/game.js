@@ -8,6 +8,8 @@ import {
 import { TAU, rand, randi, pick, chance, weightedPick, mix, ease } from './util.js';
 import { STAGES, STAGE_BY_ID, HEAT_MAX, heatMods, runPower, TIME_SCALE, rushStep } from './stages.js';
 import { AI, onEnemyKilled, thiefTick, spillEaten } from './enemies.js';
+import { FORM2, harmless, drawOuroboros, drawDevour } from './ouroboros.js';
+import { SERPENT_WARM, warmSerpent } from './serpent.js';
 import { Hazards } from './hazards.js';
 import { collectionStats, eliteDrop, bossDrop, upgradeTier, ROUGH } from './atelier.js';
 import { beastStats } from './beasts.js';
@@ -1175,15 +1177,12 @@ export class Game {
         if (Math.hypot(e.x - p.x, e.y - p.y) > this.viewR * 2.5) { e.alive = false; }
         continue;
       }
-      // ワームの胴体は頭の通った道をなぞる（ウロボロスの胴体は、頭から輪に沿って並ぶ）
+      // ワームの胴体は頭の通った道をなぞる（ウロボロスの胴体の位置は ouroboros.js が決める）
       if (e.segment) {
         const h = e.parent;
         if (!h || !h.alive) { e.alive = false; continue; }
-        if (h.ring) {
-          const a = h.ang - (e.idx + 1) * h.ring.step * h.ring.dir;
-          e.x = h.ring.cx + Math.cos(a) * h.ring.R;
-          e.y = h.ring.cy + Math.sin(a) * h.ring.R;
-          if (!stop && !(h.breakT > 0) && Math.hypot(e.x - p.x, e.y - p.y) < e.r + p.r - 2) this.hurtPlayer(e.dmg * touchMul(this, h), { src: 'touch:ouroboros' });
+        if (h.ob) {
+          if (!stop && !(h.breakT > 0) && !harmless(h) && Math.hypot(e.x - p.x, e.y - p.y) < e.r + p.r - 2) this.hurtPlayer(e.dmg * touchMul(this, h), { src: 'touch:ouroboros' });
           continue;
         }
         const tr = h.trail;
@@ -1313,7 +1312,7 @@ export class Game {
         }
       }
       // プレイヤーに あたる
-      if (!stop && dist < e.r + p.r - 2 && !(e.fade > 0) && e.dmg > 0 && !(e.breakT > 0) && !e.asleep) {
+      if (!stop && dist < e.r + p.r - 2 && !(e.fade > 0) && e.dmg > 0 && !(e.breakT > 0) && !e.asleep && !harmless(e)) {
         this.hurtPlayer(e.dmg * touchMul(this, e), { src: 'touch:' + e.type });
         if (e.ai === 'wisp') { p.slowT = 1.6; p.slowMul = 0.6; }
       }
@@ -1454,6 +1453,8 @@ export class Game {
     const p = this.player;
     for (const b of this.ebullets) {
       if (this.timeStopT > 0) continue;
+      // その場で待ってから、自機へ飛ぶ弾（wait：待つ秒数、go：飛ぶ速さ）
+      if (b.wait > 0 && (b.wait -= dt) <= 0) { const a = Math.atan2(p.y - b.y, p.x - b.x); b.vx = Math.cos(a) * b.go; b.vy = Math.sin(a) * b.go; }
       const bm = this.hyper ? 1.2 : 1;
       b.x += b.vx * dt * bm;
       b.y += b.vy * dt * bm;
@@ -1752,6 +1753,15 @@ export class Game {
         if (e.breakT > 0) e.breakT = 0;
       }
     }
+    // ウロボロスの第一形態も、輪を閉じる前に第二形態の HP まで削らない（ob は AI が動くと作る。再開した直後はまだない）
+    if (e.ai === 'ouroboros' && !(e.ob && e.ob.form2)) {
+      const floor = Math.min(hp0, e.maxHp * FORM2);
+      if (e.hp < floor) {
+        dealt = Math.max(0, hp0 - floor);
+        e.hp = floor;
+        if (e.breakT > 0) e.breakT = 0;
+      }
+    }
     this.hitGlow(e);
     if (o.kb) {
       let kx = o.kx, ky = o.ky;
@@ -1934,7 +1944,7 @@ export class Game {
     // ウロボロス：蛇の輪が中心へ縮んで、賢者の石が結晶する（描画は render の stoneFx。時間は実時間）
     if (e.ai === 'ouroboros') {
       const r = e.ring;
-      this.stoneFx = { x: r ? r.cx : e.x, y: r ? r.cy : e.y, R: r ? r.R : 220, t0: performance.now() };
+      this.stoneFx = { x: r ? r.cx : e.x, y: r ? r.cy : e.y, R: r ? r.R : 220, a: e.ang || 0, dir: r ? r.dir : 1, L: e.ob ? e.ob.L : 1200, t0: performance.now() };
       audio.evolve();
     }
     // 渾沌は七つ目の穴（口）が開いて死ぬ
@@ -1988,10 +1998,12 @@ export class Game {
     const t = (performance.now() - f.t0) / 1000;
     const k = Math.min(1, t / 0.9);
     if (k >= 1) return;
+    const R = f.R * (1 - ease.outCubic(k));
+    // 蛇は自分を呑み込みながら縮む
+    drawDevour(ctx, f, R, f.a + f.dir * t * 5);
     ctx.save();
     ctx.translate(f.x, f.y);
     ctx.globalCompositeOperation = 'lighter';
-    const R = f.R * (1 - ease.outCubic(k));
     ctx.globalAlpha = 0.85;
     ctx.strokeStyle = '#ffd24a';
     ctx.lineWidth = 10 * (1 - k) + 2;
@@ -2784,7 +2796,7 @@ export class Game {
     const mob = (id, k) => { const d = ENEMIES[id], spr = d.sprite || id; return [spr, Math.round(d.r * k), d.tint || (st.tint && !d.ai ? TINT(id, st.tint) : null), 2]; };
     const bosses = [...new Set(st.events.filter((e) => e.type === 'boss').map((e) => e.enemy))];
     const elites = [...new Set(st.events.filter((e) => e.type === 'elite').map((e) => e.enemy))].filter((id) => ENEMIES[id]);
-    return [...mobs.map((id) => mob(id, 1)), ...bosses.map((id) => [ENEMIES[id].sprite || id, ENEMIES[id].r, ENEMIES[id].tint || null]), ...elites.map((id) => mob(id, 1.5))];
+    return [...mobs.map((id) => mob(id, 1)), ...bosses.flatMap((id) => (id === 'ouroboros' ? Array.from({ length: SERPENT_WARM }, (_, i) => () => warmSerpent(i)) : [[ENEMIES[id].sprite || id, ENEMIES[id].r, ENEMIES[id].tint || null]])), ...elites.map((id) => mob(id, 1.5))];
   }
   inView(e, pad = 0) {
     const p = this.player;
@@ -3012,13 +3024,16 @@ export class Game {
     // 敵と自機は攻撃エフェクトより上に描く（エフェクトが重なっても見失わないように）
     // てき
     for (const e of this.enemies) {
-      if (!e.alive || !this.inView(e, e.r * 2)) continue;
+      if (!e.alive || (!this.inView(e, e.r * 2) && !e.ob)) continue;
+      // 1 本につながった蛇（体は頭の番でまとめて描く。節は状態の輪だけ）
+      const snake = !!(e.ob || (e.segment && e.parent.ob));
+      if (e.ob) drawOuroboros(ctx, this, e, GLOW_T, GLOW_BOSS);
       // 絵のコマ：羽ばたく敵は交互、渾沌は開いた穴の数（sprFrame）、ほかは攻撃の構えで 1
       const fr = e.sprFrame !== undefined ? e.sprFrame : FLAP.has(e.type) ? Math.floor(this.clock * 9 + e.anim) % 2 : (e.charging || e.fuse !== undefined) ? 1 : 0;
-      const spr = enemySprite(e.spr, Math.round(e.r), fr, e.tint);
+      const spr = snake ? null : enemySprite(e.spr, Math.round(e.r), fr, e.tint);
       if (e.fade > 0) ctx.globalAlpha = Math.abs(e.fade - 0.25) * 3.5;
       const sq = Math.sin(this.clock * 9 + e.anim) * 0.06;
-      if (e.elite || e.boss || e.ai === 'thief') {
+      if (!snake && (e.elite || e.boss || e.ai === 'thief')) {
         ctx.globalCompositeOperation = 'lighter';
         const g = starSprite(e.boss ? '#ff3ddc' : '#ffd24a');
         const s = e.r * 2.4;
@@ -3036,8 +3051,8 @@ export class Game {
         ctx.setLineDash([]);
       }
       const kx = e.segment ? 1 : 1 + sq, ky = e.segment ? 1 : 1 - sq;
-      putEnemy(ctx, spr, e.x, e.y, kx, ky);
-      if (e.flash > 0) {
+      if (!snake) putEnemy(ctx, spr, e.x, e.y, kx, ky);
+      if (!snake && e.flash > 0) {
         // 当たった瞬間：同じ絵を光として重ね、明るくしてすぐ消す（絵柄は見えたまま）
         ctx.globalCompositeOperation = 'lighter';
         ctx.globalAlpha *= Math.min(1, e.flash / GLOW_T) * (e.boss || e.segment ? GLOW_BOSS : 1);

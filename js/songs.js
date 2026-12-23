@@ -3453,6 +3453,142 @@ const rep = (s, n) => Array(n).fill(s).join(' ');
   });
 }
 
+// 円環（ウロボロスの第二形態）：輪の曲。サビの終わりの ♭VII が次の調の V になり、短 3 度ずつ上がって 4 回で元の調へ戻る（ト短調 → 変ロ短調 → 嬰ハ短調 → ホ短調 → 頭）。
+// A はバイオリンの旋律を、トランペットが 2 小節あとから 1 オクターブ下で追いかけるカノン
+{
+  const PRE = 'Gm Gm Eb D';
+  const R = 'Gm Gm Eb F';
+  const A = 'Gm F Eb F Gm F Eb F';
+  const B = 'Cm Cm Dm Dm Eb Eb F D';
+  const C1 = 'Eb F Gm Gm Cm D Eb F';
+  const C2 = 'Gb Ab Bbm Bbm Ebm F Gb Ab';
+  const V = 'C#m A E B C#m A F#m G#';
+  const C3 = 'A B C#m C#m F#m G# A B';
+  const C4 = 'C D Em Em Am B C D';
+  // サビの旋律と対旋律（ト短調で書いて k で移調する）
+  const CH = `o5 g4. a8 b-4 > d4 | c4. < b-8 a4 > c4 | < b-4. a8 g4 d4 | g2. r8 d8 |
+          g8 b-8 > c4. < b-8 g4 | a8 > c8 d4. c8 < a4 | b-8 > d8 g4. f8 d4 | f4. d8 c4 < a4 |`;
+  const CT = `o5 b-2. > d4 | c2. < a4 | b-2 > d2 | d4 c4 < b-4 g4 | > c2 < g2 | f+2 a2 | g2 b-2 | a2 f2 |`;
+  // カノンの旋律（2 小節ずつ 4 句）
+  const K = (o) => `o${o} d4. g8 a4 b-4 | a4. g8 f2 | > d2 c4 < g4 | a4. b-8 > c4 < f4 | b-4. a8 g4 > g4 | f4. d8 c2 |`;
+  // 輪のように上って下りるピアノの刻み
+  const LOOP = [0, 3, 1, 4, 2, 5, 3, 6, 4, 6, 3, 5, 2, 4, 1, 3];
+  const OCT = 'R8 O8 R8 O8 R8 O8 R8 O8';
+  const D_A = 'v12 k4 v11 s8 v12 k8 k8 k8 v11 s4 |';
+  const D_B = 'v12 k8 k8 v11 s4 v12 k8 k8 v11 s4 |';
+  const D_C = 'v12 k8 k16 k16 v11 s8 v12 k8 k8 k16 k16 v11 s8 v12 k8 |';
+  const FILL = 'v12 k8 v11 s16 s16 s8 s8 v11 t16 t16 m16 m16 f8 f8 |';
+  const H8 = 'v8 h8 h8 h8 h8 h8 h8 h8 h8 |';
+  const HC = 'v11 c4 v8 h8 h8 h8 h8 h8 h8 |';
+  const HO = 'v8 h8 o8 h8 o8 h8 o8 h8 o8 |';
+  const HOC = 'v12 c4 v8 h8 o8 h8 o8 h8 o8 |';
+  const H16 = 'v7 h16 h16 v9 o8 v7 h16 h16 v9 o8 v7 h16 h16 v9 o8 v7 h16 h16 v9 o8 |';
+  const H16C = 'v12 c4 v7 h16 h16 v9 o8 v7 h16 h16 v9 o8 v7 h16 h16 v9 o8 |';
+  SONGS.ouroboros = {
+    bpm: 172,
+    melody: ['vn', 'tp'],
+    chords: `${PRE} ${R} ${A} ${B} ${C1} ${C2} ${V} ${C3} ${C4}`,
+    reverb: { size: 0.8, damp: 0.35 },
+    gain: 0.86,
+    ch: [
+      { id: 'vn', type: 'inst', pan: -0.12, rev: 0.3, poly: 3, gain: 1.25, mml: `
+        @violin q8 r1 | r1 | v11 o5 g2 > d2 | f+2. r4 | L
+        v12 o5 [d8 g8 b-8 g8 > d8 < b-8 g8 d8 |]2 e-8 g8 b-8 g8 > d8 < b-8 g8 e-8 | f8 a8 > c8 < a8 > f8 c8 < a8 f8 |
+        v13 ${K(5)} > d4. c8 < b-4 > d4 | c2 < a2 |
+        o5 g4. f8 g4 b-4 | > c2 < g2 | a4. g8 a4 > c4 | d2 < a2 | b-4. a8 b-4 > d4 | g4. f8 d4 < b-4 | > c4. d8 f4 a4 | f+2. r4 |
+        v12 ${CT}
+        v13 k3 ${CH} k0
+        v14 o5 g+2. e4 | e2 c+4 e4 | b2. g+4 | f+2. r4 | g+4. b8 > c+4 e4 | e4. d+8 c+4 < b4 | > c+4. < b8 a4 > c+4 | d+2 c2 |
+        q8 v13 k6 o4 ${CT.replace('o5 ', '')} k0
+        v14 k9 o4 ${CH.replace('o5 ', '')} k0` },
+      { id: 'tp', type: 'inst', pan: 0.15, rev: 0.25, poly: 3, gain: 1.25, mml: `
+        @zpet q7 r1 | r1 | r1 | r1 | L
+        [r1 |]4
+        r1 | r1 | v12 ${K(4)}
+        v11 o5 c1 | e-1 | d1 | f1 | v12 e-1 | g1 | f1 | f+2. r4 |
+        v14 ${CH}
+        k3 ${CH} k0
+        [r1 |]8
+        v14 k-6 ${CH}
+        k-3 ${CH} k0` },
+      { id: 'cho', type: 'inst', pan: 0, rev: 0.5, poly: 8, gain: 0.55, mml: `
+        @cha q8 v13 ${blocks(PRE, { lo: 58 })} L
+        v9 ${blocks(R, { lo: 58 })}
+        [r1 |]8
+        v10 ${blocks(B, { lo: 58 })}
+        v11 ${blocks(C1, { lo: 60 })}
+        v12 ${blocks(C2, { lo: 61 })}
+        v10 ${blocks(V, { lo: 56 })}
+        v11 ${blocks(C3, { lo: 59 })}
+        v12 ${blocks(C4, { lo: 60 })}` },
+      { id: 'pf', type: 'inst', pan: 0.25, rev: 0.18, poly: 10, gain: 0.7, mml: `
+        @piano q8 v11 ${arp(PRE, { lo: 50, pat: LOOP })} L
+        v12 ${arp(R, { lo: 50, pat: LOOP })}
+        v10 ${arp(A, { lo: 48, pat: LOOP })}
+        v11 ${arp(B, { lo: 52, pat: RISE })}
+        v12 ${arp(C1, { lo: 50, pat: LOOP })}
+        ${arp(C2, { lo: 53, pat: LOOP })}
+        v10 ${arp(V, { lo: 52, pat: [0, 2, 4, 3, 5, 3, 4, 2], len: 8 })}
+        v12 ${arp(C3, { lo: 52, pat: RISE })}
+        ${arp(C4, { lo: 55, pat: RISE })}` },
+      { id: 'str', type: 'inst', pan: -0.25, rev: 0.45, poly: 8, gain: 0.5, mml: `
+        @strings q8 v11 ${blocks(PRE, { lo: 55 })} L
+        v10 ${blocks(R, { lo: 55 })}
+        v9 ${blocks(A, { lo: 53 })}
+        v11 ${blocks(B, { lo: 55 })}
+        v12 ${blocks(C1, { lo: 57 })}
+        ${blocks(C2, { lo: 58 })}
+        v9 ${blocks(V, { lo: 54 })}
+        v12 ${blocks(C3, { lo: 57 })}
+        v13 ${blocks(C4, { lo: 58 })}` },
+      { id: 'bs', type: 'inst', pan: 0, rev: 0, poly: 2, gain: 0.8, mml: `
+        @ebass q6 v13 ${bass(PRE, 'R4. R8 r4 R8 R8', { lo: 36, hi: 47 })} L
+        ${bass(R, OCT, { lo: 36, hi: 47 })}
+        ${bass(A, 'R4 R8 O8 R4 R8 O8', { lo: 36, hi: 47 })}
+        ${bass(`${B} ${C1} ${C2}`, OCT, { lo: 36, hi: 47 })}
+        v11 ${bass(V, 'R4. F8 O4 F4', { lo: 36, hi: 47 })}
+        v13 ${bass(`${C3} ${C4}`, OCT, { lo: 36, hi: 47 })}` },
+      { id: 'bel', type: 'inst', pan: 0.05, rev: 0.4, poly: 4, gain: 0.8, mml: `
+        @tubell q8 v13 o4 g1 | r1 | e-1 | d1 | L
+        v11 o4 g1 | r1 | r1 | r1 |
+        [r1 |]16
+        v11 e-1 | r1 | g1 | r1 | c1 | r1 | e-1 | r1 |
+        g-1 | r1 | b-1 | r1 | e-1 | r1 | g-1 | r1 |
+        v12 c+1 | r1 | e1 | r1 | c+1 | r1 | r1 | g+1 |
+        v11 a1 | r1 | c+1 | r1 | f+1 | r1 | a1 | r1 |
+        > c1 | r1 | < e1 | r1 | a1 | r1 | > c1 | d1 |` },
+      { id: 'tim', type: 'inst', pan: 0, rev: 0.3, poly: 3, gain: 0.8, mml: `
+        @timp q8 v13 ${bass(PRE, 'R4 r4 R8 R8 R4', { lo: 41, hi: 52 })} L
+        v11 ${bass(R, 'R4 r2.', { lo: 41, hi: 52 })}
+        [r1 |]8
+        ${bass(B, 'R4 r2.', { lo: 41, hi: 52 })}
+        v12 ${bass(`${C1} ${C2}`, 'R4 r2.', { lo: 41, hi: 52 })}
+        [r1 |]6 v11 ${bass('F#m G#', 'R4 r4 R8 R8 R4', { lo: 41, hi: 52 })}
+        v12 ${bass(`${C3} ${C4}`, 'R4 r2.', { lo: 41, hi: 52 })}` },
+      { id: 'dr', type: 'perc', pan: 0, rev: 0.12, mml: `
+        v13 k4 r2 v11 k8 k8 | v12 k4 r2 k8 k8 | v12 k8 k8 v11 s4 v12 k8 k8 v11 s4 | v10 s16 s16 s16 s16 v11 s16 s16 s16 s16 v12 s8 s8 v13 s8 s8 | L
+        ${rep(D_B, 3)} ${FILL}
+        ${rep(D_A, 7)} v12 k4 v11 s8 s8 v12 k8 v11 s16 s16 s8 s8 |
+        ${rep(D_B, 6)} ${D_C} v10 s16 s16 s16 s16 v11 s16 s16 s16 s16 v12 s8 s8 v13 s8 s8 |
+        ${rep(D_C, 7)} ${FILL}
+        ${rep(D_C, 7)} v12 k4 v11 s8 s8 v12 k4 r4 |
+        v11 k1 | ${rep('v10 k4 r4 v8 s4 k8 k8 |', 5)} ${D_B} v10 s16 s16 s16 s16 v11 s16 s16 s16 s16 v12 s8 s8 v13 s8 s8 |
+        ${rep(D_C, 7)} ${FILL}
+        ${rep(D_C, 7)} v12 k4 v11 s8 s8 v11 t16 t16 m16 m16 f8 f8 |` },
+      { id: 'hh', type: 'perc', pan: 0.1, rev: 0.12, gain: 1.6, mml: `
+        v12 c1 | v8 h4 h4 h4 h4 | ${HC} v8 h8 h8 h8 h8 r2 | L
+        ${HOC} ${rep(HO, 3)}
+        ${HC} ${rep(H8, 7)}
+        ${HC} ${rep(H8, 3)} ${HOC} ${rep(HO, 2)} r1 |
+        ${H16C} ${rep(H16, 3)} ${H16C} ${rep(H16, 3)}
+        ${H16C} ${rep(H16, 3)} ${H16C} ${rep(H16, 2)} v12 c4 v8 h8 h8 r2 |
+        v11 c1 | ${rep('v6 h4 h4 h4 h4 |', 5)} ${H8} r1 |
+        ${H16C} ${rep(H16, 3)} ${H16C} ${rep(H16, 3)}
+        ${H16C} ${rep(H16, 3)} ${H16C} ${rep(H16, 2)} v12 c4 v8 h8 h8 r2 |` },
+    ],
+  };
+}
+
 // ボス戦（第1章の中ボス）：A と B♭ の半音でにじり寄る
 {
   const intro = 'Am Am';

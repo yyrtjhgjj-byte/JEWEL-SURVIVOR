@@ -22,6 +22,7 @@ import { stageScene, stageSceneCached } from './scene-art.js';
 import { showcaseBack, showcaseFront } from './case-art.js';
 import { openSpec } from './gem-spec.js';
 import { BREAK_TIME, trainDummyHp, CHAOS } from './game.js';
+import { formHp } from './ouroboros.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 function el(html) {
@@ -2066,7 +2067,7 @@ export function hud(g) {
   } else H.combo.classList.add('hidden');
   lastCombo = g.combo;
   if (g.boss && g.boss.alive) {
-    H.bossFill.style.transform = `scaleX(${Math.max(0, g.boss.hp / g.boss.maxHp)})`;
+    H.bossFill.style.transform = `scaleX(${Math.max(0, g.boss.ai === 'ouroboros' ? formHp(g.boss) : g.boss.hp / g.boss.maxHp)})`;
     // ブレイクゲージ：ブレイク中は残り時間、それ以外はたまり具合。近くで戦っていると明るくなる
     const b = g.boss;
     H.bossBreak.style.transform = `scaleX(${b.breakT > 0 ? b.breakT / BREAK_TIME : Math.min(1, b.breakG || 0)})`;

@@ -2,6 +2,7 @@
 //  絵：ぜんぶ コードで かく（宝石のアイコンだけは、js/gem-gl.js の計算で書き出した画像）
 // =====================================================================
 import { ENEMY_ART, drawEnemyArt, drawHalo } from './enemy-art.js';
+import { clearSerpent } from './serpent.js';
 import './enemy-art1.js';
 import './enemy-art2.js';
 import './enemy-art3.js';
@@ -633,6 +634,7 @@ export function clearEnemySprites() {
     for (const c of m.values()) c.width = c.height = 1;
     m.clear();
   }
+  clearSerpent();
   clearTimeout(warmTimer);
 }
 // 敵の絵は、雑魚で数ミリ秒、線の多いボスで数十ミリ秒かかる。出てきた瞬間に止まらないよう、ランの始めに間を空けて 1 枚ずつ描いておく。
@@ -641,15 +643,18 @@ let warmTimer = 0;
 const WARM_FRAMES = { konton: 7, bufo: 4, rebis: 3, homunculus: 3 };
 export function warmEnemySprites(list) {
   const q = [];
-  for (const [type, r, col, frames] of list) {
+  for (const it of list) {
+    // 絵の名前の代わりに関数があれば、それを呼ぶ（ウロボロスの体）
+    if (typeof it === 'function') { q.push(it); continue; }
+    const [type, r, col, frames] = it;
     const a = ENEMY_ART[type], n = !a || a.f.length < 3 ? 1 : frames || WARM_FRAMES[type] || 2;
     for (let f = 0; f < n; f++) q.push([type, r, f, col, !!frames]);
   }
   const next = () => {
-    while (q.length && enemyCache.has(enemyKey(...q[0]))) q.shift();
+    while (q.length && typeof q[0] !== 'function' && enemyCache.has(enemyKey(...q[0]))) q.shift();
     if (!q.length) return;
     const it = q.shift();
-    enemySprite(...it);
+    if (typeof it === 'function') it(); else enemySprite(...it);
     warmTimer = setTimeout(next, it[4] ? 90 : 260);
   };
   clearTimeout(warmTimer);
