@@ -15,7 +15,7 @@ export const GEM_CUT = {
   titanite: 'trillion', obsidian: 'cabOval',
   opal: 'cabOval', amber: 'cabOval', angelite: 'cab', turquoise: 'cabOval', coral: 'cab',
   moonstone: 'cabOval', labradorite: 'cabOval', nephrite: 'cab', prase: 'cab', jasper: 'cabOval', rhodochrosite: 'cab', pectolite: 'cabOval', malachite: 'sphere',
-  milkyquartz: 'step', granite: 'tumble', coal: 'lump',
+  milkyquartz: 'step', granite: 'step', coal: 'cabOval',
 };
 export const CUT_NAMES = {
   brilliant: 'ラウンドブリリアント', oval: 'オーバル', cushion: 'クッション', pear: 'ペアシェイプ', trillion: 'トリリアント',
