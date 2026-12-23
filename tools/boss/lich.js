@@ -2,6 +2,7 @@
 import { D2R, Scene, paint, path, glow, gem, ink, horn, lock, css, lerp, rng, fbm, cloth } from './kit.js';
 import { Rig, V, form, seam, hand, handClaws } from './rig.js';
 import { cluster } from './crystal.js';
+import { grip } from './parts.js';
 
 const IC = ['#041430', '#14508e', '#3aa4e4', '#a8ecff', '#ffffff'], RB = ['#02040f', '#0c1a44', '#22448c', '#5a90dc', '#d0f0ff'], IN = ['#01020a', '#070e28', '#12224e', '#2c4a8c', '#7ab0e8'], BN = ['#0a1024', '#4a5a7a', '#a8bccc', '#eef8ff', '#ffffff'], SV = ['#080c1c', '#36466e', '#8ca4cc', '#e8f4ff', '#ffffff'], RIM = '#9ae8ff';
 // 骸骨の頭
@@ -26,7 +27,7 @@ export function skull(S, H, o = {}) {
 // 骨の腕：前腕の 2 本の骨と、骨の手
 export function boneArm(S, R, a, b, at, rot, k, side, o = {}) {
   const n = V.norm(V.cross(V.sub(b, a), [0, 0, 1])), P = o.cols || BN, col = (f, g) => S.layer((x) => paint(x, f, P, { gain: g, rim: RIM }), { ol: 3.4 }); for (const q of [0.1, -0.1]) { const e = (p, m) => V.add(p, n, q * m); col(form(R, [[[...e(a, 1.2), 0.13], [...e(V.add(a, V.sub(b, a), 0.25), 1), 0.075], [...e(V.add(a, V.sub(b, a), 0.8), 1), 0.07], [...e(b, 1.1), 0.12]]], { k: 4 }), (o.gain || 1) * (q > 0 ? 1 : 0.85)); }
-  const Q = R.sub(at, ...rot, k), h = hand(Q, { spread: 17, curl: 22, side, len: 1.5, thin: 0.5, ...o }), T = h.T; col(form(Q, [[[0, 0, -0.16, 0.17], [0, 0, 0.05, 0.16]], ...[-0.27, -0.09, 0.09, 0.27].map((x) => [[x * 0.6, 0, 0.06, 0.075], [x, 0, 0.42, 0.085]]), ...T.map((t) => t.map((q) => [q[0], q[1], q[2], q[3] * 0.85]))], { k: 3.5, th: 5, bumps: T.flatMap((t) => t.map((q) => [q.slice(0, 3), V.add(q, [0.01, 0, 0]), 0.09, 0.14])) }), o.gain || 1); handClaws(S, Q, h, { len: 0.3, w: 0.055, cols: P.slice(1) }); return Q;
+  if (!at) return; const Q = R.sub(at, ...rot, k), h = hand(Q, { spread: 17, curl: 22, side, len: 1.5, thin: 0.5, ...o }), T = h.T; col(form(Q, [[[0, 0, -0.16, 0.17], [0, 0, 0.05, 0.16]], ...[-0.27, -0.09, 0.09, 0.27].map((x) => [[x * 0.6, 0, 0.06, 0.075], [x, 0, 0.42, 0.085]]), ...T.map((t) => t.map((q) => [q[0], q[1], q[2], q[3] * 0.85]))], { k: 3.5, th: 5, bumps: T.flatMap((t) => t.map((q) => [q.slice(0, 3), V.add(q, [0.01, 0, 0]), 0.09, 0.14])) }), o.gain || 1); handClaws(S, Q, h, { len: 0.3, w: 0.055, cols: P.slice(1) }); return Q;
 }
 export function lich() {
   const S = new Scene(), r = rng(15), R = new Rig({ yaw: -24, pitch: 9, k: 64, c: [596, 590], at: [0, 3, 0], eye: 12 }), robe = (pts, folds, cols, g, o = {}) => cloth(S, R.l(pts), folds.map(([l, w, h]) => [R.l(l), w, h]), cols, { gain: g, T: 24, rim: RIM, ...o });
@@ -59,9 +60,12 @@ export function lich() {
   // ---- 杖を突き出す腕（画面の左）
   const A = [-2.6, 3.9, 2.4], dv = V.norm([-0.42, 0.66, 0.34]), at = (d) => V.add(A, dv, d);
   robe([[-1.0, 5.1, 0.3], [-1.6, 4.9, 0.5], [-2.3, 4.5, 1.5], [-2.55, 4.2, 2.2, 1], [-2.3, 3.7, 2.1, 1], [-2.5, 2.9, 2.0, 1], [-2.0, 3.0, 1.7, 1], [-1.8, 2.0, 1.3, 1], [-1.4, 2.7, 1.0, 1], [-0.9, 2.6, 0.8, 1], [-0.9, 4.0, 0.7]], [[[[-1.2, 4.8, 0.7], [-1.8, 4.3, 1.2], [-2.4, 4.0, 2.1]], 12, 20], [[[-1.1, 4.5, 0.8], [-1.5, 3.6, 1.2], [-1.9, 2.8, 1.6]], 13, 22]], RB, 1.05);
+  // 前腕 → 手のひら → 杖 → 杖を握る指
+  const staff = () => {
   S.layer((x) => { const l = R.l([at(-5.2), at(-2), at(1), at(3.0)]); ink(x, l, 25, '#040818', 1, 1); ink(x, l, 19, css(SV[1]), 1, 1); ink(x, l.map((p) => [p[0] - 3, p[1] - 1]), 9, css(SV[3]), 1, 1); for (let i = -9; i < 6; i++) { const p = R.p(...at(i * 0.5)); x.beginPath(); x.ellipse(p[0], p[1], 13, 4.5, -0.5, 0, 7); x.fillStyle = css(SV[2]); x.fill(); x.lineWidth = 2; x.strokeStyle = '#040818'; x.stroke(); } }, { ol: 2 });
   { const c = R.p(...at(3.7)), u = R.u(...at(3.6)); glow(S.x, c[0], c[1], u * 2.4, '#4ac8ff', 0.8); const px = V.norm(V.cross(dv, R.view())); cluster(S, R, [[at(2.5), at(5.4), 0.44, IC, { n: 7, t0: 0.2 }], ...[-1, 1].flatMap((s) => [[V.add(at(2.6), px, 0.1 * s), V.add(at(4.3), px, 1.1 * s), 0.24, IC], [V.add(at(2.4), px, 0.1 * s), V.add(at(2.9), px, 1.3 * s), 0.17, IC]])], { lum: 0.06 }); const f = form(R, [[[...V.add(at(2.75), px, 0.3), 0.09], [...at(2.4), 0.17], [...V.add(at(2.75), px, -0.3), 0.09]]], { k: 4 }); S.layer((x) => paint(x, f, SV)); }
-  boneArm(S, R, [-1.9, 4.35, 1.2], [-2.5, 3.95, 2.1], [-2.5, 4.05, 2.12], [-34, -14, 60], 0.95, 1, { curl: 78, spread: 5, len: 1.1 });
+  };
+  { const g = R.p(...at(0)), t = R.p(...at(1)), u = R.u(...A), b = [-2.05, 3.98, 1.9], w = R.p(...b, 0.13); boneArm(S, R, [-1.55, 4.35, 0.9], b); grip(S, g, Math.atan2(t[1] - g[1], t[0] - g[0]), u * 0.8, w, (x, f, n) => paint(x, f, BN, { gain: n, rim: RIM }), staff, { thin: 0.78, claw: BN.slice(1) }); }
   // 舞う氷の粒
   S.layer((x) => { for (let i = 0; i < 30; i++) { const a = r() * 6.283, k = 300 + r() * 170, q = 2 + r() * 6, X = 500 + Math.cos(a) * k, Y = 480 + Math.sin(a) * k; x.beginPath(); for (let j = 0; j < 8; j++) { const t = j / 8 * 6.283, d = q * (j % 2 ? 0.35 : 1.2); x.lineTo(X + Math.cos(t) * d, Y + Math.sin(t) * d); } x.closePath(); x.fillStyle = css(IC[3 + (i & 1)]); x.fill(); } }, { ol: 1.4, sh: 0 });
   return S.finish({ edge: '#b0ecff', edgeA: 0.7, glow: [[480, 440, 490, '#1a7ae0', 0.38]] });

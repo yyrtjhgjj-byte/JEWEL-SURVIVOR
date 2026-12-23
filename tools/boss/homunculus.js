@@ -1,4 +1,4 @@
-// ホムンクルス：フラスコの中の小人。f は 0 内側からガラスに手をつく・1 ひびが入り腕が突き抜ける・2 割れて外へ飛び出す
+// ホムンクルス：フラスコの中の小人。f は 0 内側からガラスに手をつく・1 ひびが入り腕が突き抜ける・2 割れたふちをつかんで身を乗り出す
 import { D2R, Scene, paint, path, horn, glow, gem, ink, css, tone, mix, clamp, lerp, rng, fbm, solid, shade, maskOf, tentacle, GOLD, BONE } from './kit.js';
 import { Rig, V, form, seam, hand, handClaws } from './rig.js';
 import { slimy, eyes } from './parts.js';
@@ -59,9 +59,6 @@ export function homunculus(f = 0) {
   } else {
     body([[0.15, 1.6, -0.2, 0.7], [0.05, 3.2, 0, 0.85], [0, 4.2, 0.35, 0.48]], both((s) => [[[0.75 * s, 4.0, 0.1, 0.42]]]), 0.95);
     tentacle(S, R.t([[0.1, 2.2, 0.75, 0.2], [0.7, 1.9, 1.4, 0.19], [1.2, 2.5, 1.5, 0.17], [1.7, 2.3, 1.3, 0.15], [1.9, 1.4, 1.1, 0.12]]), VN, { suck: 0, rim: RIM, gain: 0.95 });
-    arm([[0.8, 4.05, 0.1, 0.4], [1.95, 4.0, -0.1, 0.27], [2.5, 5.0, 0.5, 0.19]], [2.55, 5.15, 0.6], [24, 58, -14], 1.05, -1, 0.95, { curl: 22, claw: 0.5 });
-    arm([[-0.8, 4.0, 0.3, 0.42], [-1.7, 3.0, 1.0, 0.29], [-1.75, 3.0, 2.3, 0.2]], [-1.77, 3.05, 2.5], [10, 22, 8], 1.24, 1, 1.05, { curl: 20, claw: 0.5, spread: 20 });
-    skull(R.sub([-0.1, 5.1, 1.2], -4, 4, -9, 1.26), 40, 1);
   }
   // ---- 手前の液：透ける青緑。水面と泡
   const wl = out ? 0.42 : 0.34, surf = Array.from({ length: 21 }, (_, i) => { const X = lerp(-1, 1, i / 20) * Math.sqrt(1 - wl * wl); return [c[0] + X * Q, c[1] + wl * Q + Math.sin(i * 0.9) * Q * (out ? 0.05 : 0.022)]; }), a0 = Math.asin(wl), liq = [...surf, ...Array.from({ length: 24 }, (_, i) => G(lerp(a0, Math.PI - a0, i / 23), 0.985))];
@@ -80,6 +77,12 @@ export function homunculus(f = 0) {
     x.restore();
     if (out) { x.lineJoin = 'round'; x.beginPath(); jag.forEach((p) => x.lineTo(...p)); x.lineWidth = 9; x.strokeStyle = '#04202c'; x.stroke(); x.lineWidth = 5; x.strokeStyle = '#e8fffc'; x.stroke(); }
   }, { ol: 0, sh: 0 });
+  // 割れたふちを両手でつかんで、身を乗り出す（腕と頭はガラスの手前に出るので、ガラスより後に描く）
+  if (out) {
+    arm([[-0.8, 3.95, 0.3, 0.42], [-2.2, 4.0, 0.9, 0.29], [-2.05, 3.55, 1.75, 0.2]], [-2.02, 3.5, 1.92], [-14, -58, 6], 1.12, 1, 0.92, { curl: 26, claw: 0.42, spread: 17 });
+    arm([[0.85, 4.0, 0.2, 0.42], [2.5, 4.25, 0.7, 0.29], [2.62, 3.6, 1.7, 0.2]], [2.64, 3.55, 1.88], [16, -58, -6], 1.16, -1, 1.04, { curl: 26, claw: 0.42, spread: 17 });
+    skull(R.sub([-0.15, 4.95, 1.7], -4, -2, -10, 1.3), 40, 1);
+  }
   // ---- ひびと、突き抜けた腕
   const crack = (o, n, len, sd, dir = 0) => { const q = rng(sd); S.layer((x) => { for (let i = 0; i < n; i++) { let a = dir + i / n * TAU + q() * 0.4, p = o.slice(); const P = [p.slice()], m = 3 + q() * 3 | 0; for (let j = 0; j < m; j++) { a += (q() - 0.5) * 1.3; const l = len * (0.18 + q() * 0.2); p = [p[0] + Math.cos(a) * l, p[1] + Math.sin(a) * l]; if (Math.hypot(p[0] - c[0], p[1] - c[1]) > Q * 0.97) break; P.push(p.slice()); if (q() < 0.4) { const b = a + (q() < 0.5 ? 0.9 : -0.9); ink(x, [p, [p[0] + Math.cos(b) * l * 0.8, p[1] + Math.sin(b) * l * 0.8]], 4, '#f0fffc', 1, 0); } } x.lineJoin = 'miter'; x.beginPath(); P.forEach((e) => x.lineTo(...e)); x.lineWidth = 7; x.strokeStyle = 'rgba(2,20,30,.8)'; x.stroke(); x.lineWidth = 3.4; x.strokeStyle = '#f4fffd'; x.stroke(); } }, { ol: 0, sh: 0 }); };
   const shard = (x, px, py, q, a) => { const P = [[-0.5, 0.5], [0.05, -0.9], [0.55, 0.25], [0.1, 0.7]].map(([u, v]) => [px + (u * Math.cos(a) - v * Math.sin(a)) * q, py + (u * Math.sin(a) + v * Math.cos(a)) * q]), f2 = (l, col) => { x.beginPath(); l.forEach((p) => x.lineTo(...p)); x.closePath(); x.fillStyle = col; x.fill(); }; f2(P, '#3a98a8'); f2([P[0], P[1], P[3]], '#c8fffa'); f2([P[1], P[2], [(P[1][0] + P[3][0]) / 2, (P[1][1] + P[3][1]) / 2]], '#0e4a5c'); x.beginPath(); P.forEach((p) => x.lineTo(...p)); x.closePath(); x.lineWidth = 2.4; x.strokeStyle = '#f0fffc'; x.stroke(); };

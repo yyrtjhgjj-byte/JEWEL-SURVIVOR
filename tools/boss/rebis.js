@@ -1,6 +1,7 @@
 // レビス：太陽の王と月の女王が一つの体で立つ。王は剣を突き出し、女王は杯を掲げる。f は 0 日の頭が起きている・1 月の頭・2 両方
 import { D2R, Scene, paint, path, horn, glow, gem, ink, lock, css, tone, mix, clamp, lerp, rng, fbm, cloth, solid, shade, maskOf, GOLD } from './kit.js';
-import { Rig, V, form, seam, hand, cuff } from './rig.js';
+import { Rig, V, form, seam, cuff } from './rig.js';
+import { grip } from './parts.js';
 import { head3, scalp, crown } from './human.js';
 import { use, wing } from './cat.js';
 
@@ -41,27 +42,21 @@ export function rebis(f = 0) {
   { const l = R.l([[-0.92, 3.62, 0.3], [-0.5, 3.5, 0.72], [0, 3.46, 0.86], [0.5, 3.5, 0.72], [0.92, 3.62, 0.3]]); S.layer((x) => { ink(x, l, 34, css(AU[0]), 1, 1); ink(x, l, 27, css(AU[2]), 1, 1); ink(x, l.map((p) => [p[0], p[1] - 6]), 8, css(AU[4], 0.8), 0.6, 0.6); }, { ol: 3 }); }
   // ---- 剣の腕（王）
   const plate = (b, c, g, bm = []) => { const m = form(R, [b], { k: 9, bumps: bm }); S.layer((x) => paint(x, m, c, { gain: g })); };
-  const fist = (at, rot, k, side, c, g) => { const Q = R.sub(at, ...rot, k), h = hand(Q, { spread: 5, curl: 82, side, len: 0.95, thin: 1 }); const m = form(Q, h.bones, { k: 6, th: 8 }); S.layer((x) => paint(x, m, c, { gain: g }), { ol: 3.2 }); };
   const A = [-2.55, 3.55, 2.3], dv = V.norm([-0.62, -0.5, 0.62]), at = (d, o = [0, 0, 0]) => V.add(V.add(A, dv, d), o), nw = V.norm(V.cross(dv, R.view())), side = (d, w) => V.add(at(d), nw, w);
   plate([[-0.98, 4.95, 0.05, 0.5], [-1.9, 4.3, 0.75, 0.33]], AU, day ? 0.95 : 0.75); plate([[-1.9, 4.3, 0.75, 0.34], [-2.35, 3.85, 1.6, 0.27], [-2.5, 3.62, 2.05, 0.2]], AU, day ? 1 : 0.8, [[[-2.0, 4.55, 0.9], [-1.99, 4.55, 0.9], 0.2, 0.16]]);
+  const sword = () => {
   S.layer((x) => {
     // 刀身は二つの面に分けて、片方を明るく
     const L = 3.5, w = 0.21, tip = at(L), l1 = [side(0.3, w), side(L * 0.8, w * 0.8), tip, at(L * 0.8), at(0.3)], l2 = [side(0.3, -w), side(L * 0.8, -w * 0.8), tip, at(L * 0.8), at(0.3)], fill = (l, a, b) => { const P = R.l(l); x.beginPath(); P.forEach((p) => x.lineTo(...p)); x.closePath(); const g = x.createLinearGradient(P[0][0], P[0][1], P[2][0], P[2][1]); g.addColorStop(0, a); g.addColorStop(0.5, b); g.addColorStop(1, '#ffffff'); x.fillStyle = g; x.fill(); };
     fill(l1, '#ffd88a', '#fff4d0'); fill(l2, '#5a2a10', '#d08a3a'); ink(x, R.l([at(0.3), at(L * 0.7), at(L * 0.97)]), 5, day ? '#ff5a14' : '#8a3a10', 1, 0);
     for (let i = 0; i < 5; i++) { const p = R.p(...at(0.7 + i * 0.42)); x.save(); x.translate(p[0], p[1]); x.beginPath(); x.arc(0, 0, 5.5, 0, 7); x.lineWidth = 2; x.strokeStyle = '#7a1c04'; x.stroke(); x.beginPath(); x.arc(0, 0, 1.6, 0, 7); x.fillStyle = '#7a1c04'; x.fill(); x.restore(); }
   }, { ol: 4 });
-  { const g = form(R, [[[...side(0.24, 0.62), 0.07], [...at(0.2), 0.13], [...side(0.24, -0.62), 0.07]], [[...at(-0.62), 0.09], [...at(0.2), 0.08]], [[...at(-0.72), 0.17]]], { k: 4 }); S.layer((x) => { paint(x, g, AU, { gain: 1.05 }); const p = R.p(...at(0.22)), u = R.u(...at(0.2)); gem(x, p[0], p[1], u * 0.1, u * 0.13, '#ff3a2a', { set: '#fff0b0' }); }, { ol: 3.4 }); }
+  { const g = form(R, [[[...side(0.24, 0.62), 0.07], [...at(0.2), 0.13], [...side(0.24, -0.62), 0.07]], [[...at(-0.9), 0.09], [...at(0.2), 0.08]], [[...at(-1.0), 0.17]]], { k: 4 }); S.layer((x) => { paint(x, g, AU, { gain: 1.05 }); const p = R.p(...at(0.22)), u = R.u(...at(0.2)); gem(x, p[0], p[1], u * 0.1, u * 0.13, '#ff3a2a', { set: '#fff0b0' }); }, { ol: 3.4 }); }
   if (day) { const t = R.p(...at(2.6)); glow(S.x, t[0], t[1], 150, '#ff9a20', 0.45); }
-  fist([-2.5, 3.74, 2.02], [-46, -20, 62], 0.86, 1, AU, 0.95); 
-  // ---- 杯を掲げる腕（女王）
-  plate([[0.98, 4.95, 0.05, 0.48], [2.0, 4.75, 0.35, 0.32]], AG, night ? 0.95 : 0.75); plate([[2.0, 4.75, 0.35, 0.33], [2.45, 5.35, 0.7, 0.26], [2.62, 5.8, 0.85, 0.19]], AG, night ? 1 : 0.8, [[[2.1, 4.6, 0.7], [2.11, 4.6, 0.7], 0.2, 0.16]]);
-  { const C = R.sub([2.7, 6.35, 1.0], 0, 0, -14, 0.95), cup = form(C, [[[0, -0.55, 0, 0.09], [0, -0.1, 0, 0.1]], [[0, 0.22, 0, 0.36], [0, 0.48, 0, 0.5]], [[-0.22, -0.62, 0, 0.09], [0.22, -0.62, 0, 0.09]]], { k: 6 }), e = C.p(0, 0.78, 0), u = C.u(0, 0.7, 0);
-    if (night) glow(S.x, e[0], e[1], u * 2.6, '#8aa0ff', 0.7);
-    S.layer((x) => { for (let i = 0; i < 9; i++) { const t = i / 8; lock(x, e[0] + (t - 0.5) * u * 0.8, e[1], (-160 + t * 140) * D2R, u * (0.8 + Math.sin(t * 3.1) * 0.9), u * 0.32, (0.5 - t) * 1.4, ['#10104a', '#4a50d0', '#a0b0ff', '#e8f0ff', '#ffffff'], { lum: night ? 0.6 : 0.34, seed: i + 9, wave: 1.4, lw: 2 }); } }, { ol: 2.6 });
-    S.layer((x) => { paint(x, cup, AG, { gain: 1.05 }); const E = Array.from({ length: 24 }, (_, i) => C.p(Math.cos(i / 24 * 6.283) * 0.52, 0.74, Math.sin(i / 24 * 6.283) * 0.52)); path(x, E.map((p) => [p[0], p[1]])); x.fillStyle = night ? '#c8d8ff' : '#4a5ac0'; x.fill(); x.lineWidth = u * 0.07; x.strokeStyle = css(AG[4]); x.stroke(); const g = C.p(0, 0.3, 0.5); gem(x, g[0], g[1], u * 0.11, u * 0.15, '#6a7cff', { set: '#ffffff' }); }, { ol: 3.6 }); }
-  fist([2.62, 5.72, 0.86], [-20, 66, 40], 0.8, -1, AG, 1);
-  // ---- 肩当て
-  for (const [s, c, g] of [[-1, AU, day], [1, AG, night]]) { const m = form(R, [[[0.85 * s, 5.18, 0.12, 0.42], [1.25 * s, 5.0, 0.2, 0.4]], [[0.95 * s, 4.86, 0.25, 0.42], [1.38 * s, 4.72, 0.3, 0.34]]], { k: 5, th: 7 }); S.layer((x) => { paint(x, m, c, { gain: g ? 1.05 : 0.8 }); const p = R.p(1.05 * s, 5.1, 0.6), u = R.u(1, 5, 0.5); gem(x, p[0], p[1], u * 0.1, u * 0.14, s < 0 ? '#ff4a2a' : '#5a7aff', { set: c[4] }); }); }
+  };
+  // 手のひら → 剣 → 柄を握る指
+  const hold = (p, q, k, w, c, g, item) => { const e = R.p(...p), t = R.p(...q); grip(S, e, Math.atan2(t[1] - e[1], t[0] - e[0]), R.u(...p) * k, R.p(...w), (x, f, n) => paint(x, f, c, { gain: n * g }), item, { nail: c[4] }); };
+  hold(at(-0.36), at(0.6), 0.8, [-2.36, 3.86, 1.7, 0.2], AU, day ? 1 : 0.8, sword);
   // 胸の石
   { const g = R.p(0, 4.62, 0.98), u = R.u(0, 4.6, 1); glow(S.x, g[0], g[1], u * 1.1, '#ff3d6a', 0.6); S.layer((x) => gem(x, g[0], g[1], u * 0.2, u * 0.28, '#ff2a5a', { set: '#fff0c0' }), { ol: 3, sh: 0.6 }); }
   // ---- 女王の頭：髪は右へ流れる
@@ -69,6 +64,19 @@ export function rebis(f = 0) {
   head3(S, QH, { cols: QS, eyes: night ? 'open' : 'shut', eye: ['#ffffff', '#6a9aff', '#1a1a8a'], lip: '#6a4ad8', lash: 1, brow: 5, angry: 0.5, nose: 0.85, shadow: '#3a2a8a', glow: 0.6, rim: '#cfdcff', gain: night ? 0.98 : 0.74 });
   scalp(S, QH, HAIR, [[60, 13, 1.7, 0.32, night ? 0.6 : 0.4]], { arc: [-10, 190], wind: [0.5, 0], up: 0.6, curl: 0.4, seed: 8 });
   crown(S, QH.l([[-0.7, 0.82, 0.3], [-0.36, 0.86, 0.66], [0, 0.88, 0.76], [0.36, 0.86, 0.66], [0.7, 0.82, 0.3]]), 7, [[0.05, 34, 5, -22], [0.28, 46, 6, -12], [0.5, 74, 8, 0], [0.72, 46, 6, 12], [0.95, 34, 5, 24]], AG, [[0.5, 1, '#5a7aff']]);
+  // ---- 杯を掲げる腕（女王）：手前の腕なので、流れる髪より後に描く。手のひら → 杯の脚 → 指
+  plate([[0.98, 4.95, 0.05, 0.48], [2.15, 4.7, 0.5, 0.32]], AG, night ? 0.95 : 0.75); plate([[2.15, 4.7, 0.5, 0.33], [2.75, 5.3, 0.95, 0.26], [3.0, 5.85, 1.15, 0.19]], AG, night ? 1 : 0.8, [[[2.2, 4.55, 0.85], [2.21, 4.55, 0.85], 0.2, 0.16]]);
+  { const C = R.sub([3.1, 6.55, 1.3], 0, 0, -10, 0.95), cup = form(C, [[[0, -0.95, 0, 0.09], [0, -0.1, 0, 0.1]], [[0, 0.16, 0, 0.34], [0, 0.5, 0, 0.5]], [[-0.24, -1.0, 0, 0.09], [0.24, -1.0, 0, 0.09]]], { k: 6 }), e = C.p(0, 0.72, 0), u = C.u(0, 0.7, 0), E = Array.from({ length: 24 }, (_, i) => C.p(Math.cos(i / 24 * 6.283) * 0.52, 0.72, Math.sin(i / 24 * 6.283) * 0.52));
+    const chalice = () => {
+      if (night) glow(S.x, e[0], e[1], u * 2.6, '#8aa0ff', 0.7);
+      // 杯の口の内側 → 月の炎 → 杯の手前
+      S.layer((x) => { path(x, E.map((p) => [p[0], p[1]])); x.fillStyle = '#141a4a'; x.fill(); x.lineWidth = u * 0.08; x.strokeStyle = css(AG[2]); x.stroke(); }, { ol: 3 });
+      S.layer((x) => { for (let i = 0; i < 9; i++) { const t = i / 8; lock(x, e[0] + (t - 0.5) * u * 0.7, e[1] + u * 0.08, (-160 + t * 140) * D2R, u * (0.7 + Math.sin(t * 3.1) * 0.8), u * 0.32, (0.5 - t) * 1.4, ['#10104a', '#4a50d0', '#a0b0ff', '#e8f0ff', '#ffffff'], { lum: night ? 0.6 : 0.34, seed: i + 9, wave: 1.4, lw: 2 }); } }, { ol: 2.6 });
+      S.layer((x) => { x.save(); const low = E.slice(0, 13).reverse(), a = low[0], b = low[12]; path(x, [[a[0] - u, a[1], 1], ...low.map((p) => [p[0], p[1]]), [b[0] + u, b[1], 1], [b[0] + u, b[1] + u * 4, 1], [a[0] - u, a[1] + u * 4, 1]]); x.clip(); paint(x, cup, AG, { gain: 1.05 }); ink(x, low.map((p) => [p[0], p[1] + u * 0.04]), u * 0.09, css(AG[4]), 1, 1); const g = C.p(0, 0.3, 0.5); gem(x, g[0], g[1], u * 0.11, u * 0.15, '#6a7cff', { set: '#ffffff' }); x.restore(); }, { ol: 3.4 });
+    };
+    hold([3.02, 6.1, 1.3], [3.1, 6.7, 1.3], 0.7, [3.0, 5.7, 1.1, 0.18], AG, 1, chalice); }
+  // ---- 肩当て
+  for (const [s, c, g] of [[-1, AU, day], [1, AG, night]]) { const m = form(R, [[[0.9 * s, 5.12, 0.12, 0.33], [1.25 * s, 4.98, 0.2, 0.33]], [[1.0 * s, 4.86, 0.25, 0.32], [1.4 * s, 4.7, 0.3, 0.27]]], { k: 5, th: 7 }); S.layer((x) => { paint(x, m, c, { gain: (g ? 1.0 : 0.8) * (s > 0 ? 0.82 : 1) }); const p = R.p(1.05 * s, 5.1, 0.6), u = R.u(1, 5, 0.5); gem(x, p[0], p[1], u * 0.1, u * 0.14, s < 0 ? '#ff4a2a' : '#5a7aff', { set: c[4] }); }); }
   // ---- 王の頭：髪とひげは炎
   scalp(S, KH, FIRE, [[100, 18, 1.5, 0.42, day ? 0.42 : 0.24], [80, 18, 1.2, 0.38, day ? 0.52 : 0.3]], { wind: [-0.1, 0.45], up: 1.0, seed: 5, wave: 1.3 });
   head3(S, KH, { cols: KS, eyes: day ? 'open' : 'shut', eye: ['#ffffff', '#ffd23a', '#c84a04'], brow: 9, browCol: '#7a2404', angry: 1, nose: 1.1, old: true, shadow: '#7a2a08', glow: 0.7, rim: '#ffe0a0', gain: day ? 0.98 : 0.72, jaw: day ? 13 : 0 });

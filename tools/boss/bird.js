@@ -1,7 +1,7 @@
 // 鳥の仲間（鷲・孔雀）の部品：羽におおわれた体、くちばし、足、顔
 import { W, D2R, paint, scales, feather, horn, ink, css, tone, lerp, GOLD, BONE } from './kit.js';
 import { V, form } from './rig.js';
-import { eyes } from './parts.js';
+import { glare } from './parts.js';
 import { use, wing } from './cat.js';
 
 // 羽 1 枚：立体の根元 a から向き v へ長さ l
@@ -29,12 +29,15 @@ export function birdHead(S, R, o) {
   plumage(S, f, o.cols, { size: o.size || 11, gain: o.gain, rim: o.rim });
   if (o.under) o.under();
   // 上のくちばし：付け根のろう膜と、かぎ形の先
-  const up = form(R, [[[0, 0.02, 0.44, 0.24], [0, 0.04, 0.72 * L, 0.2], [0, -0.05 * hk, 0.98 * L, 0.135], [0, -0.24 * hk, 1.12 * L, 0.075], [0, -0.42 * hk, 1.12 * L, 0.02]]], { k: 5, bumps: [[[0, 0.26, 0.5], [0, 0.2, 0.9 * L], 0.06, 0.06]] });
-  S.layer((x) => { paint(x, up, bk, { gain: o.bgain || 1 }); for (const s of [-1, 1]) { ink(x, R.l([[0.2 * s, -0.14, 0.44], [0.17 * s, -0.12, 0.72 * L], [0.09 * s, -0.17 * hk, 0.98 * L]]), 0.05 * R.u(0, 0, 0.6), css(bk[0], 0.8), 0.6, 0); const n = R.p(0.13 * s, 0.13, 0.62 * L); x.beginPath(); x.ellipse(n[0], n[1], 0.05 * n[2] || R.u(0, 0, 0.6) * 0.05, R.u(0, 0, 0.6) * 0.03, 0, 0, 7); x.fillStyle = css(bk[0]); x.fill(); } }, { ol: 3.2 });
-  // 目と、かぶさる眉の骨
-  const skin = (x, m) => paint(x, m, o.lids || ['#04050c', '#12162a', '#2a3150', '#5a668c'], { gain: 0.8, rim: o.rim });
-  eyes(S, R, both((s) => [{ p: [0.35 * s, 0.09, 0.38], r: 0.18, look: [-0.2, 0.15], cols: o.eye, open: 1, frown: o.frown ?? 0.25, roll: s * -20, iris: 0.74, pupil: 0.36 }]), skin, { glow: o.glow ?? 0.5, lid: 1.12, ol: 2.2, dim: 0.35 });
-  if (o.brow !== 0) for (const s of [-1, 1]) { const b = form(R, [[[0.1 * s, 0.2, 0.6, 0.05], [0.3 * s, 0.33, 0.48, 0.085], [0.5 * s, 0.42, 0.18, 0.09], [0.6 * s, 0.48, -0.12, 0.04]]], { k: 4 }); plumage(S, b, o.cols, { size: 8, gain: 1.05, sh: 0.8, ol: 2.8 }); }
+  // 奥の側の目は、くちばしの付け根に隠れるので先に描く
+  const far = R.p(-0.35, 0, 0)[3] < R.p(0.35, 0, 0)[3] ? -1 : 1, eye = (s) => {
+    glare(S, R, s, { dark: o.socket || '#0a0c18', sock: [[0.21, 0.02, 0.5, 1], [0.24, 0.17, 0.49], [0.36, 0.25, 0.39], [0.5, 0.22, 0.2, 1], [0.49, 0.05, 0.24], [0.38, -0.06, 0.37], [0.27, -0.05, 0.47]], lid: [[0.25, 0.06, 0.48, 1], [0.3, 0.155, 0.45], [0.38, 0.18, 0.37], [0.465, 0.155, 0.25, 1], [0.44, 0.05, 0.29], [0.37, -0.01, 0.38], [0.3, 0.0, 0.45]], c: [0.365, 0.085, 0.385], r: 0.105, cols: [o.eye[1], o.eye[2], o.eye[3]], pupil: 0.44, glow: o.glow ?? 0.4 });
+    if (o.brow !== 0) plumage(S, form(R, [[[0.15 * s, 0.19, 0.58, 0.035], [0.3 * s, 0.27, 0.49, 0.062], [0.46 * s, 0.29, 0.28, 0.062], [0.56 * s, 0.27, 0.02, 0.025]]], { k: 4 }), o.cols, { size: 7, gain: 1.05, sh: 0.8, ol: 2.6 });
+  };
+  eye(far);
+  const up = form(R, [[[0, 0.03, 0.42, 0.2], [0, 0.07, 0.74 * L, 0.18], [0, 0.0, 1.04 * L, 0.135], [0, -0.17 * hk, 1.22 * L, 0.08], [0, -0.38 * hk, 1.24 * L, 0.02]], [[0, -0.06, 0.44, 0.17], [0, -0.05, 0.84 * L, 0.12]]], { k: 5, bumps: [[[0, 0.24, 0.5], [0, 0.22, 0.92 * L], 0.055, 0.06]] });
+  S.layer((x) => { paint(x, up, bk, { gain: o.bgain || 1 }); for (const s of [far, -far]) { ink(x, R.l([[0.17 * s, -0.17, 0.46], [0.15 * s, -0.12, 0.78 * L], [0.1 * s, -0.12 * hk, 1.06 * L]]), 0.045 * R.u(0, 0, 0.6), css(bk[0], 0.8), 0.6, 0); if (s === far) continue; const n = R.p(0.14 * s, 0.13, 0.62 * L); x.beginPath(); x.ellipse(n[0], n[1], R.u(0, 0, 0.6) * 0.05, R.u(0, 0, 0.6) * 0.03, 0, 0, 7); x.fillStyle = css(bk[0]); x.fill(); } }, { ol: 3.2 });
+  eye(-far);
 }
 // 鷲。R は胴のまんなかの座標系。o: { up 翼の上がり 0〜1, open くちばしの開き, head [yaw, pitch, roll], reach 足を前へ出す 0〜1, cols, tips, eye }
 export function eagle(S, R, o = {}) {
