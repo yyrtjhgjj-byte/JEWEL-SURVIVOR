@@ -2972,6 +2972,20 @@ html.lite .sl-marquee::before, html.lite .sl-marquee::after { animation: none; }
 }
 .toast::before { border-radius: 0; box-shadow: none; }
 .toast .label { font-family: var(--font-mono); }
+/* メニューの操作の結果（ui.js の notice）。画面・シート・右上の知らせより手前 */
+#notice { position: absolute; inset: 0; z-index: 45; pointer-events: none; display: flex; align-items: center; justify-content: center; padding: 0 20px; }
+.notice {
+  --bc: rgba(191, 246, 255, 0.55);
+  display: flex; flex-direction: column; gap: 5px; min-width: 210px; max-width: 100%; box-sizing: border-box; padding: 13px 22px 14px 18px;
+  border: 1px solid var(--bc); box-shadow: inset 3px 0 0 #bff6ff;
+  background: linear-gradient(-45deg, var(--bc) 0 8.2px, transparent 8.6px) border-box, #0c0f16;
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%);
+  animation: noticeIn 0.2s ease-out backwards;
+}
+.notice.out { opacity: 0; transition: opacity 0.28s; }
+.notice .label { color: #bff6ff; font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.18em; }
+.notice b { color: #f5f7fc; font-family: var(--font-jp); font-weight: 700; font-size: 15px; line-height: 1.4; word-break: keep-all; overflow-wrap: anywhere; }
+@keyframes noticeIn { from { opacity: 0; transform: translateY(8px); } }
 
 /* レベルアップ：レインボーネオン廃止、途切れない 45° ベベル＋左 3px レア度バー */
 .lvl-screen { gap: 8px; }

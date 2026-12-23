@@ -363,10 +363,63 @@ const freeze = () => {
     await p.context().close();
   };
 
+  // メニューの操作の結果（リセットした・統合した など）が、開いている画面やシートの裏に隠れないか。
+  // 知らせの真ん中に見えているものが、知らせ自身かどうかで見る（SHOT=フォルダ で画像も残す）
+  const notices = async () => {
+    const p = await page('');
+    await p.setViewportSize({ width: 375, height: 667 });
+    p.on('dialog', (d) => d.accept());
+    const top = async (name, want) => {
+      await p.waitForSelector('#notice .notice', { timeout: 5000 }).catch(() => {});
+      await p.waitForTimeout(260);
+      const r = await p.evaluate(() => {
+        const n = document.querySelector('#notice .notice'), box = document.querySelector('#notice');
+        if (!n) return { 文: null };
+        const q = n.getBoundingClientRect();
+        box.style.pointerEvents = 'auto';
+        n.style.pointerEvents = 'auto';
+        const hit = document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2);
+        box.style.pointerEvents = n.style.pointerEvents = '';
+        return { 文: n.querySelector('b').textContent, 手前: n.contains(hit), はみ出し: q.left < 0 || q.right > innerWidth, 裏の文字: document.querySelectorAll('#banners .banner').length };
+      });
+      if (process.env.SHOT) await p.screenshot({ path: `${process.env.SHOT}/${name}.png` });
+      say(r.文 === want && r.手前 && !r.はみ出し && !r.裏の文字, `メニューの知らせ：${name}`, r.文 === want && r.手前 ? want : r);
+      await p.evaluate(() => document.querySelector('#notice').replaceChildren());
+    };
+    await p.evaluate(() => {
+      localStorage.setItem('jewel-survivor-diag', JSON.stringify({ launches: 3, crashes: [{ ts: Date.now(), up: 600, screen: 'title' }], notes: [] }));
+      Object.defineProperty(navigator, 'clipboard', { value: { writeText: async () => {} } });
+    });
+    const ui = (fn, ...a) => p.evaluate(async ([f, x]) => { const U = await import('/js/ui.js'); U[f](...x.map((v) => (v === 'back' ? () => U.showTitle() : v))); }, [fn, a]);
+    const tap = (q) => p.evaluate((sel) => document.querySelector(sel).click(), q);
+    await ui('showSettings', 'back', false, 'sec-diag');
+    await tap('#dgcopy');
+    await top('記録のコピー', '記録をコピーしました');
+    await p.evaluate(() => { const b = document.querySelector('#dgclear'); b.disabled = false; b.click(); b.click(); });
+    await top('記録のリセット', '記録を消しました');
+    const life = (id) => p.evaluate(async (q) => { const U = await import('/js/ui.js'); (await import('/js/rebirth.js')).showRebirth(() => U.showTitle()); document.querySelector(q).click(); const y = document.querySelector('#rb-yes'); y.click(); y.click(); }, id);
+    await life('#rb-go');
+    await top('転生', '前世へ退避しました');
+    await life('#rb-again');
+    await top('再転生', '統合して再転生しました');
+    await life('#rb-merge');
+    await top('統合', '前世と統合しました');
+    // バックアップの読み込み
+    await ui('showSettings', 'back', false, 'sec-backup');
+    const file = await p.evaluate(() => JSON.stringify(window.__save));
+    const input = await p.$('input[type=file]');
+    await input.setInputFiles({ name: 'b.json', mimeType: 'application/json', buffer: Buffer.from(file) });
+    await top('バックアップの読み込み', 'バックアップを読み込みました');
+    // シートや、シートの上に重ねる画面が開いていても手前か
+    await p.evaluate(async () => { const U = await import('/js/ui.js'); U.openSheet('<div style="height:420px">.</div>'); const s = document.createElement('div'); s.className = 'screen dim art-screen'; s.style.background = '#123'; document.querySelector('#screens').appendChild(s); U.notice('TEST', 'シートの上'); });
+    await top('シートの上', 'シートの上');
+    await p.context().close();
+  };
+
   const jobs = [
     ...['sapphire', 'opal', 'moonstone'].map((id) => () => hurry(id)),
     () => overlap('wastes', 'ruby,sapphire,garnet,opal'), () => overlap('rlyeh', 'diamond,kyanite,aquamarine,amethyst:evo'), () => overlap('coagulatio', 'emerald,alexandrite,tourmaline,pectolite:evo'),
-    limitBreak, stick, doubleTap, saves, training, biz, gates,
+    limitBreak, stick, doubleTap, saves, training, biz, gates, notices,
   ];
   await Promise.all([0, 1, 2].map(async () => { while (jobs.length) { const j = jobs.shift(); try { await j(); } catch (e) { say(false, '点検が止まった', e.message.slice(0, 300)); } } }));
   await b.close();

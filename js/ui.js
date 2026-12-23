@@ -209,7 +209,7 @@ function setupWordBreaks() {
       else if (n.nodeType === 3 && n.parentNode) addWbr(n.parentNode);
     }
   });
-  for (const id of ['screens', 'banners', 'toasts']) {
+  for (const id of ['screens', 'banners', 'toasts', 'notice']) {
     const box = document.getElementById(id);
     if (box) mo.observe(box, { childList: true, subtree: true });
   }
@@ -1765,7 +1765,7 @@ function setupBackup(node) {
     audio.applyVolume();
     audio.levelUp();
     showTitle();
-    banner('LOADED', 'item', 'バックアップを読み込みました');
+    notice('LOADED', 'バックアップを読み込みました');
     if (refund) setTimeout(() => toast('上位工房の入れ替えに伴い返金', `+${refund.toLocaleString()} コイン`, 'MASTERWORKS'), 900);
   };
 }
@@ -1801,7 +1801,7 @@ function setupDiag(node) {
   $('#dgcopy', node).onclick = async () => {
     audio.tap();
     const text = JSON.stringify({ now: diagNow(), launches: diagLaunches(), crashes: diagCrashes(), notes: diagNotes() });
-    if (await copyText(text)) banner('COPIED', 'item', '記録をコピーしました');
+    if (await copyText(text)) notice('COPIED', '記録をコピーしました');
   };
   // 間違えて消さないように 2 回押す（3 秒たつと戻る）
   reset.onclick = () => {
@@ -1816,7 +1816,7 @@ function setupDiag(node) {
     armed = 0;
     clearDiag();
     draw();
-    banner('RESET', 'item', '記録を消しました');
+    notice('RESET', '記録を消しました');
   };
 }
 
@@ -2090,6 +2090,7 @@ export function comboBanner(n) {
 export function coinPop() { /* HUD の bump で表現 */ }
 
 // ------------------------------------------------------------------ バナー / トースト
+// ランの中の知らせ。レベルアップなどの画面より後ろに出る。メニューの操作の結果は notice で出す
 export function banner(text, kind = '', sub = '') {
   const box = $('#banners');
   while (box.children.length >= 2) box.firstChild.remove();
@@ -2103,6 +2104,15 @@ export function banner(text, kind = '', sub = '') {
   const life = kind === 'warning' ? 2500 : 2300;
   setTimeout(() => b.classList.add('out'), life - 400);
   setTimeout(() => b.remove(), life);
+}
+// メニューの操作の結果（消した・読み込んだ・統合した など）。どの画面・シートよりも手前の真ん中に、1 枚だけ出す
+export function notice(label, text) {
+  const n = el('<div class="notice"><span class="label"></span><b></b></div>');
+  $('.label', n).textContent = label;
+  $('b', n).textContent = text;
+  $('#notice').replaceChildren(n);
+  setTimeout(() => n.classList.add('out'), 2000);
+  setTimeout(() => n.remove(), 2300);
 }
 export function toast(title, sub, label = 'ACHIEVEMENT UNLOCKED') {
   const box = $('#toasts');

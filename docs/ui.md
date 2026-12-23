@@ -5,7 +5,7 @@
 
 ## 画面別の文言とレイアウト
 
-- 知らせ（`ui.js` の `toast`）：右上で右壁から出る帯（`#toasts`。COMBO の下に積む）。
+- 知らせは 3 つ（`ui.js`）：`toast`＝右上で右壁から出る帯（`#toasts`。COMBO の下に積む）、`banner`＝ランの中の大きな文字（`#banners`。`#screens` より後ろなので、メニューから呼ぶと画面の裏に隠れる）、`notice`＝メニューの操作の結果（`#notice`。真ん中に 1 枚、どの画面・シートよりも手前）。
 - 初回吹き出し（`ui.js` の `firstHint`・`HINTS`）：初めて開いたときだけ 1 行で出す（`save.seen.hints` に記録、タップで閉じる。説明文を常に出すのはユーザーが嫌うので、足すときもこの形）。
 - HOW TO PLAY：最初は流れ（`HOWTO_LOOP`）と「まず読む」（`HOWTO_FIRST`）だけ。「くわしく」でつながり図（`howto.js` の `flowMapHTML`）と見出し別項目を出す。
 - 決定ボタン（`.btn.primary`）：白地に黒字、左端に差し色太線・右下切り欠きも差し色、押すと少し沈む。決定バー（NEXT・DEPLOY・オークションの見送る／競りに参加）は `.dock`・`.cat-btns` の sticky で下端固定（下余白ぶん負の bottom と margin）。
