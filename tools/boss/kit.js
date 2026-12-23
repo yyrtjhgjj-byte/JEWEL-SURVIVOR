@@ -20,6 +20,12 @@ export const tone = (cols, t) => { const n = cols.length - 1, x = clamp(t) * n, 
 export function rng(s) { let a = s | 0 || 1; return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 const h2 = (x, y) => { let h = Math.imul(x, 374761393) + Math.imul(y, 668265263) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 export function noise(x, y) { const i = Math.floor(x), j = Math.floor(y), f = x - i, g = y - j, u = f * f * (3 - 2 * f), v = g * g * (3 - 2 * g); return lerp(lerp(h2(i, j), h2(i + 1, j), u), lerp(h2(i, j + 1), h2(i + 1, j + 1), u), v); }
+// ひび割れた板の模様：[いちばん近い板との境までの近さ（0 が境）, 板ごとの乱数]
+export function cells(x, y) {
+  const i = Math.floor(x), j = Math.floor(y); let a = 9, b = 9, id = 0;
+  for (let u = -1; u <= 1; u++) for (let v = -1; v <= 1; v++) { const p = i + u, q = j + v, h = h2(p, q), k = h2(p + 57, q + 131), d = Math.hypot(p + 0.15 + h * 0.7 - x, q + 0.15 + k * 0.7 - y); if (d < a) { b = a; a = d; id = h2(p + 9, q + 23); } else if (d < b) b = d; }
+  return [b - a, id];
+}
 export const fbm = (x, y) => noise(x, y) * 0.55 + noise(x * 2.1 + 7, y * 2.1) * 0.28 + noise(x * 4.3, y * 4.3 + 3) * 0.17;
 
 // なめらかな曲線の点（Catmull-Rom）。点は [x, y, …] 何個の数でもよい

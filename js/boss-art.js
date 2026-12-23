@@ -7,6 +7,12 @@ import { imgUrl } from './util.js';
 // 絵の名前 → n コマの数（1 枚なら 1。2 枚以上は「名前_コマ.webp」）、
 // c 当たり判定の円の中心に置く点（体のまんなか。画像の幅を 1 とした位置）、k 大きさの倍率（翼や尾で体が小さく見える絵は大きく）
 export const BOSS_ART = {
+  boss3: { n: 1, c: [0.5, 0.5], k: 1.05 },
+  prism: { n: 1, c: [0.52, 0.5], k: 0.96 },
+  worm: { n: 1, c: [0.5, 0.5], k: 1.1 },
+  wormseg: { n: 1, c: [0.5, 0.5], k: 0.9 },
+  lich: { n: 1, c: [0.55, 0.5], k: 1.1 },
+  emperor: { n: 3, c: [0.48, 0.52], k: 1.02 },
   dagon: { n: 1, c: [0.55, 0.5], k: 1.05 },
   cthulhu: { n: 1, c: [0.47, 0.5], k: 1 },
   glaaki: { n: 1, c: [0.48, 0.58], k: 1 },
@@ -25,6 +31,8 @@ export const BOSS_ART = {
   pavo: { n: 2, c: [0.42, 0.58], k: 1.1 },
   homunculus: { n: 3, c: [0.53, 0.56], k: 1.05 },
 };
+// ボスが途中で出す仲間のうち、描き込んだ絵を持つもの。ボスと一緒にランの始めに読み込む（書き忘れると、出てきたとき enemy-art の絵のままになる）
+export const BOSS_MATES = { bufo: ['aquila'], worm: ['wormseg'] };
 const file = (type, f) => `img/bosses/${type}${BOSS_ART[type].n > 1 ? '_' + f : ''}.webp`;
 export const bossFrames = (type) => (BOSS_ART[type] ? BOSS_ART[type].n : 0);
 export const bossFrame = (type, frame) => Math.max(0, Math.min(frame, BOSS_ART[type].n - 1));
