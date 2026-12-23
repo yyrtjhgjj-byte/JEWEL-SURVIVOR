@@ -29,8 +29,9 @@ function glNote(what, msg = '') {
   glSeen.set(key, now);
   try { diagNote({ kind: 'gl', what, msg: String(msg).slice(0, 300) }); } catch (_) { /* 記録できなくても続ける */ }
 }
-// シェーダーが通らない端末（何度作っても同じなので、その場で描くのをやめる）
+// シェーダーが通らない端末（何度作っても同じなので、その場で描くのをやめる）。石の描き方ごとのものは badParts に番号を残す
 let shaderBad = false;
+const badParts = new Set();
 
 // 見た目の数値。mode：trace（透明）・cab（カボション）・facet（不透明なカット面）・tumble（丸く磨いた石）
 // t：長さ 1 進んだときに残る光の割合（RGB）、d：濃さ、pleo：横向きに進むときの色（多色性）、bi：バイカラーのもう一方の色
@@ -87,7 +88,6 @@ export const GEM_LOOK = {
   coal: { mode: 'facet', cut: 'lump', kind: 1, ri: 1.9 },
   granite: { mode: 'tumble', cut: 'tumble', kind: 0, ri: 1.55 },
 };
-const MODE = { trace: 0, cab: 1, facet: 2, tumble: 3 };
 // 画面の端から端までの広さ（宝石の半径が 1）。アイコンと、その場で描く宝石で同じにする
 const SPAN = 1.36;
 const GLINT = 0.6;
@@ -244,10 +244,14 @@ const ENV_CAB = { L: lightsOf([{ az: 135, el: 50, r: 15, I: 5.5 }, { az: 35, el:
 // ---------------------------------------------------------------- シェーダー
 const VS = `#version 300 es
 in vec2 a; void main(){ gl_Position = vec4(a, 0., 1.); }`;
-const FS_TRACE = `#version 300 es
+// 石の描き方の番号：0 透明石、1 模様のカボション、2 コハク、3 ジャスパー、4 ネフライトとクリソプレーズ、5 石炭、6 オブシディアン、7 御影石。
+// 番号ごとに別のプログラムにして、出ている石の分だけ準備する（1 本にまとめると、最初の 1 枚が出るまでが長くなる）
+const partOf = (g) => (g.mode === 'trace' ? 0 : g.mode === 'facet' ? (g.kind === 1 ? 5 : 6) : g.mode === 'tumble' ? 7 : { 4: 2, 6: 3, 8: 4, 9: 4 }[g.kind] || 1);
+const fsStone = (part) => `#version 300 es
+#define PART ${part}
 precision highp float; precision highp int;
 out vec4 o;
-uniform vec2 uRes; uniform float uSpan, uExp; uniform mat3 uR; uniform int uMode, uKind, uSS;
+uniform vec2 uRes; uniform float uSpan, uExp; uniform mat3 uR; uniform int uKind, uSS;
 uniform vec4 uP[112]; uniform int uN;
 uniform vec3 uIor, uSig, uSig2, uPleo; uniform float uPleoOn, uBiOn, uBiAt;
 uniform vec2 uCau; uniform int uNW; uniform float uPersp;
@@ -401,17 +405,9 @@ void stone(vec2 q, vec3 n, vec3 r, out vec3 alb, out vec3 emit, out float tr){
   } else if (uKind == 5) {
     float d = length(vec2(x * 1.1 + .25, y + .2)); float band = .5 + .5 * sin(d * 26. + fbm(q * 2., 4, 91.) * 7.);
     alb = mix(vec3(.9, .18, .35), vec3(1., .72, .8), smoothstep(.55, .95, band)); tr = .1;
-  } else if (uKind == 6) {
-    float m = fbm(q * 2.5, 5, 101.), w = fbm(vec2(x * 6. + m * 3., y * 6.), 4, 111.);
-    alb = mix(mix(vec3(.45, .08, .04), vec3(.8, .28, .1), m), vec3(.3, .08, .04), smoothstep(.55, .75, w));
   } else if (uKind == 7) {
     float pores = smoothstep(.7, .85, vnoise(q * 40., 121.)); float st = fbm(vec2(x * 1.5, y * 9.), 3, 131.);
     alb = mix(mix(vec3(.85, .16, .1), vec3(.98, .34, .24), st), vec3(.55, .08, .05), pores * .6); tr = .15;
-  } else if (uKind == 8) {
-    float m = fbm(vec2(x * 3. + y, y * 3.), 5, 141.), fl = smoothstep(.7, .8, fbm(q * 9., 3, 151.));
-    vec3 body = mix(vec3(.04, .26, .08), vec3(.16, .5, .2), m); alb = mix(body, vec3(.05, .12, .06), fl * .7); emit = body * .12; tr = .35;
-  } else if (uKind == 9) {
-    vec3 body = mix(vec3(.22, .6, .14), vec3(.45, .85, .3), fbm(q * 2., 4, 161.)); alb = body * .6; emit = body * .35 * (.5 + .5 * n.z); tr = .5;
   } else if (uKind == 11) {
     // ペクトライト（ラリマー）：空色の地に、白い筋がぼんやりと網の目に広がる。網の目の中は濃い青がまだらに沈む
     vec2 wq = q + (vec2(fbm(q * 1.3, 3, 191.), fbm(q.yx * 1.3, 3, 193.)) - .5) * .7;
@@ -458,6 +454,10 @@ float softbox(vec3 d, vec3 c, vec3 up, vec2 s){
   vec3 x = normalize(cross(up, c)), y = cross(c, x); vec2 q = vec2(dot(d, x), dot(d, y)) / z;
   vec2 a = 1. - smoothstep(s * .72, s, abs(q));
   return a.x * a.y * (.55 + .45 * clamp(q.y / s.y * .5 + .5, 0., 1.));
+}
+// 撮影の照明の映り込み：窓のような四角い箱・横の細長い箱・手前の弱い箱（k で縁をぼかす）
+float studio(vec3 rw, float k){
+  return softbox(rw, normalize(vec3(-.5, .52, .7)), vec3(.35, 1., 0.), vec2(.2, .34) * k) * 15. / (k * k) + softbox(rw, normalize(vec3(.8, .1, .5)), vec3(0, 1, 0), vec2(.07 * k, .5)) * 5. / k + softbox(rw, normalize(vec3(-.2, -.8, .45)), vec3(1, 0, 0), vec2(.09, .4) * k) * 2.2 / k;
 }
 vec3 amber(vec3 h, vec3 n, vec3 rd){
   mat3 Rt = transpose(uR); vec3 sg = vec3(.18853, 1.7839, 5.52856), a2 = uAbc * uAbc;
@@ -527,8 +527,99 @@ vec3 amber(vec3 h, vec3 n, vec3 rd){
   }
   // 表の艶：窓のような四角い照明と、横の細長い照明
   vec3 rw = uR * (rd + 2. * cv * n);
-  float sp = softbox(rw, normalize(vec3(-.5, .52, .7)), vec3(.35, 1., 0.), vec2(.2, .34)) * 15. + softbox(rw, normalize(vec3(.8, .1, .5)), vec3(0, 1, 0), vec2(.07, .5)) * 5. + softbox(rw, normalize(vec3(-.2, -.8, .45)), vec3(1, 0, 0), vec2(.09, .4)) * 2.2;
+  float sp = studio(rw, 1.);
   return col * (1. - F) + F * (sp * vec3(1., .985, .95) + .03 + .05 * smoothstep(-.2, 1., rw.y));
+}
+// ぼかした箱：蝋のような艶
+float waxy(vec3 rw){ float s = 0.; s += pow(max(0., dot(rw, normalize(vec3(-.5, .52, .7)))), 60.) * 5.; s += pow(max(0., dot(rw, normalize(vec3(.8, .1, .5)))), 40.) * 1.2; return s; }
+// 2 次元のボロノイ：境目までの本当の距離と、粒の番号
+vec2 vorE(vec2 x, float s){
+  vec2 i = floor(x), f = x - i, mg = vec2(0), mr = vec2(0); float md = 9.;
+  for (int j = -1; j <= 1; j++) for (int k = -1; k <= 1; k++) { vec2 g = vec2(k, j), c = i + g, r = g + vec2(hash(c, s), hash(c, s + 7.)) - f; float d = dot(r, r); if (d < md) { md = d; mr = r; mg = g; } }
+  float id = hash(i + mg, s + 3.); md = 9.;
+  for (int j = -2; j <= 2; j++) for (int k = -2; k <= 2; k++) { vec2 g = mg + vec2(k, j), c = i + g, r = g + vec2(hash(c, s), hash(c, s + 7.)) - f; if (dot(mr - r, mr - r) > 1e-5) md = min(md, dot(.5 * (mr + r), normalize(r - mr))); }
+  return vec2(md, id);
+}
+float exitLen(vec3 m, vec3 d, vec3 a2){ float a = dot(d * d, 1. / a2), b = dot(m * d, 1. / a2), c = dot(m * m, 1. / a2) - 1.; return (-b + sqrt(max(0., b * b - a * c))) / a; }
+
+// ---- 軟玉・クリソプレーズ：細かな粒で光が散りながら染みる石。中を進んで、散った光を足す
+vec3 jade(vec3 h, vec3 n, vec3 rd){
+  mat3 Rt = transpose(uR); vec3 a2 = uAbc * uAbc; bool ne = uKind == 8;
+  float cv = max(0., -dot(n, rd)), F = .05 + .95 * pow(1. - cv, 5.);
+  vec3 v = refract(rd, n, 1. / 1.58), lo = Rt * uL[0].xyz, li = normalize(lo * .7 + vec3(0, 0, .35));
+  float t1 = max(0., -2. * dot(h * v, 1. / a2) / dot(v * v, 1. / a2)); if (v.z < -.001) t1 = min(t1, -h.z / v.z);
+  vec2 k = -normalize(lo.xy + 1e-4);
+  // 色の抜け方（1 進むごと）と、散る濃さ
+  vec3 sg = ne ? vec3(2.9, 1.75, 3.7) : vec3(2.5, .42, 1.75);
+  float dens = ne ? 2.4 : 2.6;
+  vec3 T = vec3(1), col = vec3(0); const int N = 12;
+  for (int i = 0; i < N; i++) {
+    // 表に近いほど細かく刻む
+    float u0 = float(i) / float(N), u1 = float(i + 1) / float(N), ta = t1 * u0 * u0, tb = t1 * u1 * u1, ds = tb - ta;
+    vec3 m = h + v * (ta + tb) * .5;
+    vec3 q = m + (vec3(vnoise3(m * 2.1 + 3.), vnoise3(m * 2.1 + 31.), vnoise3(m * 2.1 + 57.)) - .5) * .55;
+    float cl, mk;
+    if (ne) {
+      // 絡み合った繊維：向きの違う細長いむらを重ねる
+      float f1 = vnoise3(vec3(q.x * 5. + q.y * 3., q.y * 17. - q.x * 9., q.z * 9.)), f2 = vnoise3(vec3(q.x * 19. + q.y * 8., q.y * 6. - q.x * 3., q.z * 9. + 9.));
+      cl = am3(q * vec3(1.5, 2.6, 2.)); mk = cl * .7 + (f1 * f2) * .55;
+    } else { cl = am3(q * 2.2 + 5.); float r = am3(q * vec3(1.6, 3., 2.) + 9.); mk = .35 + .5 * smoothstep(.35, .7, cl) + .4 * pow(1. - abs(2. * r - 1.), 10.); }
+    vec3 fc = ne ? mix(vec3(.028, .072, .032), vec3(.15, .27, .11), mk * mk * 1.5) : mix(vec3(.12, .42, .13), vec3(.55, .8, .44), mk * mk);
+    float den = dens * (.55 + .9 * mk);
+    float dl = exitLen(m, li, a2), dz = exitLen(m, vec3(0, 0, 1), a2);
+    vec2 e = m.xy / uAbc.xy; float foc = pow(clamp(dot(e, k) * .5 + .5, 0., 1.), 2.5) * smoothstep(.1, .95, length(e));
+    vec3 lit = exp(-(sg * .5 + den * .3) * dl) * (ne ? 1.15 : .5) + exp(-(sg * .5 + den * .4) * dz) * .13 + foc * (ne ? 1.5 : 1.7) * exp(-sg * .3);
+    float tr = exp(-den * ds);
+    col += T * (1. - tr) * fc * lit; T *= tr * exp(-sg * ds);
+  }
+  // 薄い縁は、裏から来た光が透けて明るい
+  vec3 pe = h + v * t1; vec2 e = pe.xy / uAbc.xy;
+  col += T * (ne ? vec3(.85, 1., .4) * 1.1 : vec3(.75, 1., .7) * .9) * (.12 + .88 * smoothstep(-.3, .9, dot(e, k)));
+  if (ne) {
+    // 黒い粒：浅いところの 3 つの層に、縁のぎざついた斑が群れて散る。奥のものほど石の色に沈む
+    for (int L = 2; L >= 0; L--) {
+      float t = L == 0 ? 0. : L == 1 ? .07 : .17; if (t > t1) continue; vec3 m = h + v * t, w = m + .05 * vnoise33(m * 9. + float(L) * 7.);
+      float gp = smoothstep(.5, .72, vnoise3(m * 2.6 + 40.) * .65 + vnoise3(m * 6. + 11.) * .35);
+      float s1 = vnoise3(w * 21. + float(L) * 19.) * .62 + vnoise3(w * 52.) * .38;
+      float s = smoothstep(.0, .05 + .05 * float(L), s1 - mix(.9, .6, gp));
+      col = mix(col, vec3(.004, .008, .006), s * pow(exp(-(sg.g * .8 + dens * .5) * t), .7) * .94);
+    }
+  } else {
+    // 雲のような白い筋と、細い割れ目が少し入る
+    vec3 m = h + v * .06; vec3 w = m + .16 * vnoise33(m * 2.4 + 3.); float r = am3(w * vec3(2., 4.2, 3.) + 21.), l = pow(1. - abs(2. * r - 1.), 26.);
+    col = mix(col, vec3(.6, .9, .65) * irr(uR * n) * .8, l * .35);
+  }
+  vec3 rw = uR * (rd + 2. * cv * n);
+  // 軟玉は蝋のようなやわらかい艶、クリソプレーズはガラスのような艶
+  float sp = ne ? studio(rw, 1.) * .5 + waxy(rw) * 1.6 : studio(rw, 1.);
+  return col * (1. - F) + F * (sp * vec3(1., .99, .96) + .03 + .06 * smoothstep(-.2, 1., rw.y));
+}
+
+// ---- 碧玉：割れて、黒い鉄鉱と白い石英で固まり直した赤い石
+vec3 jasper(vec3 h, vec3 n, vec3 rd){
+  vec2 q = h.xy; vec3 alb; float gl = 1.;
+  vec2 w = q + (vec2(fbm(q * 2.2, 3, 3.), fbm(q * 2.2, 3, 9.)) - .45) * .34 + (vec2(vnoise(q * 13., 5.), vnoise(q * 13., 6.)) - .5) * .022;
+  vec2 a = vorE(w * vec2(2.1, 2.5) + 4., 11.), b = vorE(w * vec2(5.2, 4.4) + 9., 23.), c = vorE(w * mat2(.8, .6, -.6, .8) * vec2(17., 6.) + 2., 31.);
+  // 破片ごとに赤の濃さが違い、細かな粉のむらが入る
+  float m = fbm(q * 5. + a.y * 9., 5, 41.), gr = vnoise(q * 90., 43.);
+  alb = mix(vec3(.3, .016, .008), vec3(.62, .062, .02), clamp(m * 1.1 + (a.y - .5) * .55 + (b.y - .5) * .22, 0., 1.));
+  alb = mix(alb, vec3(.78, .16, .035), smoothstep(.62, .9, b.y) * smoothstep(.35, .7, m) * .8);
+  alb *= .9 + .18 * gr;
+  // 細かく砕けた帯：黒い鉄鉱に、橙の細い破片が挟まる
+  float zone = smoothstep(.555, .61, fbm(q * vec2(1.5, 2.1) + 7., 4, 51.));
+  vec3 sh = mix(vec3(.02, .012, .014), mix(vec3(.5, .06, .02), vec3(.85, .25, .05), c.y), smoothstep(.05, .1, c.x) * step(.42, c.y));
+  alb = mix(alb, sh, zone);
+  // 割れ目を埋めた黒い線：太いものと細いもの。ところどころ途切れる
+  float wa = .014 + .035 * pow(fbm(q * 4., 3, 61.), 2.), l1 = 1. - smoothstep(wa, wa + .02, a.x);
+  float l2 = (1. - smoothstep(.012, .034, b.x)) * smoothstep(.42, .56, fbm(q * 3.1 + 3., 3, 71.));
+  float ln = max(l1, l2 * .9); alb = mix(alb, vec3(.018, .012, .014), ln); gl = 1. + ln * .8;
+  // あとから入った白い石英の筋
+  vec2 u = w * mat2(.86, .5, -.5, .86); float vy = u.y + .16 * sin(u.x * 3.1 + 1.) + .05 * (fbm(u * 6., 3, 81.) - .5) - .23;
+  float wq = .012 * smoothstep(-.2, .3, u.x) + .012 * vnoise(u * 7., 83.), qz = 1. - smoothstep(wq * .5, wq + .008, abs(vy));
+  qz *= smoothstep(-.25, .0, u.x);
+  alb = mix(alb, mix(vec3(.62, .42, .36), vec3(.9, .82, .76), vnoise(q * 40., 85.)), qz * .9);
+  float cv = max(0., -dot(n, rd)), F = .045 + .955 * pow(1. - cv, 5.); vec3 rw = uR * (rd + 2. * cv * n);
+  return alb * (irr(uR * n) * 1.15 + .05) * (1. - F) + F * (studio(rw, 1.) * gl * vec3(1., .99, .97) + .03 + .07 * smoothstep(-.2, 1., rw.y));
 }
 vec4 cab(vec3 ro, vec3 rd){
   vec3 a2 = uAbc * uAbc;
@@ -543,13 +634,20 @@ vec4 cab(vec3 ro, vec3 rd){
     if (dot(h.xy * h.xy, 1. / a2.xy) > 1.) return vec4(0);
     n = vec3(0, 0, -1);
   } else n = normalize(h / a2);
-  if (uKind == 4) return vec4(amber(h, n, rd), 1.);
+#if PART == 2
+  return vec4(amber(h, n, rd), 1.);
+#elif PART == 3
+  return vec4(jasper(h, n, rd), 1.);
+#elif PART == 4
+  return vec4(jade(h, n, rd), 1.);
+#else
   float cv = -dot(n, rd); vec3 r = rd + 2. * cv * n;
   vec3 alb, emit; float tr; stone(h.xy, n, r, alb, emit, tr);
   float F = .04 + .96 * pow(1. - clamp(cv, 0., 1.), 5.);
   float spec = env(uR * r), E = irr(uR * n);
   float rim = tr * pow(1. - cv, 2.) * .6;
   return vec4(alb * (E * (1. - F) + rim) + emit + spec * F, 1.);
+#endif
 }
 
 // ---- 不透明なカット面：入口の面だけ求めて、照明の映り込みと地の色を足す
@@ -571,26 +669,96 @@ vec3 obsidian(vec3 p, vec3 n, vec3 rd){
   }
   return col + vec3(.5, .22, 1.) * sh * tex * (1. - F) * .17;
 }
-vec3 coal(vec3 p, vec3 n, vec3 rd, float fid){
-  // 面ごとに、つるりと割れた面か、ざらついてきらめく面かを決める
-  bool rough = hash(vec2(fid, 3.), 5.) < .4;
-  vec3 nn = normalize(n + .22 * vnoise33(p * 1.4 + fid) + .025 * vnoise33(p * 11.));
-  if (rough) nn = normalize(nn + .5 * vnoise33(p * 60.));
-  float ci = max(-dot(nn, rd), .001), F = fres(ci, uIor.y);
-  vec3 r = rd + 2. * ci * nn;
-  vec3 col = env(uR * r) * F * vec3(.88, .93, 1.05) * (rough ? .1 : .36) + vec3(.03, .03, .034) * (rough ? 1.6 : 1.) * irr(uR * nn) * (1. - F);
-  // ざらついた面の、ところどころ光る細かな粒
-  if (rough) { vec3 g = floor(p * 70.); float h = hash3(g); if (h > .95) { vec3 fn = normalize(n + (vec3(hash3(g + 7.), hash3(g + 13.), hash3(g + 19.)) - .5) * 1.2); col += env(uR * reflect(rd, fn)) * .09; } }
-  return col;
+// ---- 石炭：かたまりの面を、地層に沿った段々に欠けさせる
+const mat3 BED = mat3(.93, .28, .24, -.33, .92, .2, -.165, -.265, .95);
+// 割れた大きな面に、不揃いなかけらの段と、地層の細い筋を彫る。id はかけらの番号、ed は縁までの近さ、rec は欠けた深さ
+float coalD(vec3 p, out float id, out float ed, out float rec){
+  float se = 0.; for (int i = 0; i < 24; i++) { if (i >= uN) break; se += exp(45. * (dot(uP[i].xyz, p) - uP[i].w)); } float d = log(se) / 45.;
+  vec3 b = BED * p, w = b + .07 * vnoise33(p * 3.) + .02 * vnoise33(p * 11.);
+  vec3 f = vec3(3.7, 8., 3.7), x = w * f, ic = floor(x), pc = vec3(0); float d1 = 9., d2 = 9.; id = 0.;
+  for (int a = -1; a <= 1; a++) for (int e = -1; e <= 1; e++) for (int c = -1; c <= 1; c++) { vec3 cc = ic + vec3(a, e, c), pp = cc + vec3(hash3(cc), hash3(cc + 31.), hash3(cc + 71.)); float dd = length(pp - x); if (dd < d1) { d2 = d1; d1 = dd; pc = cc; } else if (dd < d2) d2 = dd; }
+  id = hash3(pc + 113.); ed = (d2 - d1) / f.x;
+  vec3 tl = vec3(hash3(pc + 5.), hash3(pc + 15.), hash3(pc + 25.)) - .5;
+  // つるりと割れた所と、細かく崩れた所がある
+  float am = mix(.22, 1., smoothstep(.36, .6, vnoise3(p * 1.7 + 6.)));
+  rec = am * (.1 * id * id + dot(x - pc - .5, tl) * .062 + .025);
+  float y = b.y * 17. + 2. * vnoise3(p * 3. + 8.), ly = hash(vec2(floor(y), 3.), 7.);
+  rec += .012 * am * ly * smoothstep(.0, .25, fract(y));
+  rec = max(rec, 0.) + .006 * vnoise3(p * 24.);
+  return d + rec;
 }
+vec4 coalRock(vec3 ro, vec3 rd, float t, float tout){
+  float id, ed, rec, d = 0., tp = t; bool got = false;
+  for (int i = 0; i < 48; i++) { d = coalD(ro + rd * t, id, ed, rec); if (d < 1e-3) { got = true; break; } tp = t; t += clamp(d * .6, .004, .035); if (t > tout) break; }
+  if (!got) return vec4(0);
+  for (int i = 0; i < 5; i++) { float tm = .5 * (tp + t); if (coalD(ro + rd * tm, id, ed, rec) < 1e-3) t = tm; else tp = tm; }
+  vec3 p = ro + rd * t; vec2 e = vec2(2.5e-3, -2.5e-3); float i2, e2, r2;
+  vec3 n = normalize(e.xyy * coalD(p + e.xyy, i2, e2, r2) + e.yyx * coalD(p + e.yyx, i2, e2, r2) + e.yxy * coalD(p + e.yxy, i2, e2, r2) + e.xxx * coalD(p + e.xxx, i2, e2, r2));
+  coalD(p, id, ed, rec); if (dot(n, rd) > -.05) n = normalize(n - rd * (dot(n, rd) + .08));
+  float lh = vnoise(vec2((BED * p).y * 5., 1.), 13.);
+  // 層によって、つやのある炭と、くすんだ炭がある
+  float bright = smoothstep(.4, .5, lh + .35 * (vnoise3(p * 4.) - .5));
+  // つやのある面は貝殻のように割れて、ゆるく波打つ。くすんだ面はざらつく
+  vec3 oc = p - (vec3(fract(id * 13.1), fract(id * 71.7), fract(id * 29.3)) - .5) * .9; float rp = length(oc);
+  vec3 nn = n + .26 * vnoise33(p * 5. + id * 9.) + .09 * oc / rp * sin(rp * 55.) * smoothstep(.35, .7, vnoise3(p * 3. + 30.)) + (1. - bright) * (.4 * vnoise33(p * 19.) + .25 * vnoise33(p * 50.)) + .05 * vnoise33(p * 30.);
+  nn = normalize(nn); float ci = max(-dot(nn, rd), .02), F = fres(ci, 1.85);
+  vec3 rw = uR * (rd + 2. * ci * nn);
+  // 奥に引っ込んだ面ほど暗い
+  float ao = exp(-rec * 13.) * (.72 + .28 * smoothstep(0., .02, ed));
+  float sp = mix(waxy(rw) * .5, studio(rw, 1.7) * 2.6 + waxy(rw) * .7, bright) + .12 + 1.1 * smoothstep(-.1, 1., rw.y) + .9 * smoothstep(.3, 1., rw.x) + .5 * smoothstep(.3, 1., -rw.x);
+  vec3 tint = vec3(.9, .95, 1.06);
+  vec3 col = tint * F * sp * mix(.3, 1.15, bright) * ao + vec3(.011, .0115, .0135) * irr(uR * nn) * ao;
+  // 欠けた縁と、砂のような粒の細かなきらめき
+  vec3 gc = floor(p * 60.); float gh = hash3(gc) * smoothstep(.5, .2, length(fract(p * 60.) - .5)); if (gh > mix(.9, .78, exp(-ed / .012))) { vec3 fn = normalize(n + (vec3(hash3(gc + 7.), hash3(gc + 13.), hash3(gc + 19.)) - .5) * 1.4); col += tint * studio(uR * reflect(rd, fn), 1.5) * .09 * ao; }
+  return vec4(col, 1.);
+}
+
 vec4 facet(vec3 ro, vec3 rd){
   float tin = -1e9, tout = 1e9; int ni = -1;
   for (int i = 0; i < 112; i++) { if (i >= uN) break; vec4 q = uP[i]; float dn = dot(q.xyz, rd), dist = q.w - dot(q.xyz, ro);
     if (abs(dn) < 1e-9) { if (dist < 0.) return vec4(0); continue; }
     float t = dist / dn; if (dn < 0.) { if (t > tin) { tin = t; ni = i; } } else tout = min(tout, t); }
   if (tin > tout || ni < 0) return vec4(0);
-  vec3 p = ro + rd * tin, n = uP[ni].xyz;
-  return vec4(uKind == 0 ? obsidian(p, n, rd) : coal(p, n, rd, float(ni)), 1.);
+#if PART == 5
+  return coalRock(ro, rd, tin, tout);
+#else
+  return vec4(obsidian(ro + rd * tin, uP[ni].xyz, rd), 1.);
+#endif
+}
+
+// ---- 御影石：結晶がすき間なく噛み合った石
+vec3 granite(vec3 p, vec3 n, vec3 rd){
+  // s の倍率で結晶の細かさが決まる
+  vec3 s = p * 2.4, w = s + .045 * vnoise33(s * 7.) + .03 * vnoise33(s * 19. + 5.);
+  // 大きな長石 → あいだを埋める石英と斜長石 → 縁に群れる黒雲母、の順に重ねる
+  vec3 g = vor3(w * 4.4 + 11.); float id = g.z, ed = g.y - g.x; int k = id < .52 ? 1 : id < .72 ? 0 : 2;
+  vec3 g2 = vor3(w * 8.6 + 37.); if (g2.z < .34) { id = fract(g2.z * 17.3); ed = g2.y - g2.x; k = g2.z < .22 ? 2 : 1; }
+  float cl = smoothstep(.36, .6, vnoise3(s * 2.7 + 50.) * .6 + vnoise3(s * 6. + 60.) * .4);
+  vec3 g3 = vor3(w * 12.5 + .8 * vnoise33(s * 15.) + 73.); if (g3.z < mix(.03, .26, cl)) { id = fract(g3.z * 31.7); ed = g3.y - g3.x; k = 3; }
+  vec3 g4 = vor3(w * 27. + 91.); if (g4.z < .035 && k != 3) { id = fract(g4.z * 71.); ed = g4.y - g4.x; k = 3; }
+  vec3 cr = normalize(vec3(fract(id * 13.1), fract(id * 71.7), fract(id * 29.3)) - .5), alb, col; float cv = max(0., -dot(n, rd));
+  float bd = smoothstep(0., .09, ed), gr = vnoise3(p * 60.);
+  vec3 v = refract(rd, n, 1. / 1.55); float E = irr(uR * n), sheen = 0.;
+  if (k < 2) {
+    // 長石：劈開の細い筋と、向きが合うと面で光る結晶
+    float la = .5 + .5 * sin(dot(p, cr) * 130. + vnoise3(p * 9.) * 3.), cd = vnoise3(p * 16. + id * 40.);
+    vec3 a = k == 0 ? vec3(.6, .56, .5) : vec3(.84, .83, .8);
+    alb = a * (.78 + .3 * id + .16 * (cd - .5) + .07 * la * smoothstep(.4, .7, cd)) * (.93 + .14 * gr); alb = mix(alb, vec3(.86, .74, .66), k == 0 ? smoothstep(.62, .85, cd) * .4 : 0.);
+    sheen = .10;
+  } else if (k == 2) {
+    // 石英：透ける灰色。少し奥の割れ目が見える
+    vec3 d = p + v * .07; float cr2 = pow(1. - abs(2. * am3(d * 9. + id * 20.) - 1.), 12.), dp = vnoise3(d * 5. + id * 9.);
+    alb = vec3(.36, .37, .39) * (.55 + .75 * dp) + vec3(.35) * cr2 * .5; bd = mix(1., bd, .6); sheen = .03;
+  } else {
+    // 黒雲母：重なった薄片
+    float la = .5 + .5 * sin(dot(p, cr) * 190.); alb = mix(vec3(.012, .011, .012), vec3(.05, .04, .034), la * gr); sheen = .16;
+  }
+  alb *= mix(k == 3 ? 1. : .8, 1., bd);
+  float F = .045 + .955 * pow(1. - cv, 5.); vec3 rw = uR * (rd + 2. * cv * n);
+  col = alb * (E * 1.1 + .05) * (1. - F);
+  // 結晶の面で返る光
+  vec3 fn = normalize(n + cr * (k == 3 ? 1.1 : .7)); if (dot(fn, n) > 0.) col += (k == 3 ? vec3(.95, .9, .8) : alb + .2) * studio(uR * reflect(rd, fn), 1.5) * sheen * (.5 + gr);
+  return col + F * (studio(rw, 1.) * vec3(1., .99, .97) + .03 + .07 * smoothstep(-.2, 1., rw.y));
 }
 
 // ---- 丸く磨いた石（タンブル）：でこぼこの楕円体を少しずつ進んで探す
@@ -606,26 +774,7 @@ vec4 tumble(vec3 ro, vec3 rd){
   if (!got) return vec4(0);
   vec3 p = ro + rd * t; vec2 e = vec2(1e-3, -1e-3);
   vec3 n = normalize(e.xyy * sdTumble(p + e.xyy) + e.yyx * sdTumble(p + e.yyx) + e.yxy * sdTumble(p + e.yxy) + e.xxx * sdTumble(p + e.xxx));
-  // 花崗岩：細かな粒でできた灰色がかったベージュの地に、大きさの違う結晶がまばらに散らばる
-  // 結晶はボロノイの粒を縮めた角ばった形で、粒ごとに縮め方を変えて大小を付ける
-  vec3 w = vnoise33(p * 3.) * .35;
-  float cl = fbm(p.xy * 14. + p.z * 5., 3, 211.);
-  vec3 alb = mix(vec3(.5, .43, .38), vec3(.66, .58, .52), cl) * (.92 + .16 * vnoise3(p * 52.));
-  float f0 = .045, mid = -1.;
-  vec3 g = vor3(p * 3.6 + w + 11.);
-  if (g.z < .5 && g.y - g.x > .12 + .45 * fract(g.z * 53.)) alb = (fract(g.z * 7.3) < .55 ? vec3(.93, .9, .85) : vec3(.86, .5, .42)) * (.88 + .2 * cl);
-  g = vor3(p * 7. + w * 1.4 + 37.);
-  if (g.z < .3 && g.y - g.x > .14 + .5 * fract(g.z * 41.)) alb = vec3(.34, .34, .37) * (.8 + .35 * cl);
-  g = vor3(p * 12. + w * 2. + 73.);
-  if (g.z < .17 && g.y - g.x > .16 + .5 * fract(g.z * 29.)) { alb = vec3(.03, .028, .026); mid = g.z; }
-  g = vor3(p * 24. + 91.);
-  if (g.z < .1 && g.y - g.x > .32) alb = g.z < .045 ? vec3(.05, .045, .045) : vec3(.9, .88, .84);
-  float cv = -dot(n, rd), F = f0 + (1. - f0) * pow(1. - clamp(cv, 0., 1.), 5.);
-  vec3 r = rd + 2. * cv * n;
-  vec3 col = alb * irr(uR * n) * (1. - F) + env(uR * r) * F;
-  // 雲母：粒ごとに少し傾いた薄片が、照明を受けたときだけ光る
-  if (mid >= 0.) { vec3 fn = normalize(n + (vec3(fract(mid * 13.1), fract(mid * 71.7), fract(mid * 29.3)) - .5) * .8); col += env(uR * reflect(rd, fn)) * .1 * vec3(.95, .9, .8); }
-  return vec4(col, 1.);
+  return vec4(granite(p, n, rd), 1.);
 }
 
 vec3 aces(vec3 x){ return clamp((x * (2.51 * x + .03)) / (x * (2.43 * x + .59) + .14), 0., 1.); }
@@ -640,24 +789,34 @@ void main(){
     vec2 uv = (px / uRes * 2. - 1.) * uSpan * uRes / min(uRes.x, uRes.y);
     vec3 ro = Rt * vec3(uv, 10.), rd = Rt * vec3(0, 0, -1);
     vec3 c; bool hit;
-    if (uMode == 0) {
-      // 透明な石は近くから見る（目の位置から広がる光線）。面ごとに見る向きが少しずつ変わり、ファイアの中で色が移ろう
-      // 表の面で跳ね返る光だけは、遠くから見た向きで求める（テーブルに照明が大きく映り込まないように）
-      vec3 rr = rd;
-      if (uPersp > 0.) { ro = Rt * vec3(0, 0, 1. / uPersp); rd = Rt * normalize(vec3(uv * uPersp, -1.)); }
-      // 波長ごとに屈折率が少し違う（コーシーの式）ので、出ていく向きがずれて虹色に分かれる（ファイア）。
-      // 点ごとに波長を少しずらして、細かく描くほど色がなめらかにつながる
-      c = vec3(0); vec3 ws = vec3(0); float j = (float(sy * uSS + sx) + .5) / float(uSS * uSS);
-      for (int w = 0; w < 16; w++) {
-        if (w >= uNW) break;
-        float s = (float(w) + j) / float(uNW), lm = (700. - 300. * s) * .001;
-        vec3 wc = wlRGB(s);
-        c += trace(ro, rd, rr, uCau.x + uCau.y / (lm * lm), hit) * wc; ws += wc;
-        if (!hit) break;
-      }
-      if (!hit) continue;
-      c /= ws;
-    } else { vec4 r = uMode == 1 ? cab(ro, rd) : uMode == 2 ? facet(ro, rd) : tumble(ro, rd); if (r.a < .5) continue; c = r.rgb; }
+#if PART == 0
+    // 透明な石は近くから見る（目の位置から広がる光線）。面ごとに見る向きが少しずつ変わり、ファイアの中で色が移ろう
+    // 表の面で跳ね返る光だけは、遠くから見た向きで求める（テーブルに照明が大きく映り込まないように）
+    vec3 rr = rd;
+    if (uPersp > 0.) { ro = Rt * vec3(0, 0, 1. / uPersp); rd = Rt * normalize(vec3(uv * uPersp, -1.)); }
+    // 波長ごとに屈折率が少し違う（コーシーの式）ので、出ていく向きがずれて虹色に分かれる（ファイア）。
+    // 点ごとに波長を少しずらして、細かく描くほど色がなめらかにつながる
+    c = vec3(0); vec3 ws = vec3(0); float j = (float(sy * uSS + sx) + .5) / float(uSS * uSS);
+    for (int w = 0; w < 16; w++) {
+      if (w >= uNW) break;
+      float s = (float(w) + j) / float(uNW), lm = (700. - 300. * s) * .001;
+      vec3 wc = wlRGB(s);
+      c += trace(ro, rd, rr, uCau.x + uCau.y / (lm * lm), hit) * wc; ws += wc;
+      if (!hit) break;
+    }
+    if (!hit) continue;
+    c /= ws;
+#else
+#if PART == 5 || PART == 6
+    vec4 r = facet(ro, rd);
+#elif PART == 7
+    vec4 r = tumble(ro, rd);
+#else
+    vec4 r = cab(ro, rd);
+#endif
+    if (r.a < .5) continue;
+    c = r.rgb;
+#endif
     acc += srgb(aces(c * uExp)); cov += 1.;
   }
   float n = float(uSS * uSS);
@@ -703,7 +862,6 @@ export function applyLook(gl, uni, id) {
   // 表の面の反射に掛ける黒い板の広さ（度。0 なら掛けない）
   const flag = typeof window !== 'undefined' && window.__gemFlag != null ? window.__gemFlag : g.flag != null ? g.flag : E.flag || 0;
   gl.uniform2f(uni.uFlag, flag ? Math.cos(flag * D2R) : 2, flag ? Math.cos(flag * 1.3 * D2R) : 2);
-  gl.uniform1i(uni.uMode, MODE[g.mode]);
   gl.uniform1i(uni.uKind, g.kind || 0);
   if (CUTS[g.cut]) {
     const P = CUTS[g.cut]().filter((p) => p.every(Number.isFinite));
@@ -733,10 +891,9 @@ export function applyLook(gl, uni, id) {
 }
 
 // ---------------------------------------------------------------- 描く道具（キャンバス 1 枚に 1 つ）
-export { FS_TRACE, FS_POST, NW };
-const UNIFORMS = ['uFlag', 'uRes', 'uSpan', 'uExp', 'uR', 'uMode', 'uKind', 'uSS', 'uP', 'uN', 'uIor', 'uCau', 'uNW', 'uPersp', 'uSig', 'uSig2', 'uPleo', 'uPleoOn', 'uBiOn', 'uBiAt', 'uAbc', 'uL', 'uLc', 'uNL', 'uEnv', 'uHead', 'uFogD', 'uFogL', 'uCarve', 'uSheen'];
+const UNIFORMS = ['uFlag', 'uRes', 'uSpan', 'uExp', 'uR', 'uKind', 'uSS', 'uP', 'uN', 'uIor', 'uCau', 'uNW', 'uPersp', 'uSig', 'uSig2', 'uPleo', 'uPleoOn', 'uBiOn', 'uBiAt', 'uAbc', 'uL', 'uLc', 'uNL', 'uEnv', 'uHead', 'uFogD', 'uFogL', 'uCarve', 'uSheen'];
 
-function createRenderer(canvas) {
+function createRenderer(canvas, id) {
   // 描けなかったときの手がかり（作れなかった理由・失った理由のメッセージ）
   let why = '';
   canvas.addEventListener('webglcontextcreationerror', (e) => { why = e.statusMessage || ''; });
@@ -760,25 +917,33 @@ function createRenderer(canvas) {
     if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
     return p;
   };
+  // 石の描き方ごとのプログラム（番号 → { prog, uni }）。はじめて出すときに作る
+  const parts = {};
+  const pick = (g) => {
+    const k = partOf(g);
+    if (parts[k]) return parts[k];
+    const p = link(fsStone(k)), u = {};
+    for (const n of UNIFORMS) u[n] = gl.getUniformLocation(p, n);
+    return (parts[k] = { prog: p, uni: u });
+  };
   // 小さい方（にじみ）から作る。どこで失ったかを記録に残す
-  let prog, post, step = 'post';
+  let prog, uni, post, step = 'post';
   const t0 = performance.now();
   try {
     post = link(FS_POST);
     step = 'trace';
-    prog = link(FS_TRACE);
+    ({ prog, uni } = pick(GEM_LOOK[id] || GEM_LOOK.ruby));
   } catch (e) {
     console.warn('gem-gl', e);
     if (gl.isContextLost()) {
       glNote('lost-at-start', `step=${step} ms=${Math.round(performance.now() - t0)} lost0=${lost0 ? 1 : 0} why=${why} fails=${fails} ${ctxInfo()}`);
       return null;
     }
-    shaderBad = true;
-    glNote('shader', e && e.message);
+    if (step === 'post') shaderBad = true; else badParts.add(partOf(GEM_LOOK[id] || GEM_LOOK.ruby));
+    glNote('shader', `${id} ${e && e.message}`);
     return null;
   }
-  const uni = {}, upost = {};
-  for (const n of UNIFORMS) uni[n] = gl.getUniformLocation(prog, n);
+  const upost = {};
   for (const n of ['uT', 'uRes', 'uBloom', 'uStar']) upost[n] = gl.getUniformLocation(post, n);
   const buf = gl.createBuffer();
   gl.bindBuffer(gl.ARRAY_BUFFER, buf);
@@ -788,10 +953,17 @@ function createRenderer(canvas) {
   const tex = gl.createTexture(), fbo = gl.createFramebuffer();
   let texW = 0, texH = 0, look = null;
 
-  // 宝石を切り替えたときに、形・色・照明を送る
-  const load = (id) => {
+  // 宝石を切り替えたときに、形・色・照明を送る。描けない石なら false
+  const load = (gem) => {
+    const g = GEM_LOOK[gem] || GEM_LOOK.ruby;
+    try { ({ prog, uni } = pick(g)); } catch (e) {
+      console.warn('gem-gl', e);
+      if (!gl.isContextLost()) { badParts.add(partOf(g)); glNote('shader', `${gem} ${e && e.message}`); }
+      return false;
+    }
     gl.useProgram(prog);
-    look = applyLook(gl, uni, id);
+    look = applyLook(gl, uni, gem);
+    return true;
   };
 
   // W×W（o.h があれば W×H）で描く。rockT・rockS は置いた向きからのずれ（度）
@@ -980,7 +1152,7 @@ function tick(now) {
 // 鑑賞画面で止まったときに 4 点で描いてよい、1 回の点の数の上限（約 640×640 画素ぶん）
 const STILL_MAX = 640 * 640 * 4;
 export function mountLiveGem(img, id, ctl = null) {
-  if (broken || gaveUp || !img || !GEM_LOOK[id]) return;
+  if (broken || gaveUp || !img || !GEM_LOOK[id] || badParts.has(partOf(GEM_LOOK[id]))) return;
   if (!live && performance.now() < retryAt) {
     setTimeout(() => { if (img.isConnected && !live) mountLiveGem(img, id, ctl); }, retryAt - performance.now() + 50);
     return;
@@ -993,11 +1165,12 @@ export function mountLiveGem(img, id, ctl = null) {
     // 画面に置いてから WebGL を作る（隠したまま。描けたら tick で画像と入れ替える）
     canvas.hidden = true;
     img.after(canvas);
-    const r = createRenderer(canvas);
+    const r = createRenderer(canvas, id);
     if (!r) {
       canvas.remove();
       canvas.width = canvas.height = 1;
       if (shaderBad) { broken = true; return; }
+      if (badParts.has(partOf(GEM_LOOK[id]))) return;
       if (++fails >= GIVE_UP) { giveUp(`fails=${fails}`); return; }
       // 3 秒・6 秒・12 秒と間をあけて、画像が画面にある間は試し直す
       const wait = 3000 * 2 ** (fails - 1);
@@ -1035,12 +1208,13 @@ export function mountLiveGem(img, id, ctl = null) {
   live.last = 0;
   live.t0 = performance.now();
   live.dir = [Math.random() < 0.5 ? 1 : -1, Math.random() < 0.5 ? 1 : -1];
-  live.r.load(id);
+  // 描けなければ画像のまま（WebGL を失ったのなら、tick が気づいて作り直す）
+  if (!live.r.load(id) && !live.r.gl.isContextLost()) { stopLive(); return; }
   live.raf = requestAnimationFrame(tick);
 }
 
 // その場で描く宝石が使えるか（WebGL2 が無い・作れなかった端末では false）
-export const liveGemOk = () => !broken && !shaderBad && !gaveUp;
+export const liveGemOk = (id) => !broken && !shaderBad && !gaveUp && !(GEM_LOOK[id] && badParts.has(partOf(GEM_LOOK[id])));
 
 // ---------------------------------------------------------------- 画像の書き出し（tools/gem-bake.html から使う）
 let baker = null;
@@ -1051,12 +1225,12 @@ export function bakeGem(id, size, rockT = 0, rockS = 0, o = null, scale = 2, ss 
   if (baker && baker.gl.isContextLost()) { baker.canvas.width = baker.canvas.height = 1; baker = null; }
   if (!baker) {
     const canvas = document.createElement('canvas');
-    const r = createRenderer(canvas);
+    const r = createRenderer(canvas, id);
     if (!r) { canvas.width = canvas.height = 1; throw new Error('gem-gl: no renderer'); }
     r.canvas = canvas;
     baker = r;
   }
-  baker.load(id);
+  if (!baker.load(id)) throw new Error('gem-gl: shader');
   baker.draw(Math.round(size * scale), rockT, rockS, ss, o);
   if (baker.gl.isContextLost()) throw new Error('gem-gl: context lost');
   const c = document.createElement('canvas');
