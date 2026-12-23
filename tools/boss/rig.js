@@ -13,11 +13,11 @@ export class Rig {
   // 部品の座標系：at を原点に、向き（yaw・pitch 鼻先が上がる・roll 首をかしげる）と大きさ k を変える
   sub(at, yaw = 0, pitch = 0, roll = 0, k = 1) { const r = Object.create(this); r.O = this.world(at); r.R = mul(this.R, rot(yaw, pitch, roll)); r.s = this.s * k; return r; }
   world(v) { return V.add(this.O, app(this.R, v), this.s); }
-  // 紙の上へ：[x, y, 太さ, 奥行き]
+  // 紙の上へ：[x, y, 太さ, 奥行き]。mirror を付けると、形だけ左右を返す（光の向きはそのまま）
   p(x, y, z, r = 0) {
     const w = this.world([x, y, z]), c = this.o.at, a = app(this.base || (this.base = rot(this.o.yaw)), c), X = w[0] - a[0], Y = w[1] - a[1], Z = w[2] - a[2];
     const up = Y * this.cp - Z * this.sp, d = Y * this.sp + Z * this.cp, f = this.o.eye / (this.o.eye - d), k = this.o.k * f;
-    return [this.o.c[0] + X * k, this.o.c[1] - up * k, r * this.s * k, 600 + d * this.o.k];
+    return [this.o.c[0] + X * k * (this.o.mirror ? -1 : 1), this.o.c[1] - up * k, r * this.s * k, 600 + d * this.o.k];
   }
   // 骨 [x, y, z, 太さ] の並び → tubes に渡す形
   t(pts) { return pts.map((q) => this.p(...q)); }
