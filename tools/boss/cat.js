@@ -1,10 +1,10 @@
 // 猫の仲間（虎・獅子）の体と頭。骨格は立体（rig.js）で、1 単位は頭の幅の半分
-import { W, D2R, Scene, tubes, addBumps, shade, paint, path, flow, fur, bands, overlay, feather, horn, BONE, glow, gem, ink, css, tone, mix, lerp, clamp, sstep, hair, rng, curve, lock } from './kit.js';
+import { W, D2R, Scene, tubes, addBumps, shade, paint, path, flow, fur, bands, overlay, feather, horn, BONE, glow, ink, css, tone, mix, lerp, clamp, sstep, hair, rng, curve, lock } from './kit.js';
 import { V, crease } from './rig.js';
 
-// F 体、WH 腹や口元の白い毛、ST 縞、WG 羽、EY 目（芯・中・縁）、GEM 額の石、NS 鼻
-let F, WH, ST, WG, EY, GEM, NS;
-export const use = (p) => { ({ F, WH, ST, WG, EY, GEM, NS } = p); };
+// F 体、WH 腹や口元の白い毛、ST 縞、WG 羽、EY 目（芯・中・縁）、NS 鼻
+let F, WH, ST, WG, EY, NS;
+export const use = (p) => { ({ F, WH, ST, WG, EY, NS } = p); };
 const AT = (m, x, y) => m[(clamp(y, 0, W - 1) | 0) * W + (clamp(x, 0, W - 1) | 0)];
 const LINE = '#02040f';
 
@@ -23,10 +23,10 @@ export function furry(S, R, bones, o = {}) {
   }, { ol: o.ol ?? 3.6, sh: o.sh });
   return f;
 }
-// 足先：指 4 本と爪。at 足の甲の位置、yaw 向き
+// 足先：指 4 本と爪。at 足の甲の位置、yaw 向き、split 指の間の溝を深く入れる（正面から見える足に）
 export function paw(S, R, at, yaw = 0, k = 1, o = {}) {
   const P = R.sub(at, yaw, o.pitch || 0, o.roll || 0, k), T = [-1.5, -0.5, 0.5, 1.5].map((i) => { const m = Math.abs(i) < 1; return [[i * 0.2, 0.06, 0.05, 0.2], [i * 0.235, 0.05, m ? 0.4 : 0.3, 0.17], [i * 0.24, -0.05, m ? 0.56 : 0.45, 0.13]]; });
-  furry(S, P, [[[0, 0.1, -0.25, 0.3], [0, 0.08, 0.1, 0.3]], ...T], { k: 5, th: 5, gain: o.gain, len: 11, gap: 4.4, w: 2.8, white: o.white ?? (() => 0.62), sh: o.sh, seed: 5 });
+  furry(S, P, [[[0, 0.1, -0.25, 0.3], [0, 0.08, 0.1, 0.3]], ...T], { bumps: o.split ? [-1, 0, 1].map((i) => [[i * 0.2, 0.3, 0.16], [i * 0.24, 0.1, 0.6], 0.055, -0.26]) : null, k: 5, th: 5, gain: o.gain, len: 11, gap: 4.4, w: 2.8, white: o.white ?? (() => 0.62), sh: o.sh, seed: 5 });
   S.layer((x) => { for (const t of T) { const [a, b, c] = t[2]; horn(x, P.l([[a, b + 0.02, c + 0.05], [a, b + 0.02, c + 0.24], [a, b - 0.16, c + 0.36]]), P.u(a, b, c) * 0.062, BONE, { lw: 2.6, lum: o.gain ? 0.02 : 0.16 }); } }, { ol: 0, sh: 0 });
 }
 // 脚 1 本。pts は骨、rings は縞の [位置, 太さ]
@@ -149,7 +149,6 @@ export function head(S, R, o = {}) {
     }
   }, { ol: 0, sh: 0 });
   for (const s of [-1, 1]) { const c = R.p(0.335 * s, 0.13, 0.7); glow(S.x, c[0], c[1], px(34), EY[1], 0.42); }
-  if (GEM && o.gem !== false) { const g = R.p(0, 0.62, 0.62); S.layer((x) => gem(x, g[0], g[1], px(8), px(13), GEM[0], { a: (o.tilt || 0) * D2R, set: GEM[1] }), { ol: 0, sh: 0.6, shB: 4 }); }
   // ---- ひげ
   S.layer((x) => { for (const s of [-1, 1]) for (const [a, m, b] of [[[0.33, -0.13, 0.9], [0.75, 0.0, 0.85], [1.2, -0.12, 0.6]], [[0.34, -0.21, 0.89], [0.78, -0.22, 0.85], [1.2, -0.46, 0.6]], [[0.29, -0.28, 0.95], [0.66, -0.42, 0.9], [1.0, -0.76, 0.7]], [[0.25, -0.13, 0.98], [0.66, 0.12, 0.9], [1.1, 0.14, 0.66]]]) ink(x, R.l(mir([a, m, b], s)), 2.1, css(tone(WH, 0.95)), 0.8, 0); }, { ol: 0.8, sh: 0 });
 }

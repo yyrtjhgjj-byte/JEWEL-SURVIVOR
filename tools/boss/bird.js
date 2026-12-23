@@ -23,11 +23,11 @@ export function foot(S, R, at, rot, k, cols, o = {}) {
 // 頭。原点は頭の中心、z がくちばしの先。o: { cols 羽, beak くちばし, eye 目の色, open 口の開き, size 羽の大きさ, long くちばしの長さ, hook 先の曲がり, face(x, y) => 色 }
 export function birdHead(S, R, o) {
   const J = R.sub([0, -0.17, 0.5], 0, -(o.open || 0)), L = o.long || 1, hk = o.hook ?? 1, both = (f) => [-1, 1].flatMap(f), bk = o.beak || GOLD;
-  // 下のくちばしと口の中
-  if (o.open) { const lo = form(J, [[[0, -0.06, -0.05, 0.2], [0, -0.06, 0.34 * L, 0.13], [0, 0.0, 0.66 * L, 0.04]]], { k: 5 }); S.layer((x) => paint(x, lo, bk, { gain: 0.8 }), { ol: 3.2 }); const tg = form(J, [[[0, 0.07, 0.0, 0.1], [0, 0.11, 0.25 * L, 0.08], [0, 0.14, 0.46 * L, 0.03]]], { k: 4 }); S.layer((x) => paint(x, tg, ['#2a0416', '#a01c46', '#f0607c', '#ffc4c8']), { ol: 2, sh: 0 }); }
   const f = form(R, [[[0, 0.02, -0.12, 0.52], [0, 0.04, 0.2, 0.42]], ...both((s) => [[[0.2 * s, -0.16, 0.1, 0.36], [0.16 * s, -0.12, 0.34, 0.24]]])], { k: 10, th: 9, auto: false, guides: [R.d([0, 0.5, 0.3], [0, 0.5, -1]), R.d([0, 0.1, 0.6], [0, 0.6, -1]), ...both((s) => [R.d([0.45 * s, 0.1, 0.2], [s * 0.3, 0, -1]), R.d([0.4 * s, -0.3, 0.2], [s * 0.2, -0.7, -0.8]), R.d([0.3 * s, 0.35, 0.3], [s * 0.4, 0.5, -1])])] });
   plumage(S, f, o.cols, { size: o.size || 11, gain: o.gain, rim: o.rim });
   if (o.under) o.under();
+  // 下のくちばしと口の中：顔の羽より手前、上のくちばしより奥
+  if (o.open) { const lo = form(J, [[[0, -0.06, -0.05, 0.2], [0, -0.06, 0.34 * L, 0.13], [0, 0.0, 0.66 * L, 0.04]]], { k: 5 }); S.layer((x) => paint(x, lo, bk, { gain: 0.8 }), { ol: 3.2 }); const tg = form(J, [[[0, 0.07, 0.0, 0.1], [0, 0.11, 0.25 * L, 0.08], [0, 0.14, 0.46 * L, 0.03]]], { k: 4 }); S.layer((x) => paint(x, tg, ['#2a0416', '#a01c46', '#f0607c', '#ffc4c8']), { ol: 2, sh: 0 }); }
   // 上のくちばし：付け根のろう膜と、かぎ形の先
   // 奥の側の目は、くちばしの付け根に隠れるので先に描く
   const far = R.p(-0.35, 0, 0)[3] < R.p(0.35, 0, 0)[3] ? -1 : 1, eye = (s) => {
@@ -42,7 +42,7 @@ export function birdHead(S, R, o) {
 // 鷲。R は胴のまんなかの座標系。o: { up 翼の上がり 0〜1, open くちばしの開き, head [yaw, pitch, roll], reach 足を前へ出す 0〜1, cols, tips, eye }
 export function eagle(S, R, o = {}) {
   const C = o.cols || ['#0c1024', '#4a5684', '#a8b6dc', '#eef4ff', '#ffffff'], up = o.up ?? 0.6, rim = '#cfe4ff', rc = o.reach ?? 1, both = (f) => [1, -1].forEach(f), g = o.gain || 1;
-  use({ F: C, WH: C, ST: C, WG: C, EY: ['#fff', '#fff', '#fff'], GEM: null, NS: C });
+  use({ F: C, WH: C, ST: C, WG: C, EY: ['#fff', '#fff', '#fff'], NS: C });
   // 尾羽
   S.layer((x) => { for (const i of [-4, 4, -3, 3, -2, 2, -1, 1, 0]) plume(x, R, [i * 0.07, -0.75, -1.1], [i * 0.17, -0.55 - (o.dive || 0), -0.9], 2.3 - Math.abs(i) * 0.08, 0.46, C, { lum: 0.42 * g + (i % 2 ? 0.03 : 0), bend: i * 0.03, tip: o.tips }); }, { ol: 3 });
   both((s) => wing(S, R, [[0.45 * s, 0.55, -0.1], [1.35 * s, 0.75 + up * 0.7, -0.6], [2.15 * s, 0.8 + up * 1.8, -0.4], [3.4 * s, 0.7 + up * 2.9, -0.8]], s, { len: 2.25, lum: (s > 0 ? 0.56 : 0.5) * g, a0: 20 + up * 48, a1: -96 + up * 22, feather: { tip: o.tips, tipA: 0.7 } }));

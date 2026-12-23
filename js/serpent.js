@@ -15,9 +15,9 @@ const LX = -0.59, LY = -0.8;
 // 頭からの距離 s での太さ（半分）。首で細く、胴で太く、尾へ細くなる
 export function girth(s, L) {
   const neck = 0.7 + 0.3 * Math.min(1, s / 190) ** 0.8;
-  const t = Math.min(1, (L - s) / (L * 0.58));
+  const t = Math.min(1, (L - s) / (L * 0.5));
   if (t <= 0) return 0;
-  const tail = 0.13 + 0.87 * t ** 0.85;
+  const tail = 0.36 + 0.64 * t ** 0.8;
   return GIRTH * neck * tail * Math.min(1, (L - s) / 34) ** 0.7;
 }
 

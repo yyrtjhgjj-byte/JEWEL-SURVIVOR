@@ -1,5 +1,5 @@
 // 檮杌：虎の体に猪の頭と牙。頭を低く構えて突っ込んでくる。長い毛をなびかせ、一丈八尺の尾を振りかざす。f 1 は口を開けて吠える
-import { D2R, Scene, horn, BONE, gem, lock, lerp, rng, path, paint } from './kit.js';
+import { D2R, Scene, horn, BONE, lock, lerp, rng, path, paint } from './kit.js';
 import { Rig, form } from './rig.js';
 import { use, furry, leg, tail, mane } from './cat.js';
 import { glare } from './parts.js';
@@ -56,7 +56,6 @@ export function tokotsu(f = 0) {
   S.layer((x) => { for (const s of [-1, 1]) for (let i = 0; i < 13; i++) { const t = i / 12, p = mir([[lerp(0.14, 0.66, t), lerp(0.32, 0.5, t) + Math.sin(t * 3.1) * 0.05, lerp(0.86, 0.38, t)]], s)[0], d = H.d(p, [s * 0.9, 0.55, -0.7]); lock(x, d[0], d[1], d[2] * D2R + (r() - 0.5) * 0.4, (0.3 + r() * 0.16 + t * 0.14) * u, 0.13 * u, -s * 0.5, HAIR, { root: 1, lum: 0.62 + r() * 0.2, seed: i + 90, wave: 0.8, lw: 1.6 }); } }, { ol: 1.8, sh: 0.6, shB: 4 });
   // 額の石と、そこから後ろへ流れる毛
   S.layer((x) => { for (let i = 0; i < 17; i++) { const t = i / 16 * 2 - 1, d = H.d([t * 0.42, 0.84 - Math.abs(t) * 0.12, 0.16], [t * 0.7, 0.9, -0.5]); lock(x, d[0], d[1], d[2] * D2R + (r() - 0.5) * 0.3, (0.8 + r() * 0.35 - Math.abs(t) * 0.2) * u, 0.24 * u, t * 0.8, HAIR, { root: 1, lum: 0.56 + r() * 0.14, seed: i + 300, wave: 1.1, lw: 2 }); } }, { ol: 2.2, sh: 0.6, shB: 6 });
-  S.layer((x) => { const g = H.p(0, 0.68, 0.6); gem(x, g[0], g[1], u * 0.1, u * 0.15, '#c8ff3a', { set: '#f4ffd0', a: -0.12 }); }, { ol: 2.4, sh: 0.6 });
   tusks(1);
   return S.finish({ edge: '#d0e8a0', edgeA: 0.6, glow: [[480, 500, 480, '#6a8a2a', 0.28]] });
 }

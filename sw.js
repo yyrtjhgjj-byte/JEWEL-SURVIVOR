@@ -1,5 +1,5 @@
 // オフラインでも あそべるように キャッシュする
-const CACHE = 'jewel-survivor-v326';
+const CACHE = 'jewel-survivor-v327';
 const ASSETS = [
   './', './index.html', './css/style.css', './manifest.webmanifest',
   './js/main.js', './js/game.js', './js/weapons.js', './js/data.js', './js/render.js', './js/enemy-art.js', './js/enemy-art1.js', './js/enemy-art2.js', './js/enemy-art3.js', './js/enemy-art4.js', './js/enemy-old.js', './js/boss-art.js', './js/fx.js', './js/shot-art.js',
@@ -14,7 +14,7 @@ const ASSETS = [
 
 // ボスの絵（tools/boss/ の計算で書き出した画像）。数が多く重いので別の入れ物に置き、版を上げても取り直さない。
 // 前に入れた絵を描き直したときだけ PICS の番号を上げる（足すだけなら上げない）
-const PICS = 'jewel-survivor-bosses-8';
+const PICS = 'jewel-survivor-bosses-9';
 const BOSS_PICS = [['piper', 2], ['salamander', 1], ['undine', 1], ['sylph', 1], ['gnome', 1], ['corvus', 1], ['pelican', 1], ['phoenix', 1], ['saturnus', 1], ['iuppiter', 1], ['mars', 1], ['venus', 1], ['mercurius', 1], ['luna', 1], ['sol', 1], ['boss1', 1], ['boss2', 1], ['boss3', 1], ['prism', 1], ['worm', 1], ['wormseg', 1], ['lich', 1], ['emperor', 3], ['dagon', 1], ['cthulhu', 1], ['glaaki', 1], ['kingyellow', 1], ['monolith', 1], ['azathoth', 2], ['motherjelly', 1], ['serpent', 1], ['shoggoth', 1], ['nightgaunt', 1], ['lady', 1], ['kelpie', 1], ['cassilda', 1], ['outershoggoth', 1], ['byakheelord', 1], ['halcore', 1], ['migoqueen', 1], ['yog', 1], ['kyuei', 1], ['taifu', 1], ['fuki', 1], ['shuda', 1], ['atsuyu', 1], ['sakushi', 1], ['shuku', 1], ['kotsu', 1], ['kyuki', 2], ['tokotsu', 2], ['totetsu', 2], ['konton', 7], ['leoruber', 1], ['leoviridis', 2], ['bufo', 4], ['aquila', 2], ['rebis', 3], ['pavo', 2], ['homunculus', 3]].flatMap(([id, n]) => (n > 1 ? Array.from({ length: n }, (_, f) => `./img/bosses/${id}_${f}.webp`) : [`./img/bosses/${id}.webp`]));
 const savePics = () => caches.open(PICS).then((c) => Promise.all(BOSS_PICS.map((u) => c.match(u).then((r) => r || c.add(new Request(u, { cache: 'no-cache' })).catch(() => {})))));
 

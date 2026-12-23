@@ -1,5 +1,5 @@
 // 饕餮：首だけの貪欲の怪物。青銅の獣の頭が、煙の尾を引いて大口で食らいつく
-import { D2R, Scene, paint, horn, BONE, GOLD, gem, glow, ink, lock, path, css, tone, mix, clamp, lerp, rng, fbm, noise, shade, tubes, hair } from './kit.js';
+import { D2R, Scene, paint, horn, BONE, GOLD, glow, ink, lock, path, css, tone, mix, clamp, lerp, rng, fbm, noise, shade, tubes, hair } from './kit.js';
 import { Rig, V, form, ridge, seam, limb, cuff } from './rig.js';
 
 const BZ = ['#010b0b', '#08302e', '#1f6a5c', '#6cc0a0', '#e6ffd8'], OLD = ['#0a0502', '#40240c', '#96602a', '#e0b068', '#fff0c8'], HN = ['#08080a', '#2c2a26', '#76705c', '#cfc8a4', '#fffbe4'], SMOKE = ['#010809', '#06262a', '#125448', '#36a084', '#a8ffe0'], RIM = '#8affd8';
@@ -66,7 +66,6 @@ export function totetsu(f = 0) {
     S.layer((x) => { for (let i = 0; i < 9; i++) { const t = i / 8, at = [lerp(0.16, 0.8, t) * s, lerp(0.4, 0.62, t), lerp(0.92, 0.38, t)], d = H.d(at, [s * (0.5 + t * 0.6), 0.9, -0.3]), z = H.u(...at); lock(x, d[0], d[1], d[2] * D2R, (0.26 + t * 0.34) * z, 0.17 * z, s * 0.7, GOLD, { root: 1, lum: 0.56 + (s < 0 ? -0.06 : 0), seed: i + 40, wave: 1.2, lw: 2.2 }); } }, { ol: 2.4, sh: 0.6, shB: 5 });
     glow(S.x, c[0], c[1], w * 2.8, f ? '#ff5a1a' : '#ffb03a', 0.45);
   }
-  { const g = H.p(0, 0.66, 0.72); S.layer((x) => gem(x, g[0], g[1], px(15), px(24), '#4affd8', { set: GOLD[4], a: -0.14 }), { ol: 3, sh: 0.6 }); glow(S.x, g[0], g[1], px(80), '#4affd8', 0.4); }
   ram(1, 0.1);
   if (f) glow(S.x, mc[0], mc[1], px(230), '#ff9a2a', 0.5);
   return S.finish({ edge: '#8affd8', edgeA: 0.6, glow: [[500, 500, 490, f ? '#c86a10' : '#1f9a80', 0.32]] });

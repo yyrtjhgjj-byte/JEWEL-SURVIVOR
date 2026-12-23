@@ -5,7 +5,7 @@ import { use, furry, leg, wing, tail, head } from './cat.js';
 
 const F = ['#070d26', '#23468a', '#5e94d4', '#b4dcf8', '#ffffff'], WH = ['#0e1430', '#4e6090', '#b4c8e4', '#f2f8ff', '#ffffff'], ST = ['#010206', '#030512', '#080d24', '#1c2c54'], WG = ['#03051a', '#101c54', '#2c4796', '#6f9ee4', '#d8f0ff'];
 export function kyuki(f = 0) {
-  use({ F, WH, ST, WG, EY: ['#eaffff', '#38e6ff', '#0a5ad0'], GEM: ['#5fe6ff', '#d8e6ff'], NS: ['#0c0410', '#4a2038', '#a8607c', '#ffd8e0'] });
+  use({ F, WH, ST, WG, EY: ['#eaffff', '#38e6ff', '#0a5ad0'], NS: ['#0c0410', '#4a2038', '#a8607c', '#ffd8e0'] });
   const S = new Scene(), R = new Rig({ yaw: -36, pitch: 20, k: 86, c: [440, 590], at: [0, 3.2, 0], eye: 17 });
   const far = { gain: 0.62, sh: 0.5 }, rg = (a, b, n, w) => Array.from({ length: n }, (_, i) => [a + (b - a) * i / (n - 1), w * (i % 2 ? 0.8 : 1)]);
   tail(S, R, [[0, 4.0, -3.9, 0.36], [0.6, 3.5, -4.7, 0.31], [1.7, 2.9, -4.8, 0.28], [2.7, 2.9, -4.4, 0.26], [3.4, 3.5, -4.2, 0.24], [3.6, 4.4, -4.3, 0.22], [4.1, 4.9, -4.4, 0.12]], { rings: rg(0.14, 0.94, 9, 12) });

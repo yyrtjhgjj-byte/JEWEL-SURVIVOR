@@ -1,5 +1,5 @@
 // クトゥルフ：うずくまった巨体を起こし、こちらへ手を伸ばす
-import { W, D2R, Scene, paint, scales, warts, wet, eye, glow, gem, ink, path, css, tone, mix, clamp, lerp, sstep, rng, fbm, tentacle, batWing } from './kit.js';
+import { W, D2R, Scene, paint, scales, warts, wet, eye, glow, ink, path, css, tone, mix, clamp, lerp, sstep, rng, fbm, tentacle, batWing } from './kit.js';
 import { Rig, form, ridge, hand, handClaws, V } from './rig.js';
 
 const SK = ['#010c10', '#0b3436', '#2f7a68', '#8fd2a4', '#eafce0'], BE = ['#04120e', '#2a5844', '#7cb48a', '#d8f0c0', '#ffffff'], MB = ['#01080e', '#0c2c3a', '#256a72', '#74c0b0', '#d4fff0'], RIM = '#6fe0d0';
@@ -58,7 +58,6 @@ export function cthulhu() {
         x.save(); path(x, lid); x.clip(); const g = x.createRadialGradient(c[0], c[1], 0, c[0], c[1], Rr * 1.7); g.addColorStop(0, '#ffffff'); g.addColorStop(0.2, '#fff0a0'); g.addColorStop(0.55, '#ff961e'); g.addColorStop(1, '#a01404'); x.fillStyle = g; x.fillRect(c[0] - 50, c[1] - 50, 100, 100); x.fillStyle = '#080204'; x.beginPath(); x.ellipse(c[0], c[1], Rr * 0.95, Rr * 0.2, -0.3 * s, 0, 7); x.fill(); x.restore();
         ink(x, L([[0.2, 0.08, 1.02], [0.38, 0.3, 1.0], [0.6, 0.42, 0.88], [0.92, 0.46, 0.46]]), u * 0.085, '#02080a', 0.4, 0.2);
       });
-      const g = H.p(0, 0.55, 0.92); gem(x, g[0], g[1], u * 0.085, u * 0.14, '#4affb8', { set: '#c8ffe4', a: -0.15 });
     }, { ol: 0, sh: 0 });
     for (const e of ec) glow(S.x, e[0], e[1], u * 0.6, '#ff7a1e', 0.5);
   }
