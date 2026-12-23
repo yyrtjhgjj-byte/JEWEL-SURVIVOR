@@ -560,7 +560,7 @@ export const CHARACTERS = {
   amethyst: { weapon: 'amethyst', perk: '攻撃力 +10% / クリティカル威力 +25%', stats: { might: 0.1, critDmg: 0.25 }, unlock: '経営で鉱山を2つ持つ' },
 };
 export const CHAR_IDS = Object.keys(CHARACTERS);
-hide(CHARACTERS, { weapon: 'philos', perk: '3秒ごとに変化 / ほかのウェポンは持てない', stats: {}, unlock: '' });
+hide(CHARACTERS, { weapon: 'philos', perk: '3秒ごとに変化', ban: 'ほかのウェポンは持てない', stats: {}, unlock: '' });
 // 解放の条件の文（HTML）。どのジュエルも、その宝石を磨いて手に入れれば条件を満たしていなくても使える（atelier.js の openByGem）
 export const charUnlockText = (id) => (CHARACTERS[id].unlock ? `${CHARACTERS[id].unlock}、<span class="nw">または研磨で入手</span>` : '最初から使える');
 
