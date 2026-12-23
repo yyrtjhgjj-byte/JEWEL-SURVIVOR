@@ -1,5 +1,5 @@
 // =====================================================================
-//  宝石の鑑賞画面（コレクションの宝石の詳細から開く）
+//  宝石の鑑賞画面（コレクションの宝石の詳細と、伝説の宝石の詳細から開く）
 //  大きな宝石をその場で描き（gem-gl.js の mountLiveGem に ctl を渡す）、ドラッグで回す・2 本指で拡大・
 //  スライダーで明るさ・ファイア・きらめきを変える。値は保存しない
 // =====================================================================
@@ -24,16 +24,16 @@ const defaults = (g) => ({ exp: g.exp || 1.2, fire: g.fire == null ? 1.6 : g.fir
 // 虫眼鏡のアイコン
 export const LOUPE = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.2" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M14.6 14.6 20.5 20.5" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>';
 
-// onClose：閉じたあとに呼ぶ（下の画面の宝石を描き直すため）
-export function openGemView(id, onClose) {
-  const look = GEM_LOOK[id], g = GEMS[id] || (look && look.meta);
+// onClose：閉じたあとに呼ぶ（下の画面の宝石を描き直すため）。meta：GEMS にない石（伝説の宝石）の名前と色 { en, jp, color }
+export function openGemView(id, onClose, meta) {
+  const look = GEM_LOOK[id], g = meta || GEMS[id] || (look && look.meta);
   if (!g || !look) return;
   const clear = look.mode === 'trace';
   const S = { yaw: 0, pitch: 0, zoom: 1, ...defaults(look), rock: true, drag: false, vx: 0, vy: 0, clock: 0, at: 0, dirty: true, still: false };
   const sliders = SLIDERS.filter(([k]) => k !== 'fire' || clear);
   const node = el(`
-    <div class="screen gem-view" style="--c:${gemColor(id)}">
-      ${topbar(g.en, g.jp, null, 'collection#view')}
+    <div class="screen gem-view" style="--c:${meta ? meta.color : gemColor(id)}">
+      ${topbar(g.en, g.jp, '', 'collection#view')}
       <div class="gv-stage"><img class="gv-gem" src="${gemIcon(id)}" alt="" draggable="false"></div>
       <div class="gv-ctl">
         ${sliders.map(([k, name, lo, hi, st]) => `<label class="gv-sl"><span>${name}</span><input type="range" data-k="${k}" min="${lo}" max="${hi}" step="${st}"><output></output></label>`).join('')}

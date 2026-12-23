@@ -6,7 +6,8 @@ import { LEGENDS, LEGEND_BY_ID, LEGEND_GAMES, LEGEND_PASS, LEGEND_DMG, legendTot
 import { save, persist, avgRunCoins } from './save.js';
 import * as B from './biz.js';
 import { coinIcon } from './render.js';
-import { gemImage, mountLiveGem } from './gem-gl.js';
+import { gemImage, mountLiveGem, liveGemOk } from './gem-gl.js';
+import { openGemView, LOUPE } from './gem-view.js';
 import { fmt } from './util.js';
 import { audio } from './audio.js';
 import { show, el, $, topbar, coinPill, refreshCoinPill, haptic, getApp, guard, firstHint } from './ui.js';
@@ -104,6 +105,7 @@ export function openLegend(id, back, afterShow) {
       ${topbar('LEGEND', '伝説の宝石', coinPill(), 'legends')}
       <div class="lgd-hero">
         ${icon(L, 'lg-big')}
+        ${liveGemOk(lookId(L)) ? `<button class="gd-loupe" aria-label="鑑賞モード">${LOUPE}</button>` : ''}
         <div class="lgd-name"><b>${wbr(L.name)}</b><small>${L.en}</small></div>
       </div>
       <div class="lgd-spec">
@@ -161,7 +163,15 @@ export function openLegend(id, back, afterShow) {
     }));
   };
   render();
-  mountLiveGem($('.lg-big img', node), lookId(L));
+  const big = $('.lg-big img', node), loupe = $('.gd-loupe', node);
+  mountLiveGem(big, lookId(L));
+  // 宝石か虫眼鏡を押すと鑑賞モード（完成する前から見られる）
+  if (loupe) {
+    const view = () => { audio.select(); openGemView(lookId(L), () => mountLiveGem(big, lookId(L)), { en: L.en, jp: L.name, color: LG_ACC[L.id] }); };
+    loupe.onclick = view;
+    $('.lg-big', node).onclick = view;
+    $('.lgd-hero', node).classList.add('can-view');
+  }
   if (afterShow) afterShow();
 }
 
