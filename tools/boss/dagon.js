@@ -1,7 +1,7 @@
 // ダゴン：深きものどもの父。尾をくねらせて躍り上がり、三叉の銛を突き出す
 import { D2R, Scene, paint, horn, BONE, GOLD, gem, glow, ink, path, css, tone, mix, clamp, lerp, rng, fbm, tentacle, shade, tubes, lock } from './kit.js';
 import { Rig, V, form, seam, hand, handClaws, cuff } from './rig.js';
-import { scaly, fin, eyes, zone } from './parts.js';
+import { scaly, fin, eyes, zone, grip } from './parts.js';
 
 const SK = ['#010716', '#0b2c50', '#2a789c', '#8ad8d4', '#f0fff0'], BE = ['#06141c', '#3a6a72', '#94c8b4', '#e4f8d0', '#ffffff'], FN = ['#050418', '#2a2070', '#4a62c8', '#7cd0f0', '#eaffff'], RIM = '#7af0ff', GD = ['#120802', '#5a340a', '#c08a2a', '#ffe28a', '#fffce0'];
 export function dagon() {
@@ -16,15 +16,14 @@ export function dagon() {
   fin(S, R, [[0.2, 5.6, -0.9], [0.5, 4.9, -1.2], [0.7, 4.1, -1.3], [0.9, 3.3, -1.3], [1.1, 2.6, -1.3], [1.4, 2.0, -1.4]], [[0.9, 7.4, -1.9], [1.9, 6.6, -2.3], [2.4, 5.6, -2.5], [2.5, 4.5, -2.5], [2.4, 3.5, -2.4], [2.3, 2.7, -2.2]], FN, { gain: 0.95, rim: RIM });
   // ---- 腰から前へ回る尾の根と、腰びれ
   // ---- 銛の柄（奥の手がにぎる）
-  const G = [-2.85, 3.5, 3.1], D = V.norm([-0.36, -0.62, 0.7]), at = (t, dx = 0, dy = 0) => V.add(V.add(V.add(G, D, t), [0.86, -0.5, 0], dx), [0.3, 0.6, 0.7], dy);
-  const shaft = form(R, [[[...at(-5.0), 0.1], [...at(1.3), 0.12]]], { k: 3, bumps: Array.from({ length: 16 }, (_, i) => [at(-4.9 + i * 0.4, -0.12), at(-4.8 + i * 0.4, 0.12), 0.05, -0.05]) });
+  const G = [-3.0, 3.7, 2.4], D = V.norm([-0.2, 1, 0.16]), nx = V.norm(V.cross(D, R.view())), at = (t, dx = 0, dy = 0) => V.add(V.add(V.add(G, D, t), nx, dx), R.view(), dy);
+  const shaft = form(R, [[[...at(-3.4), 0.1], [...at(2.4), 0.12]]], { k: 3, bumps: Array.from({ length: 14 }, (_, i) => [at(-3.3 + i * 0.4, -0.12, 0.1), at(-3.2 + i * 0.4, 0.12, 0.1), 0.05, -0.05]) });
   // ---- 奥の腕
   const arm = (b, g) => skin(form(R, [b], { k: 13, bumps: [[b[0].slice(0, 3), b[1].slice(0, 3), 0.36, 0.12], ...seam([[b[1][0], b[1][1] + 0.2, b[1][2] + 0.5], [b[2][0], b[2][1] + 0.1, b[2][2] + 0.3]], 0.1, -0.08)] }), { gain: g });
   const palm = (at2, rot, k, h, g) => { const H = R.sub(at2, ...rot, k), hd = hand(H, h); // 水かき
     const T = hd.T.slice(0, 4); if (h.web !== 0) fin(S, H, T.map((t) => t[0].slice(0, 3)), T.map((t) => t[2].slice(0, 3)), FN, { gain: g * 0.9, cut: 0.2, rim: RIM, ol: 3 });
     skin(form(H, hd.bones, { k: 7, th: 7, bumps: hd.T.flatMap((t) => t.slice(1, 3).map((q) => [q.slice(0, 3), q.slice(0, 3).map((v, i) => v + (i ? 0 : 0.01)), 0.14, 0.1])) }), { size: 7, gain: g }); handClaws(S, H, hd, { len: h.claw || 0.5, w: 0.1 }); };
-  arm([[-1.5, 5.0, 0.2, 0.86], [-2.9, 4.4, 0.8, 0.64], [-2.95, 3.7, 2.1, 0.46], [-2.9, 3.5, 2.7, 0.38]], 0.85);
-  S.layer((x) => paint(x, shaft, GD, { rim: '#fff0b0' }), { ol: 3.4 });
+  arm([[-1.4, 5.0, 0.0, 0.86], [-2.5, 3.9, 0.4, 0.64], [-2.35, 3.0, 1.5, 0.46], [-2.5, 3.2, 2.0, 0.38]], 0.85);
   // ---- 胴：腹は節のある白い板
   const belly = zone(R, [[-0.5, 5.0, 1.3], [-0.95, 4.2, 1.35], [-0.85, 3.0, 1.15], [-0.5, 1.4, 0.9]], [[0.5, 5.0, 1.3], [0.95, 4.2, 1.35], [0.85, 3.0, 1.15], [0.5, 1.4, 0.9]], SK, BE, 22);
   skin(form(R, [[[0, 1.7, -0.2, 1.3], [-0.1, 3.0, 0.1, 1.38], [-0.2, 4.3, 0.2, 1.5]], [[-1.4, 4.9, 0.2, 0.86], [0, 5.2, 0.1, 1.0], [1.4, 4.9, 0.2, 0.86]]], { k: 24, auto: false, guides: [...R.g([[0, 5.2, 1.4], [0, 3.4, 1.4], [0, 1.6, 0.8]]), ...R.g([[1.3, 5.0, 0.8], [1.3, 3.2, 0.6], [1.2, 1.6, 0]]), ...R.g([[-1.3, 5.0, 0.8], [-1.4, 3.2, 0.6], [-1.2, 1.6, 0]])],
@@ -34,9 +33,12 @@ export function dagon() {
   fin(S, R, [[2.3, 4.3, -0.1], [2.7, 3.7, 0.0], [2.8, 3.1, 0.5], [2.75, 2.5, 1.1]], [[3.2, 4.7, -1.0], [3.9, 4.0, -0.9], [4.0, 3.0, -0.3], [3.6, 2.2, 0.6]], FN, { rim: RIM });
   const na = [[1.5, 5.0, 0.2, 0.88], [2.6, 3.7, 0.5, 0.66], [2.5, 2.4, 1.7, 0.48], [2.35, 1.9, 2.5, 0.4]]; arm(na, 1.05); cuff(S, R, na, 0.66, 0.8, GD, { w: 1.16 });
   palm([2.3, 1.78, 2.75], [-4, -18, 0], 1.3, { spread: 24, curl: 30, side: 1, len: 1.25, thin: 0.95 }, 1.05);
-  // ---- 銛をにぎる手と、穂先
-  palm([-2.82, 3.62, 2.86], [38, -20, 74], 1.15, { spread: 5, curl: 84, side: -1, len: 1.1, thin: 1.0, web: 0, claw: 0.26 }, 1);
-  { const q = (l) => R.l(l), e = 1.25; S.layer((x) => { const c = R.u(...at(e)); for (const s of [-1, 1]) horn(x, q([at(e, 0), at(e + 0.05, 0.42 * s), at(e + 0.4, 0.62 * s), at(e + 1.55, 0.55 * s)]), c * 0.12, GD, { lw: 4, pow: 0.55, lum: 0.08 }); horn(x, q([at(e - 0.1), at(e + 0.9), at(e + 2.0)]), c * 0.13, GD, { lw: 4, pow: 0.55, lum: 0.14 }); for (const [s, t] of [[-0.55, 1.3], [0.55, 1.3], [0, 1.75]]) for (const d of [-1, 1]) horn(x, q([at(e + t, s), at(e + t - 0.24, s + 0.13 * d), at(e + t - 0.46, s + 0.24 * d)]), c * 0.07, GD, { lw: 3, lum: 0.1 }); }, { ol: 4 }); const g = R.p(...at(e - 0.05)); S.layer((x) => gem(x, g[0], g[1], 17, 20, '#5fffb0', { set: GD[3] }), { ol: 3 }); }
+  // ---- 銛をにぎる手：手のひら → 柄と穂先 → 指
+  const spear = () => {
+    S.layer((x) => paint(x, shaft, GD, { rim: '#fff0b0' }), { ol: 3.4 });
+    { const q = (l) => R.l(l), e = 2.35; S.layer((x) => { const c = R.u(...at(e)); for (const s of [-1, 1]) horn(x, q([at(e, 0), at(e + 0.05, 0.42 * s), at(e + 0.4, 0.62 * s), at(e + 1.55, 0.55 * s)]), c * 0.12, GD, { lw: 4, pow: 0.55, lum: 0.08 }); horn(x, q([at(e - 0.1), at(e + 0.9), at(e + 2.0)]), c * 0.13, GD, { lw: 4, pow: 0.55, lum: 0.14 }); for (const [s, t] of [[-0.55, 1.3], [0.55, 1.3], [0, 1.75]]) for (const d of [-1, 1]) horn(x, q([at(e + t, s), at(e + t - 0.24, s + 0.13 * d), at(e + t - 0.46, s + 0.24 * d)]), c * 0.07, GD, { lw: 3, lum: 0.1 }); }, { ol: 4 }); const g = R.p(...at(e - 0.05)); S.layer((x) => gem(x, g[0], g[1], 17, 20, '#5fffb0', { set: GD[3] }), { ol: 3 }); }
+  };
+  { const g = R.p(...at(0)), t = R.p(...at(1)); grip(S, g, Math.atan2(t[1] - g[1], t[0] - g[0]), R.u(...G) * 1.12, R.p(-2.5, 3.2, 2.0, 0.36), (x, f, n) => paint(x, f, SK, { gain: n, rim: RIM, tex: (X, Y) => (fbm(X * 0.16, Y * 0.16) - 0.5) * 0.4 }), spear, { claw: BONE, thin: 1.05 }); }
   // ---- 頭：魚の顔
   const H = R.sub([-0.35, 6.1, 0.75], 6, 6, -10, 1.24), J = H.sub([0, -0.08, -0.25], 0, -46);
   fin(S, H, [[0, 0.95, 0.1], [0.02, 1.0, -0.2], [0.05, 0.95, -0.5], [0.08, 0.8, -0.8], [0.1, 0.5, -1.0]], [[0.0, 1.7, -0.3], [0.1, 1.95, -0.8], [0.2, 1.85, -1.3], [0.25, 1.5, -1.7], [0.3, 0.95, -1.9]], FN, { gain: 0.9, rim: RIM });

@@ -84,3 +84,33 @@ export function maw(S, H, w, h, o = {}) {
   const lp = rg(1, 20).map((p, i) => [...p, (o.lip || 0.16) * w * (1 + 0.2 * Math.sin(i * 1.9))]); lp.push(lp[0]);
   slimy(S, form(H, [lp], { k: 6, bumps: rg(1, 30).map((p, i) => [V.add(p, [p[0] * 0.14, p[1] * 0.2, 0.14 * w]), V.add(p, [-p[0] * 0.14, -p[1] * 0.2, 0.14 * w]), 0.05 * w, (i % 2 ? -0.1 : 0.04) * w]) }), o.cols, { rim: o.rim, wet: 300, gain: o.gain, ol: 3 });
 }
+
+// にらむ目（片側）。s は −1 か 1。sock くぼみの輪郭・lid 目の輪郭・c 瞳の中心・r 虹彩の半径（1 単位）・cols [芯, 中, 縁]。鼻先やくちばしに隠れる奥の目は、それより先に描く
+export function glare(S, R, s, o) {
+  const P = (l) => R.l(l.map((q) => [q[0] * s, ...q.slice(1)])), c = R.p(o.c[0] * s, o.c[1], o.c[2]), r = R.u(...o.c) * o.r, a = R.p(o.c[0] * s - 0.1, o.c[1], o.c[2]), sq = clamp(Math.abs(a[0] - c[0]) / (R.u(...o.c) * 0.1), 0.45, 1);
+  S.layer((x) => {
+    if (o.sock) { path(x, P(o.sock)); x.fillStyle = o.dark || '#04040c'; x.fill(); }
+    path(x, P(o.lid)); x.save(); x.clip(); const g = x.createRadialGradient(c[0], c[1], 0, c[0], c[1], r * 1.5); g.addColorStop(0, '#fff'); g.addColorStop(0.25, o.cols[0]); g.addColorStop(0.62, o.cols[1]); g.addColorStop(1, o.cols[2]); x.fillStyle = g; x.fillRect(c[0] - r * 6, c[1] - r * 6, r * 12, r * 12);
+    x.fillStyle = '#020208'; x.beginPath(); if (o.slit) x.ellipse(c[0], c[1], r * 0.2 * sq + 0.8, r * 0.72, 0, 0, 7); else x.ellipse(c[0], c[1], r * (o.pupil || 0.46) * sq, r * (o.pupil || 0.46), 0, 0, 7); x.fill();
+    const h = x.createLinearGradient(0, c[1] - r * 1.1, 0, c[1] + r * 0.3); h.addColorStop(0, 'rgba(0,0,8,.85)'); h.addColorStop(1, 'rgba(0,0,8,0)'); x.fillStyle = h; x.fillRect(c[0] - r * 6, c[1] - r * 6, r * 12, r * 7); x.restore();
+    x.fillStyle = '#fff'; x.beginPath(); x.arc(c[0] - r * 0.36, c[1] - r * 0.26, r * 0.19, 0, 7); x.fill();
+  }, { ol: 0, sh: 0 });
+  if (o.glow) glow(S.x, c[0], c[1], r * 3.4, o.cols[1], o.glow);
+}
+// 物を握る手（紙の上の座標）。c 握る所・ang 柄の向き（先の方へ。ラジアン）・u 手の大きさ（画素）・wrist 手首 [x, y, 太さ]・skin(x, 形, 明るさ) 肌の塗り・shaft() 柄を描く。
+// 手のひら → 柄 → 柄の手前を回る指、の順に描く。claw は爪の色、gain は明るさ
+export function grip(S, c, ang, u, wrist, skin, shaft, o = {}) {
+  const d = [Math.cos(ang), Math.sin(ang)], w = [wrist[0] - c[0], wrist[1] - c[1]]; let n = [-d[1], d[0]]; if (n[0] * w[0] + n[1] * w[1] > 0) n = [-n[0], -n[1]];
+  const at = (a, b) => [c[0] + (d[0] * a + n[0] * b) * u, c[1] + (d[1] * a + n[1] * b) * u], T = (a, b, r, z) => [...at(a, b), r * u, 600 + z * u], k = o.thin || 1, g = o.gain ?? 1;
+  const put = (b, ol, q = 1) => { const f = shade(tubes(b, u * 0.07), { ao: 14, soft: 1.6 }); S.layer((x) => skin(x, f, g * q), { ol, sh: 0.5, shB: 5 }); };
+  // 手のひら（柄の奥）
+  put([[[wrist[0], wrist[1], wrist[2], 600 - u * 0.5], T(0, -0.42, 0.42 * k, -0.35), T(0, -0.06, 0.44 * k, -0.4)], [T(0.42, -0.2, 0.3 * k, -0.4), T(-0.42, -0.2, 0.3 * k, -0.4)]], o.ol ?? 3.6, 0.86);
+  shaft();
+  // 指 4 本：柄の向こう側から手前へ回り込む
+  const F = [0, 1, 2, 3].map((i) => { const a = (1.5 - i) * 0.3, l = [0.0, 0.05, 0.03, -0.05][i]; return [T(a, 0.34 + l, 0.13 * k, -0.2), T(a, 0.27 + l, 0.165 * k, 0.12), T(a - 0.01, 0.0, 0.175 * k, 0.24), T(a - 0.02, -0.25, 0.155 * k, 0.12)]; });
+  S.layer((x) => { for (const q of F) { const f = shade(tubes([q], u * 0.05), { ao: 8, soft: 1.4 }); skin(x, f, g); } }, { ol: o.ol ?? 3.2, sh: 0.6, shB: 6 });
+  S.layer((x) => { for (let i = 0; i < 3; i++) { const a = (1 - i) * 0.3; ink(x, [at(a, 0.42), at(a, 0.1), at(a, -0.34)], u * 0.05, 'rgba(6,2,14,.85)', 0.3, 0.3); } for (let i = 0; i < 4; i++) { const a = (1.5 - i) * 0.3; ink(x, [at(a + 0.1, 0.1), at(a, 0.13), at(a - 0.1, 0.1)], u * 0.028, 'rgba(6,2,14,.5)', 0.3, 0.3); if (o.claw) horn(x, [at(a - 0.02, -0.3), at(a - 0.05, -0.48), at(a - 0.12, -0.62)], u * 0.085, o.claw, { lw: 2.2, lum: 0.12 }); else { const p = at(a - 0.02, -0.31); x.beginPath(); x.ellipse(p[0], p[1], u * 0.075, u * 0.055, ang + 1.57, 0, 7); x.fillStyle = css(o.nail || '#fff0e8', 0.55); x.fill(); } } }, { ol: 0, sh: 0 });
+  // 親指：柄の先の側から、指の上へかぶさる
+  put([[T(0.5, -0.5, 0.2 * k, -0.1), T(0.74, -0.18, 0.17 * k, 0.2), T(0.7, 0.16, 0.13 * k, 0.3)]], o.ol ?? 3.2, 1.02);
+  if (o.claw) S.layer((x) => horn(x, [at(0.7, 0.2), at(0.68, 0.38), at(0.6, 0.54)], u * 0.085, o.claw, { lw: 2.2, lum: 0.12 }), { ol: 0, sh: 0 });
+}
