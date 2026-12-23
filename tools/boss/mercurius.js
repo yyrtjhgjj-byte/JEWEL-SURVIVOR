@@ -51,7 +51,7 @@ export function mercurius() {
   { const s2 = W([1.0, 1.7, 0.05]), el = [1.7, 0.72, 0.45], wr = [1.9, 0.1, -0.5]; flesh([[...s2, 0.38], [...V.add(s2, V.sub(el, s2), 0.5), 0.3], [...el, 0.23], [...V.add(el, V.sub(wr, el), 0.35), 0.23], [...wr, 0.14]], 1); const { palm } = suit(S, R, C); palm([1.92, 0.02, -0.6], [186, -34, -80], 0.55, { spread: 13, curl: 16, side: 1, len: 1.05 });
     const a = V.norm(V.sub(wr, el)), c = V.add(el, V.sub(wr, el), 0.8), q = form(R, [[[...V.add(c, a, -0.14), 0.2], [...V.add(c, a, 0.12), 0.185]]], { k: 4 }); S.layer((x) => paint(x, q, GD, { gain: 1.05, tex: gloss(0.08) }), { ol: 2.8 }); }
   // ---- 頭：つば広の帽子と翼
-  const hp = W([0, 2.62, 0.5]), H = R.sub(hp, 20, -2, 4, 0.62);
+  const hp = W([0, 2.58, 0.47]), H = R.sub(hp, 20, -2, 4, 0.52);
   scalp(S, H, HG, [[100, 16, 1.1, 0.36, 0.4], [84, 14, 0.8, 0.3, 0.55]], { arc: [-40, 220], wind: [0.3, 0.1], up: 0.1, out: 0.3, back: 1, curl: 0.6, wave: 1.2, seed: 5 });
   { const p = H.p(-0.7, 1.0, -0.1); winglet(S, p, -112, H.u(0, 0, 0) * 2.2, 1, HG, { lum: 0.72 }); }
   head3(S, H, { cols: HG, eyes: 'open', eye: ['#ffffff', '#4af0ff', '#0a4a9a'], brow: 6, browCol: '#141c2c', angry: 0.7, nose: 0.95, slim: 0.35, shadow: '#28466a', glow: 0.8, rim: C.rim, tex: gloss(0.09, 15), mouth: 1.2 });
