@@ -21,6 +21,7 @@ const CAM_SCALE = +new URLSearchParams(location.search).get('cam') || 1; // 試�
 import { ELEMENTS, recalcElements, procElement, elementVs, tickElements, elementMove, blindDt, touchMul, onElementHit, onElementKill, updateElements, earthGuard, earthBreak } from './elements.js';
 import { LOGIC, weaponStats, drawArea, bodyOf } from './weapons.js';
 import { drawShot, shotHit, drawFlamePetal } from './shot-art.js';
+import { BOSS_ART } from './boss-art.js';
 import { enemySprite, putEnemy, bakedArt, drawPlayer, xpSprite, itemSprite, roughSprite, backgroundTile, starSprite, dotSprite, softSprite, gemSprite } from './render.js';
 import { audio, FEVER_TEMPO } from './audio.js';
 import { diagNote, diagQuality } from './diag.js';
@@ -3051,6 +3052,17 @@ export class Game {
         ctx.setLineDash([]);
       }
       const kx = e.segment ? 1 : 1 + sq, ky = e.segment ? 1 : 1 - sq;
+      // 斜めを向いたボスの絵（どれも左向き）は自機の方へ向ける（向きが変わるときは、紙を返すように素早く裏返す）
+      const side = !!BOSS_ART[e.spr];
+      if (side) {
+        const dx = this.player.x - e.x;
+        if (Math.abs(dx) > e.r * 0.3) e.faceTo = dx > 0 ? -1 : 1;
+        e.face = (e.face ?? e.faceTo ?? 1) + ((e.faceTo ?? 1) - (e.face ?? 1)) * 0.3;
+        ctx.save();
+        ctx.translate(e.x, 0);
+        ctx.scale(Math.abs(e.face) < 0.12 ? 0.12 : e.face, 1);
+        ctx.translate(-e.x, 0);
+      }
       if (!snake) putEnemy(ctx, spr, e.x, e.y, kx, ky);
       if (!snake && e.flash > 0) {
         // 当たった瞬間：同じ絵を光として重ね、明るくしてすぐ消す（絵柄は見えたまま）
@@ -3059,6 +3071,7 @@ export class Game {
         putEnemy(ctx, spr, e.x, e.y, kx, ky);
         ctx.globalCompositeOperation = 'source-over';
       }
+      if (side) ctx.restore();
       ctx.globalAlpha = 1;
       if (e.breakT > 0) {
         // ブレイク中：頭の上を星が回る

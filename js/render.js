@@ -3,6 +3,7 @@
 // =====================================================================
 import { ENEMY_ART, drawEnemyArt, drawHalo } from './enemy-art.js';
 import { clearSerpent } from './serpent.js';
+import { BOSS_ART, bossPic, bossFrame, bossFrames, bossRoom, drawBossPic, loadBossArt, dropBossArt } from './boss-art.js';
 import './enemy-art1.js';
 import './enemy-art2.js';
 import './enemy-art3.js';
@@ -635,7 +636,15 @@ export function clearEnemySprites() {
     m.clear();
   }
   clearSerpent();
+  dropBossArt();
   clearTimeout(warmTimer);
+}
+// ボスの画像を読み込む（first なら最初のコマだけ。図鑑などのアイコン用）。読み込む前に enemy-art の絵で描いてしまったものは捨てて、次から画像で描く
+export async function readyBossArt(types, first) {
+  const need = types.filter((t) => BOSS_ART[t] && Array.from({ length: first ? 1 : bossFrames(t) }, (_, f) => f).some((f) => !bossPic(t, f)));
+  if (!need.length) return;
+  await loadBossArt(need, first);
+  for (const m of [enemyCache, iconCache]) for (const k of m.keys()) if (need.some((t) => k.startsWith(t + ':') || k.startsWith(`enemy:${t}:`))) m.delete(k);
 }
 // 敵の絵は、雑魚で数ミリ秒、線の多いボスで数十ミリ秒かかる。出てきた瞬間に止まらないよう、ランの始めに間を空けて 1 枚ずつ描いておく。
 // list は [絵の名前, 半径, 色違いの色, コマの数の上限（雑魚だけ）]。先に出るものから並べる
@@ -647,7 +656,7 @@ export function warmEnemySprites(list) {
     // 絵の名前の代わりに関数があれば、それを呼ぶ（ウロボロスの体）
     if (typeof it === 'function') { q.push(it); continue; }
     const [type, r, col, frames] = it;
-    const a = ENEMY_ART[type], n = !a || a.f.length < 3 ? 1 : frames || WARM_FRAMES[type] || 2;
+    const a = ENEMY_ART[type], n = bossFrames(type) || (!a || a.f.length < 3 ? 1 : frames || WARM_FRAMES[type] || 2);
     for (let f = 0; f < n; f++) q.push([type, r, f, col, !!frames]);
   }
   const next = () => {
@@ -663,13 +672,15 @@ export function warmEnemySprites(list) {
 const enemyKey = (type, r, frame, col) => type + ':' + r + ':' + frame + ':' + (col || '');
 export function enemySprite(type, r, frame = 0, colOverride) {
   // コマで変わらない絵（f を受け取らない）は 1 枚で済ませる
-  if (ENEMY_ART[type] && ENEMY_ART[type].f.length < 3) frame = 0;
+  if (BOSS_ART[type]) frame = bossFrame(type, frame);
+  else if (ENEMY_ART[type] && ENEMY_ART[type].f.length < 3) frame = 0;
   const key = enemyKey(type, r, frame, colOverride);
   let c = enemyCache.get(key);
   if (c) return c;
-  const S = r * EXT;
+  const pic = bossPic(type, frame), S = r * EXT * (pic ? bossRoom(type) : 1);
   c = makeCanvas(S * RES, S * RES);
-  paintEnemy(c, type, r, frame, colOverride);
+  if (pic) paintBoss(c, pic, type, r);
+  else paintEnemy(c, type, r, frame, colOverride);
   trimSprite(c, S);
   enemyCache.set(key, c);
   return c;
@@ -727,6 +738,7 @@ export function enemyIcon(type, r, colOverride, old = false) {
   const S = ICON_R * EXT;
   const c = iconBegin(S * RES, S * RES);
   if (old && oldArt.hasOldEnemy(type)) paintOldEnemy(c, type, r, colOverride);
+  else if (bossPic(type)) { const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(bossPic(type), 0, 0, c.width, c.height); }
   else paintEnemy(c, type, ICON_R, 0, colOverride, r >= 30);
   const W = c.width, d = c.getContext('2d').getImageData(0, 0, W, W).data;
   let x0 = W, y0 = W, x1 = 0, y1 = 0;
@@ -774,6 +786,7 @@ export async function fillEnemyIcons(root) {
   };
   const start = () => { clearTimeout(fillTimer); fillTimer = setTimeout(next, 30); };
   if (!oldArt && q.some((im) => im.dataset.enemy.endsWith('|1'))) await loadOldEnemyArt().catch(() => {});
+  await readyBossArt([...new Set(q.filter((im) => !im.dataset.enemy.endsWith('|1')).map((im) => im.dataset.enemy.split('|')[0]))], true);
   start();
 }
 // 旧グラ。縁取りは、敵の大きさに対する太さを当時に合わせる
@@ -782,6 +795,13 @@ function paintOldEnemy(c, type, r, col) {
   ctx.setTransform(RES, 0, 0, RES, c.width / 2, c.height / 2);
   oldArt.drawOldEnemy(ctx, type, ICON_R, col || ENEMY_COLORS[type] || '#6b5a8e');
   outline(c, (r >= 30 ? 1.6 : 1.1) * (ICON_R / Math.min(r, ICON_R)));
+}
+// ボスの画像を、当たり判定の円に体のまんなかを合わせて貼る（縁取りと光は描き込んである）
+function paintBoss(c, pic, type, r) {
+  const ctx = c.getContext('2d');
+  ctx.setTransform(RES, 0, 0, RES, c.width / 2, c.height / 2);
+  ctx.imageSmoothingQuality = 'high';
+  drawBossPic(ctx, pic, type, r * EXT);
 }
 function paintEnemy(c, type, r, frame, colOverride, big) {
   const S = r * EXT;
