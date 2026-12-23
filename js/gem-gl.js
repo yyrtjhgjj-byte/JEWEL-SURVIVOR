@@ -7,6 +7,7 @@
 //  同じ計算で書き出した画像（img/gems/*.webp。tools/gem-bake.html と tools/test/gem-bake.js）を使う
 // =====================================================================
 
+import { mughalMap, MAP_W, MAP_H } from './mughal-art.js';
 import { imgUrl } from './util.js';
 import { diagNote } from './diag.js';
 
@@ -71,16 +72,16 @@ export const GEM_LOOK = {
   pectolite: C('cabOval', 11, 1.6),
   malachite: C('sphere', 12, 1.75),
   // 伝説の宝石（legends-data.js。id は lg_ ＋名石の id）：本物のカットの寸法、スターは中の針の結晶の光（kind 14・15）、
-  // ムガル・エメラルドは表の彫刻（carve）。abc はカボションの楕円体の半径（高さが 0.79 以上なら裏も丸い）
+  // ムガル・エメラルドは彫りのある板（slab。彫りは mughal-art.js）。abc はカボションの楕円体の半径（高さが 0.79 以上なら裏も丸い）
   lg_starindia: { ...C('cabOval', 15, 1.77), abc: [1.0, 0.84, 0.8] },
   lg_delong: { ...C('cabOval', 14, 1.77), abc: [1.0, 0.82, 0.6] },
-  lg_kohinoor: T('lgKoh', 2.42, 0.044, [0.98, 0.985, 1.0], 1, { exp: 0.6, fire: 0.7, spark: true }),
-  lg_regent: T('lgRegent', 2.42, 0.044, [0.955, 0.975, 1.0], 1, { exp: 0.6, fire: 0.7, spark: true }),
-  lg_hope: T('lgHope', 2.42, 0.044, [0.26, 0.42, 0.74], 1.5, { exp: 0.85, fire: 0.5, spark: true }),
-  lg_cullinan: T('lgCullinan', 2.42, 0.044, [0.99, 0.992, 1.0], 1, { exp: 0.6, fire: 0.7, spark: true, spin0: 180 }),
-  lg_mughal: T('lgTablet', 1.58, 0.014, [0.12, 0.78, 0.4], 2.0, { carve: 1, fogD: 1.6, fog: [0.12, 0.85, 0.42], fill: 3 }),
+  lg_kohinoor: T('lgKoh', 2.42, 0.044, [0.98, 0.985, 1.0], 1, { exp: 0.74, fire: 0.7, spark: true, env: 'diamond', fill: 5 }),
+  lg_regent: T('lgRegent', 2.42, 0.044, [0.955, 0.975, 1.0], 1, { exp: 0.6, fire: 0.7, spark: true, env: 'diamond' }),
+  lg_hope: T('lgHope', 2.42, 0.044, [0.26, 0.42, 0.74], 1.25, { exp: 0.85, fire: 0.5, spark: true, env: 'diamond' }),
+  lg_cullinan: T('lgCullinan', 2.42, 0.044, [0.99, 0.992, 1.0], 1, { exp: 0.6, fire: 0.7, spark: true, env: 'diamond', spin0: 180 }),
+  lg_mughal: { mode: 'slab', ri: 1.58, tilt0: 10, exp: 0.86 },
   lg_sunrise: T('lgSunrise', 1.77, 0.018, [0.96, 0.04, 0.12], 1.3),
-  lg_pinkstar: T('lgPink', 2.42, 0.044, [1.0, 0.42, 0.68], 1.1, { exp: 0.65, fire: 0.6, spark: true }),
+  lg_pinkstar: T('lgPink', 2.42, 0.044, [1.0, 0.5, 0.69], 0.95, { exp: 0.66, fire: 0.6, spark: true, env: 'diamond', fill: 4 }),
   // 賢者の石：正八面体を真正面から見る（tilt0：手前へ傾ける角度。stand：揺れるとき、立ったまま縦の軸まわりに向きを変える）
   // 屈折率を低め・分散を強めにして、正面から見ても中の面が見え、縁に虹色が出るようにする（ユーザーが試作で選んだ見た目）
   philos: T('octa', 1.55, 0.05, [0.96, 0.1, 0.15], 1.0075, { exp: 0.715, fire: 2.4, env: 'philos', sheen: 0.25, tilt0: 0, stand: true }),
@@ -103,14 +104,12 @@ export const gemImage = (id) => imgUrl(`img/gems/${id}.webp`);
 const TAU = Math.PI * 2, D2R = Math.PI / 180;
 const OUT = {
   round: () => (t) => ({ x: Math.cos(t), y: Math.sin(t), mx: Math.cos(t), my: Math.sin(t) }),
-  oval: (a = 1, b = 0.74) => (t) => { const x = a * Math.cos(t), y = b * Math.sin(t); let mx = Math.cos(t) / a, my = Math.sin(t) / b; const l = Math.hypot(mx, my); return { x, y, mx: mx / l, my: my / l }; },
-  cushion: (a = 0.94, b = 0.86, p = 3.2) => (t) => {
+  cushion: (a, b, p) => (t) => {
     const c = Math.cos(t), s = Math.sin(t);
     const x = a * Math.sign(c) * Math.pow(Math.abs(c), 2 / p), y = b * Math.sign(s) * Math.pow(Math.abs(s), 2 / p);
     let mx = Math.sign(x) * Math.pow(Math.abs(x / a), p - 1) / a, my = Math.sign(y) * Math.pow(Math.abs(y / b), p - 1) / b;
     const l = Math.hypot(mx, my) || 1; return { x, y, mx: mx / l, my: my / l };
   },
-  pear: () => numeric((t) => { const x = Math.cos(t), y = Math.sin(t) * Math.pow(Math.sin(t / 2), 1.1) * 0.78; return [y, -x + 0.08]; }),
   // 半円の頭（半径 w）と、なめらかにつながって先（真下へ L）で合う 2 本の弧。oy は縦のずれ
   drop: (w, L, oy) => {
     const R = (L * L + w * w) / (2 * w);
@@ -143,10 +142,11 @@ const plane = (nx, ny, nz, px, py, pz) => { const l = Math.hypot(nx, ny, nz); nx
 // ブリリアント系のカット（面の角どうしが 1 点で合う、本物の割り方）。at は輪郭、mains はメインの面の向き（度）。
 // メインの面は縁の点とテーブルの角（底は先の点）を通る平面にし、その交わりにスターと上下の細い面の角を合わせる。
 //   ta テーブルの広さ（数を並べるとメインの番号ごとに順に使う）、ch・pd 上と底の深さ、low 底の細い面の長さ、cu 底の先の平らな所の広さ、
-//   halves となりのメインとの継ぎ目（度。省くと真ん中）、oy 中心の縦のずれ
+//   star 底の先のまわりにもスターを付ける、halves となりのメインとの継ぎ目（度。省くと真ん中）、oy 中心の縦のずれ
+//   top・bottom 段（ステップ）にするとき：外から順に [広さ, 高さ, 面の数]
 // 底の深さは屈折率に合わせる（浅いと光が底から抜けて、真ん中が暗くなる）
 function meetCut(at, o) {
-  const N = o.mains.length, g = 0.05, oy = o.oy || 0, cu = o.cu || 0, low = o.low || 0.75, zc = -g - o.pd, zs = o.ch * 0.5, zl = -g - o.pd * low;
+  const N = o.mains.length, g = 0.05, oy = o.oy || 0, cu = o.cu || 0, zc = -g - o.pd;
   // 3 点を通る平面（石の外を向ける）
   const through = (a, b, c) => {
     const u = b.map((v, i) => v - a[i]), w = c.map((v, i) => v - a[i]);
@@ -155,49 +155,41 @@ function meetCut(at, o) {
   };
   // 2 枚の平面が高さ z で交わる点
   const cross = (p, q, z) => { const D = p[0] * q[1] - p[1] * q[0], a = p[3] - p[2] * z, b = q[3] - q[2] * z; return [(a * q[1] - b * p[1]) / D, (p[0] * b - q[0] * a) / D, z]; };
-  const mid = (a, k) => (a[k] + (k + 1 < N ? a[k + 1] : a[0] + 360)) / 2;
-  const M = [], P = [[0, 0, 1, o.ch]];
+  // 輪郭の点を中心へ r 倍に縮めて高さ z に置いた点と、その点を通って縁に沿う点
+  const inner = (q, r, z) => [q.x * r, oy + (q.y - oy) * r, z], along = (q, a) => [a[0] - q.my, a[1] + q.mx, a[2]];
+  const next = (a, k) => (k + 1 < N ? a[k + 1] : a[0] + 360);
+  const half = o.mains.map((v, k) => (o.halves ? o.halves[k] : (v + next(o.mains, k)) / 2));
+  const P = [[0, 0, 1, o.ch]];
   if (cu) P.push([0, 0, -1, -zc]);
-  for (let k = 0; k < N; k++) {
-    const t = o.mains[k] * D2R, h = (o.halves ? o.halves[k] : mid(o.mains, k)) * D2R, t1 = (k + 1 < N ? o.mains[k + 1] : o.mains[0] + 360) * D2R;
-    const q = at(t), ta = [].concat(o.ta), r = ta[k % ta.length];
-    const T = [q.x * r, oy + (q.y - oy) * r, o.ch], side = (z) => [q.x - q.my, q.y + q.mx, z];
-    M.push({ q, h: at(h), T, up: through([q.x, q.y, 0], side(0), T), dn: through([q.x, q.y, -g], side(-g), [q.x * cu, oy + (q.y - oy) * cu, zc]) });
-    // 縁は細かく分けてなめらかに
-    for (const a of [t, (t + h) / 2, h, (h + t1) / 2]) { const e = at(a); P.push(plane(e.mx, e.my, 0, e.x, e.y, 0)); }
-  }
-  for (let k = 0; k < N; k++) {
-    const a = M[k], b = M[(k + 1) % N], S = cross(a.up, b.up, zs), L = cross(a.dn, b.dn, zl);
-    P.push(a.up, a.dn, through(a.T, b.T, S));
-    for (const { q } of [a, b]) P.push(through([q.x, q.y, 0], [a.h.x, a.h.y, 0], S), through([q.x, q.y, -g], [a.h.x, a.h.y, -g], L));
-  }
+  // 縁は細かく分けてなめらかに
+  o.mains.forEach((v, k) => { for (const a of [v, (v + half[k]) / 2, half[k], (half[k] + next(o.mains, k)) / 2]) { const e = at(a * D2R); P.push(plane(e.mx, e.my, 0, e.x, e.y, 0)); } });
+  // z0 が縁、z1 が平らな面（広さ r）の高さ。len は細い面の角の位置（縁から平らな面までの割合）
+  const side = (r, z0, z1, len, star) => {
+    const M = o.mains.map((v, k) => {
+      const q = at(v * D2R), h = at(half[k] * D2R), a = [q.x, q.y, z0], T = inner(q, [].concat(r)[k % [].concat(r).length], z1);
+      return { a, h: [h.x, h.y, z0], T, p: through(a, along(q, a), T) };
+    });
+    M.forEach((a, k) => {
+      const b = M[(k + 1) % N], S = cross(a.p, b.p, z0 + (z1 - z0) * len);
+      P.push(a.p, through(a.a, a.h, S), through(b.a, a.h, S));
+      if (star) P.push(through(a.T, b.T, S));
+    });
+  };
+  const steps = (z0, rows) => {
+    let r0 = 1, z = z0;
+    for (const [r, z1, n] of rows) {
+      for (let k = 0; k < n; k++) { const q = at((k / n) * TAU), a = inner(q, r0, z); P.push(through(a, along(q, a), inner(q, r, z1))); }
+      r0 = r;
+      z = z1;
+    }
+  };
+  if (o.top) steps(0, o.top); else side(o.ta, 0, o.ch, 0.5, true);
+  if (o.bottom) steps(-g, o.bottom); else side(cu, -g, zc, o.low || 0.75, o.star);
   return P;
 }
 // 円を 8 等分したメインの向きと、ラウンド（pav は底の角度）
 const EIGHT = [0, 45, 90, 135, 180, 225, 270, 315];
 const round = (pav) => meetCut(OUT.round(), { mains: EIGHT, ta: 0.56, ch: 0.44 * Math.tan(34.5 * D2R), pd: Math.tan(pav * D2R), low: 0.77 });
-// 伝説の宝石のブリリアント：面を決まった角度で並べる
-function brilliant(at, o = {}) {
-  const N = o.mains || 8, crown = 34.5 * D2R, pav = 40.8 * D2R, star = 20 * D2R, g = 0.025, tin = o.tableIn || 0.42;
-  const zt = tin * Math.tan(crown), P = [[0, 0, 1, zt]];
-  for (let k = 0; k < N; k++) {
-    const t0 = (k / N) * TAU + (o.rot || 0);
-    let q = at(t0);
-    P.push(plane(Math.sin(crown) * q.mx, Math.sin(crown) * q.my, Math.cos(crown), q.x, q.y, 0));
-    q = at(t0 + Math.PI / N);
-    P.push(plane(Math.sin(star) * q.mx, Math.sin(star) * q.my, Math.cos(star), q.x - q.mx * tin * 1.05, q.y - q.my * tin * 1.05, zt));
-    for (const f of [0.5, 1.5]) {
-      q = at(t0 + (f * Math.PI) / N);
-      const cu = crown + 7 * D2R, pl = pav + 1.8 * D2R;
-      P.push(plane(Math.sin(cu) * q.mx, Math.sin(cu) * q.my, Math.cos(cu), q.x, q.y, 0));
-      P.push(plane(Math.sin(pl) * q.mx, Math.sin(pl) * q.my, -Math.cos(pl), q.x, q.y, -g));
-    }
-    q = at(t0);
-    P.push(plane(Math.sin(pav) * q.mx, Math.sin(pav) * q.my, -Math.cos(pav), q.x, q.y, -g));
-  }
-  for (let k = 0; k < 32; k++) { const q = at((k / 32) * TAU); P.push(plane(q.mx, q.my, 0, q.x, q.y, 0)); }
-  return P;
-}
 function stepCut(o = {}) {
   const a = o.a || 1, b = o.b || 0.72, c = o.corner == null ? 0.22 : o.corner, g = 0.025;
   const edges = [[1, 0, a], [-1, 0, a], [0, 1, b], [0, -1, b]];
@@ -212,18 +204,6 @@ function stepCut(o = {}) {
     for (let j = 0; j < pT.length; j++) { const be = pT[j] * D2R, s = h - pIn[j] * unit; P.push(plane(Math.sin(be) * mx, Math.sin(be) * my, -Math.cos(be), s * mx, s * my, zp)); if (j + 1 < pIn.length) zp -= (pIn[j + 1] - pIn[j]) * unit * Math.tan(be); }
     P.push([mx, my, 0, h]);
   }
-  return P;
-}
-// 彫刻した板（ムガル・エメラルド）：平らな上下の面と、縁と角の面取り。a・b は縦横の半分、h は厚みの半分、bev は面取りの幅
-function tablet(a, b, h, bev) {
-  const P = [[0, 0, 1, h], [0, 0, -1, h]], s = Math.SQRT1_2;
-  const edges = [[1, 0, a], [-1, 0, a], [0, 1, b], [0, -1, b]];
-  for (const [mx, my, e] of edges) {
-    P.push([mx, my, 0, e]);
-    P.push(plane(mx, my, 1, mx * (e - bev), my * (e - bev), h));
-    P.push(plane(mx, my, -1, mx * (e - bev), my * (e - bev), -h));
-  }
-  for (const [sx, sy] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) P.push([sx * s, sy * s, 0, (a + b - bev * 2) * s]);
   return P;
 }
 // 結晶のポイント（六角柱＋とがった先）。軸は y で、柱の稜を上に向けて寝かせる。面の大きさは少し不ぞろい
@@ -267,13 +247,23 @@ export const CUTS = {
   trillion: () => meetCut(OUT.trillion(0.6, 3.6, 0.12), { oy: 0.12, mains: [-90, -30, 30, 90, 150, 210], halves: [-83, 23, 37, 143, 157, 263], ta: [0.6, 0.68], ch: 0.22, pd: 0.62, cu: 0.05, low: 0.82 }),
   step: () => stepCut({ a: 1, b: 0.74, corner: 0.2 }), baguette: () => stepCut({ a: 1, b: 0.52, corner: 0, crownT: [46, 34, 22], pavT: [58, 50, 42, 36] }),
   // 伝説の宝石：実物の縦横の比（Wikipedia の寸法）に合わせる
-  lgKoh: () => brilliant(OUT.oval(1, 0.89), { mains: 9, tableIn: 0.44 }),
-  lgRegent: () => brilliant(OUT.cushion(0.96, 0.92, 3), { tableIn: 0.42 }),
-  lgHope: () => brilliant(OUT.cushion(0.98, 0.83, 2.6), { tableIn: 0.32 }),
-  lgCullinan: () => brilliant(OUT.pear(), { tableIn: 0.36, rot: Math.PI / 8, mains: 9 }),
-  lgSunrise: () => brilliant(OUT.cushion(0.97, 0.87, 2.8), { tableIn: 0.4 }),
-  lgPink: () => brilliant(OUT.oval(1, 0.78), { tableIn: 0.52 }),
-  lgTablet: () => tablet(1, 0.77, 0.17, 0.07),
+  // コ・イ・ヌール 36.0×31.9×13.04mm（66 面。底の先のまわりにもスターが 8 枚）、リージェント 30.5×28.9×20.3mm、
+  // ホープ 25.6×21.78×12.0mm（60 面。底に 2 枚多い）、カリナン I 58.9×45.4×27.7mm（74 面。先は小さく切ってある）、
+  // サンライズ 17.66×15.07×10.47mm（上はブリリアント、底は段）、ピンク・スター 26.93×20.64×13.68mm（上は段、底はブリリアント）
+  lgKoh: () => meetCut(OUT.cushion(1, 0.886, 2.15), { mains: EIGHT, ta: 0.61, ch: 0.135, pd: 0.539, cu: 0.09, low: 0.8, star: true }),
+  lgRegent: () => meetCut(OUT.cushion(1, 0.948, 3), { mains: EIGHT, ta: 0.52, ch: 0.4, pd: 0.881, cu: 0.1, low: 0.72 }),
+  lgHope: () => {
+    const at = OUT.cushion(1, 0.851, 2.6), t = 58 * D2R;
+    const more = [67.5, 112.5].map((a) => { const q = at(a * D2R); return plane(Math.sin(t) * q.mx, Math.sin(t) * q.my, -Math.cos(t), q.x * 0.95, q.y * 0.95, -0.05); });
+    return [...meetCut(at, { mains: EIGHT, ta: 0.6, ch: 0.21, pd: 0.677, cu: 0.1, low: 0.75 }), ...more];
+  },
+  lgCullinan: () => {
+    const f = OUT.drop(0.721, 1.179, 0.229);
+    const at = (t) => { const q = f(t); return { ...q, x: q.x + q.mx * 0.05, y: q.y + q.my * 0.05 }; };
+    return meetCut(at, { oy: 0.12, mains: [-90, -46, -8, 30, 70, 110, 150, 188, 226], ta: 0.54, ch: 0.23, pd: 0.66, cu: 0.12, star: true });
+  },
+  lgSunrise: () => meetCut(OUT.cushion(1, 0.853, 2.6), { mains: EIGHT, ta: 0.58, ch: 0.29, pd: 0.846, bottom: [[0.8, -0.36, 12], [0.5, -0.68, 12], [0, -0.896, 12]] }),
+  lgPink: () => meetCut(OUT.cushion(1, 0.766, 2.1), { mains: EIGHT, ch: 0.27, pd: 0.696, low: 0.8, top: [[0.87, 0.13, 16], [0.7, 0.235, 16], [0.6, 0.27, 8]] }),
 };
 const PORTRAIT = ['oval', 'step', 'baguette', 'cabOval'];
 const sigmaOf = (rgb, d) => rgb.map((c) => -Math.log(Math.max(1e-4, c)) * d);
@@ -301,9 +291,9 @@ const ENV_CAB = { L: lightsOf([{ az: 135, el: 50, r: 15, I: 5.5 }, { az: 35, el:
 const VS = `#version 300 es
 in vec2 a; void main(){ gl_Position = vec4(a, 0., 1.); }`;
 // 石の描き方の番号：0 透明石、1 スター（伝説のルビーとサファイア）、2 コハク、3 ジャスパー、4 ネフライトとクリソプレーズ、5 石炭、6 オブシディアン、7 御影石、
-// 8 オパール、9 ムーンストーン、10 ラブラドライト、11 サンゴとエンジェライト、12 ターコイズ、13 ラリマー、14 インカローズ、15 マラカイト。
+// 8 オパール、9 ムーンストーン、10 ラブラドライト、11 サンゴとエンジェライト、12 ターコイズ、13 ラリマー、14 インカローズ、15 マラカイト、16 ムガル・エメラルド。
 // 番号ごとに別のプログラムにして、出ている石の分だけ準備する（1 本にまとめると、最初の 1 枚が出るまでが長くなる）
-const partOf = (g) => (g.mode === 'trace' ? 0 : g.mode === 'facet' ? (g.kind === 1 ? 5 : 6) : g.mode === 'tumble' ? 7 : { 0: 8, 1: 9, 2: 10, 3: 12, 4: 2, 5: 14, 6: 3, 7: 11, 8: 4, 9: 4, 10: 11, 11: 13, 12: 15 }[g.kind] || 1);
+const partOf = (g) => (g.mode === 'trace' ? 0 : g.mode === 'facet' ? (g.kind === 1 ? 5 : 6) : g.mode === 'tumble' ? 7 : g.mode === 'slab' ? 16 : { 0: 8, 1: 9, 2: 10, 3: 12, 4: 2, 5: 14, 6: 3, 7: 11, 8: 4, 9: 4, 10: 11, 11: 13, 12: 15 }[g.kind] || 1);
 const fsStone = (part) => `#version 300 es
 #define PART ${part}
 precision highp float; precision highp int;
@@ -312,7 +302,7 @@ uniform vec2 uRes; uniform float uSpan, uExp; uniform mat3 uR; uniform int uKind
 uniform vec4 uP[112]; uniform int uN;
 uniform vec3 uIor, uSig, uSig2, uPleo; uniform float uPleoOn, uBiOn, uBiAt;
 uniform vec2 uCau; uniform int uNW; uniform float uPersp;
-uniform vec3 uAbc; uniform float uFogD; uniform vec3 uFogL; uniform float uCarve, uSheen;
+uniform vec3 uAbc; uniform float uFogD; uniform vec3 uFogL; uniform float uSheen;
 uniform vec4 uL[24]; uniform vec2 uLc[24]; uniform int uNL; uniform vec4 uEnv; uniform vec2 uHead; uniform vec2 uFlag;
 
 // 表の面で跳ね返る光だけに掛ける黒い板（撮影でカメラのまわりを黒く囲うのと同じ。広い平らな面が照明を丸ごと映して白く抜けないように）
@@ -341,18 +331,6 @@ vec3 vor3(vec3 x){ vec3 i = floor(x); float d1 = 9., d2 = 9., id = 0.;
     vec3 cc = i + vec3(a, b, c), pp = cc + vec3(hash3(cc), hash3(cc + 31.), hash3(cc + 71.)); float d = length(pp - x);
     if (d < d1) { d2 = d1; d1 = d; id = hash3(cc + 113.); } else if (d < d2) d2 = d; }
   return vec3(d1, d2, id); }
-// 彫りの溝の深さ（ムガル・エメラルドの表）：横に並ぶ祈りの言葉の筆の線と、縁の飾りの帯
-float carveH(vec2 q){
-  if (abs(q.x) > .9 || abs(q.y) > .68) return 0.;
-  float row = (q.y + .62) * 4.3, id = floor(row), fr = fract(row) - .5;
-  float w = .1 * sin(q.x * 9. + id * 2.1) + .05 * sin(q.x * 23. + id * 5.3) + .03 * sin(q.x * 61. + id);
-  float on = smoothstep(.3, .45, vnoise(vec2(q.x * 4. + id * 7., id * 3.), 31.));
-  float d = fr - w;
-  float h = on * exp(-d * d / .004) * step(id, 4.5);
-  float fr2 = max(abs(q.x) - .82, abs(q.y) - .6);
-  return max(h, exp(-fr2 * fr2 / .0006) * (.6 + .4 * sin(atan(q.y, q.x) * 40.)));
-}
-
 // 1 つの波長の光線：外から入り、中で反射を繰り返して、出た光を足す（色の吸収は RGB でまとめて計算する）
 vec3 trace(vec3 ro, vec3 rd, vec3 rr, float ior, out bool hit){
   float tin = -1e9, tout = 1e9; int ni = -1;
@@ -362,7 +340,6 @@ vec3 trace(vec3 ro, vec3 rd, vec3 rr, float ior, out bool hit){
   if (tin > tout || ni < 0) { hit = false; return vec3(0); }
   hit = true;
   vec3 p = ro + rd * tin, n = uP[ni].xyz;
-  if (uCarve > 0. && ni == 0) { float e = .004, h0 = carveH(p.xy); n = normalize(n - vec3(carveH(p.xy + vec2(e, 0)) - h0, carveH(p.xy + vec2(0, e)) - h0, 0) / e * .035 * uCarve); }
   float ci = -dot(n, rd), F = fres(ci, ior);
   vec3 rw = uR * (rr + 2. * dot(-n, rr) * n);
   vec3 outv = vec3(F * env(rw) * flagF(rw)) * uSheen;
@@ -1145,6 +1122,79 @@ vec4 tumble(vec3 ro, vec3 rd){
   return vec4(granite(p, n, rd), 1.);
 }
 
+#if PART == 16
+// ---- ムガル・エメラルド：彫りのある厚い板。彫りの深さは地図（mughal-art.js。R 表・G 表のぼかし・B 裏・A 裏のぼかし）から読む
+uniform highp sampler2D uMap;
+// 縮めて描くときの粗さは自分で決める（分かれ道の中では、端末が自動で決める値が乱れるため）
+vec4 carveAt(vec2 u){ return textureLod(uMap, u, max(0., log2(665. * uSpan / (min(uRes.x, uRes.y) * float(uSS))))); }
+float smax(float a, float b, float k){ float h = max(k - abs(a - b), 0.) / k; return max(a, b) + h * h * k * .25; }
+// 上から見た輪郭：角を落とした長方形。縁はゆるく波打ち、四辺の真ん中に留め具の出っ張りがある
+float sdOut(vec2 p){
+  vec2 q = abs(p); q.x += .009 * cos(p.y * 9.4 + .6); q.y += .009 * cos(p.x * 9.4 + .4);
+  vec2 e = q - vec2(.695, .925); float b = min(max(e.x, e.y), 0.) + length(max(e, 0.)) - .045;
+  return smax(b, dot(q, vec2(.7071)) - 1.06, .05);
+}
+float sdSlab(vec3 p){
+  float o = sdOut(p.xy), z = p.z, dome = .07 * dot(p.xy, p.xy);
+  float d = smax(o, max(.6 * o + .8 * (z - .2) + .066, .66 * o + .75 * (-z - .2 + dome) + .07), .02);
+  d = smax(d, max(z - .2, -z - .2 + dome), .012);
+  vec2 q = abs(p.xy);
+  float lug = min(max(q.x - .768, q.y - .062), max(q.x - .062, q.y - .995));
+  return min(d, max(lug, abs(z + .01) - .085));
+}
+vec3 slabN(vec3 p){ vec2 e = vec2(2e-3, -2e-3); return normalize(e.xyy * sdSlab(p + e.xyy) + e.yyx * sdSlab(p + e.yyx) + e.yxy * sdSlab(p + e.yxy) + e.xxx * sdSlab(p + e.xxx)); }
+// 彫りをのせた面の向き。g は溝の深さ（0〜1）、sh は溝のまわりの陰
+vec3 carved(vec3 p, vec3 n, out float g, out float sh){
+  if (abs(n.z) > .86) {
+    vec2 u = p.xy / vec2(1.54, 2.) + .5, e = vec2(1.4 / 512., 1.4 / 665.); bool f = n.z > 0.;
+    vec4 c = carveAt(u), x1 = carveAt(u + vec2(e.x, 0)), x0 = carveAt(u - vec2(e.x, 0)), y1 = carveAt(u + vec2(0, e.y)), y0 = carveAt(u - vec2(0, e.y));
+    g = f ? c.r : c.b; sh = f ? c.g : c.a;
+    vec2 d = (f ? vec2(x1.r - x0.r, y1.r - y0.r) : vec2(x1.b - x0.b, y1.b - y0.b)) + .8 * (f ? vec2(x1.g - x0.g, y1.g - y0.g) : vec2(x1.a - x0.a, y1.a - y0.a));
+    return normalize(n + vec3(d * (f ? .95 : .95), 0));
+  }
+  // 縁：斜めに交わる格子の彫り
+  vec3 t = normalize(cross(vec3(0, 0, 1), n)), b = cross(n, t); float u = dot(p, t), v = dot(p, b), w = 9.5; vec2 s = vec2(u + v, u - v) * w * 6.2832, k = sin(s);
+  vec2 c = smoothstep(.6, 1., cos(s)); g = max(c.x, c.y) * .8; sh = g * .7;
+  return normalize(n - .42 * (k.x * (t + b) + k.y * (t - b)));
+}
+// 石の後ろから来る光（薄い所と裏の彫りが透けて見える）
+float behind(vec3 w){ return .07 + 1.25 * pow(max(0., dot(w, normalize(vec3(-.38, .5, -.78)))), 5.) + .55 * pow(max(0., dot(w, normalize(vec3(.6, -.35, -.72)))), 6.) + .2 * smoothstep(-.2, 1., w.y); }
+vec4 slab(vec3 ro, vec3 rd){
+  float b = dot(ro, rd), c = dot(ro, ro) - 1.35, disc = b * b - c; if (disc < 0.) return vec4(0);
+  float t = -b - sqrt(disc), tend = -b + sqrt(disc); bool got = false;
+  for (int i = 0; i < 80; i++) { float d = sdSlab(ro + rd * t); if (d < 4e-4) { got = true; break; } t += d * .92; if (t > tend) break; }
+  if (!got) return vec4(0);
+  vec3 p = ro + rd * t, n0 = slabN(p); float g, sh; vec3 n = carved(p, n0, g, sh);
+  float cv = max(-dot(n, rd), .03), F = fres(cv, 1.58);
+  vec3 v = refract(rd, n, 1. / 1.58), q = p - n0 * .006; float T1 = 0.;
+  for (int i = 0; i < 26; i++) { float d = -sdSlab(q + v * T1); if (d < 1e-3) break; T1 += d; }
+  vec3 T = vec3(1), col = vec3(0), lo = normalize(transpose(uR) * vec3(-.5, .52, .7)); const int N = 9;
+  for (int i = 0; i < N; i++) {
+    float ds = T1 / float(N); vec3 m = q + v * ds * (float(i) + .5);
+    // 中の傷と曇り（ジャルダン）：もやもやした雲と、細い筋
+    vec3 w = m + .16 * vnoise33(m * 2.7 + 4.); float a = am3(w * vec3(4.2, 4.2, 5.) + 11.), ve = pow(1. - abs(2. * vnoise3(w * vec3(5., 7., 6.) + 31.) - 1.), 9.);
+    float den = .5 + 3.9 * smoothstep(.42, .74, a) + 3.6 * ve;
+    float dk = smoothstep(.5, .74, am3(w * vec3(5.5, 4., 4.5) + 47.)), st = smoothstep(.5, .8, vnoise3(w * 7. + 71.)) * exp(-14. * pow(min(length(abs(m.xy) - vec2(.77, 0)), length(abs(m.xy) - vec2(0, .99))), 1.6)) + .22 * smoothstep(.66, .85, vnoise3(w * 6. + 9.));
+    // 色の濃い所・薄い所と、割れ目に染みた褐色
+    vec3 sg = mix(vec3(4.5, 1.2, 3.1) * (.4 + 1.1 * (1. - a) + 2.6 * dk), vec3(3.4, 2.4, 8.), st * .8);
+    float dl = max(0., -sdSlab(m)); dl = min(dl * 1.7 + .02, .5);
+    vec3 fc = mix(mix(vec3(.02, .2, .1), vec3(.34, .58, .38), smoothstep(.42, .78, a)), vec3(.3, .33, .06), st * .6);
+    vec3 lit = (.95 * exp(-sg * dl) + .16) * (.8 + .35 * dot(m, lo));
+    float tr = exp(-den * ds); col += T * (1. - tr) * fc * lit; T *= tr * exp(-sg * ds);
+  }
+  // 出口の面：彫りの向きで、後ろの光が集まる所と陰る所ができる
+  vec3 pe = q + v * T1, ne = slabN(pe); float g2, s2; vec3 n2 = carved(pe, ne, g2, s2); if (dot(n2, v) < .02) n2 = ne;
+  float F2 = fres(max(dot(n2, v), .02), 1. / 1.58); vec3 vo = refract(v, -n2, 1.58);
+  float bl = F2 < 1. ? (1. - F2) * behind(uR * vo) : 0.;
+  col += T * vec3(.9, 1., .92) * (bl + F2 * .28 * irr(uR * reflect(v, -n2)) * .5 + g2 * .5);
+  // 溝の中はつや消しで、白っぽく見える
+  col = mix(col * (1. - .5 * sh), vec3(.014, .1, .055) * (.25 + .95 * irr(uR * n)), g * .78);
+  vec3 rw = uR * (rd + 2. * cv * n);
+  float sp = studio(rw, 1.25) * mix(1., .35, g) + .05 + .22 * smoothstep(-.1, 1., rw.y);
+  return vec4(col * (1. - F) + F * sp * vec3(.96, 1., .97), 1.);
+}
+#endif
+
 vec3 aces(vec3 x){ return clamp((x * (2.51 * x + .03)) / (x * (2.43 * x + .59) + .14), 0., 1.); }
 vec3 srgb(vec3 c){ return mix(12.92 * c, 1.055 * pow(c, vec3(1. / 2.4)) - .055, step(.0031308, c)); }
 
@@ -1179,6 +1229,8 @@ void main(){
     vec4 r = facet(ro, rd);
 #elif PART == 7
     vec4 r = tumble(ro, rd);
+#elif PART == 16
+    vec4 r = slab(ro, rd);
 #else
     vec4 r = cab(ro, rd);
 #endif
@@ -1218,7 +1270,7 @@ void main(){
 // 宝石ごとの形・色・照明を、光線追跡のプログラムに送る（uni は uniform の場所。砂場も使う）
 export function applyLook(gl, uni, id) {
   const g = GEM_LOOK[id] || GEM_LOOK.ruby;
-  const E = ENVS[g.env] || (g.mode === 'cab' || g.mode === 'tumble' ? ENV_CAB : g.spark ? ENV_SPARK : ENV_FACET);
+  const E = ENVS[g.env] || (g.mode === 'cab' || g.mode === 'tumble' || g.mode === 'slab' ? ENV_CAB : g.spark ? ENV_SPARK : ENV_FACET);
   const L = new Float32Array(24 * 4), Lc = new Float32Array(24 * 2);
   E.L.forEach((l, i) => { L.set([...l.dir, l.I], i * 4); Lc.set([l.c0, l.c1], i * 2); });
   gl.uniform4fv(uni.uL, L);
@@ -1239,7 +1291,6 @@ export function applyLook(gl, uni, id) {
     gl.uniform1i(uni.uN, Math.min(112, P.length));
   }
   gl.uniform1f(uni.uFogD, g.fogD || 0);
-  gl.uniform1f(uni.uCarve, g.carve || 0);
   gl.uniform1f(uni.uSheen, g.sheen == null ? 1 : g.sheen);
   gl.uniform3fv(uni.uFogL, (g.fog || [0, 0, 0]).map((v) => v * 0.75));
   if (g.mode === 'trace') {
@@ -1259,7 +1310,21 @@ export function applyLook(gl, uni, id) {
 }
 
 // ---------------------------------------------------------------- 描く道具（キャンバス 1 枚に 1 つ）
-const UNIFORMS = ['uFlag', 'uRes', 'uSpan', 'uExp', 'uR', 'uKind', 'uSS', 'uP', 'uN', 'uIor', 'uCau', 'uNW', 'uPersp', 'uSig', 'uSig2', 'uPleo', 'uPleoOn', 'uBiOn', 'uBiAt', 'uAbc', 'uL', 'uLc', 'uNL', 'uEnv', 'uHead', 'uFogD', 'uFogL', 'uCarve', 'uSheen'];
+const UNIFORMS = ['uFlag', 'uRes', 'uSpan', 'uExp', 'uR', 'uKind', 'uSS', 'uP', 'uN', 'uIor', 'uCau', 'uNW', 'uPersp', 'uSig', 'uSig2', 'uPleo', 'uPleoOn', 'uBiOn', 'uBiAt', 'uAbc', 'uL', 'uLc', 'uNL', 'uEnv', 'uHead', 'uFogD', 'uFogL', 'uSheen'];
+
+// 彫りの地図を 2 番目のテクスチャに置く（1 番目は仕上げで使う）
+function carveTex(gl, prog) {
+  gl.activeTexture(gl.TEXTURE1);
+  gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, MAP_W, MAP_H, 0, gl.RGBA, gl.UNSIGNED_BYTE, mughalMap());
+  gl.generateMipmap(gl.TEXTURE_2D);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  gl.activeTexture(gl.TEXTURE0);
+  gl.useProgram(prog);
+  gl.uniform1i(gl.getUniformLocation(prog, 'uMap'), 1);
+}
 
 function createRenderer(canvas, id) {
   // 描けなかったときの手がかり（作れなかった理由・失った理由のメッセージ）
@@ -1292,6 +1357,7 @@ function createRenderer(canvas, id) {
     if (parts[k]) return parts[k];
     const p = link(fsStone(k)), u = {};
     for (const n of UNIFORMS) u[n] = gl.getUniformLocation(p, n);
+    if (k === 16) carveTex(gl, p);
     return (parts[k] = { prog: p, uni: u });
   };
   // 小さい方（にじみ）から作る。どこで失ったかを記録に残す
