@@ -97,8 +97,8 @@ const RUSH_WARM = [0.2, 0.35, 0.45, 0.45, 0.55, 0.9];
 export const CHAOS = 5;
 // CHAOS のボスの HP に、さらに掛ける倍率（全ウェポンの火力が 1 体に集まるぶん）
 const CHAOS_BOSS = 2;
-// ボスが生きている間の雑魚の同時出現数と出現ペースの倍率（ボス戦に集中できるように）
-const BOSS_TRASH = 0.5;
+// ボスが生きている間の雑魚の同時出現数と出現ペースの倍率（中ボス・ステージの最終ボス。ボス戦に集中できるように）
+const BOSS_TRASH = 0.5, FINAL_TRASH = 0.2;
 // エリートの HP（同じ時刻の雑魚の何倍か）
 const ELITE_HP = 1.5;
 // 胴（ワーム・ウロボロスの節）に当てたダメージが頭に届く割合
@@ -799,7 +799,7 @@ export class Game {
       rate = 12 * k * this.heatM.spawn;
     }
     // ボス戦の間は雑魚の同時出現数と出現ペースを絞る（ボスに集中できるように）
-    if (this.boss && this.boss.alive) { max = Math.round(max * BOSS_TRASH); rate *= BOSS_TRASH; }
+    if (this.boss && this.boss.alive) { const k = this.boss.type === this.stage.finalBoss ? FINAL_TRASH : BOSS_TRASH; max = Math.round(max * k); rate *= k; }
     // ギミックで雑魚が増える間（カルコサの夜など）
     const sm = this.hazards.spawnMul();
     max = Math.round(max * sm);

@@ -127,4 +127,4 @@
 
 ## 調整の目安
 
-- 主な調整値（すべて `game.js`）：`POWER_REF` / `POWER_UP` / `POWER_DOWN`（自機の強さとの連動）、`trashMul`（BOSS モードで呼ばれる雑魚の HP）、`RUSH_WARM`（BOSS モードの始めの割引）、`CHAOS_BOSS`（CHAOS のボスの HP）、`SEG_PASS`（胴のダメージ）、`BOSS_TRASH`（ボス戦中雑魚）、`BREAK_NEED` / `BREAK_GROW` / `BREAK_EASE` / `BREAK_TIME` / `BREAK_LOCK`（ブレイク）、`xpFor`（必要経験値）。
+- 主な調整値（すべて `game.js`）：`POWER_REF` / `POWER_UP` / `POWER_DOWN`（自機の強さとの連動）、`BOSS_TRASH`・`FINAL_TRASH`（ボスが生きている間の雑魚の出現数とペース。中ボス 5 割・最終ボス 2 割。ユーザーが決めた割合）、`trashMul`（BOSS モードで呼ばれる雑魚の HP）、`RUSH_WARM`（BOSS モードの始めの割引）、`CHAOS_BOSS`（CHAOS のボスの HP）、`SEG_PASS`（胴のダメージ）、`BREAK_NEED` / `BREAK_GROW` / `BREAK_EASE` / `BREAK_TIME` / `BREAK_LOCK`（ブレイク）、`xpFor`（必要経験値）。
