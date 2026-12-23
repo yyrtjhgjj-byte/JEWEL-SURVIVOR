@@ -679,7 +679,7 @@ export function enemySprite(type, r, frame = 0, colOverride) {
   if (c) return c;
   const pic = bossPic(type, frame), S = r * EXT * (pic ? bossRoom(type) : 1);
   c = makeCanvas(S * RES, S * RES);
-  if (pic) paintBoss(c, pic, type, r);
+  if (pic) paintBoss(c, pic, type, r, colOverride);
   else paintEnemy(c, type, r, frame, colOverride);
   trimSprite(c, S);
   enemyCache.set(key, c);
@@ -738,7 +738,7 @@ export function enemyIcon(type, r, colOverride, old = false) {
   const S = ICON_R * EXT;
   const c = iconBegin(S * RES, S * RES);
   if (old && oldArt.hasOldEnemy(type)) paintOldEnemy(c, type, r, colOverride);
-  else if (bossPic(type)) { const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(bossPic(type), 0, 0, c.width, c.height); }
+  else if (bossPic(type)) { const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; const draw = () => x.drawImage(bossPic(type), 0, 0, c.width, c.height); draw(); tintBoss(x, colOverride, draw); }
   else paintEnemy(c, type, ICON_R, 0, colOverride, r >= 30);
   const W = c.width, d = c.getContext('2d').getImageData(0, 0, W, W).data;
   let x0 = W, y0 = W, x1 = 0, y1 = 0;
@@ -797,11 +797,25 @@ function paintOldEnemy(c, type, r, col) {
   outline(c, (r >= 30 ? 1.6 : 1.1) * (ICON_R / Math.min(r, ICON_R)));
 }
 // ボスの画像を、当たり判定の円に体のまんなかを合わせて貼る（縁取りと光は描き込んである）
-function paintBoss(c, pic, type, r) {
+// 色違い：絵の明るさを残して色みだけを col に寄せ、暗い色ならそのぶん沈める。もとの形で切り抜く
+function tintBoss(ctx, col, redraw) {
+  if (!col || col === 'gold') return;
+  const { width: W, height: H } = ctx.canvas;
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  for (const [op, c, a] of [['color', col, 0.78], ['multiply', mix(col, '#ffffff', 0.5), 0.55]]) { ctx.globalCompositeOperation = op; ctx.globalAlpha = a; ctx.fillStyle = c; ctx.fillRect(0, 0, W, H); }
+  ctx.restore();
+  ctx.globalCompositeOperation = 'destination-in';
+  redraw();
+  ctx.globalCompositeOperation = 'source-over';
+}
+function paintBoss(c, pic, type, r, col) {
   const ctx = c.getContext('2d');
   ctx.setTransform(RES, 0, 0, RES, c.width / 2, c.height / 2);
   ctx.imageSmoothingQuality = 'high';
-  drawBossPic(ctx, pic, type, r * EXT);
+  const draw = () => drawBossPic(ctx, pic, type, r * EXT);
+  draw();
+  tintBoss(ctx, col, draw);
 }
 function paintEnemy(c, type, r, frame, colOverride, big) {
   const S = r * EXT;

@@ -1295,6 +1295,7 @@ export const AI = {
   emperor(g, e, dt, dist, mv) {
     const p = g.player;
     const ph = e.hp > e.maxHp * 0.66 ? 1 : e.hp > e.maxHp * 0.33 ? 2 : 3;
+    e.sprFrame = ph - 1;
     if (e.phaseNow !== ph) {
       if (e.phaseNow) {
         // 形態変化：一瞬無敵＋衝撃波で弾を消す

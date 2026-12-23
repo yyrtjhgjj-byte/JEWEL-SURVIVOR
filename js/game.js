@@ -21,7 +21,7 @@ const CAM_SCALE = +new URLSearchParams(location.search).get('cam') || 1; // 試�
 import { ELEMENTS, recalcElements, procElement, elementVs, tickElements, elementMove, blindDt, touchMul, onElementHit, onElementKill, updateElements, earthGuard, earthBreak } from './elements.js';
 import { LOGIC, weaponStats, drawArea, bodyOf } from './weapons.js';
 import { drawShot, shotHit, drawFlamePetal } from './shot-art.js';
-import { BOSS_ART } from './boss-art.js';
+import { BOSS_ART, BOSS_MATES } from './boss-art.js';
 import { enemySprite, putEnemy, bakedArt, drawPlayer, xpSprite, itemSprite, roughSprite, backgroundTile, starSprite, dotSprite, softSprite, gemSprite } from './render.js';
 import { audio, FEVER_TEMPO } from './audio.js';
 import { diagNote, diagQuality } from './diag.js';
@@ -2797,7 +2797,13 @@ export class Game {
     const mob = (id, k) => { const d = ENEMIES[id], spr = d.sprite || id; return [spr, Math.round(d.r * k), d.tint || (st.tint && !d.ai ? TINT(id, st.tint) : null), 2]; };
     const bosses = [...new Set(st.events.filter((e) => e.type === 'boss').map((e) => e.enemy))];
     const elites = [...new Set(st.events.filter((e) => e.type === 'elite').map((e) => e.enemy))].filter((id) => ENEMIES[id]);
-    return [...mobs.map((id) => mob(id, 1)), ...bosses.flatMap((id) => (id === 'ouroboros' ? Array.from({ length: SERPENT_WARM }, (_, i) => () => warmSerpent(i)) : [[ENEMIES[id].sprite || id, ENEMIES[id].r, ENEMIES[id].tint || null]])), ...elites.map((id) => mob(id, 1.5))];
+    return [...mobs.map((id) => mob(id, 1)), ...bosses.flatMap((id) => (id === 'ouroboros' ? Array.from({ length: SERPENT_WARM }, (_, i) => () => warmSerpent(i)) : [id, ...(BOSS_MATES[id] || [])].map((m) => [ENEMIES[m].sprite || m, ENEMIES[m].r, ENEMIES[m].tint || null]))), ...elites.map((id) => mob(id, 1.5))];
+  }
+  // 敵を描く順。節のつながったワームは、尾から頭へ描く（出てきた順だと、節が頭の口に重なる）
+  drawOrder() {
+    const heads = this.enemies.filter((e) => e.segs && !e.ob);
+    if (!heads.length) return this.enemies;
+    return [...this.enemies.filter((e) => !heads.includes(e) && !(e.segment && heads.includes(e.parent))), ...heads.flatMap((h) => [...h.segs.filter((s) => s.alive).reverse(), h])];
   }
   inView(e, pad = 0) {
     const p = this.player;
@@ -3024,7 +3030,7 @@ export class Game {
 
     // 敵と自機は攻撃エフェクトより上に描く（エフェクトが重なっても見失わないように）
     // てき
-    for (const e of this.enemies) {
+    for (const e of this.drawOrder()) {
       if (!e.alive || (!this.inView(e, e.r * 2) && !e.ob)) continue;
       // 1 本につながった蛇（体は頭の番でまとめて描く。節は状態の輪だけ）
       const snake = !!(e.ob || (e.segment && e.parent.ob));
@@ -3053,7 +3059,7 @@ export class Game {
       }
       const kx = e.segment ? 1 : 1 + sq, ky = e.segment ? 1 : 1 - sq;
       // 斜めを向いたボスの絵（どれも左向き）は自機の方へ向ける（向きが変わるときは、紙を返すように素早く裏返す）
-      const side = !!BOSS_ART[e.spr];
+      const side = !!BOSS_ART[e.spr] && !e.segment;
       if (side) {
         const dx = this.player.x - e.x;
         if (Math.abs(dx) > e.r * 0.3) e.faceTo = dx > 0 ? -1 : 1;

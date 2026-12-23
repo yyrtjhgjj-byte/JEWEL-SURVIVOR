@@ -41,9 +41,11 @@ const only = process.argv.slice(2);
             const before = { hp: b0.hp / b0.maxHp, frame: b0.sprFrame, form: b0.form ?? b0.holes ?? b0.flask, n: g.enemies.filter((e) => e.alive && e.boss).length };
             getApp().startGame(res.charId, { stageId: res.stageId, heat: 0, endless: !!res.endless, resume: res.resume });
             g = window.__game; g.frame = () => {};
+            // 再開した直後にいるかを見る。残りがわずかなら、そのあとの 1.5 秒でふつうに倒れることがある（クリアの扱いになっていれば正しい）
+            const at0 = head();
             step(90);
-            const b1 = head();
-            log.push(`trip@${(before.hp * 100).toFixed(0)}% -> ${b1 ? (b1.hp / b1.maxHp * 100).toFixed(0) + '%' : 'NO BOSS'} form ${before.form}->${b1 ? b1.form ?? b1.holes ?? b1.flask : '-'} spr ${before.frame}->${b1 ? b1.sprFrame : '-'} bosses ${before.n}->${g.enemies.filter((e) => e.alive && e.boss).length}`);
+            const b1 = head(), won = !b1 && at0 && (g.cleared || (window.__lastResult && window.__lastResult.cleared));
+            log.push(`trip@${(before.hp * 100).toFixed(0)}% -> ${b1 ? (b1.hp / b1.maxHp * 100).toFixed(0) + '%' : won ? '再開後に撃破' : 'NO BOSS'} form ${before.form}->${b1 ? b1.form ?? b1.holes ?? b1.flask : '-'} spr ${before.frame}->${b1 ? b1.sprFrame : '-'} bosses ${before.n}->${g.enemies.filter((e) => e.alive && e.boss).length}`);
           };
           for (;;) {
             if (window.__lastResult || !window.__game || g.state === 'over') break;
