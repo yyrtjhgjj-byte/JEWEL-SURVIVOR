@@ -770,31 +770,36 @@ vec3 turq(vec3 h, vec3 n, vec3 rd){
 #endif
 
 #if PART == 13
-// ---- ラリマー：空色の地に、白い網の目と雲。白い所は少し中へもぐって、にじんで見える
+// ---- ラリマー：青く透ける石の中に、白い境目の網が奥まで壁のように続く。澄んだ芯は奥が見え、白い所は手前で光を散らす
+// なめらかなボロノイ：x いちばん近い粒の占める割合（境目で 0.5、角で 0.33）、y 粒の番号、z 真ん中からの距離。dc は真ん中からの向き
+vec3 cel(vec2 x, float s, float k, out vec2 dc){
+  vec2 i = floor(x); float sm = 0., mx = 0., id = 0., d1 = 9.; dc = vec2(0);
+  for (int a = -1; a <= 1; a++) for (int b = -1; b <= 1; b++) { vec2 c = i + vec2(a, b), p = x - c - .5 - .82 * (vec2(hash(c, s), hash(c, s + 7.)) - .5); float d = length(p), w = exp(-k * d); sm += w; if (w > mx) { mx = w; id = hash(c, s + 3.); dc = p; d1 = d; } }
+  return vec3(mx / sm, id, d1);
+}
+vec2 wob(vec2 q, float f, float s){ return vec2(vnoise(q * f, s), vnoise(q * f, s + 2.)) - .5; }
+// 青の濃さ b（0 で白、1 で青緑、2 で深い青）から色を出す。g は緑みの強さ
+vec3 seaCol(float b, float g){ return vec3(.93, 1., 1.02) * exp(-mix(vec3(2.7, .68, .3), vec3(3., .5, .52), g) * b); }
+// 繊維の照り：繊維 t と直角な向きに光る
+float silkHi(vec3 t, vec3 hv, float k){ float c = dot(normalize(t), hv); return exp(-c * c * k); }
 vec3 larim(vec3 h, vec3 n, vec3 rd){
-  float cv = max(0., -dot(n, rd)), F = .05 + .95 * pow(1. - cv, 5.);
-  vec3 v = refract(rd, n, 1. / 1.6); vec2 q = h.xy, p = (h + v * .06).xy;
-  vec2 w = p + (vec2(fbm(p * 1.8, 3, 11.), fbm(p * 1.8, 3, 13.)) - .45) * .2 + (vec2(vnoise(p * 9., 15.), vnoise(p * 9., 17.)) - .5) * .03;
-  w += (vec2(vnoise(p * 1.5 + 3., 18.), vnoise(p * 1.5 + 8., 19.)) - .5) * .2;
-  vec2 a = vorE(w * vec2(2.7, 2.9) + 6.3, 21.), b = vorE(w * vec2(8.4, 9.) + 2.1, 27.);
-  float cl = fbm(p * 2.2 + a.y * 5., 4, 31.), zn = smoothstep(.42, .58, fbm(p * 1.3 + 3., 3, 33.));
-  // 網の内側ほど濃い。網の線は芯が白く、外へなだらかににじむ
-  vec3 deep = mix(vec3(.045, .29, .49), vec3(.13, .47, .65), cl), mid = vec3(.29, .62, .76);
-  vec3 alb = mix(mid, deep, smoothstep(.02, .3, a.x) * (.75 + .5 * cl));
-  float wd = .3 + 1.25 * vnoise(p * 2.6, 35.), w1 = exp(-a.x * a.x / (.0035 * wd * wd)), w2 = exp(-a.x / (.11 * wd));
-  float s2 = exp(-b.x * b.x / .004) * (.12 + .88 * zn) * .42 + exp(-b.x / .06) * .2 * zn;
-  alb = mix(alb, vec3(.6, .8, .88), clamp(w2 * .62 + s2, 0., 1.)); alb = mix(alb, vec3(.84, .93, .96), w1 * .55);
-  // 端の方に、白い雲がかかる
-  float fg = smoothstep(.5, .75, fbm(p * vec2(1.4, 1.9) + 12., 4, 41.)); alb = mix(alb, vec3(.8, .91, .94), fg * .42);
-  // 放射状の細い繊維：ところどころ扇のように開く
-  for (int i = 0; i < 5; i++) {
-    vec3 a = rnd3(float(i) + 11.); vec2 d = q - (a.xy - .5) * vec2(1.7, 1.2); float r = length(d), an = atan(d.y, d.x), R = .16 + .24 * a.z;
-    float f = vnoise(vec2(an * 17., r * 2. + a.x * 30.), 71.) * .6 + vnoise(vec2(an * 41., r * 4. + a.y * 30.), 73.) * .4;
-    alb = mix(alb, vec3(.82, .92, .95), smoothstep(.55, .8, f) * smoothstep(.12 * R, .5 * R, r) * (1. - smoothstep(.45 * R, R, r)) * smoothstep(.1, .8, cos(an - a.x * 6.28)) * .3);
+  float cv = max(0., -dot(n, rd)), F = .053 + .947 * pow(1. - cv, 5.); mat3 Rt = transpose(uR);
+  vec3 v = refract(rd, n, 1. / 1.6), lo = Rt * uL[0].xyz, hv = normalize(refract(-lo, n, 1. / 1.6) + v), T = vec3(1), col = vec3(0); vec2 q0 = h.xy / uAbc.xy, dc, dd;
+  float gz = smoothstep(.35, .7, vnoise(h.xy * 1.6 + 7., 91.)), glow = .82 + .3 * dot(h.xy, -normalize(lo.xy + 1e-4));
+  // 大きな網の中の所々に、小さな網（pt）が群れる。cd は白い雲。手前の 4 層は薄く重ねて線をにじませ、奥の 2 層はぼやけた濃淡だけにして離して置く（傾けると前後にずれる）
+  vec2 wa = wob(h.xy, 1.7, 11.) * .2 + wob(h.xy, 5., 15.) * .06 + wob(h.xy, 17., 19.) * .014;
+  float pt = smoothstep(.42, .62, vnoise(h.xy * 2.3 + 3., 23.) * .7 + vnoise(h.xy * 5.1, 25.) * .3), cd = .55 * smoothstep(.52, .8, fbm(h.xy * vec2(1.5, 1.9) + wa * 2. + 5., 4, 27.));
+  for (int i = 0; i < 6; i++) {
+    float fi = float(i), far = step(4., fi), z = i < 4 ? .006 + .0075 * fi : .17 + .15 * (fi - 4.); vec3 m = h + v * z; vec2 q = (m.xy + wa) * (1. + .1 * dot(q0, q0));
+    vec3 a = cel(q * 2.9 + 4.3, 31., mix(11., 4.6, far), dc), b = cel(q * 6.8 + 1.9, 37., mix(9., 4., far), dd);
+    float l1 = 1. - smoothstep(.5, .9, a.x), l2 = (1. - smoothstep(.48, .92, b.x)) * pt;
+    float core = pow(smoothstep(.45, 1., a.x), 1.3) * (.6 + .95 * a.y) * (1.15 - .5 * a.z) * mix(1., .35 + .95 * smoothstep(.4, 1., b.x), pt), th = .2 + 1.35 * smoothstep(.2, .8, vnoise(q * 1.7 + 9., 45.)), wh = clamp(pow(l1, 3.6 - 1.7 * th) * (.38 + .75 * th) + pow(l2, 2.) * .42 + cd, 0., 1.) * mix(1., .45, far), tip = smoothstep(.47, .36, a.x);
+    float an = atan(dc.y, dc.x), fr = vnoise(vec2(an * 7., a.z * 2. + a.y * 40.), 41.) * .6 + vnoise(vec2(an * 19., a.z * 3. + a.y * 40.), 43.) * .4, sh = silkHi(vec3(dc / max(a.z, .05), .5), hv, 7.) * fr * (1. - wh) * (1. - far);
+    float op = i == 5 ? 1. : mix(mix(.07, .3, wh), mix(.3, .6, wh), far);
+    col += T * op * (seaCol(mix(core * (1.15 + .6 * far) + .1, mix(.2, 0., max(tip, cd)), wh * (1. - .3 * far)), gz * .35) * (1. - .12 * far) + vec3(.35, .8, .95) * sh * .5); T *= 1. - op;
   }
-  alb *= .97 + .06 * vnoise(q * 80., 75.);
-  vec3 E = softIrr(n, vec3(.15, .35, .45));
-  vec3 col = alb * (E * 1.08 + .05) + vec3(.3, .7, .85) * pow(1. - cv, 2.2) * .2;
+  vec3 E = softIrr(n, vec3(.2, .42, .5)); col *= glow * (1. + .95 * smoothstep(.3, .9, col.r));
+  col = col * (E * 1.3 + .08) + col * vec3(.25, .75, .85) * pow(1. - cv, 2.) * .35;
   vec3 rw = uR * (rd + 2. * cv * n);
   return col * (1. - F) + F * (studio(rw, 1.) + .03 + .06 * smoothstep(-.2, 1., rw.y));
 }
