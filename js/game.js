@@ -6,7 +6,7 @@ import {
   charmLbMax, charmLbPer,
 } from './data.js';
 import { TAU, rand, randi, pick, chance, weightedPick, mix, ease } from './util.js';
-import { STAGES, STAGE_BY_ID, heatMods, runPower, TIME_SCALE, rushStep } from './stages.js';
+import { STAGES, STAGE_BY_ID, HEAT_MAX, heatMods, runPower, TIME_SCALE, rushStep } from './stages.js';
 import { AI, onEnemyKilled, thiefTick, spillEaten } from './enemies.js';
 import { Hazards } from './hazards.js';
 import { collectionStats, eliteDrop, bossDrop, upgradeTier, ROUGH } from './atelier.js';
@@ -17,7 +17,7 @@ import { FX } from './fx.js';
 import { rankCoinMul } from './rank.js';
 const CAM_SCALE = +new URLSearchParams(location.search).get('cam') || 1; // 試し用：?cam=0.8
 import { ELEMENTS, recalcElements, procElement, elementVs, tickElements, elementMove, blindDt, touchMul, onElementHit, onElementKill, updateElements, earthGuard, earthBreak } from './elements.js';
-import { LOGIC, weaponStats, drawArea } from './weapons.js';
+import { LOGIC, weaponStats, drawArea, bodyOf } from './weapons.js';
 import { drawShot, shotHit, drawFlamePetal } from './shot-art.js';
 import { enemySprite, putEnemy, bakedArt, drawPlayer, xpSprite, itemSprite, roughSprite, backgroundTile, starSprite, dotSprite, softSprite, gemSprite } from './render.js';
 import { audio, FEVER_TEMPO } from './audio.js';
@@ -87,17 +87,23 @@ export const RUSH_GAP = 5;
 // 羽ばたく敵（絵のコマを交互に切り替える）
 const FLAP = new Set(['bat', 'byakhee', 'kochou', 'washiko', 'aquila']);
 
-// ボスの HP の全体倍率（data.js の hp に掛ける）と、ブレイクに必要な量（最大 HP に対する割合、ブレイクのたびに掛ける倍率）
+// トレーニングの的の HP の倍率（data.js のボスの hp に掛ける）
 const BOSS_HP = 2.7;
+// BOSS モードのボスの HP：装備が Lv1 から宝箱で育つまでの割引（倒した数ごと。このあとは 1）
+const RUSH_WARM = [0.2, 0.35, 0.45, 0.45, 0.55, 0.9];
 // CHAOS：全ウェポン・全チャームを持って始め、レベルアップ 1 回の強化・宝箱の中身・敵の HP と攻撃力をこの倍にする（ユーザーの指定）
 export const CHAOS = 5;
+// CHAOS のボスの HP に、さらに掛ける倍率（全ウェポンの火力が 1 体に集まるぶん）
+const CHAOS_BOSS = 2;
 // ボスが生きている間の雑魚の同時出現数と出現ペースの倍率（ボス戦に集中できるように）
 const BOSS_TRASH = 0.5;
-// 通常のランのエリートの HP（同じ時刻の雑魚の何倍か）
+// エリートの HP（同じ時刻の雑魚の何倍か）
 const ELITE_HP = 1.5;
+// 胴（ワーム・ウロボロスの節）に当てたダメージが頭に届く割合
+const SEG_PASS = 0.6;
 // 画面の外の敵へのダメージの倍率（damage）
 const OFFSCREEN_DMG = 0.5;
-// 通常のランの強さ連動（雑魚とボスで共通。adapt）。その時刻にふつうに育てた強さ（estPower）：[ランの秒数, 強さ]
+// 強さ連動（雑魚とボスで共通。adapt。BOSS モード・トレーニングは除く）。その時刻にふつうに育てた強さ（estPower）：[ランの秒数, 強さ]
 const POWER_REF = [[0, 600], [60, 1000], [120, 2500], [180, 7000], [240, 18000], [300, 35000], [360, 60000], [420, 90000], [480, 120000]];
 // ふつうより弱いときは敵をしっかり柔らかく、強いときは少しだけ硬くする（育てた分は無双できる）：弱いときの指数・強いときの指数・下限
 const POWER_DOWN = 0.6, POWER_UP = 0.2, POWER_MIN = 0.25;
@@ -222,9 +228,9 @@ export class Game {
     this.heat = opts.heat || 0;
     this.heatM = heatMods(this.heat);
     this.stageTime = this.stage.time;
-    // 通常のラン（BOSS モード・CHAOS・トレーニングではない）の敵の強さは stages.js の RUN、ほかはステージの hp・dmg と data.js のボスの hp
-    this.normal = !opts.rush && !opts.train && !opts.chaos;
-    this.run = this.normal ? runPower(this.stage, this.heat) : null;
+    // 時間で進むラン（BOSS モード・トレーニングではない）の敵の強さ（stages.js の RUN）。
+    // CHAOS は全ステージのクリア後なので、前のステージも最後のステージの強さに近づけておく（最大のヒートのときと同じ割合）
+    this.run = opts.rush || opts.train ? null : runPower(this.stage, this.chaos ? HEAT_MAX : this.heat);
     this.stageDmg = (this.run || this.stage).dmg * this.heatM.dmg;
     this.lasers = [];
     this.warns = [];
@@ -389,7 +395,7 @@ export class Game {
       s.duration += 0.1 * n;
     }
     s.greed *= rankCoinMul(); // ユーザーランクによる獲得コインの倍率
-    if (this.run) s.greed *= this.run.coin;
+    if (this.run && !this.chaos) s.greed *= this.run.coin;
     // ヒート・HYPER のコインの倍率もラン中に掛ける（HUD のコインとリザルトの獲得コインが一致するように）
     s.greed *= (1 + (0.3 + s.heatCoin) * this.heat) * (this.hyper ? 1.5 : 1); // ヒート 1 段階ごとに +30%（上位工房のヒートの報酬で上乗せ）
     recalcElements(this);
@@ -413,27 +419,24 @@ export class Game {
     }
     for (const w of this.weapons) w.s = weaponStats(this, w);
     this.est = this.estPower();
-    // CHAOS・BOSS モードの雑魚の硬さ：自機の強さの平方根に連動させる
+    // BOSS モードでボスが呼ぶ雑魚の硬さ：自機の強さの平方根に連動させる
     this.trashMul = Math.min(10, Math.max(1, Math.sqrt(this.est / 3500)));
   }
 
-  // 通常のランの強さ連動：その時刻のふつうの強さ（POWER_REF）と比べた倍率。雑魚とボスで共通
+  // 強さ連動：その時刻のふつうの強さ（POWER_REF）と比べた倍率。雑魚とボスで共通
   adapt() {
     const r = this.est / refPower(this.time);
     return r < 1 ? Math.max(POWER_MIN, r ** POWER_DOWN) : r ** POWER_UP;
   }
-  // 雑魚の HP の、自機の育ちによる倍率。通常のランは、ふつうの強さの伸び（平方根）× 強さ連動
+  // 雑魚の HP の、自機の育ちによる倍率：ふつうの強さの伸び（平方根）× 強さ連動
   trashPower() {
-    return this.normal ? Math.sqrt(Math.max(1, refPower(this.time) / 3500)) * this.adapt() : this.trashMul;
+    return this.run ? Math.sqrt(Math.max(1, refPower(this.time) / 3500)) * this.adapt() : this.trashMul;
   }
-  // ボスの HP（ヒートと CHAOS の倍率を掛ける前）。st：強さの元のステージ、mul：ENDLESS などの補正
+  // ボスの HP（ヒート・CHAOS・BOSS モードの周の倍率を掛ける前）。st：強さの元のステージ、mul：ENDLESS などの補正
   bossHp(type, st, mul) {
-    const hp = ENEMIES[type].hp;
-    // BOSS モード・CHAOS・トレーニング（レベルが 20 を超えた分だけ 1%/Lv 硬くなる）
-    if (!this.normal) return hp * BOSS_HP * mul * st.hp * (1 + Math.max(0, this.level - 20) * 0.01);
     // 予定表にないボス（ボスが呼ぶ仲間）は、最終ボスとの HP の比で決める
-    const B = this.run.boss, F = st.finalBoss;
-    return (B[type] || hp * B[F] / ENEMIES[F].hp) * mul * this.adapt();
+    const of = (B) => (B[type] || ENEMIES[type].hp * B[st.finalBoss] / ENEMIES[st.finalBoss].hp) * mul;
+    return this.run ? of(this.run.boss) * this.adapt() * (this.chaos ? CHAOS_BOSS : 1) : of(st.run.rush) * (this.rush ? RUSH_WARM[this.rushKills] || 1 : 1);
   }
 
   // 自機の火力の目安（武器 1 つの群れへの DPS の目安：Lv1 約 300、Lv4 約 700、Lv8 約 6500、進化後 約 20000。wbench.js の計測とほぼ同じ桁）
@@ -1132,7 +1135,7 @@ export class Game {
     // CHAOS は HP と攻撃力を CHAOS 倍（地形の小物は除く）
     const cm = this.chaos && !d.prop ? CHAOS : 1;
     const hp = cm * (d.boss ? this.bossHp(type, st, o.mul || 1) * this.heatM.hp
-      : d.hp * (d.prop ? 1 : this.hpScale() * (elite ? (this.normal ? ELITE_HP * this.trashPower() : 2) : o.soft || d.ai === 'thief' ? 1 : this.trashPower())));
+      : d.hp * (d.prop ? 1 : this.hpScale() * (elite ? ELITE_HP * this.trashPower() : o.soft || d.ai === 'thief' ? 1 : this.trashPower())));
     // 敵の攻撃力（dmg）：雑魚・エリート 2 倍、ボス 1.5 倍（弾・レーザーもこれをもとにする）
     const e = {
       id: ++this.eid, type, x, y, r: d.r * (elite ? 1.5 : 1), hp, maxHp: hp,
@@ -1573,7 +1576,7 @@ export class Game {
       if (fast) this.sweep(x0, y0, x1, y1, step, pr, Q);
       else this.grid.query(pr.x, pr.y, pr.r + 40, Q);
       for (const e of Q) {
-        if (!e.alive || pr.hit.has(e)) continue;
+        if (!e.alive || pr.hit.has(bodyOf(e))) continue;
         if (fast) {
           // 前の敵に当たって向きを変えた弾（トルマリンの跳ね返り）は、そこから次のコマに進む
           if (pr.x !== x1 || pr.y !== y1) break;
@@ -1583,7 +1586,7 @@ export class Game {
         const rr = pr.r + e.r;
         const dx = e.x - pr.x, dy = e.y - pr.y;
         if (dx * dx + dy * dy > rr * rr) continue;
-        pr.hit.add(e);
+        pr.hit.add(bodyOf(e));
         const cx = pr.x, cy = pr.y;
         const sp = Math.hypot(pr.vx, pr.vy) || 1;
         this.damage(e, pr.dmg, { wid: pr.wid, kx: pr.vx / sp, ky: pr.vy / sp, kb: pr.knock || 40, heal: pr.heal, forceCrit: pr.forceCrit });
@@ -1681,8 +1684,11 @@ export class Game {
       e.flash = 0.08;
       if (!e.parent || !e.parent.alive) return 0;
       e = e.parent;
-      // 範囲攻撃が何節にも同時に当たるので低め。ウロボロス（一にして全）は胴を撃っても届きやすい
-      amount *= e.ring ? 0.35 : 0.1;
+      // 1 つのウェポンが同じコマに何節にも当たったときは、2 節目から急に弱める（範囲攻撃でも合計で 1 発ぶんほど。
+      // そのまま足すと、装備が育つほど節の数だけ速く溶ける）
+      const hits = e.segHits || (e.segHits = {}), h = hits[o.wid] || (hits[o.wid] = { t: -1, n: 0 });
+      if (h.t !== this.clock) { h.t = this.clock; h.n = 0; }
+      amount *= SEG_PASS / ++h.n ** 2;
       o = { ...o, kb: 0 };
     }
     if (e.invulnT > 0) return 0;
@@ -2740,7 +2746,7 @@ export class Game {
     const ds = [];
     const m2 = maxD * maxD;
     for (const e of this.enemies) {
-      if (!e.alive || e.prop || (exclude && exclude.has(e))) continue;
+      if (!e.alive || e.prop || (exclude && exclude.has(bodyOf(e)))) continue;
       const d = (e.x - x) ** 2 + (e.y - y) ** 2;
       if (d > m2) continue;
       if (out.length < n) {
