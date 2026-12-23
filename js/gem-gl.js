@@ -398,10 +398,6 @@ void stone(vec2 q, vec3 n, vec3 r, out vec3 alb, out vec3 emit, out float tr){
     alb = mix(vec3(.04, .55, .55), vec3(.25, .8, .74), fbm(q * 3., 5, 61.));
     float rv = 1. - abs(fbm(q * 2.4, 5, 71.) * 2. - 1.);
     alb = mix(alb, vec3(.16, .1, .06), smoothstep(.9, .96, rv));
-  } else if (uKind == 4) {
-    float d = length(q); vec3 body = mix(vec3(1., .72, .18), vec3(.55, .2, .02), smoothstep(.2, 1., d));
-    float sp = smoothstep(.78, .84, fbm(q * 8., 3, 81.));
-    alb = mix(body * .5, vec3(.1, .04, .01), sp); emit = body * (1. - smoothstep(0., .95, d)) * (.8 + .4 * n.z) * .9; tr = .6;
   } else if (uKind == 5) {
     float d = length(vec2(x * 1.1 + .25, y + .2)); float band = .5 + .5 * sin(d * 26. + fbm(q * 2., 4, 91.) * 7.);
     alb = mix(vec3(.9, .18, .35), vec3(1., .72, .8), smoothstep(.55, .95, band)); tr = .1;
@@ -453,6 +449,87 @@ void stone(vec2 q, vec3 n, vec3 r, out vec3 alb, out vec3 emit, out float tr){
 // 照明を法線のまわりで受ける量（大まかに）
 float irr(vec3 n){ float e = .5 * (uEnv.x + uEnv.y * .5) * (.5 + .5 * n.z); for (int i = 0; i < 24; i++) { if (i >= uNL) break; float s = 1. - .5 * (uLc[i].x + uLc[i].y); e += uL[i].w * s * max(0., dot(n, uL[i].xyz)); } return e; }
 
+// ---- コハク：光がドームから入って中を通り、樹脂の流れ・小さなゴミ・気泡・割れ目（サンスパングル）に当たって戻る
+float am3(vec3 x){ return vnoise3(x) * .55 + vnoise3(x * 2.1 + 7.) * .29 + vnoise3(x * 4.3 + 19.) * .16; }
+vec3 rnd3(float i){ return vec3(fract(sin(i * 127.1 + 3.7) * 43758.5453), fract(sin(i * 311.7 + 1.3) * 24634.6345), fract(sin(i * 74.7 + 9.2) * 35214.127)); }
+// 四角い照明の映り込み（真ん中が明るく、端がなだらか）
+float softbox(vec3 d, vec3 c, vec3 up, vec2 s){
+  float z = dot(d, c); if (z <= .05) return 0.;
+  vec3 x = normalize(cross(up, c)), y = cross(c, x); vec2 q = vec2(dot(d, x), dot(d, y)) / z;
+  vec2 a = 1. - smoothstep(s * .72, s, abs(q));
+  return a.x * a.y * (.55 + .45 * clamp(q.y / s.y * .5 + .5, 0., 1.));
+}
+vec3 amber(vec3 h, vec3 n, vec3 rd){
+  mat3 Rt = transpose(uR); vec3 sg = vec3(.18853, 1.7839, 5.52856), a2 = uAbc * uAbc;
+  float cv = max(0., -dot(n, rd)), F = .045 + .955 * pow(1. - cv, 5.);
+  vec3 v = refract(rd, n, 1. / 1.54), lo = Rt * uL[0].xyz, li = normalize(lo * .65 + vec3(0, 0, .4));
+  // 平らな底に着くか、横の丸い面から抜けるか
+  float qa = dot(v * v, 1. / a2), qb = 2. * dot(h * v, 1. / a2);
+  float t1 = max(0., -qb / qa); if (v.z < -.001) t1 = min(t1, -h.z / v.z);
+  // 光はドームで集まり、当たった側と反対の縁に寄って明るくなる
+  vec2 k = -normalize(lo.xy + 1e-4);
+  vec3 T = vec3(1), col = vec3(0); const int N = 18; float ds = t1 / float(N);
+  for (int i = 0; i < N; i++) {
+    vec3 m = h + v * ds * (float(i) + .5), w = m * 2.4;
+    // 流れの跡：ゆがめた雑音の山のところに、薄い膜のように濃いもやができる
+    vec3 q = w + (vec3(vnoise3(w * .9 + 3.), vnoise3(w * .9 + 31.), vnoise3(w * .9 + 57.)) - .5) * 1.4;
+    float r = am3(q * vec3(.7, 1.5, 1.2)), sheet = pow(1. - abs(2. * r - 1.), 9.), cl = smoothstep(.4, .7, vnoise3(q * .8 + 11.));
+    float den = .45 * (.35 + 1.3 * cl) + 1.2 * sheet * (.4 + cl);
+    vec3 fc = vec3(1., .36, .04) * (1. + 1.2 * sheet);
+    // その場所まで光が届くまでの長さ
+    float la = dot(li * li, 1. / a2), lb = dot(m * li, 1. / a2), lc = dot(m * m, 1. / a2) - 1.;
+    float dl = (-lb + sqrt(max(0., lb * lb - la * lc))) / la;
+    vec2 e = m.xy / uAbc.xy; float foc = pow(clamp(dot(e, k) * .5 + .5, 0., 1.), 3.) * (.4 + 1.6 * smoothstep(.2, .9, length(e)));
+    vec3 lit = exp(-(sg * .55 + den * .12) * dl) * (.3 + 1.15 * foc) + .04;
+    float tr = exp(-den * ds);
+    col += T * (1. - tr) * fc * lit; T *= tr * exp(-sg * ds);
+  }
+  vec3 pe = h + v * t1; vec2 e = pe.xy / uAbc.xy; float el = length(e), sd = dot(e, k);
+  // 底から戻る光：反対側の縁に三日月形に溜まる
+  float cres = exp(-pow((el - .72) / .2, 2.)) * pow(clamp(sd / max(el, .01) * .5 + .5, 0., 1.), 4.);
+  float pool = exp(-dot(e - k * .42, e - k * .42) / .16);
+  float dim = 1. - .88 * smoothstep(.62, 1.02, el) * (1. - .6 * smoothstep(.2, .9, sd));
+  col += T * exp(-sg * (.42 + .5 * smoothstep(.55, 1., el))) * 1.4 * (.2 + 1.25 * pool + 1.1 * cres) * (.7 + .6 * am3(pe * 3. + 5.)) * dim;
+  // サンスパングル：円い割れ目。面のひだごとに照明を返し、揺れるとひらめく（当たった深さのぶんだけ色が付く）
+  for (int i = 0; i < 16; i++) {
+    float fi = float(i);
+    vec3 a = rnd3(fi), b = rnd3(fi + 50.);
+    float an = a.x * 6.283, rr = sqrt(a.y) * .74; vec3 c = vec3(cos(an) * rr * uAbc.x, sin(an) * rr * uAbc.y, (.08 + .5 * a.z) * uAbc.z * (1. - rr * rr));
+    vec3 dn = normalize(vec3((b.xy - .5) * 1.3 + vec2(0, .1), 1.)); float dd = dot(v, dn), t = dot(c - h, dn) / dd; if (t < 0. || t > t1) continue;
+    vec3 x = normalize(cross(dn, vec3(.3, 1., .1))), y = cross(dn, x), d = h + v * t - c; vec2 u = vec2(dot(d, x), dot(d, y));
+    float R = .06 + .24 * b.z * b.z, ang = atan(u.y, u.x), ru = length(u) / R;
+    vec2 ua = u / max(length(u), 1e-5); float edge = 1. - .34 * vnoise(ua * 1.3 + fi * 9., 5.) - .1 * vnoise(ua * 4. + fi, 9.) - .05 * vnoise(ua * 14. + fi, 3.);
+    if (ru > edge) continue;
+    // 放射状のひだで、面の向きが少しずつ変わる
+    float rib = vnoise(u / R * 2.6 + ua * 1.5 + fi * 3., 13.) - .5, rb2 = vnoise(ua * 11. + u / R * 4. + fi, 17.) - .5;
+    vec3 nn = normalize(dn + (x * cos(ang) + y * sin(ang)) * (.25 * (ru - .5) + .35 * rib) + (y * cos(ang) - x * sin(ang)) * (.5 * rib + .4 * rb2));
+    float al, fs = layerFlash(nn, 14., al) + .35 * layerFlash(normalize(nn + (x * rb2 + y * rib) * .5), 60., al);
+    float rim = smoothstep(edge - .16, edge - .02, ru);
+    vec3 at = exp(-sg * t * .75);
+    float in0 = smoothstep(0., .12, edge - ru), g = clamp(.5 + 1.5 * rib + rb2, 0., 1.4);
+    col = col * (1. - .3 * in0 * (1. - g * .6)) + at * vec3(1., .66, .16) * 1.15 * in0 * (fs * 6.5 * g * g + .05 * g + .07 * rim);
+  }
+  for (int i = 0; i < 8; i++) {
+    float fi = float(i);
+    vec3 a = rnd3(fi + 200.), b = rnd3(fi + 260.); float an = a.x * 6.283, rr = sqrt(a.y) * .85;
+    vec3 c = vec3(cos(an) * rr * uAbc.x, sin(an) * rr * uAbc.y, (.05 + .6 * a.z) * uAbc.z * (1. - rr * rr));
+    float t = (c.z - h.z) / v.z; if (t < 0. || t > t1) continue; vec2 u = (h + v * t).xy - c.xy; float s = sin(b.x * 6.3), kk = cos(b.x * 6.3); u = vec2(kk * u.x + s * u.y, -s * u.x + kk * u.y);
+    u.y += .012 * sin(u.x * 60. + fi); float L = .012 + .05 * b.y * b.y * b.y, g = length(u / vec2(L, .007 + .007 * b.z));
+    col *= 1. - .85 * (1. - smoothstep(.6, 1.15, g));
+  }
+  for (int i = 0; i < 3; i++) {
+    float fi = float(i);
+    vec3 a = rnd3(fi + 400.), b = rnd3(fi + 470.); float an = a.x * 6.283, rr = sqrt(a.y) * .8, R = .012 + .034 * b.x * b.x * b.x;
+    vec3 c = vec3(cos(an) * rr * uAbc.x, sin(an) * rr * uAbc.y, (.12 + .6 * a.z) * uAbc.z * (1. - rr * rr)), oc = h - c;
+    float bb = dot(oc, v), disc = bb * bb - dot(oc, oc) + R * R; if (disc < 0. || -bb < 0.) continue;
+    vec3 bn = normalize(oc + v * (-bb - sqrt(disc))); float f = 1. + dot(bn, v); vec3 at = exp(sg * bb * .7);
+    col = mix(col, col * .3, smoothstep(.35, .75, f) * (1. - smoothstep(.93, 1., f))) + at * vec3(1., .85, .55) * (pow(max(0., dot(bn, li)), 40.) * 1.6 + .5 * pow(max(0., dot(bn, -li)), 6.));
+  }
+  // 表の艶：窓のような四角い照明と、横の細長い照明
+  vec3 rw = uR * (rd + 2. * cv * n);
+  float sp = softbox(rw, normalize(vec3(-.5, .52, .7)), vec3(.35, 1., 0.), vec2(.2, .34)) * 15. + softbox(rw, normalize(vec3(.8, .1, .5)), vec3(0, 1, 0), vec2(.07, .5)) * 5. + softbox(rw, normalize(vec3(-.2, -.8, .45)), vec3(1, 0, 0), vec2(.09, .4)) * 2.2;
+  return col * (1. - F) + F * (sp * vec3(1., .985, .95) + .03 + .05 * smoothstep(-.2, 1., rw.y));
+}
 vec4 cab(vec3 ro, vec3 rd){
   vec3 a2 = uAbc * uAbc;
   float qa = dot(rd * rd, 1. / a2), qb = 2. * dot(ro * rd, 1. / a2), qc = dot(ro * ro, 1. / a2) - 1.;
@@ -466,6 +543,7 @@ vec4 cab(vec3 ro, vec3 rd){
     if (dot(h.xy * h.xy, 1. / a2.xy) > 1.) return vec4(0);
     n = vec3(0, 0, -1);
   } else n = normalize(h / a2);
+  if (uKind == 4) return vec4(amber(h, n, rd), 1.);
   float cv = -dot(n, rd); vec3 r = rd + 2. * cv * n;
   vec3 alb, emit; float tr; stone(h.xy, n, r, alb, emit, tr);
   float F = .04 + .96 * pow(1. - clamp(cv, 0., 1.), 5.);
