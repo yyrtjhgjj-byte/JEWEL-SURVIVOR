@@ -330,6 +330,9 @@ export class Scene {
   // 仕上げ：外側に黒い縁と、細い光の縁。glow は後ろへ敷く光
   // 絵の外枠を測って、キャンバスの中央に収まる大きさへそろえる（fit: false でそのまま）
   finish(o = {}) {
+    // 淡い光がキャンバスの端で四角く切れないよう、端から 70 画素で消す（濃い所はそのまま）
+    const fade = (cv) => { const y = cv.getContext('2d'), im = y.getImageData(0, 0, W, W), d = im.data; for (let q = 0; q < W * W; q++) { const X = q % W, Y = (q / W) | 0, e = Math.min(X, Y, W - 1 - X, W - 1 - Y); if (e < 70 && d[q * 4 + 3] < 170) d[q * 4 + 3] *= sstep(0, 1, e / 70); } y.putImageData(im, 0, 0); };
+    fade(this.c);
     if (o.fit !== false) {
       const d = this.x.getImageData(0, 0, W, W).data; let x0 = W, x1 = 0, y0 = W, y1 = 0;
       for (let q = 3, i = 0; q < d.length; q += 4, i++) if (d[q] > 60) { const x = i % W, y = (i / W) | 0; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
@@ -347,6 +350,7 @@ export class Scene {
     x.drawImage(t, 0, 0); x.globalAlpha = 1;
     for (let i = 0; i < 24; i++) x.drawImage(b, Math.cos((i / 24) * TAU) * R0, Math.sin((i / 24) * TAU) * R0);
     x.drawImage(this.c, 0, 0);
+    fade(c);
     return c;
   }
 }
