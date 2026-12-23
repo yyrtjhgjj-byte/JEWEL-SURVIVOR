@@ -338,7 +338,8 @@ const freeze = () => {
       return open();
     };
     const all = await p.evaluate(async () => Object.keys((await import('/js/stages.js')).GATES).join(' '));
-    const vet = old({ stats: { ...base.stats, runs: 300 }, stages: done(22), upperShop: true, biz, coins: 5e6 });
+    const vet = old({ stats: { ...base.stats, runs: 300 }, stages: done(22), upperShop: true, biz, coins: 5e6, slot: { pool: 765432100, spins: 90, jp: 2, free: 5, freeBet: 10000 } });
+    const slot = () => p.evaluate(async () => { const s = (await import('/js/slot.js')).slotState(); return [s.pool, s.spins, s.jp, s.free].join(' '); });
     const is = (name, got, want) => say(got === want, `画面の解放：${name}`, got === want ? got || 'なし' : { 今: got, 正: want });
     is('新しく始めた', await see(base), '');
     is('古いセーブ（全クリア）', await see(vet), all);
@@ -348,12 +349,17 @@ const freeze = () => {
     await see(vet);
     await p.evaluate(async () => { const R = await import('/js/rebirth.js'); if (!R.rebirth()) throw new Error('転生できない'); });
     is('転生した直後', await open(), 'biz');
+    const s0 = await slot();
+    say(s0 === '765432100 0 0 0', '転生した直後のスロット（積立・回数・JP・FEVER）', s0);
+    await p.evaluate(() => { window.__save.slot.pool = 120000000; });
     // 転生のあと STAGE 2 までクリア → 開き直しても同じ → 前世と合流
     const born = await p.evaluate(() => JSON.parse(JSON.stringify(window.__save)));
     const pastRaw = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), PAST);
     is('転生のあと 2 までクリア', await see({ ...born, stages: done(2) }, pastRaw), 'mining train exchange boss biz');
     await p.evaluate(async () => { const R = await import('/js/rebirth.js'); if (!R.mergePast()) throw new Error('合流できない'); });
     is('前世と合流', await open(), all);
+    const s1 = await slot();
+    say(s1 === '120000000 90 2 5', '合流したあとのスロット（積立は今の額）', s1);
     await p.context().close();
   };
 

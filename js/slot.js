@@ -3,7 +3,7 @@
 //  回した時点で結果を決めてセーブに書き、絵はあとから見せる（途中でアプリを閉じても結果は変わらない）
 // =====================================================================
 import { SLOT_BETS, SLOT_SYMS, SLOT_LINES, SLOT_JP, SLOT_FEVER, DUST_VALUE, ROUGH_VALUE, rollGrid, judge } from './slot-core.js';
-import { save, persist } from './save.js';
+import { save, persist, pastLife } from './save.js';
 import { gemIcon, roughIcon, coinIcon } from './render.js';
 import { ROUGH } from './atelier.js';
 import { fmt, rand, randi } from './util.js';
@@ -11,7 +11,8 @@ import { audio, FEVER_TEMPO } from './audio.js';
 import { show, el, $, topbar, coinPill, refreshCoinPill, haptic, getApp, wait, countUp, firstHint } from './ui.js';
 
 export function slotState() {
-  if (!save.slot || typeof save.slot !== 'object') save.slot = {};
+  // 転生したあとは、JACKPOT の積立だけ前世から続ける
+  if (!save.slot || typeof save.slot !== 'object') save.slot = { pool: ((pastLife() || {}).slot || {}).pool };
   const st = save.slot;
   if (!(st.pool >= SLOT_JP.seed)) st.pool = SLOT_JP.seed;
   for (const k of ['spins', 'bet', 'best', 'jp', 'free', 'freeBet']) if (typeof st[k] !== 'number') st[k] = 0;

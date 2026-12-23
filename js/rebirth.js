@@ -1,7 +1,7 @@
 // =====================================================================
 //  転生：今のセーブを「前世」としてしまい、まっさらから遊び直す。前世はいつでも今の人生と合わせられる（合流）。
 //  合流は前世を土台に、今の人生の分を足す（財布は足す・使った分は戻して足す・記録はよい方・解放はどちらか）。
-//  経営・ログインボーナス・設定は人生をまたいで続く（転生でも消さない）。画面の解放は最初からで、開いたままなのは経営だけ
+//  経営・ログインボーナス・設定・スロットの JACKPOT の積立は人生をまたいで続く（転生でも消さない）。画面の解放は最初からで、開いたままなのは経営だけ
 // =====================================================================
 import { save, defaults, replaceSave, pastLife, writePast, clearPast, persist } from './save.js';
 import { rankNeed } from './rank.js';
@@ -33,11 +33,12 @@ function recMap(a = {}, b = {}) {
   }
   return r;
 }
-// スロット：積立・回した回数などは多い方。残っている FEVER は、賭け金と回数の多い方を続ける
+// スロット：JACKPOT の積立は人生をまたいで続くので今の額（払い出したあとに前世の額へ戻さない）。回した回数などは多い方。
+// 残っている FEVER は、賭け金と回数の多い方を続ける
 function slotMap(a, b) {
   if (!a || !b) return clone(a || b || null);
   const left = (x) => num(x.free) * num(x.freeBet), f = left(b) > left(a) ? b : a;
-  return { ...maxMap(a, b), bet: num(b.bet), free: num(f.free), freeBet: num(f.freeBet) };
+  return { ...maxMap(a, b), pool: num(b.pool) || num(a.pool), bet: num(b.bet), free: num(f.free), freeBet: num(f.freeBet) };
 }
 // ユーザーランク：経験値の合計にして足し、ランクを数え直す
 const rankXp = (r) => { let t = num(r && r.xp); for (let l = 1; l < num(r && r.lv); l++) t += rankNeed(l); return t; };
@@ -230,7 +231,7 @@ export function showRebirth(back) {
         <div class="rb-h">初期化される項目</div>
         <p class="rb-p rb-list">コイン・工房・ステージ・画面の解放・ジュエル・宝石と原石・百獣・スロット・実績・図鑑・ユーザーランク 等</p>
         <div class="rb-h">引き継ぐ項目</div>
-        <p class="rb-p rb-list">経営・ログインボーナス・設定</p>
+        <p class="rb-p rb-list">経営・ログインボーナス・設定・スロットの JP 積立</p>
       </div>
       <div class="panel rb-panel"><div class="rb-h">現在のデータ</div>${rows(save)}</div>
       <button class="btn big primary rb-go" id="rb-go" ${busy ? 'disabled' : ''}>転生する</button>`}
