@@ -1,5 +1,5 @@
 // 敵の絵：第2章（異形のステージ）
-import { art, pal, BONE, GOLD, STEEL, DARK } from './enemy-art.js';
+import { ENEMY_ART, art, pal, BONE, GOLD, STEEL, DARK } from './enemy-art.js';
 
 const PI = Math.PI;
 // 渦を巻く触手（付け根から、反りを変えながら伸びる）
@@ -441,3 +441,5 @@ art('B', {
     });
   },
 });
+// 絵の名前だけ分けたボス。専用の画像が読めないときの控え
+for (const [k, v] of Object.entries({ byakheelord: 'byakhee', halcore: 'hal', migoqueen: 'migo', yog: 'eyes', cassilda: 'lady', outershoggoth: 'shoggoth' })) ENEMY_ART[k] = ENEMY_ART[v];

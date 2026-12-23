@@ -895,7 +895,7 @@ const ENEMY_COLORS = {
   starspawn: '#3f8a6a', mindeye: '#6a4a8a', shoggoth: '#1f3a32', nightgaunt: '#2a2a3a', cthulhu: '#2f7a5a',
   teapot: '#c8b8d8', servant: '#7a8a7a', lady: '#8a94c8', kelpie: '#3a5a6a', glaaki: '#6a6a8a',
   yellowsign: '#e0b030', masked: '#5a2a4a', kingyellow: '#d8b030',
-  hal: '#8a8aa0', migo: '#b0708a', monolith: '#05030a',
+  hal: '#8a8aa0', migo: '#b0708a', monolith: '#05030a', byakheelord: '#8a7a3a', halcore: '#8a8aa0', migoqueen: '#c85a9a', yog: '#b890ff', cassilda: '#c8a84a', outershoggoth: '#5a2a9a',
   piper: '#3a2a5a', flutist: '#4a3a6a', azathoth: '#2a1a4a',
   moryo: '#5a2a32', kochou: '#5a4a38', chimi: '#4a6a5a', kyubi: '#b8783a', kui: '#3a5a7a', keiten: '#6a5040',
   hippou: '#3a6ab8', yokko: '#3a4a6a', bunyo: '#3a7ab0', tsuchi: '#7a5a3a', kanae: '#4f8a72', seicho: '#3a7ad8', houkyou: '#c8c0b0', maiko: '#f0b030', nomi: '#9aa0b0',

@@ -50,9 +50,9 @@ export function crease(F, th = 16, r = 5, a = 0.75) {
   return F;
 }
 
-// 骨から、陰影まで付けた形を作る。bumps は [a, b, 幅, 高さ]（1 単位で書く）
+// 骨から、陰影まで付けた形を作る。bumps は [a, b, 幅, 高さ]（1 単位で書く）。extra は別の座標系の骨 [座標系, 骨の並び]（手首から先など。1 つの形に溶かして継ぎ目を出さない）
 export function form(R, bones, o = {}) {
-  const f = tubes(bones.map((b) => R.t(b)), o.k || 14);
+  const f = tubes([...bones.map((b) => R.t(b)), ...(o.extra || []).flatMap(([q, l]) => l.map((b) => q.t(b)))], o.k || 14);
   if (o.bumps) addBumps(f.H, o.bumps.map(([a, b, r, h, id, k]) => { const p = R.p(...a), q = R.p(...b), u = R.u(...a); return [p[0], p[1], q[0], q[1], r * u, h * u, id, k]; }));
   shade(f, { ao: 28, soft: 2.2, ...o.shade });
   if (o.crease !== false) crease(f, o.th || 16);
