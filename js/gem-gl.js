@@ -71,8 +71,8 @@ export const GEM_LOOK = {
   pectolite: C('cabOval', 11, 1.6),
   malachite: C('sphere', 12, 1.75),
   // 伝説の宝石（legends-data.js。id は lg_ ＋名石の id）：本物のカットの寸法、スターは中の針の結晶の光（kind 14・15）、
-  // ムガル・エメラルドは表の彫刻（carve）。abc はカボションの楕円体の半径
-  lg_starindia: { ...C('cabOval', 15, 1.77), abc: [1.0, 0.84, 0.78] },
+  // ムガル・エメラルドは表の彫刻（carve）。abc はカボションの楕円体の半径（高さが 0.79 以上なら裏も丸い）
+  lg_starindia: { ...C('cabOval', 15, 1.77), abc: [1.0, 0.84, 0.8] },
   lg_delong: { ...C('cabOval', 14, 1.77), abc: [1.0, 0.82, 0.6] },
   lg_kohinoor: T('lgKoh', 2.42, 0.044, [0.98, 0.985, 1.0], 1, { exp: 0.6, fire: 0.7, spark: true }),
   lg_regent: T('lgRegent', 2.42, 0.044, [0.955, 0.975, 1.0], 1, { exp: 0.6, fire: 0.7, spark: true }),
@@ -347,18 +347,6 @@ float layerFlash(vec3 m, float k, out float al){
   return s;
 }
 
-// スターの見た目：albedo（地の色）・emit（光の効果）・tr（半透明）
-void stone(vec2 q, out vec3 alb, out vec3 emit, out float tr){
-  // スター（ルビー・サファイア）：中の針の結晶（3 方向）が光を細く返し、6 本の光の筋になる。
-  // 星の中心はいちばん強い照明の映り込みの側に寄り（傾けると星が動く）、そこから 3 本の線が伸びる
-  mat3 Rt = transpose(uR); vec3 lo = Rt * uL[0].xyz; vec2 c = lo.xy * .3; float st = 0.;
-  vec2 dq = q - c; float far = length(dq);
-  for (int k = 0; k < 3; k++) { float a = float(k) * 1.0472 + .2; float d = dot(dq, vec2(-sin(a), cos(a))); st += exp(-d * d / .0011) * (1. - smoothstep(.15, 1.15, far)); }
-  st = st * .55 + exp(-far * far / .006) * 1.2;
-  float silk = fbm(q * 5., 4, 211.);
-  if (uKind == 14) { alb = mix(vec3(.36, .015, .06), vec3(.62, .05, .13), silk); emit = vec3(1., .72, .8) * st + alb * .15; tr = .5; }
-  else { alb = mix(vec3(.12, .17, .3), vec3(.27, .35, .52), silk); emit = vec3(.92, .95, 1.) * st + alb * .12; tr = .55; }
-}
 // 照明を法線のまわりで受ける量（大まかに）
 float irr(vec3 n){ float e = .5 * (uEnv.x + uEnv.y * .5) * (.5 + .5 * n.z); for (int i = 0; i < 24; i++) { if (i >= uNL) break; float s = 1. - .5 * (uLc[i].x + uLc[i].y); e += uL[i].w * s * max(0., dot(n, uL[i].xyz)); } return e; }
 
@@ -876,13 +864,66 @@ vec3 mala(vec3 h, vec3 n, vec3 rd){
   return col * (1. - F) + F * (studio(rw, 1.) + .025 + .05 * smoothstep(-.2, 1., rw.y));
 }
 #endif
+#if PART == 1
+// ---- スター（ルビー・サファイア）：針のような細い結晶が 3 方向にそろって並び、中へ入った光を細い帯にして返す。帯が 3 本重なって 6 本の筋になる。
+// 筋が見えるのは、入った光の向きと見る向きの中間が、針と直角になる所。だから星は照明に付いて動き、回すと石の上をすべる
+// 針の並ぶ面（正面に置いたとき、こちらを向く）
+const vec3 STAR_X = vec3(.9356, -.0196, -.3525), STAR_Y = vec3(0., .9985, -.0556);
+const float STAR_A = .04;
+const vec3 STAR_L = normalize(vec3(-.05, .24, 1.));
+// 中の絹のような濁り：六角形に並ぶ成長の帯と、3 方向の細い筋
+float silkD(vec3 p, out float zone){
+  vec2 q = vec2(dot(p, STAR_X), dot(p, STAR_Y)) + vec2(.12, -.09) + .05 * vec2(vnoise3(p * 3.), vnoise3(p * 3. + 9.)); float hd = 0., st = 0.;
+  for (int k = 0; k < 3; k++) { float a = float(k) * 1.0472 + STAR_A; vec2 d = vec2(cos(a), sin(a)), e = vec2(-d.y, d.x); hd = max(hd, abs(dot(q, e) + .1 * d.x)); st += vnoise(vec2(dot(q, e) * 85., dot(q, d) * 5. + p.z * 9.), 3. + float(k)); }
+  zone = smoothstep(.42, .62, vnoise(vec2(hd * 13., 1.5), 11.) * .65 + vnoise(vec2(hd * 34., 3.5), 13.) * .35) * smoothstep(.3, .6, vnoise3(p * 1.5 + 5.));
+  zone *= .55 + .45 * am3(p * 4. + 9.);
+  return (.55 + .5 * am3(p * 2.3 + 3.)) * (.55 + 1.5 * zone) * (.4 + .4 * st);
+}
+vec3 star(vec3 h, vec3 n, vec3 rd){
+  bool rb = uKind == 14; mat3 Rt = transpose(uR); vec3 a2 = uAbc * uAbc, L = Rt * STAR_L, lo = Rt * uL[0].xyz;
+  float cv = max(0., -dot(n, rd)), F = .077 + .923 * pow(1. - cv, 5.); vec3 v = refract(rd, n, 1. / 1.77);
+  bool flt = uAbc.z < .79, bot = flt && h.z < 1e-4;
+  float t1 = exitLen(h, v, a2); if (flt && v.z < -.001) t1 = min(t1, max(0., -h.z / v.z));
+  // 地の色：吸う強さ sg・濁りの色 fc・濁りの濃さ hz
+  vec3 sg = rb ? vec3(.12, 2.1, 1.25) : vec3(1.5, 1., .6), fc = rb ? vec3(.95, .16, .36) : vec3(.3, .4, .58); const float hz = 1.05;
+  vec3 li = normalize(lo * .6 + L * .4), T = vec3(1), col = vec3(0); if (bot) li.z = abs(li.z); const int N = 12; float ds = t1 / float(N), zn;
+  for (int i = 0; i < N; i++) {
+    vec3 m = h + v * ds * (float(i) + .5); float den = hz * silkD(m, zn), dl = exitLen(m, li, a2), tr = exp(-den * ds);
+    vec3 lit = exp(-(sg * .55 + den * .15) * dl) * (.16 + 1.1 * pow(smoothstep(-.75, 1., dot(m / uAbc, -li)), 1.6)) + .02;
+    col += T * (1. - tr) * fc * lit * 1.5; T *= tr * exp(-sg * ds);
+  }
+  float z0, k0 = silkD(h + v * .03, z0); col *= .74 + .3 * k0; col += fc * z0 * k0 * .05;
+  // 奥の面から戻る光
+  vec2 pe = (h + v * t1).xy / uAbc.xy; col += T * exp(-sg * .5) * (.05 + .5 * exp(-dot(pe + li.xy * .5, pe + li.xy * .5) / .3)) * (1. - .7 * smoothstep(.6, 1., length(pe)));
+  // 星：浅い所から少し奥まで、4 つの深さで足す
+  float st = 0., co = 0.;
+  for (int j = 0; j < 4; j++) {
+    vec3 p = h + v * (.02 + .045 * float(j)), n2 = bot ? n : normalize(p / a2); float cl = dot(n2, L); if (cl <= 0.) continue;
+    vec3 s3 = refract(-L, n2, 1. / 1.77) + v; vec2 s = vec2(dot(s3, STAR_X), dot(s3, STAR_Y)), ps = vec2(dot(p, STAR_X), dot(p, STAR_Y)); float z2, sk = silkD(p, z2), g = (1. - fres(cl, 1.77)) * sqrt(cl) * (.45 + .6 * sk);
+    s += .022 * (vec2(vnoise3(p * 5. + 3.), vnoise3(p * 5. + 13.)) - .5);
+    for (int k = 0; k < 3; k++) {
+      float a = float(k) * 1.0472 + STAR_A + 1.5708; vec2 d = vec2(cos(a), sin(a)), e = vec2(-d.y, d.x); float f = dot(s, d), w = .008 + .006 * exp(-dot(s, s) * 7.);
+      float nd = .55 + .9 * vnoise(vec2(dot(ps, e) * 9., dot(ps, d) * 95.) + float(j) * 5., 31. + float(k));
+      st += (exp(-f * f / (w * w)) + .13 * exp(-abs(f) / (w * 4.))) * g * nd * (.35 + .65 * exp(-dot(s, s) * 1.6));
+    }
+    co += exp(-dot(s, s) / .0035) * g + .12 * exp(-dot(s, s) / .02) * g + .075 * exp(-dot(s, s) / .16) * g * sk;
+  }
+  if (bot) { st *= .15; co *= .15; }
+  col += (rb ? vec3(1., .86, .9) : vec3(.9, .95, 1.)) * (st * .58 + co * .26);
+  // 縁に回り込む光
+  col += fc * pow(1. - cv, 2.5) * (rb ? .3 : .16);
+  vec3 rw = uR * (rd + 2. * cv * n);
+  float sp = exp((dot(rw, STAR_L) - 1.) / .0004) * 12.;
+  return col * (1. - F) + F * (studio(rw, .8) * .75 + sp + .03 + .06 * smoothstep(-.2, 1., rw.y));
+}
+#endif
 vec4 cab(vec3 ro, vec3 rd){
   vec3 a2 = uAbc * uAbc;
   float qa = dot(rd * rd, 1. / a2), qb = 2. * dot(ro * rd, 1. / a2), qc = dot(ro * ro, 1. / a2) - 1.;
   float disc = qb * qb - 4. * qa * qc; if (disc < 0.) return vec4(0);
   float t = (-qb - sqrt(disc)) / (2. * qa); vec3 h = ro + rd * t, n;
-  // 球（uAbc がどの向きも同じ）は裏まで丸い
-  if (h.z < 0. && uAbc.z < .8) {
+  // 球と、厚い石（両面に星が出るスター・オブ・インディア）は裏まで丸い
+  if (h.z < 0. && uAbc.z < .79) {
     // 裏から見たとき：平らに磨いた底の面
     if (rd.z <= 0.) return vec4(0);
     h = ro + rd * (-ro.z / rd.z);
@@ -911,13 +952,8 @@ vec4 cab(vec3 ro, vec3 rd){
   return vec4(rhodo(h, n, rd), 1.);
 #elif PART == 15
   return vec4(mala(h, n, rd), 1.);
-#else
-  float cv = -dot(n, rd); vec3 r = rd + 2. * cv * n;
-  vec3 alb, emit; float tr; stone(h.xy, alb, emit, tr);
-  float F = .04 + .96 * pow(1. - clamp(cv, 0., 1.), 5.);
-  float spec = env(uR * r), E = irr(uR * n);
-  float rim = tr * pow(1. - cv, 2.) * .6;
-  return vec4(alb * (E * (1. - F) + rim) + emit + spec * F, 1.);
+#elif PART == 1
+  return vec4(star(h, n, rd), 1.);
 #endif
 }
 
