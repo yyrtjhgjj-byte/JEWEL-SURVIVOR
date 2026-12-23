@@ -550,7 +550,7 @@ function gemDetail(id) {
   const img = $('.gd-top img', ov);
   mountLiveGem(img, id);
   const loupe = $('.gd-loupe', ov);
-  if (!liveGemOk()) { loupe.remove(); return; }
+  if (!liveGemOk(id)) { loupe.remove(); return; }
   $('.gd-art', ov).classList.add('can-view');
   $('.gd-art', ov).onclick = () => { audio.select(); openGemView(id, () => mountLiveGem(img, id)); };
 }
