@@ -115,7 +115,7 @@ export const AI = {
     if (e.fuse !== undefined) {
       mv.spd = 0;
       e.fuse -= dt;
-      e.flash = Math.floor(e.fuse * 12) % 2 ? 0.05 : 0;
+      e.flash = Math.floor(e.fuse * 12) % 2 ? 0.2 : 0;
       if (e.fuse <= 0) {
         e.alive = false;
         const p = g.player;

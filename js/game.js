@@ -131,6 +131,8 @@ const STEADY = new Set(['ruby', 'diamond']);
 const TRAIN_WALK = 60, TRAIN_BACK = 200;
 // 当てるたびの回復（ガーネット）の 1 秒あたりの上限：固定の分と、最大 HP に掛ける分
 const HIT_HEAL = 8, HIT_HEAL_HP = 0.01;
+// 当たった敵の光：光って消えるまでの秒数、次に光るまでの間（1 秒に 3 回まで）、ボスの光の強さ（体が大きいので雑魚より弱く）
+const GLOW_T = 0.14, GLOW_GAP = 0.34, GLOW_BOSS = 0.7;
 // しずくを吸い寄せる範囲（回収範囲の何倍か）
 const DEW_PULL = 1.6;
 // トレーニングの DPS（直近）を何秒分で割るか
@@ -1140,7 +1142,7 @@ export class Game {
     const e = {
       id: ++this.eid, type, x, y, r: d.r * (elite ? 1.5 : 1), hp, maxHp: hp,
       speed: d.speed * rand(0.9, 1.1) * (elite ? 0.9 : 1) * this.heatM.speed * (this.hyper ? 1.65 : 1), dmg: d.dmg * (1 + Math.min(this.progress(), 900) / 600) * (this.rushHome ? this.rushHome.dmg * this.heatM.dmg : this.stageDmg) * (d.boss ? 1.5 : 2) * cm, xp: d.xp,
-      vx: 0, vy: 0, flash: 0, hitT: {}, alive: true, elite, boss: !!d.boss, prop: !!d.prop, segment: !!d.segment,
+      vx: 0, vy: 0, flash: 0, flashAt: -1, hitT: {}, alive: true, elite, boss: !!d.boss, prop: !!d.prop, segment: !!d.segment,
       frozenT: 0, slowT: 0, slowMul: 1, anim: rand(10), phase: rand(TAU),
       ai: d.ai || type, spr: d.sprite || type, weave: d.weave, kbk: kbWeight(d, elite),
       tint: d.tint || (st.tint && !d.boss && !d.prop && !d.segment && !d.ai ? TINT(type, st.tint) : null),
@@ -1666,6 +1668,12 @@ export class Game {
   }
 
   // ---------------------------------------------------------------- ダメージ
+  // 当たった敵を光らせる。当たり続けても光りっぱなしにならないよう、次に光るまで間を空ける
+  hitGlow(e) {
+    if (this.clock - e.flashAt < GLOW_GAP) return;
+    e.flashAt = this.clock;
+    e.flash = GLOW_T;
+  }
   damage(e, amount, o = {}) {
     if (!e.alive) return 0;
     const p = this.player;
@@ -1673,7 +1681,7 @@ export class Game {
     if (!o.fixed && !this.inView(e, e.r || 0)) amount *= OFFSCREEN_DMG;
     if (e.shareTo) {
       // HP を共有する敵（アザトースの奏者）：ダメージは代表の 1 体へ
-      e.flash = 0.08;
+      this.hitGlow(e);
       if (!e.shareTo.alive) return 0;
       // 白鷲：当てた分は弱めて大蟇へ渡す（範囲攻撃が両方に当たって倍の速さで削れないように）
       if (e.shareMul) amount *= e.shareMul;
@@ -1681,7 +1689,7 @@ export class Game {
     }
     if (e.segment) {
       // 胴体へのダメージは頭へ
-      e.flash = 0.08;
+      this.hitGlow(e);
       if (!e.parent || !e.parent.alive) return 0;
       e = e.parent;
       // 1 つのウェポンが同じコマに何節にも当たったときは、2 節目から急に弱める（範囲攻撃でも合計で 1 発ぶんほど。
@@ -1741,7 +1749,7 @@ export class Game {
         if (e.breakT > 0) e.breakT = 0;
       }
     }
-    e.flash = 0.08;
+    this.hitGlow(e);
     if (o.kb) {
       let kx = o.kx, ky = o.ky;
       if (kx === undefined) {
@@ -3004,7 +3012,7 @@ export class Game {
       if (!e.alive || !this.inView(e, e.r * 2)) continue;
       // 絵のコマ：羽ばたく敵は交互、渾沌は開いた穴の数（sprFrame）、ほかは攻撃の構えで 1
       const fr = e.sprFrame !== undefined ? e.sprFrame : FLAP.has(e.type) ? Math.floor(this.clock * 9 + e.anim) % 2 : (e.charging || e.fuse !== undefined) ? 1 : 0;
-      const spr = enemySprite(e.spr, Math.round(e.r), fr, e.flash > 0, e.tint);
+      const spr = enemySprite(e.spr, Math.round(e.r), fr, e.tint);
       if (e.fade > 0) ctx.globalAlpha = Math.abs(e.fade - 0.25) * 3.5;
       const sq = Math.sin(this.clock * 9 + e.anim) * 0.06;
       if (e.elite || e.boss || e.ai === 'thief') {
@@ -3024,8 +3032,15 @@ export class Game {
         ctx.stroke();
         ctx.setLineDash([]);
       }
-      if (e.segment) putEnemy(ctx, spr, e.x, e.y);
-      else putEnemy(ctx, spr, e.x, e.y, 1 + sq, 1 - sq);
+      const kx = e.segment ? 1 : 1 + sq, ky = e.segment ? 1 : 1 - sq;
+      putEnemy(ctx, spr, e.x, e.y, kx, ky);
+      if (e.flash > 0) {
+        // 当たった瞬間：同じ絵を光として重ね、明るくしてすぐ消す（絵柄は見えたまま）
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha *= Math.min(1, e.flash / GLOW_T) * (e.boss || e.segment ? GLOW_BOSS : 1);
+        putEnemy(ctx, spr, e.x, e.y, kx, ky);
+        ctx.globalCompositeOperation = 'source-over';
+      }
       ctx.globalAlpha = 1;
       if (e.breakT > 0) {
         // ブレイク中：頭の上を星が回る

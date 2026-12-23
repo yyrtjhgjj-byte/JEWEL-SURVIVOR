@@ -636,42 +636,36 @@ export function clearEnemySprites() {
   clearTimeout(warmTimer);
 }
 // 敵の絵は、雑魚で数ミリ秒、線の多いボスで数十ミリ秒かかる。出てきた瞬間に止まらないよう、ランの始めに間を空けて 1 枚ずつ描いておく。
-// list は [絵の名前, 半径, 色違いの色, コマの数の上限（雑魚だけ。当たったときの白い絵も作る）]。先に出るものから並べる
+// list は [絵の名前, 半径, 色違いの色, コマの数の上限（雑魚だけ）]。先に出るものから並べる
 let warmTimer = 0;
 const WARM_FRAMES = { konton: 7, bufo: 4, rebis: 3, homunculus: 3 };
 export function warmEnemySprites(list) {
   const q = [];
   for (const [type, r, col, frames] of list) {
     const a = ENEMY_ART[type], n = !a || a.f.length < 3 ? 1 : frames || WARM_FRAMES[type] || 2;
-    for (let f = 0; f < n; f++) q.push([type, r, f, !!frames, col]);
+    for (let f = 0; f < n; f++) q.push([type, r, f, col, !!frames]);
   }
   const next = () => {
     while (q.length && enemyCache.has(enemyKey(...q[0]))) q.shift();
     if (!q.length) return;
     const it = q.shift();
     enemySprite(...it);
-    warmTimer = setTimeout(next, it[3] ? 90 : 260);
+    warmTimer = setTimeout(next, it[4] ? 90 : 260);
   };
   clearTimeout(warmTimer);
   warmTimer = setTimeout(next, 400);
 }
-const enemyKey = (type, r, frame, flash, col) => type + ':' + r + ':' + frame + ':' + (flash ? 1 : 0) + ':' + (col || '');
-export function enemySprite(type, r, frame = 0, flash = false, colOverride) {
+const enemyKey = (type, r, frame, col) => type + ':' + r + ':' + frame + ':' + (col || '');
+export function enemySprite(type, r, frame = 0, colOverride) {
   // コマで変わらない絵（f を受け取らない）は 1 枚で済ませる
   if (ENEMY_ART[type] && ENEMY_ART[type].f.length < 3) frame = 0;
-  const key = enemyKey(type, r, frame, flash, colOverride);
+  const key = enemyKey(type, r, frame, colOverride);
   let c = enemyCache.get(key);
   if (c) return c;
   const S = r * EXT;
-  if (flash) {
-    const src = enemySprite(type, r, frame, false, colOverride);
-    c = flashSprite(src);
-    c.box = src.box;
-  } else {
-    c = makeCanvas(S * RES, S * RES);
-    paintEnemy(c, type, r, frame, colOverride);
-    trimSprite(c, S);
-  }
+  c = makeCanvas(S * RES, S * RES);
+  paintEnemy(c, type, r, frame, colOverride);
+  trimSprite(c, S);
   enemyCache.set(key, c);
   return c;
 }
@@ -716,17 +710,6 @@ export function bakedArt(key, half, z, paint) {
   const x = c.getContext('2d');
   x.setTransform(z * 2, 0, 0, z * 2, c.width / 2, c.height / 2);
   paint(x, 2);
-  return c;
-}
-// 当たったときの白い絵。元の絵を写して白く塗る（自分の形で 2 回抜いて、まわりの薄い光は消す）
-function flashSprite(src) {
-  const c = makeCanvas(src.width, src.height), ctx = c.getContext('2d');
-  ctx.drawImage(src, 0, 0);
-  ctx.globalCompositeOperation = 'destination-in';
-  ctx.drawImage(src, 0, 0); ctx.drawImage(src, 0, 0);
-  ctx.globalCompositeOperation = 'source-atop';
-  ctx.fillStyle = 'rgba(255,255,255,0.86)';
-  ctx.fillRect(0, 0, c.width, c.height);
   return c;
 }
 // 図鑑などの敵のアイコン（dataURL）。r は敵の大きさ（ボスか雑魚か）で、絵はどれも同じ大きさで描き、形に合わせて余白を切る
