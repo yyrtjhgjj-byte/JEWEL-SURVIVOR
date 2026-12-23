@@ -563,8 +563,8 @@ vec3 jade(vec3 h, vec3 n, vec3 rd){
       // 絡み合った繊維：向きの違う細長いむらを重ねる
       float f1 = vnoise3(vec3(q.x * 5. + q.y * 3., q.y * 17. - q.x * 9., q.z * 9.)), f2 = vnoise3(vec3(q.x * 19. + q.y * 8., q.y * 6. - q.x * 3., q.z * 9. + 9.));
       cl = am3(q * vec3(1.5, 2.6, 2.)); mk = cl * .7 + (f1 * f2) * .55;
-    } else { cl = am3(q * 2.2 + 5.); float r = am3(q * vec3(1.6, 3., 2.) + 9.); mk = .35 + .5 * smoothstep(.35, .7, cl) + .4 * pow(1. - abs(2. * r - 1.), 10.); }
-    vec3 fc = ne ? mix(vec3(.028, .072, .032), vec3(.15, .27, .11), mk * mk * 1.5) : mix(vec3(.12, .42, .13), vec3(.55, .8, .44), mk * mk);
+    } else { cl = am3(q * 2.2 + 5.); float r = am3(q * vec3(1.6, 3., 2.) + 9.); mk = .42 + .3 * smoothstep(.2, .8, vnoise3(q * 1.6 + 5.)) + .07 * (cl + r - 1.); }
+    vec3 fc = ne ? mix(vec3(.028, .072, .032), vec3(.15, .27, .11), mk * mk * 1.5) : mix(vec3(.1, .4, .17), vec3(.5, .8, .52), mk * mk);
     float den = dens * (.55 + .9 * mk);
     float dl = exitLen(m, li, a2), dz = exitLen(m, vec3(0, 0, 1), a2);
     vec2 e = m.xy / uAbc.xy; float foc = pow(clamp(dot(e, k) * .5 + .5, 0., 1.), 2.5) * smoothstep(.1, .95, length(e));
@@ -587,7 +587,7 @@ vec3 jade(vec3 h, vec3 n, vec3 rd){
   } else {
     // 雲のような白い筋と、細い割れ目が少し入る
     vec3 m = h + v * .06; vec3 w = m + .16 * vnoise33(m * 2.4 + 3.); float r = am3(w * vec3(2., 4.2, 3.) + 21.), l = pow(1. - abs(2. * r - 1.), 26.);
-    col = mix(col, vec3(.6, .9, .65) * irr(uR * n) * .8, l * .35);
+    col = mix(col, vec3(.6, .9, .65) * irr(uR * n) * .8, l * .07);
   }
   vec3 rw = uR * (rd + 2. * cv * n);
   // 軟玉は蝋のようなやわらかい艶、クリソプレーズはガラスのような艶
@@ -602,16 +602,16 @@ vec3 jasper(vec3 h, vec3 n, vec3 rd){
   vec2 a = vorE(w * vec2(2.1, 2.5) + 4., 11.), b = vorE(w * vec2(5.2, 4.4) + 9., 23.), c = vorE(w * mat2(.8, .6, -.6, .8) * vec2(17., 6.) + 2., 31.);
   // 破片ごとに赤の濃さが違い、細かな粉のむらが入る
   float m = fbm(q * 5. + a.y * 9., 5, 41.), gr = vnoise(q * 90., 43.);
-  alb = mix(vec3(.3, .016, .008), vec3(.62, .062, .02), clamp(m * 1.1 + (a.y - .5) * .55 + (b.y - .5) * .22, 0., 1.));
+  alb = mix(vec3(.27, .014, .01), vec3(.55, .045, .022), clamp(m * 1.1 + (a.y - .5) * .55 + (b.y - .5) * .22, 0., 1.));
   alb = mix(alb, vec3(.78, .16, .035), smoothstep(.62, .9, b.y) * smoothstep(.35, .7, m) * .8);
   alb *= .9 + .18 * gr;
   // 細かく砕けた帯：黒い鉄鉱に、橙の細い破片が挟まる
   float zone = smoothstep(.555, .61, fbm(q * vec2(1.5, 2.1) + 7., 4, 51.));
-  vec3 sh = mix(vec3(.02, .012, .014), mix(vec3(.5, .06, .02), vec3(.85, .25, .05), c.y), smoothstep(.05, .1, c.x) * step(.42, c.y));
-  alb = mix(alb, sh, zone);
+  vec3 sh = mix(vec3(.02, .012, .014), mix(vec3(.26, .02, .012), vec3(.62, .1, .03), c.y), smoothstep(.03, .07, c.x) * step(.2, c.y));
+  alb = mix(alb, sh, zone * .85);
   // 割れ目を埋めた黒い線：太いものと細いもの。ところどころ途切れる
-  float wa = .014 + .035 * pow(fbm(q * 4., 3, 61.), 2.), l1 = 1. - smoothstep(wa, wa + .02, a.x);
-  float l2 = (1. - smoothstep(.012, .034, b.x)) * smoothstep(.42, .56, fbm(q * 3.1 + 3., 3, 71.));
+  float wa = .004 + .022 * pow(fbm(q * 4., 3, 61.), 2.), l1 = 1. - smoothstep(wa, wa + .016, a.x);
+  float l2 = (1. - smoothstep(.004, .022, b.x)) * smoothstep(.42, .56, fbm(q * 3.1 + 3., 3, 71.));
   float ln = max(l1, l2 * .9); alb = mix(alb, vec3(.018, .012, .014), ln); gl = 1. + ln * .8;
   // あとから入った白い石英の筋
   vec2 u = w * mat2(.86, .5, -.5, .86); float vy = u.y + .16 * sin(u.x * 3.1 + 1.) + .05 * (fbm(u * 6., 3, 81.) - .5) - .23;
