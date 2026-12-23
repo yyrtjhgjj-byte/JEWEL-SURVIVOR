@@ -11,7 +11,7 @@ export function zone(R, left, right, cols, cols2, soft = 26) {
 export const scaly = (S, f, cols, o = {}) => S.layer((x) => {
   const at = typeof cols === 'function' ? cols : () => cols;
   paint(x, f, typeof cols === 'function' ? (X, Y) => cols(X, Y) : cols, { gain: 0.7 * (o.gain || 1), rim: o.rim });
-  scales(x, f, { size: o.size || 12, gap: (o.size || 12) * 0.93, dir: f.dir, cols: at, seed: o.seed || 4, rim: o.rim, gain: o.gain || 1 }); if (o.over) o.over(x);
+  scales(x, f, { size: o.size || 12, gap: (o.size || 12) * 0.93, dir: f.dir, cols: at, seed: o.seed || 4, rim: o.rim, gain: o.gain || 1 }); if (o.over) o.over(x, f);
 }, { ol: o.ol ?? 4, sh: o.sh });
 // ぬめった肌。wart はいぼの大きさ（0 でなし）
 export const slimy = (S, f, cols, o = {}) => S.layer((x) => {
