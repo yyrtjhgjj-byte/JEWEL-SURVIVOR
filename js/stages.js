@@ -435,10 +435,33 @@ export function runPower(st, heat) {
   return { ...st.run, hp: st.run.hp * up, dmg: st.run.dmg * (L.dmg / st.run.dmg) ** k, boss: Object.fromEntries(Object.entries(st.run.boss).map(([id, v]) => [id, v * up])) };
 }
 
-// 新しく始めた人に、画面を少しずつ開く（save.gates）：何番のステージをクリアすると開くか
-export const GATES = { mining: 1, exchange: 1, auction: 2, beasts: 3, biz: 4 };
-export const GATE_NAME = { mining: '採掘', exchange: '交換所', auction: 'オークション', beasts: '百獣', biz: '経営' };
-export const gateOpen = (save, id) => !save.gates || !GATES[id] || !!(save.stages[STAGES[GATES[id] - 1].id] || {}).cleared;
+// 画面・モード・上位工房の一部を少しずつ開く：何番のステージをクリアすると開くか（表の順に、遊び方とリザルトにも出る）
+export const GATES = { mining: 1, train: 1, exchange: 2, boss: 2, auction: 3, hurry: 3, biz: 4, masterworks: 5, beasts: 6, hyper: 7, slot: 8, endless: 9, blackAuction: 10, legends: 12, mine100: 14 };
+export const GATE_NAME = {
+  mining: '採掘', train: 'トレーニング', exchange: '交換所', boss: 'BOSS モード', auction: 'オークション', hurry: 'HURRY', biz: '経営', masterworks: '上位工房', beasts: '百獣',
+  hyper: 'HYPER', slot: 'ジュエル・スロット', endless: 'ENDLESS', blackAuction: '裏オークション', legends: '伝説の宝石', mine100: '採掘 100 連',
+};
+export const gateText = (id) => `STAGE ${GATES[id]} をクリアで解放`;
+const clearedNo = (s, no) => !!((s.stages || {})[STAGES[no - 1].id] || {}).cleared;
+// 開いているか。一度開いたものは save.opened に書いてあり、GATES の番号をあとから変えても閉じない
+export const gateOpen = (save, id) => !GATES[id] || !!(save.opened || {})[id] || clearedNo(save, GATES[id]);
+// 開いているものを save.opened に書く
+export function noteOpened(save) {
+  const o = save.opened || (save.opened = {});
+  for (const id in GATES) if (gateOpen(save, id)) o[id] = true;
+}
+// save.opened が無いころのセーブで、もう開いていたもの（main.js の migrateSave と、前世との合流で使う）。
+// reborn：転生したあとの人生（そのころは全部開いていたが、経営のほかはクリアしたステージのぶんだけにする）
+export function openedBefore(s, reborn) {
+  const has = (a, b = a) => { for (let n = a; n <= b; n++) if (!clearedNo(s, n)) return false; return true; };
+  const all = !reborn && (s.gates === undefined ? ((s.stats || {}).runs || 0) > 0 : !s.gates);
+  const any = STAGES.some((st) => clearedNo(s, st.no)), upper = !!s.upperShop || has(1, 5);
+  const now = {
+    mining: all || has(1), exchange: all || has(1), auction: all || has(2), beasts: all || has(3), biz: all || has(4) || !!s.biz,
+    train: has(1), boss: has(1), hurry: any, hyper: any, endless: any, masterworks: upper, blackAuction: upper, mine100: upper, slot: has(6, 11), legends: has(12, 15),
+  };
+  return Object.fromEntries(Object.keys(now).filter((id) => now[id]).map((id) => [id, true]));
+}
 
 // 章（ステージ選択と敵図鑑のタブ）。ステージの chapter で分ける
 export const CHAPTERS = [...new Set(STAGES.map((s) => s.chapter))].map((no) => ({ no, name: `第${no}章`, en: `CHAPTER ${no}` }));

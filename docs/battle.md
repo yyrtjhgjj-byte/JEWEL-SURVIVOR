@@ -31,12 +31,12 @@
 
 - 章と解放：1〜5 第1章、6〜11 第2章、12〜15 第3章、16〜22 第4章（`chapter`）。前ステージクリアで次解放。第1章 2〜5 と STAGE 6 は初回クリアでキャラ解放（`unlockChar`、後追加キャラはクリア済みセーブなら `main.js` 起動時に解放）。
 - 時間割と進行：中ボス 2:00・4:00、最終ボス 7:00（虚空聖堂は中ボス 6:00 追加・最終 8:00）、8 秒前予告、5:00 ごろからジュエルシーフと大群。予定表は 10 分（虚空聖堂 12 分）基準を `TIME_SCALE` で短縮し分単位切捨て、難易度曲線は `progress()`（経過時間 ÷ `TIME_SCALE`）。
-- モード：ヒート（0〜20・ステージ別記憶・`heatMods`）、ENDLESS（最終ボス撃破でクリア記録し継続）、HYPER（移動・敵弾高速＋コイン増）、HURRY（画面の時計 `time` だけ 2 倍速。当たりの間隔や動きは `clock` で数えるので変わらない）。ヒート・HYPER のコイン倍率はラン中コイン（`greed`）に掛け、`settleRun` はクリア報酬のみ加算。通常のランは先のステージほどコインが増える（`run.coin`）。
+- モード（HURRY・HYPER・ENDLESS はクリア済みのステージで、`GATES` が開いてから選べる）：ヒート（0〜20・ステージ別記憶・`heatMods`）、ENDLESS（最終ボス撃破でクリア記録し継続）、HYPER（移動・敵弾高速＋コイン増）、HURRY（画面の時計 `time` だけ 2 倍速。当たりの間隔や動きは `clock` で数えるので変わらない）。ヒート・HYPER のコイン倍率はラン中コイン（`greed`）に掛け、`settleRun` はクリア報酬のみ加算。通常のランは先のステージほどコインが増える（`run.coin`）。
 - CHAOS（`g.chaos`、全ステージクリア解放、一度開くと章追加でも閉じない `save.chaosOpen`、`migrateSave` で救済、切替 `save.chaos`）：全ウェポン・全チャーム Lv1 開始。LvUP 1 回で `CHAOS`（`game.js`、5）回選択（`modalQueue` に `pick`、演出は初回のみ）、宝箱中身（コイン除く）と敵 HP・攻撃力も `CHAOS` 倍（`spawnEnemy`）。敵の強さは通常のランの表（`RUN`）と `adapt` をそのまま使い、前のステージは最後のステージへ近づける（`runPower` に `HEAT_MAX` を渡す）。ボスの HP はさらに `CHAOS_BOSS` 倍（全ウェポンの火力が 1 体に集まるぶん）。先のステージほど増えるコイン（`run.coin`）は掛けない。記録は `save.chaosRec` のみで通常記録・初クリア報酬は更新せず。HUD 装備は 9 列（`#hud.chaos`、LB 済みは `+n` のみ）、LB 仕様は通常どおり。
 
 ### BOSS モード（コード上は rush）
 
-- STAGE 1 クリアで解放（章タブは解放章＋次章 🔒 まで、折り畳みは `save.tabs.rushOpen`）。クリア済みステージのボス（中ボス→最終ボス）と連戦、1 周ごとに HP・攻撃力 2 倍（最終ボス連戦は 3 倍、`rushMul`、召喚雑魚にも適用）。HP は `RUN` の 4 列目（`st.run.rush`）、攻撃力は `st.dmg`。Lv1 の装備が宝箱で育つまでの数体は `RUSH_WARM`（倒した数ごと）で割り引き、最終ボス連戦は後のボスほど増やす（`stages.js` の `FINALE_RAMP`）。CHECKPOINT で途中から始めるときは倒した数を引き継ぐので割引が付かない。
+- 解放は `stages.js` の `GATES`（`boss`。章タブは解放章＋次章 🔒 まで、折り畳みは `save.tabs.rushOpen`）。クリア済みステージのボス（中ボス→最終ボス）と連戦、1 周ごとに HP・攻撃力 2 倍（最終ボス連戦は 3 倍、`rushMul`、召喚雑魚にも適用）。HP は `RUN` の 4 列目（`st.run.rush`）、攻撃力は `st.dmg`。Lv1 の装備が宝箱で育つまでの数体は `RUSH_WARM`（倒した数ごと）で割り引き、最終ボス連戦は後のボスほど増やす（`stages.js` の `FINALE_RAMP`）。CHECKPOINT で途中から始めるときは倒した数を引き継ぐので割引が付かない。
 - 装備・HUD：武器 4・チャーム 6 を Lv1 から自由編成（`save.rushLoadout`）。選択武器の進化相方チャームは薄い武器色枠＋右上印（`ui.js` の `pickHTML`・`pairsOf`、トレーニング共通）。雑魚・経験値・フィーバー・ギミックなし（`#hud.rush` で隠す）。
 - BOSS TREASURE：開始時 1 個（`rushBegin`）＋撃破ごと 1 個、k 体目は枠 `+k−1`（`rushChestPlus`→`plus`、`rollChest` 第 2 引数、追加枠にコインなし）。最終ボス連戦（3 倍周）は `log2(3)` 倍換算でまとめて 1 個（CHECKPOINT の `rushWarp` 共通）。撃破時のコインは 0.6 秒後に全距離から自機へ飛来（`updatePickups` の `rushPull`）。撃破演出（`slowT`）後に即開く（`modalQueue` で途中保存対応）。6 枠以上は同石まとめ表示（`chestTiles`・`.chest-screen.many`）、演出短縮（`fast`、全宝箱とも途中タップでスキップ可）。左上（KILL・COIN 下）に周・体目表示（`#rushlap`、`rushCur`）。
 - 進行・報酬・記録：次ボスは `RUSH_GAP` 秒後（モーダル待機中は停止、残り 3 秒から `hooks.rushCount` で 3・2・1）。BGM はボスごとに切替（`keepBgm` はステージ曲へ戻す）。原石は盤面に落とさず `roughGot` へ加算（`rushRough`、周回で高品質化）。記録は最高撃破数 `save.bossRush[stageId]`（通常クリア・最長外）、周倍率は `stages.js` の `rushStep`、実績は最終ボス連戦 3・5・7 周（末尾 `_6`・`_10` が 5・7 周、`data.js` の `rushLaps`、報酬最大）。
@@ -45,7 +45,7 @@
 
 ### トレーニング（コード上は train）
 
-- STAGE 1 クリアで解放。装備・Lv・進化・LB を自由設定（`save.trainCfg`、数字タップで最小／最大切替、「まとめて」は `ui.js` の `trBulk`、LB 抽選は固定乱数で再現性あり）。
+- 解放は `stages.js` の `GATES`（`train`）。装備・Lv・進化・LB を自由設定（`save.trainCfg`、数字タップで最小／最大切替、「まとめて」は `ui.js` の `trBulk`、LB 抽選は固定乱数で再現性あり）。
 - 的は木人（`dummy`、ボス扱い、`trainDummyHp`＝STAGE n 最終ボス相当。`trainCfg.inf` は `damage` で `e.infHp` の HP を戻し全与ダメ計測、`trainCfg.noBreak` は `e.noBreak` でブレイク停止）か群れ（`dummy_s` 40 体、`trainCfg.crowdInf` も `e.infHp` で不死）。的は動かず押されず攻撃しない（`updateEnemies` で位置戻し。魅了中だけ `TRAIN_WALK` で近くの的へ歩き、解けたら `TRAIN_BACK` で歩いて戻る）、自機無敵、HP 25% 固定可。
 - 経験値・アイテム・フィーバー・ギミックなし（コインは入る枚数、ほかのアイテムは個数を数えるだけで盤面に出さない。ペクトライトのしずくのみ出現）。左パネル `ui.js` の `trainPanel`、表の下にコピー（`trainText`。全ウェポン・タブ区切り）と一時停止（`trainHold`。`frame` が更新も描画も止め、`main.js` の `step` がスティックを切る。`trainReset` で解除）、早送り `trainSpeed`（`main.js` の `step`）。
 - CHAOS（解放済みのみ `trainCfg.chaos`）：枠上限なし・的 HP `CHAOS` 倍（`trainHpMul`）、専用設定 `trainCfg.cw`・`cp`（初期最大進化済み、`ui.js` の `trainStartCfg`）、HUD 9 列、左パネルは DPS 上位 6＋「ほか」。

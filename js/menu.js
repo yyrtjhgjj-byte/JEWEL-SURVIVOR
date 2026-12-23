@@ -24,10 +24,7 @@ import { showBiz, bizBadge } from './biz-ui.js';
 import { showRebirth, rebirthCardText } from './rebirth.js';
 import { showSlot, slotState } from './slot.js';
 import { showLegends, legendCardText } from './legends.js';
-import { STAGES, GATES, gateOpen } from './stages.js';
-
-// その章のステージをすべてクリアしたか（ジュエル・スロットは第2章、伝説の宝石は第3章で開く）
-const chapterCleared = (ch) => STAGES.filter((st) => st.chapter === ch).every((st) => (save.stages[st.id] || {}).cleared);
+import { gateOpen, gateText } from './stages.js';
 
 export const NAV = [
   { id: 'home', jp: 'ホーム', en: 'HOME', c: '#f6f4fb' },
@@ -120,7 +117,7 @@ const unseenAuction = () => {
 const HUB_BADGES = {
   power: () => ({
     workshop: canBuy(SHOP, save.upgrades, shopCost) ? DOT : '',
-    masterworks: save.upperShop && canBuy(UPPER_SHOP, save.upgrades2 || {}, (it, lv) => it.cost[lv]) ? DOT : '',
+    masterworks: save.upperShop && canBuy(UPPER_SHOP.filter((it) => gateOpen(save, it.id)), save.upgrades2 || {}, (it, lv) => it.cost[lv]) ? DOT : '',
   }),
   jewel: () => {
     const rough = totalRough();
@@ -129,19 +126,18 @@ const HUB_BADGES = {
       polish: rough ? String(rough > 99 ? '99+' : rough) : '',
       auction: unseenAuction() ? 'NEW' : '',
       beasts: beasts ? String(beasts) : '',
-      slot: chapterCleared(2) && slotState().free ? 'FEVER' : '',
+      slot: gateOpen(save, 'slot') && slotState().free ? 'FEVER' : '',
     };
   },
 };
 
-const gateText = (id) => `STAGE ${GATES[id]} をクリアで解放`;
 const HUBS = {
   power: { en: 'POWER', jp: '強化', cards: () => {
-    const open = checkUpperShop();
+    checkUpperShop();
     return [
       { id: 'workshop', f: 'コイン → 永続強化', en: 'WORKSHOP', jp: '工房', c: '#ffd24a', wide: true, icon: img(shopIcon('might', 120)), s: `最大 ${maxed(SHOP, save.upgrades)} / ${SHOP.length}`, go: () => showShop(false) },
-      { id: 'masterworks', f: 'コイン → 上位強化・機能解放', en: 'MASTERWORKS', jp: '上位工房', c: '#b45cff', icon: img(shopIcon('crit', 96)), locked: !open,
-        s: open ? `最大 ${maxed(UPPER_SHOP, save.upgrades2 || {})} / ${UPPER_SHOP.length}` : '第1章をクリアで解放', go: () => showShop(true) },
+      { id: 'masterworks', f: 'コイン → 上位強化・機能解放', en: 'MASTERWORKS', jp: '上位工房', c: '#b45cff', icon: img(shopIcon('crit', 96)),
+        s: `最大 ${maxed(UPPER_SHOP, save.upgrades2 || {})} / ${UPPER_SHOP.length}`, go: () => showShop(true) },
       { id: 'exchange', f: 'ジェムダスト → 原石・覚醒', en: 'EXCHANGE', jp: '交換所・覚醒', c: '#ff9f1c', icon: glyph('✦'), s: `ジェムダスト ${fmt(save.dust || 0)}`, go: () => showExchange(() => showHub('power')) },
     ];
   } },
@@ -156,8 +152,8 @@ const HUBS = {
       { id: 'auction', f: 'コイン → 宝石・原石', en: 'AUCTION', jp: 'オークション', c: '#ffd24a', icon: img(gavelIcon(96)), s: lot ? `開催中 LOT ${sess.cur + 1} / ${sess.lots.length}` : 'この回は終了', go: () => showAtelier('auction') },
       { id: 'collection', f: '練度 → 永続ボーナス', en: 'COLLECTION', jp: 'コレクション', c: '#ff4d6d', icon: img(gemIcon('ruby', 96)), s: `${collectionCount()} / ${COLLECTION_IDS.length} 種`, go: () => showAtelier('collection') },
       { id: 'beasts', f: '宝石 10 個 → 永続ボーナス', en: 'BEASTS', jp: '百獣', c: '#7fd0ff', icon: img(beastIcon(beasts[0] || 'sapphire', 96)), s: `召喚 ${beasts.length} / ${BEAST_IDS.length}`, go: () => showAtelier('beasts') },
-      { id: 'slot', f: 'コイン → コイン・ダスト・原石', en: 'JEWEL SLOT', jp: 'ジュエル・スロット', c: '#ff7ac8', icon: img(gemIcon('diamond', 96)), locked: !chapterCleared(2), s: chapterCleared(2) ? `JACKPOT ${fmt(slotState().pool)}` : '第2章をクリアで解放', go: () => showSlot(() => showHub('jewel')) },
-      { id: 'legends', f: 'コイン → 与ダメージ +5%', en: 'LEGENDS', jp: '伝説の宝石', c: '#ffd24a', icon: img(gemIcon('emerald', 96)), locked: !chapterCleared(3), s: chapterCleared(3) ? legendCardText() : '第3章をクリアで解放', go: () => showLegends(() => showHub('jewel')) },
+      { id: 'slot', f: 'コイン → コイン・ダスト・原石', en: 'JEWEL SLOT', jp: 'ジュエル・スロット', c: '#ff7ac8', icon: img(gemIcon('diamond', 96)), s: gateOpen(save, 'slot') ? `JACKPOT ${fmt(slotState().pool)}` : '', go: () => showSlot(() => showHub('jewel')) },
+      { id: 'legends', f: 'コイン → 与ダメージ +5%', en: 'LEGENDS', jp: '伝説の宝石', c: '#ffd24a', icon: img(gemIcon('emerald', 96)), s: legendCardText(), go: () => showLegends(() => showHub('jewel')) },
     ];
   } },
   archive: { en: 'ARCHIVE', jp: '記録', cards: () => {
@@ -190,6 +186,7 @@ const HUB_HELP = { power: '@power', jewel: '@jewel', archive: '@more', more: '@m
 export function showHub(cat) {
   const H = HUBS[cat];
   const cards = H.cards();
+  // 鍵の有無と条件の文は stages.js の GATES から（カードの id と同じ名前）
   for (const c of cards) if (!gateOpen(save, c.id)) { c.locked = true; c.s = gateText(c.id); }
   const bd = HUB_BADGES[cat] ? HUB_BADGES[cat]() : {};
   for (const c of cards) if (!c.locked && bd[c.id]) c.badge = bd[c.id];

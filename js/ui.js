@@ -9,7 +9,7 @@ import { gemIcon, coinIcon, roughIcon, artifactIcon, enemyImg, setEnemyImg, fill
 import { mountLiveGem, GEM_LOOK } from './gem-gl.js';
 import { diagCrashes, diagLaunches, diagNotes, clearDiag, diagNote, diagNow } from './diag.js';
 import { ARTIFACTS, ARTIFACT_BY_ID, artifactUnlocked, unlockedArtifacts } from './artifacts.js';
-import { STAGES, STAGE_BY_ID, HEAT_MAX, heatMods, runPower, CHAPTERS, enemyChapter, FINALE_STAGES, stageTag, rushStep } from './stages.js';
+import { STAGES, STAGE_BY_ID, HEAT_MAX, heatMods, runPower, CHAPTERS, enemyChapter, FINALE_STAGES, stageTag, rushStep, gateOpen, gateText } from './stages.js';
 import { fmt, fmtTime, pick, todayStr, setHTML } from './util.js';
 import { ELEMENTS, elemOf, elementMul } from './elements.js';
 import { rankClass, rankNeed, rankCoinMul, rankState, RANK_CLASSES } from './rank.js';
@@ -597,6 +597,9 @@ export const upperLv = (id) => ((save.upgrades2Off || {})[id] ? 0 : (save.upgrad
 function stageRec(id) { return save.stages[id] || {}; }
 // CHAOS は全ステージをクリアすると選べる（一度開いたら、あとで章を足しても閉じない。save.chaosOpen）
 const chaosOpen = () => save.chaosOpen || (save.chaosOpen = STAGES.every((s) => stageRec(s.id).cleared));
+// 出撃設定のモード（クリア済みのステージで選べる。開く順は stages.js の GATES）：セーブの名前・ボタンの id・説明
+const MODES = [['hurry', 'hu', 'ステージの時間が 2 倍速で進む'], ['hyper', 'hy', '自機・敵の移動速度 ×1.65、敵弾 ×1.2、獲得コイン ×1.5'], ['endless', 'en', '最終ボス撃破後も続行（敵が際限なく強化）']];
+const modeOn = (k) => gateOpen(save, k) && !!save[k];
 // CHAOS の記録（ふつうの記録とは別）
 function chaosNote(id) {
   const c = (save.chaosRec || {})[id];
@@ -643,7 +646,7 @@ export function showStageSelect() {
   $('#back', node).onclick = () => { audio.tap(); showCharSelect(); };
   const list = $('#list', node);
   // 表示している章（'boss' は BOSS モード、'train' はトレーニング）
-  let ch = save.stageTab === 'boss' || save.stageTab === 'train' ? save.stageTab : STAGE_BY_ID[sel].chapter;
+  let ch = (save.stageTab === 'boss' || save.stageTab === 'train') && gateOpen(save, save.stageTab) ? save.stageTab : STAGE_BY_ID[sel].chapter;
   const kind = (c) => (c === 'boss' || c === 'train' ? c : 'stage');
   // BOSS モード：クリア済みのステージのボスたちと連戦する。武器とチャームは自由に選ぶ（save.rushLoadout）
   const cleared = (id) => !!stageRec(id).cleared;
@@ -869,9 +872,7 @@ export function showStageSelect() {
     else if (arts.length) chips.push('<span class="sb-c muted">秘宝 なし</span>');
     if (rec.cleared) {
       chips.push(`<span class="sb-c ${h > 0 ? 'heat' : 'muted'}">HEAT ${h}</span>`);
-      if (save.endless) chips.push('<span class="sb-c on">ENDLESS</span>');
-      if (save.hyper) chips.push('<span class="sb-c on">HYPER</span>');
-      if (save.hurry) chips.push('<span class="sb-c on">HURRY</span>');
+      for (const k of ['endless', 'hyper', 'hurry']) if (modeOn(k)) chips.push(`<span class="sb-c on">${k.toUpperCase()}</span>`);
       if (chaosOpen() && save.chaos) chips.push('<span class="sb-c chaos">CHAOS</span>');
     } else if (!chips.length) {
       chips.push('<span class="sb-c muted">出撃設定なし</span>');
@@ -899,9 +900,7 @@ export function showStageSelect() {
         setHTML(body, `${artHTML()}
           <div class="toggle-row"><span>HEAT<small>${rec.cleared ? `敵HP ×${(m.hp * rp.hp / base.hp).toFixed(2)} ／ 敵攻撃 ×${(m.dmg * rp.dmg / base.dmg).toFixed(2)} ／ 獲得コイン ×${coinMul.toFixed(1)}` : 'このステージをクリアすると解放'}</small></span>
             <div class="heat-ctl"><button class="iconbtn" id="hm" ${h <= 0 ? 'disabled' : ''}>−</button><b class="heat-val h${h}">${h}</b><button class="iconbtn" id="hp" ${h >= maxHeat ? 'disabled' : ''}>＋</button></div></div>
-          ${rec.cleared ? `<div class="toggle-row" style="margin-top:10px"><span>ENDLESS<small>最終ボス撃破後も続行（敵が際限なく強化）</small></span><button class="switch ${save.endless ? 'on' : ''}" id="en"></button></div>
-          <div class="toggle-row" style="margin-top:10px"><span>HYPER<small>自機・敵の移動速度 ×1.65、敵弾 ×1.2、獲得コイン ×1.5</small></span><button class="switch ${save.hyper ? 'on' : ''}" id="hy"></button></div>
-          <div class="toggle-row" style="margin-top:10px"><span>HURRY<small>ステージの時間が 2 倍速で進む</small></span><button class="switch ${save.hurry ? 'on' : ''}" id="hu"></button></div>` : ''}
+          ${MODES.filter(([k]) => rec.cleared && gateOpen(save, k)).map(([k, id, t]) => `<div class="toggle-row" style="margin-top:10px"><span>${k.toUpperCase()}<small>${t}</small></span><button class="switch ${save[k] ? 'on' : ''}" id="${id}"></button></div>`).join('')}
           ${rec.cleared && chaosOpen() ? `<div class="toggle-row" style="margin-top:10px"><span>CHAOS<small>全装備で開始<br>強化・宝箱・敵の強さ ×${CHAOS}${chaosNote(sel)}</small></span><button class="switch ${save.chaos ? 'on' : ''}" id="ch"></button></div>` : ''}`);
         const sync = () => { persist(); draw(); renderOpts(); };
         $('#hm', body).onclick = () => { hs[sel] = Math.max(0, h - 1); audio.tap(); sync(); };
@@ -921,13 +920,11 @@ export function showStageSelect() {
   const markSel = (card) => list.querySelectorAll('.stage-card').forEach((c) => c.classList.toggle('sel', c === card));
   const render = () => {
     $('.help-btn', node).dataset.help = ch === 'boss' ? 'bossrush' : ch === 'train' ? 'training' : 'stages';
-    // 章のタブは、開いた章と次の章（🔒）まで。BOSS・TRAINING は STAGE 1 をクリアしてから
+    // 章のタブは、開いた章と次の章（🔒）まで。BOSS・TRAINING は開いてから（stages.js の GATES）
     const chOpen = (c) => STAGES.some((st) => st.chapter === c.no && stageUnlocked(st));
     const shown = CHAPTERS.filter((c, i) => i === 0 || chOpen(c) || chOpen(CHAPTERS[i - 1]) || c.no === ch);
-    const extra = (save.stages[STAGES[0].id] || {}).cleared || kind(ch) !== 'stage';
     $('#chtabs', node).innerHTML = shown.map((c) => `<button class="tab ${c.no === ch ? 'on' : ''}" data-c="${c.no}">${chOpen(c) ? c.name : `🔒 ${c.name}`}</button>`).join('') +
-      (extra ? `<button class="tab ${ch === 'boss' ? 'on' : ''}" data-c="boss">BOSS</button>` +
-      `<button class="tab ${ch === 'train' ? 'on' : ''}" data-c="train">TRAINING</button>` : '');
+      [['boss', 'BOSS'], ['train', 'TRAINING']].filter(([id]) => gateOpen(save, id)).map(([id, t]) => `<button class="tab ${ch === id ? 'on' : ''}" data-c="${id}">${t}</button>`).join('');
     $('#chtabs', node).querySelectorAll('.tab').forEach((b) => (b.onclick = () => {
       audio.tap();
       const was = ch;
@@ -1061,7 +1058,7 @@ export function showStageSelect() {
     save.selectedStage = sel;
     persist();
     const rec = stageRec(sel);
-    app.startGame(save.selected, { stageId: sel, heat: Math.min((save.heatSels || {})[sel] ?? 0, rec.cleared ? Math.min(HEAT_MAX, (rec.heat ?? 0) + 1) : 0), endless: !!rec.cleared && save.endless, hyper: !!rec.cleared && save.hyper, hurry: !!rec.cleared && save.hurry, chaos: !!rec.cleared && chaosOpen() && !!save.chaos, artifact: save.artSel || null, artifact2: upperLv('art2') ? save.artSel2 : null });
+    app.startGame(save.selected, { stageId: sel, heat: Math.min((save.heatSels || {})[sel] ?? 0, rec.cleared ? Math.min(HEAT_MAX, (rec.heat ?? 0) + 1) : 0), endless: !!rec.cleared && modeOn('endless'), hyper: !!rec.cleared && modeOn('hyper'), hurry: !!rec.cleared && modeOn('hurry'), chaos: !!rec.cleared && chaosOpen() && !!save.chaos, artifact: save.artSel || null, artifact2: upperLv('art2') ? save.artSel2 : null });
   };
 }
 
@@ -1089,19 +1086,20 @@ function shopEffectNext(it, lv) {
 const lvPips = (lv, max) => `<span class="pips ${lv >= max ? 'max' : ''}">${Array.from({ length: max }, (_, i) => `<i class="${i < lv ? 'on' : ''}"></i>`).join('')}</span>`;
 
 // upper = true で上位工房
-// 上位工房：第1章をクリアするか、工房の強化をすべて最大にすると開く（返金しても閉じない）。開いているかを返す
+// 上位工房（開く条件は stages.js の GATES）。開いていれば印を付ける（実績が見る）
 export function checkUpperShop() {
-  if (!save.upperShop && (STAGES.filter((st) => st.chapter === 1).every((st) => (save.stages[st.id] || {}).cleared) || SHOP.every((it) => (save.upgrades[it.id] || 0) >= it.max))) {
+  if (!save.upperShop && gateOpen(save, 'masterworks')) {
     save.upperShop = true;
     persist();
   }
-  return !!save.upperShop;
 }
 export function showShop(upper = false) {
   const up = upper ? save.upgrades2 : save.upgrades;
   const upOff = upper ? save.upgrades2Off : save.upgradesOff;
   const ITEMS = upper ? UPPER_SHOP : SHOP; // 上位工房は専用の強化（data.js の UPPER_SHOP）
   const costOf = (it, lv) => (upper ? it.cost[lv] : shopCost(it, lv));
+  // 上位工房の一部は、先のステージをクリアしてから買える（stages.js の GATES）
+  const shut = (it) => upper && !gateOpen(save, it.id) && !up[it.id];
   checkUpperShop();
   const node = el(`
     <div class="screen" data-nav="power">
@@ -1135,6 +1133,7 @@ export function showShop(upper = false) {
   // 強化する（最大なら ON／OFF を切り替える）。できたら true
   const act = (it) => {
     const lv = up[it.id] || 0;
+    if (shut(it)) return false;
     // ON／OFF は上位工房だけ（工房は最大なら何もしない）
     if (lv >= it.max && !upper) return false;
     if (lv >= it.max) {
@@ -1161,6 +1160,7 @@ export function showShop(upper = false) {
     const max = lv >= it.max;
     if (max && !upper) return '<span class="lbtn max">MAX</span>';
     if (max) return `<button class="lbtn max ${upOff[it.id] ? 'off' : ''}" data-act>${upOff[it.id] ? 'OFF' : 'MAX ON'}</button>`;
+    if (shut(it)) return '<button class="lbtn gold" disabled>🔒</button>';
     const cost = costOf(it, lv);
     return `<button class="lbtn gold" data-act ${save.coins < cost ? 'disabled' : ''}>${coinIco}${fmt(cost)}</button>`;
   };
@@ -1172,7 +1172,7 @@ export function showShop(upper = false) {
         <div class="sht-body"><div class="sht-kv"><span>現在の効果</span><b>${shopEffect(it, lv)}</b></div>
           ${max ? '' : `<div class="sht-kv"><span>次のレベル</span><b class="up">${shopEffect(it, lv + 1)}</b></div>`}
           ${it.max > 1 ? `<div class="sht-note">1 レベルごとに ${it.t}</div>` : ''}</div>
-        <div class="sht-acts">${max && !upper ? '' : max ? `<button class="btn big primary" data-sact>${upOff[it.id] ? 'ON にする' : 'OFF にする'}</button>`
+        <div class="sht-acts">${max && !upper ? '' : shut(it) ? `<button class="btn big primary" disabled>${gateText(it.id)}</button>` : max ? `<button class="btn big primary" data-sact>${upOff[it.id] ? 'ON にする' : 'OFF にする'}</button>`
           : `<button class="btn big primary" data-sact ${save.coins < cost ? 'disabled' : ''}>強化<span class="sht-cost">${coinIco}${fmt(cost)}</span></button>`}
           <button class="btn" data-close>閉じる</button></div>`;
     };
@@ -1193,7 +1193,7 @@ export function showShop(upper = false) {
       return `<div class="lrow ${upper && lv >= it.max && upOff[it.id] ? 'off' : ''}" data-id="${it.id}" role="button" tabindex="0">
         <img class="lr-ico" src="${shopIcon(it.id, 72)}" alt="">
         <div class="lr-mid"><div class="lr-line"><b class="lr-name">${it.name}</b>${lvPips(lv, it.max)}</div>
-          <div class="lr-line"><span class="lr-val">${shopEffectNext(it, lv)}</span></div></div>
+          <div class="lr-line"><span class="lr-val">${shut(it) ? gateText(it.id) : shopEffectNext(it, lv)}</span></div></div>
         ${btnHTML(it, lv)}</div>`;
     }).join(''));
     fitLine(list, '.lr-name', 10.5);
@@ -1241,7 +1241,7 @@ export function showGacha() {
         <button class="btn primary" id="g10">×10<span class="sub">${fmt(GACHA10_COST)} コイン・大原石以上1枠確定</span></button>
         ${upperLv('mine100') ? `<button class="btn primary g100" id="g100">×100<span class="sub">${fmt(GACHA100_COST)} コイン・秘石${GACHA100_UR}つ以上確定</span></button>` : ''}
       </div>
-      <button class="btn dust-btn" id="gex">EXCHANGE<span class="sub">交換所 ／ ジェムダスト <b id="dustn">${fmt(save.dust || 0)}</b></span></button>
+      <button class="btn dust-btn" id="gex" ${gateOpen(save, 'exchange') ? '' : 'disabled'}>EXCHANGE<span class="sub">${gateOpen(save, 'exchange') ? '交換所' : gateText('exchange')} ／ ジェムダスト <b id="dustn">${fmt(save.dust || 0)}</b></span></button>
       <div class="odds">UR 3%：秘石 ／ SSR 10%：大原石 ／ SR 27%：原石 ／ R 60%：原石の欠片 ×2<br>掘るたびにジェムダスト（UR 10 ／ SSR 5 ／ SR 2 ／ R 1）が貯まり、交換所で秘石・大原石・覚醒と交換できます</div>
     </div>`);
   show(node);

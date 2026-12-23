@@ -125,7 +125,7 @@
 ## 6. リリース手順
 
 1. 作業ブランチはセッションで指定されたもの。main に取り込むときに origin/main から作り直すので、先に `git status` で未コミットの新規ファイルを確認する。
-2. sw.js の `CACHE` の版数を 1 つ上げる（現在 `jewel-survivor-v302`）。新しいファイルは `ASSETS` にも足す。
+2. sw.js の `CACHE` の版数を 1 つ上げる（現在 `jewel-survivor-v303`）。新しいファイルは `ASSETS` にも足す。
 3. `node --check` と、変えた箇所だけのテスト。`fonts.js` と `quality.js`（§7。合わせて 15 秒ほど）は毎回回す。
 4. 取り込み：
    ```sh
@@ -172,7 +172,7 @@ node tools/test/enemy-sheet.js 出力.png rebis:2,slime@#3a8fb8 [列数] [マス
 node tools/test/fonts.js                           # 書体の点検（名前を出している書体・太さが全部読み込まれているか）
 node tools/test/quality.js                         # 画質の自動調整の点検（低電力モード・途中だけ重いなど、端末の条件をまねる）
 node tools/test/growth.js [ruby,kyanite …]         # 育ちきったときの点検（弾速 20 倍でも当たるか、分光プリズムがなめらかか。弾・当たり判定・攻撃範囲を変えたとき）
-node tools/test/pitfalls.js                       # ありがちな不具合の点検（HURRY の当たりの間隔・重なり・効かない強化の候補・スティック・連打・壊れたセーブ・時計の巻き戻し。戦闘の時計・操作・画面の開き方・セーブ・経営の時刻を変えたとき）
+node tools/test/pitfalls.js                       # ありがちな不具合の点検（HURRY の当たりの間隔・重なり・効かない強化の候補・スティック・連打・壊れたセーブ・時計の巻き戻し・画面の解放と転生。戦闘の時計・操作・画面の開き方・解放の条件・セーブ・経営の時刻を変えたとき）
 node tools/test/flicker.js [shop,stage …]          # 押したときに画面や絵を作り直すところ（チラつき）を拾う
 node tools/test/scrollback.js [legends,library …]  # 途中までスクロール → 項目を押す → ‹ で戻ったとき、元の位置に戻るか
 node tools/test/chip-check.js [title,boss]         # BGM の楽譜（小節の長さ・ループ・旋律と和音のぶつかり、曲の長さ）。ブラウザ不要

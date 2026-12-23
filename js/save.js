@@ -48,7 +48,7 @@ export function defaults() {
     migrated: {}, // 一度だけ行う移行処理の済み印（main.js の migrateSave）
     tabs: { zukan: 'gems', zukanCh: 1 }, // 図鑑で最後に開いていたタブと敵の章
     biz: null, // 経営（biz.js の newBiz。最初に開いたときに作る）
-    gates: true, // 画面を少しずつ開く（stages.js の GATES）。この仕組みより前から遊んでいる人と転生した人は false（全部開いている）
+    opened: {}, // 開いた画面・モード（stages.js の GATES の id）。一度開いたら、条件をあとから変えても閉じない
     life: null, // 転生（rebirth.js）：{ id: この人生の印, n: 転生した回数 }
   };
 }
@@ -70,12 +70,10 @@ function merge(base, over) {
 
 const readKey = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
 const writeKey = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* 書けなくても続ける */ } };
-// この仕組みより前のセーブで、もう遊んでいるなら、画面は全部開いたままにする
-const oldGates = (r, d) => { if (!('gates' in d) && d.stats && d.stats.runs > 0) r.gates = false; return r; };
 function parse(raw) {
   try {
     const d = JSON.parse(raw);
-    return d && typeof d === 'object' && !Array.isArray(d) ? oldGates(merge(defaults(), d), d) : null;
+    return d && typeof d === 'object' && !Array.isArray(d) ? merge(defaults(), d) : null;
   } catch (e) { return null; }
 }
 // セーブが読めなかったとき：'prev' 前回の起動の控えで始めた ／ 'lost' 控えもない。中身は BROKEN_KEY に残す
@@ -124,7 +122,7 @@ function setAll(d) {
 }
 export function replaceSave(data) {
   const old = JSON.stringify(save);
-  const d = oldGates(merge(defaults(), JSON.parse(JSON.stringify(data))), data);
+  const d = merge(defaults(), JSON.parse(JSON.stringify(data)));
   delete d.pendingRun;
   setAll(d);
   if (persist()) return true;

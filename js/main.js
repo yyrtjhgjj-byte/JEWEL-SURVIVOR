@@ -5,12 +5,12 @@ import { Game } from './game.js';
 import { refreshLot } from './auction.js';
 import { Input } from './input.js';
 import { audio } from './audio.js';
-import { save, persist, loadIssue, onSaveFail } from './save.js';
+import { save, persist, loadIssue, onSaveFail, pastLife } from './save.js';
 import { isBiz2, fromOld, runBoost } from './biz.js';
 import { checkPast } from './rebirth.js';
 import { ACHIEVEMENTS, GEMS, ENEMIES, SHOP, UPPER_SHOP, shopCost } from './data.js';
 import { ARTIFACTS } from './artifacts.js';
-import { STAGES, STAGE_BY_ID, stageTag, rushStep, GATES, GATE_NAME } from './stages.js';
+import { STAGES, STAGE_BY_ID, stageTag, rushStep, GATES, GATE_NAME, gateOpen, noteOpened, openedBefore } from './stages.js';
 import { starSprite, clearEnemySprites, warmEnemySprites } from './render.js';
 import { preloadImages } from './util.js';
 import { paintMedals } from './medal-art.js';
@@ -278,6 +278,7 @@ function settleRun(res, cleared) {
   const rec = res.rush || res.chaos ? { cleared: true } : save.stages[stage.id] || (save.stages[stage.id] = {});
   const firstClear = cleared && !rec.cleared;
   let unlocked = null, nextStage = null;
+  const shut = Object.keys(GATES).filter((id) => !gateOpen(save, id));
   if (cleared) {
     if (!rec.cleared) {
       rec.cleared = true;
@@ -308,7 +309,8 @@ function settleRun(res, cleared) {
     if (v > (save.best[k] || 0)) save.best[k] = v;
   }
   // このクリアで開いた画面の名前（リザルトに出す）
-  const opened = save.gates && firstClear ? Object.keys(GATES).filter((id) => STAGES[GATES[id] - 1].id === stage.id).map((id) => GATE_NAME[id]).join('・') : '';
+  noteOpened(save);
+  const opened = shut.filter((id) => gateOpen(save, id)).map((id) => GATE_NAME[id]).join('・');
   const rankUp = DEBUG.bot ? null : addRankExp(runExp(res, cleared)); // ユーザーランクの経験値
   const newAch = checkAchievements(res, false);
   persist();
@@ -486,6 +488,13 @@ function migrateSave() {
       save.achievements[id] = true;
       save.coins += ACHIEVEMENTS.find((a) => a.id === id).coins;
     }
+    persist();
+  }
+  // 画面・モードの解放を save.opened に書くようにした：条件が変わる前に開いていたものは、開いたままにする
+  if (!mig.opened) {
+    mig.opened = true;
+    save.opened = openedBefore(save, !!pastLife());
+    delete save.gates;
     persist();
   }
   // CHAOS は全ステージのクリアで開き、一度開いたら閉じない（save.chaosOpen）。第4章を足す前に第3章までをすべて

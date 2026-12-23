@@ -9,9 +9,10 @@
 //  7. セーブ：壊れたとき・数でない値・書けないとき
 //  8. トレーニング：HP 無限の群れが、CHAOS の全装備でも倒れず、画面から消えず、瞬間移動しないか。左のパネルの一時停止とコピー
 //  9. 経営：端末の時計を戻したあとの後押しと来客、再上場の直後に伝説の宝石へ払える額
+// 10. 画面の解放：新規・転生中・古いセーブで開いているもの（stages.js の GATES）。古いセーブで開いていたものが閉じないか、転生と合流のあと
 const { chromium } = require('playwright');
 const BASE = process.env.BASE || 'http://localhost:8123';
-const KEY = 'jewel-survivor-save-v1';
+const KEY = 'jewel-survivor-save-v1', PAST = 'jewel-survivor-past-v1';
 let bad = 0;
 const say = (ok, name, info) => { if (!ok) bad++; console.log(ok ? 'ok' : 'NG', name, info === undefined ? '' : JSON.stringify(info)); };
 
@@ -320,10 +321,46 @@ const freeze = () => {
     }
   };
 
+  // 画面の解放：セーブ（と前世）を置いて開き直し、開いているものを見る
+  const gates = async () => {
+    const p = await page('');
+    const base = await p.evaluate(async () => (await import('/js/save.js')).defaults());
+    const ids = await p.evaluate(async () => Object.fromEntries((await import('/js/stages.js')).STAGES.map((s) => [s.no, s.id])));
+    const done = (n) => Object.fromEntries(Array.from({ length: n }, (_, i) => [ids[i + 1], { cleared: true, best: 430 }]));
+    // old：save.opened が無いころの形
+    const old = (o) => { const { opened, ...d } = base; return { ...d, ...o }; };
+    const biz = await p.evaluate(async () => (await import('/js/biz.js')).newBiz2(Date.now()));
+    const open = () => p.evaluate(async () => { const S = await import('/js/stages.js'); return Object.keys(S.GATES).filter((id) => S.gateOpen(window.__save, id)).join(' '); });
+    const see = async (sv, past) => {
+      await p.evaluate(([k, v, pk, pv]) => { window.__save = null; localStorage.setItem(k, v); if (pv) localStorage.setItem(pk, pv); else localStorage.removeItem(pk); }, [KEY, JSON.stringify(sv), PAST, past ? JSON.stringify(past) : '']);
+      await p.reload();
+      await p.waitForFunction(() => window.__save);
+      return open();
+    };
+    const all = await p.evaluate(async () => Object.keys((await import('/js/stages.js')).GATES).join(' '));
+    const vet = old({ stats: { ...base.stats, runs: 300 }, stages: done(22), upperShop: true, biz, coins: 5e6 });
+    const is = (name, got, want) => say(got === want, `画面の解放：${name}`, got === want ? got || 'なし' : { 今: got, 正: want });
+    is('新しく始めた', await see(base), '');
+    is('古いセーブ（全クリア）', await see(vet), all);
+    is('古いセーブ（1 だけクリア。全部開いていたころの人）', await see(old({ stats: { ...base.stats, runs: 9 }, stages: done(1), gates: false })), 'mining train exchange boss auction hurry biz beasts hyper endless');
+    is('古いセーブ（順に開くようになってから 3 まで）', await see(old({ stats: { ...base.stats, runs: 9 }, stages: done(3), gates: true })), 'mining train exchange boss auction hurry beasts hyper endless');
+    is('転生したばかり（全部開いていたころ）', await see(old({ gates: false, biz, life: { id: 'n', n: 1 } }), { ...vet, biz: null, gates: false, folded: ['a'], next: 'n' }), 'biz');
+    await see(vet);
+    await p.evaluate(async () => { const R = await import('/js/rebirth.js'); if (!R.rebirth()) throw new Error('転生できない'); });
+    is('転生した直後', await open(), 'biz');
+    // 転生のあと STAGE 2 までクリア → 開き直しても同じ → 前世と合流
+    const born = await p.evaluate(() => JSON.parse(JSON.stringify(window.__save)));
+    const pastRaw = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), PAST);
+    is('転生のあと 2 までクリア', await see({ ...born, stages: done(2) }, pastRaw), 'mining train exchange boss biz');
+    await p.evaluate(async () => { const R = await import('/js/rebirth.js'); if (!R.mergePast()) throw new Error('合流できない'); });
+    is('前世と合流', await open(), all);
+    await p.context().close();
+  };
+
   const jobs = [
     ...['sapphire', 'opal', 'moonstone'].map((id) => () => hurry(id)),
     () => overlap('wastes', 'ruby,sapphire,garnet,opal'), () => overlap('rlyeh', 'diamond,kyanite,aquamarine,amethyst:evo'), () => overlap('coagulatio', 'emerald,alexandrite,tourmaline,pectolite:evo'),
-    limitBreak, stick, doubleTap, saves, training, biz,
+    limitBreak, stick, doubleTap, saves, training, biz, gates,
   ];
   await Promise.all([0, 1, 2].map(async () => { while (jobs.length) { const j = jobs.shift(); try { await j(); } catch (e) { say(false, '点検が止まった', e.message.slice(0, 300)); } } }));
   await b.close();
