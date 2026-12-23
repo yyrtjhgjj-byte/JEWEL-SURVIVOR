@@ -1,5 +1,5 @@
 // 黄衣の王：風にあおられたぼろの衣をまとい、青白い仮面の奥から手を差しのべる
-import { face, crown } from './human.js';
+import { PALE, crown } from './human.js';
 import { Rig, form, hand, handClaws } from './rig.js';
 import { W, D2R, TAU, Scene, tubes, solid, addBumps, shade, paint, maskOf, path, place, horn, glow, gem, ink, curve, css, tone, mix, clamp, lerp, sstep, rng, noise, fbm, tentacle, cloth, GOLD } from './kit.js';
 
@@ -11,6 +11,20 @@ export function sign(x, px, py, k, col, lw = 7) {
   x.save(); x.translate(px, py); x.scale(k, k); x.lineCap = 'round'; x.strokeStyle = col; x.fillStyle = col;
   for (let i = 0; i < 3; i++) { x.rotate(TAU / 3); x.lineWidth = lw; x.beginPath(); x.moveTo(0, 0); x.bezierCurveTo(4, -22, 30, -26, 30, -48); x.bezierCurveTo(30, -66, 8, -68, 6, -52); x.stroke(); x.beginPath(); x.moveTo(12, -20); x.lineWidth = lw * 0.7; x.quadraticCurveTo(-8, -26, -12, -42); x.stroke(); }
   x.beginPath(); x.arc(0, 0, 8, 0, TAU); x.fill(); x.restore();
+}
+// 卵形のなめらかな仮面。目は光のない穴で、金の筋が一本ずつ垂れる
+function mask(S, c, k, a) {
+  const q = (x, y) => [c[0] + (x * Math.cos(a) - y * Math.sin(a)) * k, c[1] + (x * Math.sin(a) + y * Math.cos(a)) * k], p = (l) => l.map((v) => [...q(v[0], v[1]), v[2]]);
+  const f = shade(solid(maskOf((x) => { path(x, p([[0, -124], [46, -108], [72, -58], [71, 6], [54, 72], [22, 114], [0, 122], [-22, 114], [-52, 72], [-69, 6], [-68, -58], [-44, -108]])); x.fill(); }), 62 * k), { ao: 26 * k, soft: 3 });
+  S.layer((x) => {
+    paint(x, f, PALE, { rim: '#ffd880' });
+    for (const s of [-1, 1]) {
+      ink(x, p([[35 * s, 14], [37 * s, 40], [40 * s, 74]]), 5.5 * k, '#8a6410', 0.9, 0.2);
+      const l = [[11 * s, 6, 1], [16 * s, -14], [34 * s, -27], [58 * s, -24, 1], [54 * s, -4], [40 * s, 13], [22 * s, 14]];
+      path(x, p(l.map(([X, Y, h]) => [X, Y + 3, h]))); x.fillStyle = 'rgba(255,255,255,.75)'; x.fill(); path(x, p(l)); x.fillStyle = '#020104'; x.fill();
+    }
+    ink(x, p([[-20, 78], [0, 80], [20, 78]]), 4 * k, '#1c1620', 0.3, 0.2);
+  }, { ol: 4, sh: 0.8 });
 }
 export function kingyellow() {
   const S = new Scene(), R = new Rig({ yaw: 0, pitch: 0, k: 60, c: [500, 500], at: [0, 0, 0], eye: 18 }), lit = { rim: '#fff0b0' };
@@ -49,7 +63,7 @@ export function kingyellow() {
   // ---- 頭巾・仮面・冠：小さく、左へかしげる
   const hx = 446, hy = 206, hk = 0.66, h = (l) => place(l.map((p) => [p[0] - 462, p[1] - 258, ...p.slice(2)]), hx, hy, hk, -0.12), hf = (F) => F.map(([l, w, v]) => [h(l), w * hk, v * hk]);
   S.layer((x) => { path(x, h([[356, 252], [376, 160], [440, 112], [520, 116], [576, 180], [580, 280], [540, 380], [470, 410], [400, 372]])); const g = x.createRadialGradient(hx, hy, 14, hx, hy, 116); g.addColorStop(0, '#2a1408'); g.addColorStop(1, '#040204'); x.fillStyle = g; x.fill(); }, { ol: 3 });
-  face(S, { c: [hx - 3, hy], k: hk, a: -0.02, crack: true, tears: true });
+  mask(S, [hx - 3, hy], hk, -0.05);
   cloth(S, h([[470, 58], [540, 66], [606, 116], [640, 200], [644, 300], [628, 376], [690, 440], [650, 490], [560, 520], [480, 530], [390, 512], [310, 470], [290, 430], [342, 372], [330, 300], [330, 210], [360, 130], [410, 78], [470, 58, 1], [462, 104, 1], [406, 140], [374, 210], [374, 290], [396, 356], [430, 398], [470, 408], [520, 386], [552, 330], [564, 250], [552, 172], [516, 118], [462, 104, 1]]), hf([
     [[[600, 150], [612, 260], [592, 370]], 18, 30], [[[352, 160], [350, 260], [364, 360]], 14, 24], [[[578, 130], [586, 250], [566, 360]], 9, -26], [[[340, 420], [430, 456], [560, 450], [660, 430]], 17, 30], [[[380, 400], [460, 432], [570, 422]], 9, -24], [[[350, 466], [460, 494], [620, 470]], 9, -22], [[[628, 200], [630, 300], [612, 380]], 8, -18], [[[430, 74], [390, 120], [360, 200]], 8, -18], [[[500, 70], [566, 110], [602, 180]], 12, 18],
   ]), YL, { T: 17, ...lit });
