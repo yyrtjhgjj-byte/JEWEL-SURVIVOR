@@ -444,6 +444,21 @@ export const WEAPONS = {
   },
 };
 export const WEAPON_IDS = Object.keys(WEAPONS);
+// 賢者の石（ラピス・フィロソフォルム）：span 秒ごとにほかのウェポンに変化する（動きは philos.js）。
+// GEMS・WEAPONS・CHARACTERS には数え上げられない形で足す（Object.keys に出ないので、図鑑・コレクション・実績・候補・選択の一覧には載らず、id で引いたときだけ見つかる）。
+// 変化したウェポンに掛ける倍率：dmg 威力（4 枠ぶん。CHAOS は weapons.js の stoneMul）・area 攻撃範囲（上限 AREA_CAP の中で掛かる）・dur 持続
+export const PHILOS = { id: 'philos', span: 3, dmg: 4.5, area: 1.5, dur: 1.5, cost: 10000000 };
+const hide = (o, v) => Object.defineProperty(o, PHILOS.id, { value: v, enumerable: false });
+hide(GEMS, { jp: 'ラピス・フィロソフォルム', en: 'LAPIS PHILOSOPHORUM', word: '完全', kana: 'かんぜん', color: '#c80a1e', light: '#ff9a8c', dark: '#3a0006', glow: '#ff2436', cut: 'round',
+  lore: '完全なる賢者の石。黒・白・黄を経て至った赤の極致は、あらゆる宝石の姿を写しとる。' });
+hide(WEAPONS, {
+  gem: 'philos', name: 'トランスミューテーション',
+  desc: '3秒ごとに、ほかのウェポンのどれかに変化する',
+  // 威力・間隔などは変化したウェポンのもの。ここの項目は、リミットブレイクの候補を選ぶのに使う（LIMIT_BREAK の need）
+  base: { dmg: 100, cd: 1, amount: 1, speed: 1, area: 1, duration: 1 },
+  levels: [2, 3, 4, 5, 6, 7, 8].map((n) => ({ t: `Lv${n} のウェポンに変化する` })),
+  evo: { mul: 1, name: 'マグヌム・オプス', desc: '3秒ごとに、進化したウェポンのどれかに変化する' },
+});
 export const WEAPON_MAX = 8;
 // 攻撃範囲の上限（キャラ・工房・チャーム・秘宝などの合計と、武器ごとのリミットブレイクを掛けた値）。超えた分は攻撃力に変える（game.js の computeStats）
 export const AREA_CAP = 2;
@@ -452,7 +467,7 @@ export const SHOT_VMAX = 2400;
 // 弾速 1 倍のときの、弾の速さ（px/秒）。弾速を掛けて SHOT_VMAX に届いたウェポンには、リミットブレイクの弾速を出さない（shotFull）。
 // 弾が直接飛ばないもの（ガーネットの投げ上げ・オパールの回転・ペクトライトの跳躍）は、弾速を上げても火力が伸びなくなる所に合わせた値
 export const SHOT_V = {
-  ruby: 480, sapphire: 420, garnet: 600, opal: 480, diamond: 420, kyanite: 650, alexandrite: 260, tourmaline: 520, moonstone: 360, pectolite: 600, amethyst: 760,
+  ruby: 480, sapphire: 420, garnet: 600, opal: 480, diamond: 420, kyanite: 650, alexandrite: 260, tourmaline: 520, moonstone: 360, pectolite: 600, amethyst: 760, philos: 260,
 };
 export const shotFull = (id, speed) => SHOT_V[id] * speed >= SHOT_VMAX;
 // 撃つ間隔の下限（秒）。進化したルビーは、クールダウンに RUBY_EVO_CD を掛けた間隔で撃ち、下限も長い。
@@ -545,6 +560,7 @@ export const CHARACTERS = {
   amethyst: { weapon: 'amethyst', perk: '攻撃力 +10% / クリティカル威力 +25%', stats: { might: 0.1, critDmg: 0.25 }, unlock: '経営で鉱山を2つ持つ' },
 };
 export const CHAR_IDS = Object.keys(CHARACTERS);
+hide(CHARACTERS, { weapon: 'philos', perk: '3秒ごとに変化 / ほかのウェポンは持てない', stats: {}, unlock: '' });
 // 解放の条件の文（HTML）。どのジュエルも、その宝石を磨いて手に入れれば条件を満たしていなくても使える（atelier.js の openByGem）
 export const charUnlockText = (id) => (CHARACTERS[id].unlock ? `${CHARACTERS[id].unlock}、<span class="nw">または研磨で入手</span>` : '最初から使える');
 

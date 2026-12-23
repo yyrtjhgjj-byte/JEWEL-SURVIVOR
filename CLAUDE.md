@@ -55,6 +55,7 @@
 | js/main.js | 起動、メインループ、startGame / finishRun / settleRun、途中保存と再開、旧セーブの移行（migrateSave）、デバッグ用パラメータ、SW の登録 |
 | js/game.js | Game クラス：出現、当たり判定、ダメージ、ボス、フィーバー、経験値、アイテム、BOSS モード・トレーニング、描画、snapshot / restore |
 | js/weapons.js | weaponStats() と LOGIC（武器の挙動・描画） |
+| js/philos.js / red.js | 賢者の石（3 秒ごとにほかのウェポンに変化する）の動き / 攻撃の絵を赤に読み替える |
 | js/data.js | 宝石・武器・チャーム・キャラ・敵・工房・上位工房・実績・採掘・リミットブレイクの定義 |
 | js/stages.js | ステージ定義、ヒート、TIME_SCALE |
 | js/enemies.js | 特殊な敵とボスの AI |
@@ -128,7 +129,7 @@
 ## 6. リリース手順
 
 1. 作業ブランチはセッションで指定されたもの。main に取り込むときに origin/main から作り直すので、先に `git status` で未コミットの新規ファイルを確認する。
-2. sw.js の `CACHE` の版数を 1 つ上げる（現在 `jewel-survivor-v330`）。新しいファイルは `ASSETS`（ボスの絵は `BOSS_PICS`）にも足す。
+2. sw.js の `CACHE` の版数を 1 つ上げる（現在 `jewel-survivor-v331`）。新しいファイルは `ASSETS`（ボスの絵は `BOSS_PICS`）にも足す。
 3. `node --check` と、変えた箇所だけのテスト。`fonts.js` と `quality.js`（§7。合わせて 15 秒ほど）は毎回回す。
 4. 取り込み：
    ```sh

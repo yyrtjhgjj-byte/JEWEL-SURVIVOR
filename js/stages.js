@@ -470,6 +470,10 @@ export function openedBefore(s, reborn) {
   return Object.fromEntries(Object.keys(now).filter((id) => now[id]).map((id) => [id, true]));
 }
 
+// 賢者の石の精製（上位工房のいちばん下）：第4章をクリアすると現れる。クリアするまでは画面のどこにも出さないので、GATES（遊び方・リザルトに名前と条件が並ぶ）には入れない
+const PHILOS_NO = Math.max(...STAGES.filter((s) => s.chapter === 4).map((s) => s.no));
+export const philosOpen = (save) => !!(save.unlocked || {}).philos || clearedNo(save, PHILOS_NO);
+
 // 章（ステージ選択と敵図鑑のタブ）。ステージの chapter で分ける
 export const CHAPTERS = [...new Set(STAGES.map((s) => s.chapter))].map((no) => ({ no, name: `第${no}章`, en: `CHAPTER ${no}` }));
 // BOSS モードの「最終ボス連戦」：章ごとに、その章の各ステージの最終ボスだけを順に出す（STAGES には入れず、STAGE_BY_ID にだけ足す）。

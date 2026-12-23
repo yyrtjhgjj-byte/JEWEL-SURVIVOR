@@ -1,14 +1,19 @@
 // =====================================================================
 //  ぶきの うごき
 // =====================================================================
-import { WEAPONS, AREA_CAP, SHOT_VMAX, SHOT_V, CD_MIN, RUBY_EVO_CD, RUBY_EVO_MIN, areaEff } from './data.js';
+import { WEAPONS, WEAPON_IDS, MAX_WEAPONS, PHILOS, AREA_CAP, SHOT_VMAX, SHOT_V, CD_MIN, RUBY_EVO_CD, RUBY_EVO_MIN, areaEff } from './data.js';
 import { TAU, rand, randi, chance, ease } from './util.js';
 import { starSprite, dolphinSprite } from './render.js';
 import { audio } from './audio.js';
+import { K } from './red.js';
 import { drawOrbs, shatter, drawAura, drawWave, drawSlash, drawRift, drawClovers, drawFire, drawBeams, drawFullMoonAt, drawAmeShot, drawQuartz } from './shot-art.js';
 
 // 弾の絵は shot（kind：形、id：色、half：見た目の半径）で指定し、shot-art.js の drawShot が描く。half は範囲が育ちすぎても大きくしすぎない（当たり判定の r とは別）
 
+// 賢者の石の威力の倍率。ふつうは 4 枠ぶん（PHILOS.dmg）、全ウェポンを持つ CHAOS では同じ割合で全ウェポンぶん
+export const stoneMul = (g) => PHILOS.dmg * (g.chaos || (g.train && g.train.chaos) ? WEAPON_IDS.length / MAX_WEAPONS : 1);
+
+// w.of：賢者の石が変化しているウェポン（philos.js の Form）。石の倍率を掛ける
 export function weaponStats(g, w) {
   const def = WEAPONS[w.id];
   const s = { ...def.base };
@@ -18,21 +23,22 @@ export function weaponStats(g, w) {
   }
   const P = g.stats;
   const lb = w.lb || {}; // リミットブレイク
+  const st = w.of ? { dmg: stoneMul(g), area: PHILOS.area, dur: PHILOS.dur } : { dmg: 1, area: 1, dur: 1 };
   const out = {
-    dmg: s.dmg * P.might * (def.dmgMul || 1) * (w.evolved ? def.evo.mul || 1 : 1 + (def.lowBoost || 0) * Math.max(0, 8 - w.level) / 7) * (1 + (lb.dmg || 0)),
+    dmg: s.dmg * P.might * (def.dmgMul || 1) * (w.evolved ? def.evo.mul || 1 : 1 + (def.lowBoost || 0) * Math.max(0, 8 - w.level) / 7) * (1 + (lb.dmg || 0)) * st.dmg,
     cd: Math.max(CD_MIN, s.cd * P.cooldown * (1 - (lb.cd || 0))),
     // 進化して CD を使わなくなったウェポンでも、クールダウン短縮を手数に乗せるための倍率（短縮なしで 1）
     cdk: Math.max(0.1, P.cooldown * (1 - (lb.cd || 0))),
     // 工房・チャーム・リミットブレイクで増えた弾数（ウェポン自身のレベルの分は含まない）
     extra: 0,
-    amount: (s.amount || 0) + P.amount + (lb.amount || 0) + (g.hasArt && g.hasArt('crown') && w.id === g.startWeapon ? 3 : 0), // 秘宝「職人の王冠」
+    amount: (s.amount || 0) + P.amount + (lb.amount || 0) + (g.hasArt && g.hasArt('crown') && (w.of || w).id === g.startWeapon ? 3 : 0), // 秘宝「職人の王冠」
     speed: (s.speed || 1) * P.speed * (1 + (lb.speed || 0)),
     // 全体の攻撃範囲とリミットブレイクを掛けた値にも上限をかける（武器ごとのレベルアップの範囲は別）
     // 伸びの分には係数 AREA_K を掛ける（areaEff）。武器ごとの係数 areaMul は最後に掛ける
-    area: areaEff((s.area || 1) * Math.min(AREA_CAP, P.area * (1 + (lb.area || 0)))) * (def.areaMul || 1),
+    area: areaEff((s.area || 1) * Math.min(AREA_CAP, P.area * (1 + (lb.area || 0)) * st.area)) * (def.areaMul || 1),
     pierce: s.pierce || 0,
-    duration: (s.duration || 0) * P.duration * (1 + (lb.dur || 0)),
-    life: (s.life || 1) * P.duration * (1 + (lb.dur || 0)),
+    duration: (s.duration || 0) * P.duration * (1 + (lb.dur || 0)) * st.dur,
+    life: (s.life || 1) * P.duration * (1 + (lb.dur || 0)) * st.dur,
     knock: s.knock || 1,
     bounce: s.bounce || 0,
     charm: s.charm || 0,
@@ -46,7 +52,7 @@ function burst(w, n, gap, fn) {
   w.bq = (w.bq || []);
   for (let i = 0; i < n; i++) w.bq.push({ t: i * gap, i, fn });
 }
-function runBurst(w, dt) {
+export function runBurst(w, dt) {
   if (!w.bq || !w.bq.length) return;
   for (const b of w.bq) b.t -= dt;
   // 「0 以下」ではなく「0 より大きくない」で見る（数でない値が先頭に入ると、そこで詰まって後ろの弾がずっと出なくなる）
@@ -228,7 +234,7 @@ export const LOGIC = {
             land: (g2, pr) => {
               g2.aoe(pr.tx, pr.ty, 56 * s.area, s.dmg * 1.9, 'garnet', { heal: 0.5, kb: 80 });
               shatter(g2.fx, 'garnet', pr.tx, pr.ty, -Math.PI / 2, 7, 230, 6, Math.PI, 3);
-              g2.fx.ring(pr.tx, pr.ty, 8, 52 * s.area, 0.3, '#ff9cc6', 4);
+              g2.fx.ring(pr.tx, pr.ty, 8, 52 * s.area, 0.3, K('#ff9cc6'), 4);
             },
           });
         }
@@ -267,9 +273,9 @@ export const LOGIC = {
     },
     strike(g, s, e, evo) {
       const R = 38 * s.area;
-      g.fx.bolt(e.x + rand(-40, 40), e.y - 420, e.x, e.y, '#7fe8ff', 0.25, 5);
-      g.fx.ring(e.x, e.y, 6, R * 1.3, 0.3, '#bff6ff', 5);
-      g.fx.burst(e.x, e.y, '#9ff0ff', 8, 200, 0.4, 10);
+      g.fx.bolt(e.x + rand(-40, 40), e.y - 420, e.x, e.y, K('#7fe8ff'), 0.25, 5);
+      g.fx.ring(e.x, e.y, 6, R * 1.3, 0.3, K('#bff6ff'), 5);
+      g.fx.burst(e.x, e.y, K('#9ff0ff'), 8, 200, 0.4, 10);
       g.fx.shake(2);
       audio.thunder();
       const x = e.x, y = e.y;
@@ -284,8 +290,8 @@ export const LOGIC = {
           if (!nx) break;
           hit.add(bodyOf(nx));
           dmg *= 0.88;
-          g.fx.bolt(cx, cy, nx.x, nx.y, '#c9a4ff', 0.25, 3.5);
-          g.fx.burst(nx.x, nx.y, '#d8c4ff', 5, 150, 0.35, 8);
+          g.fx.bolt(cx, cy, nx.x, nx.y, K('#c9a4ff'), 0.25, 3.5);
+          g.fx.burst(nx.x, nx.y, K('#d8c4ff'), 5, 150, 0.35, 8);
           g.damage(nx, dmg, { wid: 'labradorite' });
           cx = nx.x; cy = nx.y;
         }
@@ -342,7 +348,7 @@ export const LOGIC = {
       drawBeams(ctx, p, w.ang, n, L, W, g.clock, g.fx.lite || g.fx.ultra);
       if (Math.random() < 0.15 * n) {
         const a = w.ang + (randi(0, n - 1) / n) * TAU;
-        g.fx.add(p.x + Math.cos(a) * L, p.y + Math.sin(a) * L, rand(-40, 40), rand(-40, 40), 0.35, 6, 'rainbow', 'star');
+        g.fx.add(p.x + Math.cos(a) * L, p.y + Math.sin(a) * L, rand(-40, 40), rand(-40, 40), 0.35, 6, K('rainbow'), 'star');
       }
     },
   },
@@ -368,9 +374,9 @@ export const LOGIC = {
           land: (g2, pr) => {
             const R = 44 * s.area;
             g2.aoe(pr.tx, pr.ty, R, s.dmg, 'amber', { kb: 60 });
-            g2.fx.burst(pr.tx, pr.ty, '#ffd24a', 4, 180, 0.4, 9);
+            g2.fx.burst(pr.tx, pr.ty, K('#ffd24a'), 4, 180, 0.4, 9);
             shatter(g2.fx, 'amber', pr.tx, pr.ty, -Math.PI / 2, 5, 230, 5, 2.4);
-            g2.fx.ring(pr.tx, pr.ty, 6, R, 0.28, '#ffe07a', 5);
+            g2.fx.ring(pr.tx, pr.ty, 6, R, 0.28, K('#ffe07a'), 5);
             audio.coin();
             if (evo && chance(0.025 * g2.stats.luck)) g2.jackpot(pr.tx, pr.ty);
           },
@@ -387,8 +393,8 @@ export const LOGIC = {
       // ピンチ（HP 30% 未満）の保険：オーラが 1.5 倍に広がり、回復が 3 倍になる（ユーザーの指定）
       const pinch = p.hp < p.maxHp * 0.3;
       if (pinch && !w.pinch) {
-        g.fx.ring(p.x, p.y, 20, 62 * s.area * 2.2, 0.5, '#ffb3d1', 6);
-        g.fx.text(p.x, p.y - 34, 'SANCTUARY', { color: '#ffd6e6', size: 14, stroke: 'rgba(0,0,0,0.7)', life: 1 });
+        g.fx.ring(p.x, p.y, 20, 62 * s.area * 2.2, 0.5, K('#ffb3d1'), 6);
+        g.fx.text(p.x, p.y - 34, 'SANCTUARY', { color: K('#ffd6e6'), size: 14, stroke: 'rgba(0,0,0,0.7)', life: 1 });
       }
       w.pinch = pinch;
       const R = 62 * s.area * (evo ? 1.5 : 1) * (pinch ? 1.5 : 1);
@@ -413,7 +419,7 @@ export const LOGIC = {
         const d = Math.hypot(e.x - p.x, e.y - p.y);
         if (d > R + e.r) continue;
         if (evo && !e.boss && !e.prop && e.hp < e.maxHp * 0.18) {
-          g.fx.text(e.x, e.y - 14, 'PURIFY', { color: '#fff6c9', size: 12, stroke: 'rgba(0,0,0,0.7)', life: 0.6 });
+          g.fx.text(e.x, e.y - 14, 'PURIFY', { color: K('#fff6c9'), size: 12, stroke: 'rgba(0,0,0,0.7)', life: 0.6 });
           g.damage(e, e.hp + 1, { wid: 'angelite', silent: true });
           continue;
         }
@@ -458,7 +464,7 @@ export const LOGIC = {
       const n = s.amount;
       const off = rand(TAU);
       for (let k = 0; k < n; k++) this.shard(g, s, p, off + (k / n) * TAU, false);
-      g.fx.ring(p.x, p.y, 5, 40, 0.25, '#e6fbff', 3);
+      g.fx.ring(p.x, p.y, 5, 40, 0.25, K('#e6fbff'), 3);
       audio.crit();
     },
     shard(g, s, p, a, evo, mul = 1) {
@@ -489,7 +495,7 @@ export const LOGIC = {
           x, y, r: R, life: s.duration * (evo ? 1.3 : 1), tick: 0.35, dmg: s.dmg * (evo ? 1.3 : 1), wid: 'emerald',
           slow: evo ? 0.65 : 0, clover: evo, kind: 'clover', seed: rand(TAU),
         });
-        g.fx.burst(x, y, '#5dffb0', 8, 120, 0.5, 10);
+        g.fx.burst(x, y, K('#5dffb0'), 8, 120, 0.5, 10);
       });
     },
   },
@@ -575,7 +581,7 @@ export const LOGIC = {
           if (pr.split) return;
           pr.split = true;
           for (let k = 0; k < 4; k++) this.lance(g2, s, e.x, e.y, a + (k / 4) * TAU + 0.4, 0.75, false, [bodyOf(e)]);
-          g2.fx.ring(e.x, e.y, 5, 60, 0.3, '#9fb8ff', 5);
+          g2.fx.ring(e.x, e.y, 5, 60, 0.3, K('#9fb8ff'), 5);
         } : null,
       });
     },
@@ -612,7 +618,7 @@ export const LOGIC = {
         }
         if (Math.random() < 0.6) {
           const a = rand(TAU);
-          g.fx.add(p.x + Math.cos(a) * r, p.y + Math.sin(a) * r, 0, -30, 0.5, 6, '#b8fffb', 'dot');
+          g.fx.add(p.x + Math.cos(a) * r, p.y + Math.sin(a) * r, 0, -30, 0.5, 6, K('#b8fffb'), 'dot');
         }
       }
       w.waves = w.waves.filter((wv) => wv.t < wv.T + 0.15);
@@ -683,7 +689,7 @@ export const LOGIC = {
           if (!nx) { this.back(g2, pr, e, spd, dmg); return; }
           pr.bounces--;
           pr.dmg = dmg;
-          g2.fx.bolt(e.x, e.y, nx.x, nx.y, pr.bounces % 2 ? '#ff8fbf' : '#8fffc0', 0.18, 2.5);
+          g2.fx.bolt(e.x, e.y, nx.x, nx.y, pr.bounces % 2 ? K('#ff8fbf') : K('#8fffc0'), 0.18, 2.5);
           const d = Math.hypot(nx.x - e.x, nx.y - e.y) || 1;
           pr.x = e.x; pr.y = e.y;
           pr.vx = ((nx.x - e.x) / d) * spd;
@@ -708,7 +714,7 @@ export const LOGIC = {
       const a = rand(TAU), far = e.r + 62;
       const x = o ? e.x : e.x + Math.cos(a) * far, y = o ? e.y : e.y + Math.sin(a) * far;
       if (!o) pr.hit.clear();
-      g.fx.bolt(e.x, e.y, o ? o.x : x, o ? o.y : y, pr.bounces % 2 ? '#ff8fbf' : '#8fffc0', 0.18, 2.5);
+      g.fx.bolt(e.x, e.y, o ? o.x : x, o ? o.y : y, pr.bounces % 2 ? K('#ff8fbf') : K('#8fffc0'), 0.18, 2.5);
       const d = Math.hypot(t.x - x, t.y - y) || 1;
       pr.x = x; pr.y = y;
       pr.vx = ((t.x - x) / d) * spd;
@@ -759,11 +765,11 @@ export const LOGIC = {
       e.charmT = T;
       e.charmBoom = boom;
       g.charmed = (g.charmed || 0) + 1;
-      g.fx.text(e.x, e.y - e.r - 8, 'CHARM', { size: 12, color: '#ffb3e6', life: 0.6 });
-      g.fx.burst(e.x, e.y, '#ffb3e6', 6, 100, 0.4, 9);
+      g.fx.text(e.x, e.y - e.r - 8, 'CHARM', { size: 12, color: K('#ffb3e6'), life: 0.6 });
+      g.fx.burst(e.x, e.y, K('#ffb3e6'), 6, 100, 0.4, 9);
     },
     draw(g, w, s, ctx) {
-      if (!w.evolved) return;
+      if (!w.evolved || w.out) return;
       const R = 105 * s.area;
       drawFullMoonAt(ctx, g.player, R, w.ang || 0, 19 * Math.min(2.4, s.area), g.fx.lite || g.fx.ultra);
     },
@@ -826,8 +832,9 @@ LOGIC.pectolite = {
     runBurst(w, dt);
     const evo = w.evolved;
     const p = g.player;
-    const n = s.amount + (evo ? 2 : 0);
     const dol = w.dol || (w.dol = []);
+    // 賢者の石がほかのウェポンに変わったあと（w.out）は、残りのイルカが着水するまで増やさない
+    const n = w.out ? dol.length : s.amount + (evo ? 2 : 0);
     while (dol.length < n) dol.push({ x: p.x, y: p.y, vx: 0, vy: 0, h: 0, dir: 0, leap: null });
     if (dol.length > n) dol.length = n;
     w.ang = (w.ang || 0) + dt * 1.6;
@@ -855,8 +862,8 @@ LOGIC.pectolite = {
           d.h = 0;
           d.vx = L.dx * 120;
           d.vy = L.dy * 120;
-          g.fx.ring(d.x, d.y, 6, 30 * s.area * (evo ? 1.6 : 1), 0.35, '#9fe6ff', 3);
-          g.fx.burst(d.x, d.y, '#bff1ff', evo ? 8 : 5, 120, 0.4, 7);
+          g.fx.ring(d.x, d.y, 6, 30 * s.area * (evo ? 1.6 : 1), 0.35, K('#9fe6ff'), 3);
+          g.fx.burst(d.x, d.y, K('#bff1ff'), evo ? 8 : 5, 120, 0.4, 7);
           if (evo) g.aoe(d.x, d.y, 48 * s.area, s.dmg * (0.6 + WAVE_AMT * s.extra), 'pectolite', { kb: 60 });
           audio.splash();
         }
@@ -916,18 +923,18 @@ LOGIC.pectolite = {
     if (!w.dol) return;
     const spr = dolphinSprite();
     const L0 = spr.logical * Math.min(1.5, Math.sqrt(s.area)) * (w.evolved ? 1.1 : 1);
-    const glow = starSprite('#6fd6ff');
+    const glow = starSprite(K('#6fd6ff'));
     for (const d of w.dol) {
       const L = d.leap;
       // 跳んでいるときは影、泳いでいるときは波紋
       ctx.globalAlpha = L ? 0.3 : 0.4;
       ctx.beginPath();
       if (L) {
-        ctx.fillStyle = '#04141f';
+        ctx.fillStyle = K('#04141f');
         ctx.ellipse(d.x, d.y + 6, 14 * (1 - d.h / (L.H * 2.5)), 5, 0, 0, TAU);
         ctx.fill();
       } else {
-        ctx.strokeStyle = '#9fe6ff';
+        ctx.strokeStyle = K('#9fe6ff');
         ctx.lineWidth = 1.5;
         ctx.ellipse(d.x, d.y + 5, 16 + Math.sin(g.clock * 6 + d.x * 0.05) * 2, 5, 0, 0, TAU);
         ctx.stroke();
@@ -948,7 +955,7 @@ LOGIC.pectolite = {
       if (Math.cos(ang) < 0) ctx.scale(1, -1);
       ctx.drawImage(spr, -L0 / 2, -L0 / 2, L0, L0);
       ctx.restore();
-      if (L && Math.random() < 0.3) g.fx.add(d.x, d.y - d.h, rand(-30, 30), rand(-10, 30), 0.4, 5, '#bff1ff', 'star');
+      if (L && Math.random() < 0.3) g.fx.add(d.x, d.y - d.h, rand(-30, 30), rand(-10, 30), 0.4, 5, K('#bff1ff'), 'star');
     }
   },
 };
@@ -1013,10 +1020,10 @@ LOGIC.amethyst = {
     (w.marked || (w.marked = [])).includes(e) || w.marked.push(e);
     if (e.amCr < (evo ? AME_NEED_EVO : AME_NEED)) return;
     e.amCr = 0;
-    g.fx.ring(e.x, e.y, e.r, e.r + 46 * s.area, 0.35, '#c79bff', 5);
-    g.fx.burst(e.x, e.y, '#b980ff', 6, 220, 0.5, 10);
+    g.fx.ring(e.x, e.y, e.r, e.r + 46 * s.area, 0.35, K('#c79bff'), 5);
+    g.fx.burst(e.x, e.y, K('#b980ff'), 6, 220, 0.5, 10);
     shatter(g.fx, 'amethyst', e.x, e.y, 0, 14, 300, 8, Math.PI);
-    g.fx.text(e.x, e.y - e.r - 12, 'SHATTER', { color: '#e4ccff', size: 13, stroke: 'rgba(0,0,0,0.7)', life: 0.7 });
+    g.fx.text(e.x, e.y - e.r - 12, 'SHATTER', { color: K('#e4ccff'), size: 13, stroke: 'rgba(0,0,0,0.7)', life: 0.7 });
     g.damage(e, s.dmg * (evo ? 10 : 9), { wid: 'amethyst', kx, ky, kb: 60 });
     g.aoe(e.x, e.y, e.r + 40 * s.area, s.dmg * 0.8, 'amethyst', { kb: 70, exclude: e });
     audio.crit();

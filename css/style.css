@@ -2143,6 +2143,9 @@ html.ultra #xpfill::before { animation: none; }
 .card .ckind.w { color: #ffb36b; }
 .card .ckind.p { color: #8fd8ff; }
 .card .cname:has(.csub) { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+/* 長い宝石名は、技の名前を下の行に */
+.card .cname.stack { flex-direction: column; align-items: flex-start; gap: 2px; }
+.card .cname.stack .csub { flex: none; max-width: 100%; }
 .card .csub { flex: 1; min-width: 0; font: 700 11px var(--font-jp); color: var(--muted); letter-spacing: 0.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* ポーズ画面の装備の一覧（押すと説明を開く） */
@@ -2432,6 +2435,7 @@ html.lite .sl-marquee::before, html.lite .sl-marquee::after { animation: none; }
   font-family: var(--font-jp);
   font-weight: 700;
   font-size: min(7.2vw, 27px);
+  margin: 0 14px;
   letter-spacing: 0.12em;
   padding-left: 0.12em;
   color: var(--text);
@@ -2756,6 +2760,11 @@ html.lite .sl-marquee::before, html.lite .sl-marquee::after { animation: none; }
   background: var(--panel2);
   box-shadow: inset 0 0 0 1px var(--c, #fff), inset 0 0 16px color-mix(in srgb, var(--c, #fff) 22%, transparent);
 }
+/* 賢者の石：長い名前と、罫線（左右に少し間隔をあける）の下の中央に 1 つだけのマス */
+.char-detail .sub .en.long { letter-spacing: 0.03em; }
+.char-sep { grid-column: 1 / -1; height: 1px; margin: 8px 22px; background: var(--line2); }
+.char-cell.solo { grid-column: 1 / -1; justify-self: center; width: calc((100% - 24px) / 4); }
+.stone-row .mn-badge { position: static; flex: none; }
 .word-tag { border-radius: 0; font-size: 11px; padding: 1px 8px; }
 .etag { border-radius: 0; }
 .switch { border-radius: 0; background: var(--panel2); border-color: var(--line2); }

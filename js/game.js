@@ -2,7 +2,7 @@
 //  ゲーム本体
 // =====================================================================
 import {
-  GEMS, WEAPONS, WEAPON_IDS, WEAPON_MAX, AREA_CAP, SHOT_VMAX, shotFull, cdFull, areaEff, PASSIVES, PASSIVE_IDS, MAX_WEAPONS, MAX_CHARMS, BASE_STATS, CHARACTERS, ENEMIES, SHOP, UPPER_SHOP, LIMIT_BREAK,
+  GEMS, WEAPONS, WEAPON_IDS, WEAPON_MAX, PHILOS, AREA_CAP, SHOT_VMAX, shotFull, cdFull, areaEff, PASSIVES, PASSIVE_IDS, MAX_WEAPONS, MAX_CHARMS, BASE_STATS, CHARACTERS, ENEMIES, SHOP, UPPER_SHOP, LIMIT_BREAK,
   charmLbMax, charmLbPer,
 } from './data.js';
 import { TAU, rand, randi, pick, chance, weightedPick, mix, ease } from './util.js';
@@ -19,7 +19,9 @@ import { FX } from './fx.js';
 import { rankCoinMul } from './rank.js';
 const CAM_SCALE = +new URLSearchParams(location.search).get('cam') || 1; // 試し用：?cam=0.8
 import { ELEMENTS, recalcElements, procElement, elementVs, tickElements, elementMove, blindDt, touchMul, onElementHit, onElementKill, updateElements, earthGuard, earthBreak } from './elements.js';
-import { LOGIC, weaponStats, drawArea, bodyOf } from './weapons.js';
+import { LOGIC, weaponStats, stoneMul, drawArea, bodyOf } from './weapons.js';
+import { stoneInit, stoneBag, stoneUpdate } from './philos.js';
+import { K, setRed } from './red.js';
 import { drawShot, shotHit, drawFlamePetal } from './shot-art.js';
 import { BOSS_ART, BOSS_MATES } from './boss-art.js';
 import { enemySprite, putEnemy, bakedArt, drawPlayer, xpSprite, itemSprite, roughSprite, backgroundTile, starSprite, dotSprite, softSprite, gemSprite } from './render.js';
@@ -190,18 +192,6 @@ function drawOctahedron(ctx, S, rot, alpha) {
     gr.addColorStop(1, `rgb(${Math.round(150 * lum)},${Math.round(8 * lum)},${Math.round(24 * lum)})`);
     ctx.fillStyle = gr;
     ctx.beginPath(); ctx.moveTo(A[0], A[1]); ctx.lineTo(B[0], B[1]); ctx.lineTo(C[0], C[1]); ctx.closePath(); ctx.fill();
-    // 光を受ける面には、面の中に白い照り
-    if (d > 0.75) {
-      ctx.globalAlpha = alpha * (d - 0.75) * 2.4;
-      ctx.fillStyle = '#ffe8e8';
-      const m = [(A[0] + B[0] + C[0]) / 3, (A[1] + B[1] + C[1]) / 3];
-      ctx.beginPath();
-      ctx.moveTo(m[0] + (A[0] - m[0]) * 0.55, m[1] + (A[1] - m[1]) * 0.55);
-      ctx.lineTo(m[0] + (B[0] - m[0]) * 0.25, m[1] + (B[1] - m[1]) * 0.25);
-      ctx.lineTo(m[0] + (C[0] - m[0]) * 0.25, m[1] + (C[1] - m[1]) * 0.25);
-      ctx.closePath(); ctx.fill();
-      ctx.globalAlpha = alpha;
-    }
     ctx.strokeStyle = 'rgba(255,226,170,0.95)';
     ctx.lineWidth = Math.max(2, S * 0.018);
     ctx.stroke();
@@ -328,9 +318,12 @@ export class Game {
     this.banishes = this.stats.banish;
     this.revives = this.stats.revive;
     this.startWeapon = CHARACTERS[this.charId].weapon;
+    // 賢者の石：ウェポンは石 1 つだけ（どのモードでも）。攻撃の絵は赤で描く
+    const only = this.startWeapon === PHILOS.id;
+    setRed(only);
     if (this.rush) {
       // BOSS モード：自由に選んだ武器（4 つまで）とチャーム（6 つまで）を Lv1 で持つ
-      for (const id of (this.rush.w || []).slice(0, MAX_WEAPONS)) if (WEAPONS[id] && !this.getWeapon(id)) this.addWeapon(id);
+      for (const id of (only ? [] : this.rush.w || []).slice(0, MAX_WEAPONS)) if (WEAPONS[id] && !this.getWeapon(id)) this.addWeapon(id);
       if (!this.weapons.length) this.addWeapon(this.startWeapon);
       for (const id of (this.rush.p || []).slice(0, MAX_CHARMS)) if (PASSIVES[id] && !this.getPassive(id)) this.addPassive(id);
       this.player.hp = this.stats.maxHp;
@@ -338,7 +331,7 @@ export class Game {
     else if (this.chaos) {
       // CHAOS：ジュエルのウェポンを先頭に、全ウェポン・全チャームを Lv1 で持つ
       this.addWeapon(this.startWeapon);
-      for (const id of WEAPON_IDS) if (!this.getWeapon(id)) this.addWeapon(id);
+      if (!only) for (const id of WEAPON_IDS) if (!this.getWeapon(id)) this.addWeapon(id);
       for (const id of PASSIVE_IDS) this.addPassive(id);
       this.player.hp = this.stats.maxHp;
     } else this.addWeapon(CHARACTERS[this.charId].weapon);
@@ -421,11 +414,26 @@ export class Game {
       if (s.maxHp > oldMax) p.hp += s.maxHp - oldMax;
       p.hp = Math.min(p.hp, p.maxHp);
     }
-    for (const w of this.weapons) w.s = weaponStats(this, w);
+    this.weaponStat();
     this.est = this.estPower();
     // BOSS モードでボスが呼ぶ雑魚の硬さ：自機の強さの平方根に連動させる
     this.trashMul = Math.min(10, Math.max(1, Math.sqrt(this.est / 3500)));
   }
+
+  weaponStat() {
+    for (const w of this.weapons) {
+      w.s = weaponStats(this, w);
+      if (w.live) for (const f of w.live) f.s = weaponStats(this, f);
+    }
+  }
+  // 賢者の石（石で遊ぶランだけ。ウェポンはこれ 1 つ）
+  get stone() { const w = this.weapons[0]; return w && w.live ? w : null; }
+  // いま攻撃しているウェポン。石なら変化先
+  get acting() { const w = this.stone; return w ? (w.cur ? [w.cur] : []) : this.weapons; }
+  // 描くウェポン。石なら変化先と、その前の変化の残り
+  get drawn() { const w = this.stone; return w ? w.live : this.weapons; }
+  // ウェポン id の状態。石なら、その id に変化したときのもの
+  formOf(id) { const w = this.stone; return w ? w.forms[id] : this.getWeapon(id); }
 
   // 強さ連動：その時刻のふつうの強さ（POWER_REF）と比べた倍率。雑魚とボスで共通
   adapt() {
@@ -449,7 +457,7 @@ export class Game {
     let sum = 0;
     for (const w of this.weapons) {
       const lb = w.lb || {};
-      const base = w.evolved ? 20000 : EST[Math.min(8, w.level) - 1];
+      const base = (w.evolved ? 20000 : EST[Math.min(8, w.level) - 1]) * (w.live ? stoneMul(this) : 1);
       sum += base * (1 + (lb.dmg || 0)) / (1 - (lb.cd || 0)) * (1 + (lb.amount || 0) * 0.25);
     }
     const st = this.stats;
@@ -494,9 +502,10 @@ export class Game {
   addWeapon(id) {
     const w = { id, level: 1, t: 0, evolved: false, bornT: this.clock };
     this.weapons.push(w);
+    if (id === PHILOS.id) stoneInit(w);
     w.s = weaponStats(this, w);
     if (!this.dmgBy[id]) this.dmgBy[id] = 0;
-    save.seen.weapons[id] = true;
+    if (!w.live) save.seen.weapons[id] = true;
     recalcElements(this);
     if (this.artSet.has('box')) this.computeStats(); // 空きの武器枠が変わるので再計算
     return w;
@@ -694,7 +703,8 @@ export class Game {
     // ---- ぶき
     // 秘宝「研磨ホイール」・ギミックの攻撃速度アップ（モノリスの進化など）
     const wdt = (this.artSet.has('wheel') && p.moving ? dt * 1.5 : dt) * this.hazards.fireMul();
-    for (const w of this.weapons) LOGIC[w.id].update(this, w, w.s, wdt);
+    if (this.stone) stoneUpdate(this, this.stone, dt, wdt);
+    else for (const w of this.weapons) LOGIC[w.id].update(this, w, w.s, wdt);
     this.weaponWatch(dt);
     this.updateArtifacts(dt);
 
@@ -879,6 +889,7 @@ export class Game {
       if (p.level >= PASSIVES[it.id].max && it.lb) p.lbN = Math.min(it.lb, charmLbMax(it.id));
     }
     for (const it of (c.w || []).slice(0, mw)) {
+      if ((it.id === PHILOS.id) !== (this.startWeapon === PHILOS.id)) continue;
       if (!WEAPONS[it.id] || this.getWeapon(it.id)) continue;
       const w = this.addWeapon(it.id);
       w.level = Math.max(1, Math.min(WEAPON_MAX, it.lv || 1));
@@ -1330,7 +1341,7 @@ export class Game {
   }
 
   charmDmg() {
-    const w = this.getWeapon('moonstone');
+    const w = this.formOf('moonstone');
     return w ? w.s.dmg * 0.6 : 50;
   }
 
@@ -1595,8 +1606,8 @@ export class Game {
         this.damage(e, pr.dmg, { wid: pr.wid, kx: pr.vx / sp, ky: pr.vy / sp, kb: pr.knock || 40, heal: pr.heal, forceCrit: pr.forceCrit });
         if (pr.explode) {
           this.aoe(pr.x, pr.y, pr.explode, pr.dmg * 0.6, pr.wid, { kb: 60, exclude: e });
-          this.fx.ring(pr.x, pr.y, 5, pr.explode, 0.25, '#ff7a95', 5);
-          this.fx.burst(pr.x, pr.y, '#ff5f7a', 6, 160, 0.35, 10);
+          this.fx.ring(pr.x, pr.y, 5, pr.explode, 0.25, K('#ff7a95'), 5);
+          this.fx.burst(pr.x, pr.y, K('#ff5f7a'), 6, 160, 0.35, 10);
         }
         if (pr.shot) shotHit(this.fx, pr);
         if (pr.onHit) pr.onHit(this, pr, e);
@@ -1774,7 +1785,8 @@ export class Game {
       e.vy += ky * o.kb * k;
     }
     if (e.boss && !(e.breakT > 0) && e.hp > 0 && !e.noBreak) this.addBreak(e, dealt, at);
-    if (o.wid) this.dmgBy[o.wid] = (this.dmgBy[o.wid] || 0) + dealt;
+    // 賢者の石は、どのウェポンに変化したときの分も石 1 つにまとめる
+    if (o.wid) { const k = this.stone && WEAPONS[o.wid] ? PHILOS.id : o.wid; this.dmgBy[k] = (this.dmgBy[k] || 0) + dealt; }
     this.totalDmg += dealt;
     if (!o.silent) {
       if (o.miracle) {
@@ -1846,7 +1858,7 @@ export class Game {
 
   // 倒した敵が落とすコイン（ランとトレーニングで共通）。コハクで倒すと落としやすい
   dropKillCoin(e, wid) {
-    const coinP = (0.05 + (this.stats.coinDrop || 0) + (wid === 'amber' ? 0.25 : 0) + (wid === 'amber' && this.getWeapon('amber')?.evolved ? 0.75 : 0)) * this.stats.luck;
+    const coinP = (0.05 + (this.stats.coinDrop || 0) + (wid === 'amber' ? 0.25 : 0) + (wid === 'amber' && this.formOf('amber')?.evolved ? 0.75 : 0)) * this.stats.luck;
     if (chance(coinP)) this.dropPickup('coin', e.x, e.y, randi(1, 3));
   }
   kill(e, wid) {
@@ -2116,7 +2128,7 @@ export class Game {
       if (this.prismT <= 0) { this.prismT = 0.25; this.computeStats(); }
       else {
         this.applyArea(this.stats);
-        for (const w of this.weapons) w.s = weaponStats(this, w);
+        this.weaponStat();
       }
     }
     // 黄金の天秤
@@ -2418,13 +2430,14 @@ export class Game {
   }
 
   // ---------------------------------------------------------------- えらぶ
+  // 進化に必要なチャームを持っているか（相方のないウェポンはいつでも）
+  evoReady(w) { const c = WEAPONS[w.id].evo.with; return !c || this.hasPassive(c); }
   rollChoices() {
     const n = (this.stats.luck >= 1.3 ? 4 : 3) + this.stats.choice;
     const pool = [];
     const evos = [];
     for (const w of this.weapons) {
-      const def = WEAPONS[w.id];
-      if (!w.evolved && w.level >= WEAPON_MAX && this.hasPassive(def.evo.with)) evos.push({ type: 'evo', id: w.id });
+      if (!w.evolved && w.level >= WEAPON_MAX && this.evoReady(w)) evos.push({ type: 'evo', id: w.id });
       else if (!w.evolved && w.level < WEAPON_MAX && !this.banished.has(w.id)) pool.push({ type: 'wup', id: w.id, weight: 10 });
     }
     for (const p of this.passives) if (p.level < PASSIVES[p.id].max && !this.banished.has(p.id)) pool.push({ type: 'pup', id: p.id, weight: 7 });
@@ -2433,7 +2446,7 @@ export class Game {
       if (c) pool.push({ ...c, weight: 6 });
     }
     for (const p of this.passives) if (this.charmLbOk(p)) pool.push({ type: 'plb', id: p.id, weight: 6 });
-    if (this.weapons.length < MAX_WEAPONS) for (const id of WEAPON_IDS) if (!this.getWeapon(id) && !this.banished.has(id)) pool.push({ type: 'wnew', id, weight: 5 });
+    if (!this.stone && this.weapons.length < MAX_WEAPONS) for (const id of WEAPON_IDS) if (!this.getWeapon(id) && !this.banished.has(id)) pool.push({ type: 'wnew', id, weight: 5 });
     if (this.passives.length < MAX_CHARMS) for (const id of PASSIVE_IDS) if (!this.getPassive(id) && !this.banished.has(id) && !this.spent.has(id)) {
       // しんかに ひつようなら でやすく
       const need = this.weapons.some((w) => WEAPONS[w.id].evo.with === id && !w.evolved);
@@ -2494,7 +2507,8 @@ export class Game {
     if (w.level < WEAPON_MAX || this.banished.has(w.id)) return null;
     if (!w.evolved && !free) {
       const partner = def.evo.with;
-      if (this.hasPassive(partner)) return null; // 進化できる
+      // 進化できる
+      if (this.evoReady(w)) return null;
       // まだ進化用のチャームを取れる（BOSS モードは新しいチャームが出ないので、空き枠があっても取れない）
       if (!this.rush && this.passives.length < MAX_CHARMS && !this.banished.has(partner)) return null;
     }
@@ -2530,8 +2544,9 @@ export class Game {
       const w = this.getWeapon(c.id);
       w.evolved = true;
       w.t = 0;
+      if (w.cur) w.cur.t = 0;
       this.evolvedCount++;
-      save.seen.evos[c.id] = true;
+      if (!w.live) save.seen.evos[c.id] = true;
       evolved = w;
     } else if (c.type === 'lb') {
       const w = this.getWeapon(c.id);
@@ -2571,7 +2586,7 @@ export class Game {
     const items = [];
     for (let i = 0; i < n; i++) {
       // しんか ゆうせん
-      const evo = this.weapons.find((w) => !w.evolved && w.level >= WEAPON_MAX && this.hasPassive(WEAPONS[w.id].evo.with));
+      const evo = this.weapons.find((w) => !w.evolved && w.level >= WEAPON_MAX && this.evoReady(w));
       let c;
       if (evo) c = { type: 'evo', id: evo.id };
       else {
@@ -2678,7 +2693,7 @@ export class Game {
       v: 1, time: this.time, level: this.level, xp: this.xp, kills: this.kills, coins: this.coins, totalDmg: this.totalDmg,
       dmgBy: { ...this.dmgBy }, killsByType: { ...this.killsByType }, maxCombo: this.maxCombo, combo: this.comboT > 0 ? this.combo : 0,
       feverGauge: this.feverGauge, feverNeed: this.feverNeed, fevers: this.fevers, evolvedCount: this.evolvedCount, bosses: this.bosses, miracles: this.miracles,
-      weapons: this.weapons.map((w) => ({ id: w.id, level: w.level, evolved: w.evolved, lb: w.lb, lbN: w.lbN })),
+      weapons: this.weapons.map((w) => ({ id: w.id, level: w.level, evolved: w.evolved, lb: w.lb, lbN: w.lbN, ...(w.live ? { bag: stoneBag(w) } : {}) })),
       passives: this.passives.map((x) => ({ id: x.id, level: x.level, lbN: x.lbN })),
       arts: [...this.arts], revives: this.revives, revBuff: this.revBuff, rerolls: this.rerolls, skips: this.skips, banishes: this.banishes, banished: [...this.banished], spent: [...this.spent], autoPick: this.autoPick,
       roughGot: { ...this.roughGot }, healedTotal: this.healedTotal, moved: this.moved, charmed: this.charmed || 0, milestoneIdx: this.milestoneIdx,
@@ -2695,6 +2710,7 @@ export class Game {
     for (const x of s.weapons) {
       const w = this.addWeapon(x.id);
       w.level = x.level; w.evolved = x.evolved; if (x.lb) w.lb = x.lb; if (x.lbN) w.lbN = x.lbN;
+      if (w.live) stoneInit(w, x.bag);
     }
     this.passives = s.passives.map((x) => ({ id: x.id, level: x.level, ...(x.lbN ? { lbN: x.lbN } : {}) }));
     for (const id of s.arts) this.addArtifact(id, true);
@@ -2923,7 +2939,7 @@ export class Game {
     // じめん
     this.hazards.drawGround(ctx);
     for (const a of this.areas) if (this.inView(a, a.r)) drawArea(ctx, a, this.clock, this.fx.lite || this.fx.ultra);
-    for (const w of this.weapons) if (w.id === 'angelite') LOGIC.angelite.draw(this, w, w.s, ctx);
+    for (const w of this.drawn) if (w.id === 'angelite') LOGIC.angelite.draw(this, w, w.s, ctx);
 
     // アイテム（宝箱だけは自機の攻撃に埋もれないよう、あとで敵弾の下に描く）
     // ペクトライトのしずく：イルカの光（星形）と見分けやすいよう、丸い光で脈打たせる。
@@ -2933,7 +2949,7 @@ export class Game {
       if (pk.kind !== 'dew' || !this.inView(pk, 30)) continue;
       if (!dews) { dews = true; ctx.globalCompositeOperation = 'lighter'; }
       ctx.globalAlpha = 0.55 + 0.25 * Math.sin(this.clock * 7 + pk.x * 0.05);
-      ctx.drawImage(softSprite('#6fe0ff'), pk.x - 20, pk.y - 20 + Math.sin(this.clock * 5 + pk.x * 0.1) * 2, 40, 40);
+      ctx.drawImage(softSprite(K('#6fe0ff')), pk.x - 20, pk.y - 20 + Math.sin(this.clock * 5 + pk.x * 0.1) * 2, 40, 40);
     }
     if (dews) { ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
     const drawPickup = (pk) => {
@@ -2975,9 +2991,9 @@ export class Game {
     }
 
     // ぶき（うしろ）
-    for (const w of this.weapons) if (w.id === 'aquamarine') LOGIC.aquamarine.draw(this, w, w.s, ctx);
+    for (const w of this.drawn) if (w.id === 'aquamarine') LOGIC.aquamarine.draw(this, w, w.s, ctx);
 
-    for (const w of this.weapons) {
+    for (const w of this.drawn) {
       if (w.id === 'sapphire') LOGIC.sapphire.draw(this, w, w.s, ctx);
       else if (w.id === 'opal') LOGIC.opal.draw(this, w, w.s, ctx);
       else if (w.id === 'moonstone') LOGIC.moonstone.draw(this, w, w.s, ctx);
@@ -3004,7 +3020,7 @@ export class Game {
       if (pr.flame) {
         const t = pr.life / pr.max;
         if (!fire) { fire = true; ctx.globalCompositeOperation = 'lighter'; }
-        const spr = softSprite(t > 0.6 ? '#ffb84a' : t > 0.3 ? '#ff6a3d' : '#d62d6a');
+        const spr = softSprite(K(t > 0.6 ? '#ffb84a' : t > 0.3 ? '#ff6a3d' : '#d62d6a'));
         const s = pr.r * 0.9;
         ctx.globalAlpha = Math.min(1, t * 2.2) * (pr.fa || 1);
         // 進行方向に引き伸ばして、玉が途切れず炎の帯に見えるように
@@ -3016,7 +3032,7 @@ export class Game {
           // 芯（白飛びしない程度の明るいオレンジ）
           const c = pr.r * 0.5;
           ctx.globalAlpha = Math.min(0.85, (t - 0.25) * 2) * (pr.fa || 1);
-          ctx.drawImage(softSprite('#ffcf6a'), -c, -c, c * 2, c * 2);
+          ctx.drawImage(softSprite(K('#ffcf6a')), -c, -c, c * 2, c * 2);
         }
         if (pr.petal && !this.ultraMode) { calm(); drawFlamePetal(ctx, pr, t); }
         continue;
@@ -3131,7 +3147,7 @@ export class Game {
       }
     }
     // アメジストが敵に育てた結晶（敵の絵に隠れないよう、敵の上に描く）
-    for (const w of this.weapons) if (w.id === 'amethyst') LOGIC.amethyst.drawMarks(this, w, w.s, ctx);
+    { const w = this.formOf('amethyst'); if (w) LOGIC.amethyst.drawMarks(this, w, w.s, ctx); }
 
     // プレイヤー（いちばん うえ）
     if (this.state !== 'dying' && this.state !== 'over') {
