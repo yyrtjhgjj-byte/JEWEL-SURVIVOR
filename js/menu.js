@@ -4,7 +4,7 @@
 //  data-nav の無い画面（ジュエル選択・研磨の本番・リザルトなど）ではメニューを隠す
 //  新しい要素はハブのカード（HUBS）に足す
 // =====================================================================
-import { SHOP, UPPER_SHOP, ACHIEVEMENTS, ENEMIES, shopCost } from './data.js';
+import { SHOP, UPPER_SHOP, ACHIEVEMENTS, ENEMIES, shopCost, GACHA10_COST } from './data.js';
 import { gemIcon, roughIcon, shopIcon, pickaxeIcon, gavelIcon, enemyIcon } from './render.js';
 import { fmt } from './util.js';
 import { audio } from './audio.js';
@@ -138,7 +138,6 @@ const HUBS = {
       { id: 'workshop', f: 'コイン → 永続強化', en: 'WORKSHOP', jp: '工房', c: '#ffd24a', wide: true, icon: img(shopIcon('might', 120)), s: `最大 ${maxed(SHOP, save.upgrades)} / ${SHOP.length}`, go: () => showShop(false) },
       { id: 'masterworks', f: 'コイン → 上位強化・機能解放', en: 'MASTERWORKS', jp: '上位工房', c: '#b45cff', icon: img(shopIcon('crit', 96)),
         s: `最大 ${maxed(UPPER_SHOP, save.upgrades2 || {})} / ${UPPER_SHOP.length}`, go: () => showShop(true) },
-      { id: 'exchange', f: 'ジェムダスト → 原石・覚醒', en: 'EXCHANGE', jp: '交換所・覚醒', c: '#ff9f1c', icon: glyph('✦'), s: `ジェムダスト ${fmt(save.dust || 0)}`, go: () => showExchange(() => showHub('power')) },
     ];
   } },
   jewel: { en: 'JEWEL', jp: '宝石', cards: () => {
@@ -148,7 +147,8 @@ const HUBS = {
     const beasts = BEAST_IDS.filter((id) => beastLevel(id) > 0);
     return [
       { id: 'polish', f: '原石 → 宝石・練度', en: 'POLISH', jp: '研磨', c: '#e0b8ff', wide: true, icon: img(roughIcon('mystic', ROUGH.mystic.color, 120)), s: `原石 ${rough} 個`, go: () => showAtelier('polish') },
-      { id: 'mining', f: 'コイン → 原石・ジェムダスト', en: 'MINING', jp: '採掘', c: '#c9a36a', icon: img(pickaxeIcon(96)), s: `ジェムダスト ${fmt(save.dust || 0)}`, go: showGacha },
+      { id: 'mining', f: 'コイン → 原石・ジェムダスト', en: 'MINING', jp: '採掘', c: '#c9a36a', icon: img(pickaxeIcon(96)), s: `10 回 ${fmt(GACHA10_COST)} コイン`, go: showGacha },
+      { id: 'exchange', f: 'ジェムダスト → 原石', en: 'EXCHANGE', jp: '交換所', c: '#ff9f1c', icon: glyph('✦'), s: `ジェムダスト ${fmt(save.dust || 0)}`, go: () => showExchange(() => showHub('jewel')) },
       { id: 'auction', f: 'コイン → 宝石・原石', en: 'AUCTION', jp: 'オークション', c: '#ffd24a', icon: img(gavelIcon(96)), s: lot ? `開催中 LOT ${sess.cur + 1} / ${sess.lots.length}` : 'この回は終了', go: () => showAtelier('auction') },
       { id: 'collection', f: '練度 → 永続ボーナス', en: 'COLLECTION', jp: 'コレクション', c: '#ff4d6d', icon: img(gemIcon('ruby', 96)), s: `${collectionCount()} / ${COLLECTION_IDS.length} 種`, go: () => showAtelier('collection') },
       { id: 'beasts', f: '宝石 10 個 → 永続ボーナス', en: 'BEASTS', jp: '百獣', c: '#7fd0ff', icon: img(beastIcon(beasts[0] || 'sapphire', 96)), s: `召喚 ${beasts.length} / ${BEAST_IDS.length}`, go: () => showAtelier('beasts') },

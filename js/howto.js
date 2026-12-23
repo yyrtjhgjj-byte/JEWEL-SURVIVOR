@@ -3,7 +3,7 @@
 //  項目（topic）は見出しごとの小さな塊（part）でできていて、part には文・手順・一覧などを書く
 //  画面の ? は openHelp(項目の id, part の id) で開く（ui.js）
 // =====================================================================
-import { MAX_WEAPONS, MAX_CHARMS, WEAPON_MAX, GACHA_COST, GACHA10_COST, GACHA100_COST, GACHA100_UR, CHARM_LB_MAX, AWAKEN_MAX, GEMS } from './data.js';
+import { MAX_WEAPONS, MAX_CHARMS, WEAPON_MAX, GACHA_COST, GACHA10_COST, GACHA100_COST, GACHA100_UR, CHARM_LB_MAX, GEMS } from './data.js';
 import { ARTIFACT_MAX, ARTIFACTS } from './artifacts.js';
 import { ELEMENTS, GEM_ELEMENT } from './elements.js';
 import { gemIcon, roughIcon, shopIcon, pickaxeIcon, gavelIcon, enemyIcon, artifactIcon, itemSprite, xpSprite, coinIcon } from './render.js';
@@ -15,8 +15,9 @@ import { GATES, GATE_NAME } from './stages.js';
 // レア度・品質の色の並び（良い順）。遊び方とレベルアップ画面で使う
 export const RARITY_ORDER = `<span class="rar-order"><b class="prism-text">虹</b> › <b style="color:#f0c252">金</b> › <b style="color:#c792ff">紫</b> › <b style="color:#7fd0ff">青</b> › <b style="color:#5be0a4">緑</b> › <b style="color:#e8e6f2">白</b></span>`;
 
-// 解放の順（stages.js の GATES）：同じステージで開くものは 1 行にまとめる
-const gateRows = () => [...new Set(Object.values(GATES))].map((no) => [null, `STAGE ${no}`, Object.keys(GATES).filter((id) => GATES[id] === no).map((id) => GATE_NAME[id]).join('・')]);
+// 解放の順（stages.js の GATES）：同じステージで開くものは 1 行にまとめる。ステージのクリアでないものは文にする
+const gateRows = () => [...new Set(Object.values(GATES))].filter((g) => !g.t).map((no) => [null, `STAGE ${no}`, Object.keys(GATES).filter((id) => GATES[id] === no).map((id) => GATE_NAME[id]).join('・')]);
+const gateOthers = () => Object.keys(GATES).filter((id) => GATES[id].t).map((id) => `${GATE_NAME[id]}は${GATES[id].t}と開きます。`).join('');
 
 // 属性ごとの効果と、その属性の宝石
 function elementList() {
@@ -51,8 +52,8 @@ export const HOWTO_LOOP = [
 export const HELP_GROUPS = [
   { id: 'run', en: 'RUN', jp: 'ラン', ids: ['basics', 'levelup', 'gear', 'elements', 'items', 'flow', 'fever', 'artifacts'] },
   { id: 'stage', en: 'STAGE', jp: 'ステージ', ids: ['jewels', 'stages', 'bossrush', 'training'] },
-  { id: 'power', en: 'POWER', jp: '強化', ids: ['workshop', 'mining'] },
-  { id: 'jewel', en: 'JEWEL', jp: '宝石', ids: ['polish', 'collection', 'beasts', 'auction', 'legends', 'slot'] },
+  { id: 'power', en: 'POWER', jp: '強化', ids: ['workshop'] },
+  { id: 'jewel', en: 'JEWEL', jp: '宝石', ids: ['polish', 'mining', 'collection', 'beasts', 'auction', 'legends', 'slot'] },
   { id: 'biz', en: 'BUSINESS', jp: '経営', ids: ['biz'] },
   { id: 'more', en: 'ARCHIVE', jp: '記録・その他', ids: ['records', 'save', 'rebirth'] },
 ];
@@ -67,7 +68,7 @@ export function flowMapHTML() {
     [n(coin, 'コイン'), a, n(shopIcon('might', 40), '工房・上位工房'), a, strong],
     [n(rough, '原石'), a, n(roughIcon('mystic', ROUGH.mystic.color, 40), '研磨'), a, n(gemIcon('sapphire'), '宝石'), a, n('', '練度・百獣'), a, strong],
     [n(coin, 'コイン'), a, n(pickaxeIcon(40), '採掘'), a, n(rough, '原石'), n('', 'ジェムダスト')],
-    [n('', 'ジェムダスト'), a, n('', '交換所'), a, n(rough, '原石'), n('', '覚醒'), a, strong],
+    [n('', 'ジェムダスト'), a, n('', '交換所'), a, n(rough, '原石')],
     [n(coin, 'コイン'), a, n(gavelIcon(40), 'オークション'), a, n(gemIcon('emerald'), '宝石・原石')],
     [n(coin, 'コイン'), a, n(gemIcon('emerald'), '伝説の宝石'), a, strong],
     [n(coin, 'コイン'), '<i class="fm-a">⇄</i>', n('', '経営（会社資金）')],
@@ -180,8 +181,7 @@ export function helpTopics() {
       en: 'JEWELS', jp: 'ジュエル', icon: () => gemIcon('sapphire'),
       lead: '操作ジュエルごとに初期ウェポンと固有特性が異なります。',
       parts: [
-        { h: '解放', p: '初期はルビー・サファイア・ガーネットの 3 種。残りは実績やステージ初クリアで解放（未解放ジュエルをタップで条件確認）。' },
-        { h: '覚醒', p: `交換所でジェムダストを使い、ジュエル個別の攻撃力を +5% ずつ強化（最大 ${AWAKEN_MAX} 段階）。` },
+        { h: '解放', p: '初期はルビー・サファイア・ガーネットの 3 種。残りは実績・ステージ初クリアのほか、その宝石を研磨で入手しても解放（未解放ジュエルをタップで条件確認）。' },
       ],
     },
     stages: {
@@ -189,7 +189,7 @@ export function helpTopics() {
       lead: 'クリアごとに次のステージが解放されます。',
       parts: [
         { h: '章構成', p: '第1章（1〜5）・第2章（6〜11）・第3章（12〜15）・第4章（16〜22）。STAGE 2〜6 の初クリアで新規ジュエルを解放。' },
-        { h: '画面とモードの解放', p: '下のステージをクリアすると開きます。', rows: gateRows() },
+        { h: '画面とモードの解放', p: `下のステージをクリアすると開きます。${gateOthers()}`, rows: gateRows() },
         { h: 'ギミック', p: '常設地形と予告付きの大型イベントで構成されます。危険ギミックは円・線で予告され、敵味方双方に影響します。' },
         { h: 'モード', rows: [
           [null, 'HEAT', '難易度 0〜20（ステージ別保存）。上げるほど敵強化＋コイン増加。'],
@@ -229,19 +229,19 @@ export function helpTopics() {
       parts: [
         { h: '強化と返金', p: '攻撃力・HP・クールダウン・リロール・リバイブなどを強化。「全額返金」で消費コインを全回収できます（工房と上位工房は別管理）。上位工房は最大強化後に ON／OFF 切替可。' },
         { id: 'upper', h: '上位工房（MASTERWORKS）', p: `STAGE ${GATES.masterworks} をクリアすると解放。開始時レベルアップ・選択肢 +1・秘宝枠 +1・チャーム LB・オートコレクト・宝箱自動回収・採掘 100 連（STAGE ${GATES.mine100}）・裏オークション（STAGE ${GATES.blackAuction}）などを解放します。` },
-        { h: 'ダメージと上限超過', p: 'ラン外強化（キャラ・工房・覚醒・コレクション・百獣）とラン内強化（チャーム・秘宝）は乗算。クールダウン（下限 0.35 倍）・範囲（上限 2 倍、実効 8 割）・軽減（60%）・会心率（100%）の超過分は攻撃力へ変換（範囲は超過分の 1/5）。画面外の敵へのダメージは半減。' },
+        { h: 'ダメージと上限超過', p: 'ラン外強化（キャラ・工房・コレクション・百獣）とラン内強化（チャーム・秘宝）は乗算。クールダウン（下限 0.35 倍）・範囲（上限 2 倍、実効 8 割）・軽減（60%）・会心率（100%）の超過分は攻撃力へ変換（範囲は超過分の 1/5）。画面外の敵へのダメージは半減。' },
       ],
     },
     mining: {
       en: 'MINING', jp: '採掘と交換所', icon: () => pickaxeIcon(72),
-      lead: 'コインで原石を採掘し、副産物のジェムダストを交換所で活用します。',
+      lead: 'コインで原石を採掘し、たまったジェムダストは交換所で原石と交換します。',
       parts: [
         { h: '採掘', rows: [
           [null, '1 回', `${GACHA_COST} コイン。`],
           [null, '10 回', `${GACHA10_COST} コイン。大原石以上 1 点確定。`],
           [null, '100 回', `${GACHA100_COST.toLocaleString()} コイン。秘石 ${GACHA100_UR} 点以上確定（上位工房で解放）。`],
         ] },
-        { id: 'exchange', h: '交換所', p: 'ジェムダストを秘石・大原石・指定原石・覚醒へ交換できます。指定原石は宝石を指定して交換でき、研磨画面の「指定原石」から手動研磨します。' },
+        { id: 'exchange', h: '交換所', p: 'ジェムダストを秘石・大原石・指定原石へ交換できます。指定原石は宝石を指定して交換でき、研磨画面の「指定原石」から手動研磨します。' },
       ],
     },
     polish: {
@@ -375,7 +375,7 @@ export function helpTopics() {
         { h: '前世との統合', p: '現在の周回を終了し、前世データへ合算します。',
           rows: [
             [null, '合算', 'コイン・原石・ダスト・宝石所持/研磨数・撃破数・プレイ回数・ランク経験値'],
-            [null, '返還して合算', '工房/上位工房の消費コイン・覚醒消費ダスト・百獣消費宝石'],
+            [null, '返還して合算', '工房/上位工房の消費コイン・百獣消費宝石'],
             [null, '最高値採用', 'ステージクリア/最長・HEAT・BOSS モード・CHAOS・各種最高記録'],
             [null, '解放維持', 'ジュエル・実績・図鑑・ジュークボックス・画面とモード・CHAOS'],
           ] },

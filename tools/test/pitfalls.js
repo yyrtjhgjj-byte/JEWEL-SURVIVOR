@@ -362,6 +362,45 @@ const freeze = () => {
     is('前世と合流', await open(), all);
     const s1 = await slot();
     say(s1 === '120000000 90 2 5', '合流したあとのスロット（積立は今の額）', s1);
+    // 百獣：ステージのクリアではなく、どれか 1 体を召喚できるだけの宝石で開く。召喚して使ったあとも開いたまま
+    const now6 = { ...base, migrated: { ...base.migrated, opened: true }, stages: done(6), jewels: { ruby: { n: 9, best: 1, ct: 1, have: 9 } } };
+    const beasts = async (o) => String((await see({ ...now6, ...o })).split(' ').includes('beasts'));
+    is('百獣（6 までクリア・ルビー 9 個）', await beasts({}), 'false');
+    is('百獣（ルビー 10 個）', await beasts({ stages: {}, jewels: { ruby: { n: 10, best: 1, ct: 1, have: 10 } } }), 'true');
+    is('百獣（動物のいない宝石が 10 個）', await beasts({ stages: {}, jewels: { coal: { n: 10, best: 1, ct: 1, have: 10 } } }), 'false');
+    is('百獣（召喚して宝石を使った）', await beasts({ stages: {}, beasts: { ruby: 1 }, jewels: { ruby: { n: 10, best: 1, ct: 1, have: 0 } } }), 'true');
+    // ジュエルの解放：宝石を持っていれば使える。覚醒に使ったジェムダストは 1 度だけ戻る。NEW は新しく使えるようになったものだけ
+    const news = () => p.evaluate(async () => {
+      (await import('/js/ui.js')).showCharSelect();
+      const D = await import('/js/data.js');
+      return [...document.querySelectorAll('.char-cell')].map((c, i) => (c.querySelector('.mn-badge') ? D.CHAR_IDS[i] : '')).filter(Boolean).join(' ');
+    });
+    const { chars, ...seen0 } = base.seen;
+    const was = { ...base, seen: seen0, stats: { ...base.stats, runs: 9 }, dust: 7, awaken: { ruby: 3, amber: 5 }, unlocked: { ...base.unlocked, amber: true }, achievements: { awaken3: true }, jewels: { opal: { n: 1, best: 0, ct: 1, have: 0 }, coal: { n: 3, best: 0, ct: 1, have: 3 } } };
+    const state = () => p.evaluate(async () => { const s = window.__save; return [s.dust, 'awaken' in s, Object.keys(s.unlocked).filter((k) => s.unlocked[k]).join('+'), (await import('/js/artifacts.js')).unlockedArtifacts().join('+')].join(' '); });
+    await see(was);
+    is('覚醒の返還と、持っている宝石のジュエル', await state(), '247 false ruby+sapphire+garnet+amber+opal crown');
+    is('NEW（印ができる前から使えたものには付かない）', await news(), 'opal');
+    await p.locator('.char-cell .mn-badge').click();
+    is('NEW（押したあと）', await news(), '');
+    await p.reload();
+    await p.waitForFunction(() => window.__save);
+    is('開き直したあとの返還', await state(), '247 false ruby+sapphire+garnet+amber+opal crown');
+    is('NEW（開き直したあと）', await news(), '');
+    const got = await p.evaluate(async () => {
+      const A = await import('/js/atelier.js'), s = window.__save;
+      s.rough.shard = 5;
+      return [A.applyPolish('shard', 'emerald', 1, 1).opened, A.applyPolish('shard', 'emerald', 1, 1).opened, A.applyPolish('shard', 'coal', 1, 1).opened, !!s.unlocked.emerald, !!s.unlocked.coal].join(' ');
+    });
+    is('研磨で開くジュエル', got, 'true false false true false');
+    is('NEW（研磨で開いたもの）', await news(), 'emerald');
+    // 前世（印ができる前）と合わせたとき、前世で使えたものに NEW を付けない
+    await see({ ...base, migrated: { opened: true, charSeen: true }, unlocked: { ...base.unlocked, kyanite: true }, life: { id: 'n', n: 1 } }, { ...was, folded: ['a'], next: 'n' });
+    await p.evaluate(async () => { const R = await import('/js/rebirth.js'); if (!R.mergePast()) throw new Error('合流できない'); });
+    await p.reload();
+    await p.waitForFunction(() => window.__save);
+    is('合流したあとの返還とジュエル', await state(), '247 false ruby+sapphire+garnet+amber+kyanite+opal crown');
+    is('NEW（合流したあと）', await news(), 'opal kyanite');
     await p.context().close();
   };
 

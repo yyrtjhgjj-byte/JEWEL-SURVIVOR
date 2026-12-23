@@ -6,7 +6,7 @@
 //  裏オークション（上位工房で解放）は別枠の開催で、品質・カラットの下限が高く、値も張る。
 // =====================================================================
 import { save } from './save.js';
-import { COLLECTION_IDS, ABUNDANCE, GRADES } from './atelier.js';
+import { COLLECTION_IDS, ABUNDANCE, GRADES, openByGem } from './atelier.js';
 import { weightedPick } from './util.js';
 
 const r100 = (v) => Math.round(v / 100) * 100;
@@ -139,5 +139,5 @@ export function awardLot(lot) {
   rec.have = (rec.have || 0) + 1;
   if (lot.grade > rec.best) rec.best = lot.grade;
   if (lot.ct > rec.ct) rec.ct = lot.ct;
-  return { isNew: before.n === 0, bestUp: lot.grade > before.best && before.n > 0, ctUp: lot.ct > before.ct && before.n > 0 };
+  return { isNew: before.n === 0, opened: openByGem(lot.gem), bestUp: lot.grade > before.best && before.n > 0, ctUp: lot.ct > before.ct && before.n > 0 };
 }

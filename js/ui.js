@@ -2,13 +2,13 @@
 //  UI：タイトル / レベルアップ / 宝箱 / ガチャ / 図鑑 / リザルト
 // =====================================================================
 import {
-  ACH_GROUPS, GEMS, WEAPONS, WEAPON_IDS, WEAPON_MAX, PASSIVES, PASSIVE_IDS, MAX_WEAPONS, MAX_CHARMS, CHARACTERS, CHAR_IDS, ENEMIES, SHOP, UPPER_SHOP, shopCost,
-  ACHIEVEMENTS, GACHA_COST, GACHA10_COST, GACHA100_COST, GACHA100_UR, GACHA_TABLE, EXCHANGE, AWAKEN_MAX, LIMIT_BREAK, charmLbText, charmLbMax,
+  ACH_GROUPS, charUnlockText, GEMS, WEAPONS, WEAPON_IDS, WEAPON_MAX, PASSIVES, PASSIVE_IDS, MAX_WEAPONS, MAX_CHARMS, CHARACTERS, CHAR_IDS, ENEMIES, SHOP, UPPER_SHOP, shopCost,
+  ACHIEVEMENTS, GACHA_COST, GACHA10_COST, GACHA100_COST, GACHA100_UR, GACHA_TABLE, EXCHANGE, LIMIT_BREAK, charmLbText, charmLbMax,
 } from './data.js';
 import { gemIcon, coinIcon, roughIcon, artifactIcon, enemyImg, setEnemyImg, fillEnemyIcons, shopIcon, pickaxeIcon } from './render.js';
 import { mountLiveGem, GEM_LOOK } from './gem-gl.js';
 import { diagCrashes, diagLaunches, diagNotes, clearDiag, diagNote, diagNow } from './diag.js';
-import { ARTIFACTS, ARTIFACT_BY_ID, artifactUnlocked, unlockedArtifacts } from './artifacts.js';
+import { ARTIFACTS, ARTIFACT_BY_ID, artifactUnlocked, unlockedArtifacts, artifactByAch } from './artifacts.js';
 import { STAGES, STAGE_BY_ID, HEAT_MAX, heatMods, runPower, CHAPTERS, enemyChapter, FINALE_STAGES, stageTag, rushStep, gateOpen, gateText } from './stages.js';
 import { fmt, fmtTime, pick, todayStr, setHTML } from './util.js';
 import { ELEMENTS, elemOf, elementMul } from './elements.js';
@@ -377,7 +377,7 @@ const HINTS = {
   workshop: 'コインで永続強化。すべてのランに反映されます。',
   masterworks: 'ランの遊び方が変わる上位強化です。',
   mining: 'コインで原石を採掘。「研磨」で宝石になります。',
-  exchange: 'ジェムダストを原石や覚醒と交換できます。',
+  exchange: 'ジェムダストを原石と交換できます。',
   polish: '原石を磨いて宝石を入手。練度で永続ボーナス獲得。',
   collection: '磨いた宝石の一覧。練度と鉱物データを確認。',
   beasts: '同じ宝石 10 個で百獣を召喚・強化できます。',
@@ -544,7 +544,6 @@ export function showCharSelect() {
     const g = GEMS[sel];
     const w = WEAPONS[c.weapon];
     const unlocked = !!save.unlocked[sel];
-    const aw = save.awaken[sel] || 0;
     // 変わったところだけ書き換える（額縁の手前の枠は共通なので作り直さない。宝石はその場で描くキャンバスが隣に入るので、包みの中に置く）
     setHTML($('#detail', node), `
       <div class="char-detail">
@@ -553,26 +552,28 @@ export function showCharSelect() {
           <span class="sc-gw"><img class="sc-gem" src="${gemIcon(sel, 200)}" alt=""></span>
           <img class="sc-front" src="${showcaseFront()}" alt="">
           <i class="sc-spark" style="left:39px;top:49px"></i><i class="sc-spark" style="left:72px;top:80px;animation-delay:.9s"></i><i class="sc-spark" style="left:80px;top:36px;animation-delay:1.7s"></i>
-          ${aw ? `<span class="sc-aw">★${aw}</span>` : ''}
         </div>
         <div>
           <div class="name">${unlocked ? g.jp : '???'}</div>
           <div class="sub"><span class="en">${unlocked ? g.en : '???'}</span>${unlocked ? wordTag(sel) : ''}</div>
           <div class="cd-spec">
             <small>ウェポン</small><b>${w.name.replace('・', '・<wbr>')}</b>
-            <small>特性</small>${c.perk.split(' / ').map((s) => `<b>${s}</b>`).join('')}${aw ? `<span class="cd-aw">覚醒 +${aw}　攻撃力 +${aw * 5}%</span>` : ''}
+            <small>特性</small>${c.perk.split(' / ').map((s) => `<b>${s}</b>`).join('')}
           </div>
         </div>
       </div>
-      <div class="lore">${unlocked ? g.lore : '🔒 解放条件：' + (c.unlock || '???')}</div>`);
+      <div class="lore">${unlocked ? g.lore : '🔒 解放条件：' + charUnlockText(sel)}</div>`);
     $('#go', node).disabled = !unlocked;
     if (unlocked) mountLiveGem($('.sc-gem', node), sel);
   };
   CHAR_IDS.forEach((id) => {
     const cell = el(`<button class="char-cell ${save.unlocked[id] ? '' : 'locked'} ${id === sel ? 'sel' : ''}" style="--c:${gemColor(id)}">
       <img src="${gemIcon(id, 96)}">
-      ${save.awaken[id] ? `<span class="aw">★${save.awaken[id]}</span>` : ''}</button>`);
+      ${save.unlocked[id] && !save.seen.chars[id] && !CHARACTERS[id].start ? '<b class="mn-badge">NEW</b>' : ''}</button>`);
     cell.onclick = () => {
+      // 新しく使えるようになった印は、一度押したら消す
+      const nb = $('.mn-badge', cell);
+      if (nb) { nb.remove(); save.seen.chars[id] = true; persist(); }
       audio.cardFlip(CHAR_IDS.indexOf(id) % 5);
       sel = id;
       grid.querySelectorAll('.char-cell').forEach((x) => x.classList.remove('sel'));
@@ -1243,7 +1244,7 @@ export function showGacha() {
         ${upperLv('mine100') ? `<button class="btn primary g100" id="g100">×100<span class="sub">${fmt(GACHA100_COST)} コイン・秘石${GACHA100_UR}つ以上確定</span></button>` : ''}
       </div>
       <button class="btn dust-btn" id="gex" ${gateOpen(save, 'exchange') ? '' : 'disabled'}>EXCHANGE<span class="sub">${gateOpen(save, 'exchange') ? '交換所' : gateText('exchange')} ／ ジェムダスト <b id="dustn">${fmt(save.dust || 0)}</b></span></button>
-      <div class="odds">UR 3%：秘石 ／ SSR 10%：大原石 ／ SR 27%：原石 ／ R 60%：原石の欠片 ×2<br>掘るたびにジェムダスト（UR 10 ／ SSR 5 ／ SR 2 ／ R 1）が貯まり、交換所で秘石・大原石・覚醒と交換できます</div>
+      <div class="odds">UR 3%：秘石 ／ SSR 10%：大原石 ／ SR 27%：原石 ／ R 60%：原石の欠片 ×2<br>掘るたびにジェムダスト（UR 10 ／ SSR 5 ／ SR 2 ／ R 1）が貯まり、交換所で秘石・大原石・指定原石と交換できます</div>
     </div>`);
   show(node);
   firstHint(node, 'mining');
@@ -1389,27 +1390,20 @@ export function showExchange(onClose) {
     $('#xd', ov).textContent = fmt(save.dust || 0);
     const dust = save.dust || 0;
     let html = '';
-    const row = (key, icon, name, sub, cost, can) => {
+    const row = (key, icon, name, sub, cost) => {
       html += `<div class="exch-row"><img src="${icon}"><div class="xb"><div class="xn">${name}</div><div class="xs">${sub}</div></div>
-        <button class="btn small gold" data-x="${key}" ${can && dust >= cost ? '' : 'disabled'}>${cost}</button></div>`;
+        <button class="btn small gold" data-x="${key}" ${dust >= cost ? '' : 'disabled'}>${cost}</button></div>`;
     };
     for (const t of ['mystic', 'large']) {
       acts[t] = { cost: EXCHANGE[t], fn: () => { save.rough[t] = (save.rough[t] || 0) + 1; } };
-      row(t, roughIcon(t, ROUGH[t].color, 72), ROUGH[t].name, `所持 ${save.rough[t] || 0}`, EXCHANGE[t], true);
+      row(t, roughIcon(t, ROUGH[t].color, 72), ROUGH[t].name, `所持 ${save.rough[t] || 0}`, EXCHANGE[t]);
     }
     // 選べる原石：押すと宝石を選ぶ画面を開き、選んでから交換する
     html += '<div class="exch-label">指定原石（宝石を指定して交換）</div>';
     for (const t of ROUGH_IDS.slice().reverse()) {
       const have = pickRoughs().filter((x) => x.tier === t).reduce((a, x) => a + x.n, 0);
       acts['p' + t] = { pick: t };
-      row('p' + t, roughIcon(t, ROUGH[t].color, 72), `指定${ROUGH[t].name}`, `所持 ${have}`, EXCHANGE.pick[t], true);
-    }
-    html += '<div class="exch-label">覚醒（攻撃力 +5% ／ 最大 5 段階）</div>';
-    for (const id of CHAR_IDS) {
-      if (!save.unlocked[id]) continue;
-      const aw = save.awaken[id] || 0;
-      acts['a' + id] = { cost: EXCHANGE.awaken, can: aw < AWAKEN_MAX, fn: () => { save.awaken[id] = aw + 1; } };
-      row('a' + id, gemIcon(id, 72), GEMS[id].jp, aw >= AWAKEN_MAX ? '覚醒 MAX' : `覚醒 ★${aw} → ★${aw + 1}`, EXCHANGE.awaken, aw < AWAKEN_MAX);
+      row('p' + t, roughIcon(t, ROUGH[t].color, 72), `指定${ROUGH[t].name}`, `所持 ${have}`, EXCHANGE.pick[t]);
     }
     setHTML($('#xl', ov), html);
   };
@@ -1418,7 +1412,7 @@ export function showExchange(onClose) {
     if (!b || b.disabled) return;
     const a = acts[b.dataset.x];
     if (a.pick) { audio.tap(); pickRoughDialog(a.pick, render); return; }
-    if ((save.dust || 0) < a.cost || a.can === false) return;
+    if ((save.dust || 0) < a.cost) return;
     save.dust -= a.cost;
     a.fn();
     persist();
@@ -1761,13 +1755,13 @@ function setupBackup(node) {
     // タイトルに戻ったときに今日の分をもう一度受け取る（読み込む前に受け取った分は、上書きで消えているため）
     importSave(data);
     // 古い版のバックアップでも、起動時と同じ移行処理を通す（工房の支払い記録などが欠けたまま保存されないように）
-    const refund = app.migrateSave ? app.migrateSave() : 0;
+    const refunds = app.migrateSave ? app.migrateSave() : [];
     persist();
     audio.applyVolume();
     audio.levelUp();
     showTitle();
     notice('LOADED', 'バックアップを読み込みました');
-    if (refund) setTimeout(() => toast('上位工房の入れ替えに伴い返金', `+${refund.toLocaleString()} コイン`, 'MASTERWORKS'), 900);
+    if (refunds.length) setTimeout(() => refunds.forEach((x) => toast(...x)), 900);
   };
 }
 
@@ -2786,7 +2780,7 @@ export function results(res, cleared, extra) {
       const ach = $('#ach', node);
       ach.classList.remove('hidden');
       ach.innerHTML = '<div class="label">ACHIEVEMENTS UNLOCKED</div>' +
-        extra.newAch.map((a) => { const art = ARTIFACTS.find((x) => x.ach === a.id); return `<div>◆ ${a.name} <span class="muted"><span class="nw">+${fmt(a.coins)}</span>${a.unlock ? ` ／ <span class="nw">${GEMS[a.unlock].jp} 解放</span>` : ''}${art ? ` ／ <span class="nw">秘宝「${art.name}」解放</span>` : ''}</span></div>`; }).join('');
+        extra.newAch.map((a) => { const art = artifactByAch(a.id); return `<div>◆ ${a.name} <span class="muted"><span class="nw">+${fmt(a.coins)}</span>${a.unlock ? ` ／ <span class="nw">${GEMS[a.unlock].jp} 解放</span>` : ''}${art ? ` ／ <span class="nw">秘宝「${art.name}」解放</span>` : ''}</span></div>`; }).join('');
     }
   })();
 }

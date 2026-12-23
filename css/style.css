@@ -218,7 +218,6 @@ button { font-family: inherit; cursor: pointer; color: inherit; }
 .cd-spec { display: flex; flex-direction: column; align-items: flex-start; margin-top: 2px; font-family: var(--font-jp); }
 .cd-spec small { font-size: 10.5px; color: var(--muted); letter-spacing: 0.12em; line-height: 1.5; margin-top: 4px; }
 .cd-spec b { font-size: 13px; font-weight: 700; line-height: 1.45; word-break: keep-all; }
-.cd-spec .cd-aw { font-size: 12px; line-height: 1.5; color: var(--gold); word-break: keep-all; }
 /* ジュエル選択の展示（額装）：奥のベルベットと手前の枠は case-art.js の絵。宝石は gemIcon をそのまま置く */
 .showcase { position: relative; width: 120px; height: 148px; flex: none; border-radius: 8px; overflow: hidden; isolation: isolate; background: #0b0a10; box-shadow: 0 4px 14px rgba(0,0,0,0.5); }
 .showcase img, .showcase canvas { position: absolute; animation: none; }
@@ -226,7 +225,6 @@ button { font-family: inherit; cursor: pointer; color: inherit; }
 .showcase .sc-gem { left: 20px; top: 30px; width: 80px; height: 80px; }
 .sc-spark { position: absolute; width: 10px; height: 10px; background: #fff; clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%); animation: scTwinkle 2.4s ease-in-out infinite; }
 @keyframes scTwinkle { 0%, 100% { opacity: 0; transform: scale(0.3) rotate(0deg); } 50% { opacity: 1; transform: scale(1) rotate(45deg); } }
-.sc-aw { position: absolute; right: 16px; top: 15px; font-family: var(--font); font-weight: 700; font-size: 12px; color: var(--gold); text-shadow: 0 0 6px rgba(0,0,0,0.9), 0 0 6px rgba(255,197,61,0.8); }
 .showcase.locked .sc-gem { filter: brightness(0) drop-shadow(0 0 1px rgba(255,255,255,0.5)); }
 .showcase.locked .sc-spark { display: none; }
 .lore { font-family: var(--font-jp); font-size: 13px; line-height: 1.7; margin-top: 10px; color: #c9c6dc; }
@@ -240,7 +238,7 @@ button { font-family: inherit; cursor: pointer; color: inherit; }
 .char-cell.locked img { filter: grayscale(1) brightness(0.3); }
 .char-cell.locked::after { content: 'LOCKED'; position: absolute; bottom: 4px; font-size: 9px; letter-spacing: 0.2em; color: var(--muted); }
 .char-cell.sel { border-color: var(--c, #fff); background: rgba(34,31,50,0.92); box-shadow: 0 0 18px var(--c, #fff), inset 0 0 14px rgba(255,255,255,0.08); }
-.char-cell .aw { position: absolute; bottom: 3px; right: 5px; font-size: 10px; font-weight: 700; color: var(--gold); }
+.char-cell .mn-badge { top: 4px; left: 4px; right: auto; }
 .toggle-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-weight: 700; letter-spacing: 0.1em; }
 .toggle-row small { display: block; font-family: var(--font-jp); color: var(--muted); font-weight: 500; letter-spacing: 0; }
 

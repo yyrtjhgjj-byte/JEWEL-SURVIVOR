@@ -132,7 +132,7 @@ const SCREENS = [
   ['hub-more', imp('menu', 'showHub', 'more')],
   ['shop', imp('ui', 'showShop', false)],
   ['upper', imp('ui', 'showShop', true)],
-  ['exchange', `(async()=>{const M=await import('/js/menu.js');M.showHub('power');document.querySelector('#h-exchange').click();})()`],
+  ['exchange', `(async()=>{const M=await import('/js/menu.js');M.showHub('jewel');document.querySelector('#h-exchange').click();})()`],
   ['polish', imp('atelier-ui', 'showAtelier', 'polish')],
   ['mining', `(async()=>{const M=await import('/js/menu.js');M.showHub('jewel');document.querySelector('#h-mining').click();})()`],
   ['auction', imp('atelier-ui', 'showAtelier', 'auction')],

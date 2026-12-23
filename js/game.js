@@ -369,12 +369,11 @@ export class Game {
       const lv2 = (save.upgrades2 || {})[it.id] || 0;
       if (lv2 && !(save.upgrades2Off || {})[it.id]) add(it.per, lv2);
     }
-    s.might += 0.05 * (save.awaken[this.charId] || 0);
     add(collectionStats()); // 研磨コレクションの練度ボーナス
     add(beastStats()); // 百獣
     // 伝説の宝石：完成した数だけ与ダメージが上がる
     add({ dmgUp: LEGEND_DMG * legendsDone(save) });
-    // 攻撃力はラン外（キャラ・工房・覚醒・練度・百獣）とラン中（チャーム・秘宝・上限超過）を別枠で掛け合わせる
+    // 攻撃力はラン外（キャラ・工房・練度・百獣）とラン中（チャーム・秘宝・上限超過）を別枠で掛け合わせる
     const mightOut = s.might;
     s.might = 1;
     // チャームは秘宝の倍率（ペンダントの最大HP・プリズムの範囲）より先に足す（チャームの分にも倍率が掛かるように）
