@@ -36,7 +36,7 @@ let shaderBad = false;
 const badParts = new Set();
 
 // 見た目の数値。mode：trace（透明）・cab（カボション）・facet（石炭のかたまり）・jet（黒玉のカット）・tumble（御影石。kind 0 が丸石、1 がカット）・milk（乳白の、平らな面で囲まれた石）
-// t：長さ 1 進んだときに残る光の割合（RGB）、d：濃さ、pleo：横向きに進むときの色（多色性）、bi：バイカラーのもう一方の色、lamp：電球の光で見える色（変色する石。照明の W とそろえて使う）
+// t：長さ 1 進んだときに残る光の割合（RGB）、d：濃さ、pleo：横向きに進むときの色（多色性）、bi：バイカラーのもう一方の色、shift：変色する石の [切り替わりの途中, 電球の光] の色（t・pleo は昼の光）
 // kind：シェーダーの石の番号、ri：屈折率（不透明な石）
 // env：その石だけの照明（ENVS の名前）。exp・fire：その石だけの明るさ・ファイア（省くと 1.2・1.6）、spin0：置く向き（度。旧アイコンの向きに合わせる）、fill：照明のあいだの暗い空の明るさの倍率（中が黒く沈む石の地の色を見せる）、sheen：表の面の映り込みの強さ（省くと 1。大きな平らな面が白く光りすぎないように）
 const T = (cut, ior, disp, t, d, ex) => ({ mode: 'trace', cut, ior, disp, t, d, ...ex });
@@ -49,7 +49,7 @@ export const GEM_LOOK = {
   sapphire: T('oval', 1.77, 0.018, [0.12, 0.25, 0.95], 1.2),
   amethyst: T('oval', 1.544, 0.013, [0.45, 0.2, 0.9], 1.3),
   garnet: T('cushion', 1.76, 0.027, [0.58, 0.02, 0.06], 1.35),
-  alexandrite: T('cushion', 1.75, 0.015, [0.08, 0.85, 0.4], 1.25, { pleo: [0.85, 0.2, 0.5], env: 'alex', lamp: [0.74, 0.02, 0.22] }),
+  alexandrite: T('cushion', 1.75, 0.015, [0.08, 0.85, 0.4], 1.25, { pleo: [0.85, 0.2, 0.5], env: 'alex', shift: [{ t: [0.2, 0.33, 0.44], pleo: [0.6, 0.17, 0.42] }, { t: [0.56, 0.08, 0.3], pleo: [0.5, 0.1, 0.26] }] }),
   redberyl: T('cushion', 1.57, 0.014, [0.95, 0.12, 0.24], 1.05),
   emerald: T('step', 1.58, 0.014, [0.1, 0.8, 0.38], 1.1),
   aquamarine: T('step', 1.58, 0.014, [0.44, 0.88, 0.99], 1.3, { exp: 0.95, fire: 1 }),
@@ -316,6 +316,17 @@ export const CUTS = {
 };
 const PORTRAIT = ['oval', 'step', 'baguette', 'cabOval'];
 const sigmaOf = (rgb, d) => rgb.map((c) => -Math.log(Math.max(1e-4, c)) * d);
+// 変色する石（shift）の、描き始めて sec 秒の色（[uSig, uPleo]）。SHIFT_PER 秒で昼の光 → 電球の光 → 昼の光と 1 周し、SHIFT_SW 秒かけて移る。
+// 石全体の色を変え、間は光の吸われ方でつなぐ（2 つの絵を重ねて混ぜると茶色く濁る）
+const SHIFT_PER = 16, SHIFT_SW = 3;
+function shiftAt(g, sec) {
+  const half = SHIFT_PER / 2, x = sec % SHIFT_PER, u = Math.max(0, ((x % half) - (half - SHIFT_SW)) / SHIFT_SW), e = u * u * (3 - 2 * u);
+  const w = (x < half ? e : 1 - e) * 2, K = [g, ...g.shift], i = w < 1 ? 0 : 1;
+  return ['t', 'pleo'].map((k) => {
+    const a = sigmaOf(K[i][k], g.d), b = sigmaOf(K[i + 1][k], g.d);
+    return a.map((v, c) => v + (b[c] - v) * (w - i));
+  });
+}
 
 // ---------------------------------------------------------------- 照明（宝石の撮影：黒い背景にソフトボックスと小さな強い光）
 function lightsOf(list, soft) {
@@ -327,8 +338,8 @@ const ENV_FACET = { L: lightsOf([...ring(6, 42, 13, 5, 15), ...ring(12, 68, 2.6,
 // ダイヤモンド：小さな強い光をもっと小さく鋭くして（光が波長ごとに分かれて、ファイアが虹色に見える）、大きな箱を高さ交互に置く（6 つを同じ高さに並べると、テーブルの真ん中に箱が丸く白く写り込むため）
 const ENV_DIAMOND = { ...ENV_FACET, L: lightsOf([...ring(3, 50, 13, 5, 15), ...ring(3, 36, 13, 5, 75), ...ring(12, 68, 0.6, 565, 7), ...ring(4, 18, 9, 3, 40)], 1.3) };
 // アレキサンドライト：見る向きの真正面に小さな光を置き、頭の影を消す（テーブルの奥で反射して戻る光が青緑に明るく出る。
-// 正面寄りでも大きな光にすると、表の面で跳ね返って白くなる）。W は電球の光で、石の中を通ると赤紫になる（変色）
-const ENV_ALEX = { ...ENV_FACET, head: 0.1, L: lightsOf([...ring(6, 42, 13, 5, 15), ...ring(12, 68, 2.6, 30, 7), ...ring(1, 89.9, 10, 3, 0)], 1.3), W: lightsOf([...ring(3, 42, 10, 3.75, 45), ...ring(5, 20, 12, 3.75, 15)], 1.4) };
+// 正面寄りでも大きな光にすると、表の面で跳ね返って白くなる）
+const ENV_ALEX = { ...ENV_FACET, head: 0.1, L: lightsOf([...ring(6, 42, 13, 5, 15), ...ring(12, 68, 2.6, 30, 7), ...ring(1, 89.9, 10, 3, 0)], 1.3) };
 // チタナイト：大きな箱を弱めて小さな強い光を残す（箱が明るいと、分かれた虹色が白に埋もれる）
 const ENV_TITAN = { ...ENV_FACET, L: lightsOf([...ring(6, 42, 12, 2.4, 15), ...ring(12, 68, 0.9, 420, 7), ...ring(4, 18, 9, 3, 40)], 1.25) };
 // 賢者の石：八面体は面が大きく傾いていて、ふだんの照明だけでは中が暗く沈むので、石の後ろから柔らかい光を 2 つ足す
@@ -350,7 +361,6 @@ out vec4 o;
 uniform vec2 uRes; uniform float uSpan, uExp; uniform mat3 uR; uniform int uKind, uSS;
 uniform vec4 uP[112]; uniform int uN;
 uniform vec3 uIor, uSig, uSig2, uPleo; uniform float uPleoOn, uBiOn, uBiAt;
-uniform vec3 uSigW; uniform vec4 uW[8]; uniform vec2 uWc[8]; uniform int uNLW;
 uniform vec2 uCau; uniform int uNW; uniform float uPersp;
 uniform vec3 uAbc; uniform float uSheen;
 uniform vec4 uL[24]; uniform vec2 uLc[24]; uniform int uNL; uniform vec4 uEnv; uniform vec2 uHead; uniform vec2 uFlag;
@@ -382,12 +392,6 @@ vec3 vor3(vec3 x){ vec3 i = floor(x); float d1 = 9., d2 = 9., id = 0.;
     if (d < d1) { d2 = d1; d1 = d; id = hash3(cc + 113.); } else if (d < d2) d2 = d; }
   return vec3(d1, d2, id); }
 // 1 つの波長の光線：外から入り、中で反射を繰り返して、出た光を足す（色の吸収は RGB でまとめて計算する）
-// 電球の光（変色する石だけ）：昼の光とは別の方向に置き、石の中を通ると uSigW の色になる
-float bulb(vec3 d){
-  float v = 0.;
-  for (int i = 0; i < 8; i++) { if (i >= uNLW) break; float c = dot(d, uW[i].xyz); if (c > uWc[i].y) v += uW[i].w * min(1., (c - uWc[i].y) / (uWc[i].x - uWc[i].y)); }
-  return v;
-}
 vec3 trace(vec3 ro, vec3 rd, vec3 rr, float ior, out bool hit){
   float tin = -1e9, tout = 1e9; int ni = -1;
   for (int i = 0; i < 112; i++) { if (i >= uN) break; vec4 p = uP[i]; float dn = dot(p.xyz, rd), dist = p.w - dot(p.xyz, ro);
@@ -400,21 +404,19 @@ vec3 trace(vec3 ro, vec3 rd, vec3 rr, float ior, out bool hit){
   vec3 rw = uR * (rr + 2. * dot(-n, rr) * n);
   vec3 outv = vec3(F * env(rw) * flagF(rw)) * uSheen;
   float k = 1. / ior, ct = sqrt(max(0., 1. - k * k * (1. - ci * ci)));
-  vec3 v = k * rd + (k * ci - ct) * n; vec3 T = vec3(1. - F), Tw = T, red = vec3(0);
+  vec3 v = k * rd + (k * ci - ct) * n; vec3 T = vec3(1. - F);
   for (int b = 0; b < 8; b++) {
-    if (max(max(T.x, uNLW > 0 ? Tw.x : 0.), max(T.y, T.z)) < .004) break;
+    if (max(T.x, max(T.y, T.z)) < .004) break;
     float tm = 1e9; int ei = -1;
     for (int i = 0; i < 112; i++) { if (i >= uN) break; vec4 q = uP[i]; float dn = dot(q.xyz, v); if (dn <= 1e-9) continue; float t = (q.w - dot(q.xyz, p)) / dn; if (t < tm) { tm = t; ei = i; } }
     if (ei < 0) break;
     vec3 s = uSig;
     if (uPleoOn > 0.) { float w = abs(v.z); s = uSig * w + uPleo * (1. - w); }
     if (uBiOn > 0.) { vec3 m = p + v * tm * .5; s = mix(uSig, uSig2, clamp((m.x - uBiAt) / .18 + .5, 0., 1.)); }
-    T *= exp(-s * tm); if (uNLW > 0) Tw *= exp(-uSigW * tm);
-    p += v * tm; n = uP[ei].xyz; ci = dot(n, v); F = fres(ci, 1. / ior);
-    if (F < 1.) { k = ior; ct = sqrt(max(0., 1. - k * k * (1. - ci * ci))); vec3 w = uR * (k * v + (ct - k * ci) * n); outv += T * (1. - F) * env(w); if (uNLW > 0) red += Tw * (1. - F) * bulb(w); T *= F; Tw *= F; }
+    T *= exp(-s * tm); p += v * tm; n = uP[ei].xyz; ci = dot(n, v); F = fres(ci, 1. / ior);
+    if (F < 1.) { k = ior; ct = sqrt(max(0., 1. - k * k * (1. - ci * ci))); outv += T * (1. - F) * env(uR * (k * v + (ct - k * ci) * n)); T *= F; }
     v -= 2. * ci * n; p -= n * 1e-5;
   }
-  if (uNLW > 0) outv += red * max(0., 1. - 2.2 * max(outv.g, outv.b));
   return outv + T * .02;
 }
 // 波長（0＝赤の端 700nm 〜 1＝紫の端 400nm）の色の重み（RGB）。足した重みで割って、全部の波長で白になるようにする
@@ -1462,14 +1464,6 @@ export function applyLook(gl, uni, id) {
   gl.uniform4fv(uni.uL, L);
   gl.uniform2fv(uni.uLc, Lc);
   gl.uniform1i(uni.uNL, E.L.length);
-  // 電球の光（変色する石だけ。lamp がその光で見える色）
-  const W = g.lamp ? E.W || [] : [];
-  gl.uniform1i(uni.uNLW, W.length);
-  if (W.length) {
-    gl.uniform3fv(uni.uSigW, sigmaOf(g.lamp, g.d));
-    gl.uniform4fv(uni.uW, W.flatMap((l) => [...l.dir, l.I]));
-    gl.uniform2fv(uni.uWc, W.flatMap((l) => [l.c0, l.c1]));
-  }
   const fill = g.fill || 1;
   gl.uniform4f(uni.uEnv, E.sky0 * fill, E.sky1 * fill, E.floor * fill, 0);
   gl.uniform2f(uni.uHead, Math.cos(E.head * D2R), Math.cos(E.head * 1.4 * D2R));
@@ -1502,7 +1496,7 @@ export function applyLook(gl, uni, id) {
 }
 
 // ---------------------------------------------------------------- 描く道具（キャンバス 1 枚に 1 つ）
-const UNIFORMS = ['uFlag', 'uRes', 'uSpan', 'uExp', 'uR', 'uKind', 'uSS', 'uP', 'uN', 'uIor', 'uCau', 'uNW', 'uPersp', 'uSig', 'uSig2', 'uPleo', 'uPleoOn', 'uBiOn', 'uBiAt', 'uAbc', 'uL', 'uLc', 'uNL', 'uEnv', 'uHead', 'uSheen', 'uSigW', 'uW', 'uWc', 'uNLW'];
+const UNIFORMS = ['uFlag', 'uRes', 'uSpan', 'uExp', 'uR', 'uKind', 'uSS', 'uP', 'uN', 'uIor', 'uCau', 'uNW', 'uPersp', 'uSig', 'uSig2', 'uPleo', 'uPleoOn', 'uBiOn', 'uBiAt', 'uAbc', 'uL', 'uLc', 'uNL', 'uEnv', 'uHead', 'uSheen'];
 
 // 彫りの地図を 2 番目のテクスチャに置く（1 番目は仕上げで使う）
 function carveTex(gl, prog) {
@@ -1594,8 +1588,8 @@ function createRenderer(canvas, id) {
 
   // W×W（o.h があれば W×H）で描く。rockT・rockS は置いた向きからのずれ（度）
   // o（鑑賞画面）：yaw・pitch は画面の縦軸・横軸まわりの回転（度）、zoom は拡大の倍率、exp・fire・glint は明るさ・ファイア・きらめき、
-  // h は縦の大きさ（宝石は短い辺に合わせて写る）。省くと石ごとの値（アイコンと同じ見た目）
-  const draw = (W, rockT = 0, rockS = 0, ss = 1, o = null) => {
+  // h は縦の大きさ（宝石は短い辺に合わせて写る）。省くと石ごとの値（アイコンと同じ見た目）。sec は変色する石の色の時刻（秒。0 は昼の光）
+  const draw = (W, rockT = 0, rockS = 0, ss = 1, o = null, sec = 0) => {
     const g = look;
     const H = o && o.h ? o.h : W;
     if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
@@ -1620,6 +1614,7 @@ function createRenderer(canvas, id) {
     if (clear) {
       gl.uniform2fv(uni.uCau, cauchy(g, o && o.fire != null ? o.fire : g.fire == null ? 1.6 : g.fire));
       gl.uniform1i(uni.uNW, o && o.nw ? o.nw : NW);
+      if (g.shift) { const [s, p] = shiftAt(g, sec); gl.uniform3fv(uni.uSig, s); gl.uniform3fv(uni.uPleo, p); }
       gl.uniform1f(uni.uPersp, o && o.persp != null ? o.persp : PERSP);
     }
     gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
@@ -1755,7 +1750,7 @@ function tick(now) {
     // （鑑賞画面は大きく、1 回の描画が長すぎると GPU が止まったとみなされて WebGL を失う）
     const ss = still && L.scale >= 1 && W * v.o.h * 4 <= STILL_MAX ? 2 : 1;
     drew = { id: L.id, W, H: v.o.h, ss, scale: L.scale, dt };
-    L.r.draw(W, v.rockT, v.rockS, ss, v.o);
+    L.r.draw(W, v.rockT, v.rockS, ss, v.o, v.sec);
     if (still) L.last = 0;
   } else {
     const t = (now - L.t0) / 1000;
@@ -1763,7 +1758,7 @@ function tick(now) {
     drew = { id: L.id, W, H: W, ss: 1, scale: L.scale, dt };
     const rt = 10 * Math.sin(t * 0.9) * L.dir[0], rs = 14 * Math.sin(t * 0.6) * L.dir[1];
     if (GEM_LOOK[L.id].stand) L.r.draw(W, 0, 0, 1, { yaw: rs * 1.6, pitch: rt * 0.8 });
-    else L.r.draw(W, rt, rs, 1);
+    else L.r.draw(W, rt, rs, 1, null, t);
   }
   if (!L.shown) {
     L.shown = true;
@@ -1773,7 +1768,7 @@ function tick(now) {
 }
 
 // img（書き出した画像）の宝石を、その場で描く宝石に置き換える。
-// ctl（鑑賞画面）：ctl.frame(now, force) が描く値 { rockT, rockS, o, still } を返す（描かなくてよいときは null。force なら必ず返す）。
+// ctl（鑑賞画面）：ctl.frame(now, force) が描く値 { rockT, rockS, o, sec, still } を返す（描かなくてよいときは null。force なら必ず返す）。
 // 別の img に付け直すと外れる
 // 鑑賞画面で止まったときに 4 点で描いてよい、1 回の点の数の上限（約 640×640 画素ぶん）
 const STILL_MAX = 640 * 640 * 4;
