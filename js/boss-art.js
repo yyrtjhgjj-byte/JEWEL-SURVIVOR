@@ -21,6 +21,7 @@ export const BOSS_ART = {
   kingyellow: { n: 1, c: [0.48, 0.5], k: 1 },
   monolith: { n: 1, c: [0.5, 0.45], k: 1.05 },
   azathoth: { n: 2, c: [0.5, 0.5], k: 1.05 },
+  piper: { n: 2, c: [0.55, 0.5], k: 1.1 },
   motherjelly: { n: 1, c: [0.42, 0.42], k: 1.14 },
   serpent: { n: 1, c: [0.5, 0.54], k: 1.08 },
   shoggoth: { n: 1, c: [0.52, 0.5], k: 1.06 },
@@ -68,7 +69,7 @@ export const BOSS_ART = {
   homunculus: { n: 3, c: [0.53, 0.56], k: 1.05 },
 };
 // ボスが途中で出す仲間のうち、描き込んだ絵を持つもの。ボスと一緒にランの始めに読み込む（書き忘れると、出てきたとき enemy-art の絵のままになる）
-export const BOSS_MATES = { bufo: ['aquila'], worm: ['wormseg'] };
+export const BOSS_MATES = { bufo: ['aquila'], worm: ['wormseg'], azathoth: ['piper'] };
 const file = (type, f) => `img/bosses/${type}${BOSS_ART[type].n > 1 ? '_' + f : ''}.webp`;
 export const bossFrames = (type) => (BOSS_ART[type] ? BOSS_ART[type].n : 0);
 export const bossFrame = (type, frame) => Math.max(0, Math.min(frame, BOSS_ART[type].n - 1));
