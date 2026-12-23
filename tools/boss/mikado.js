@@ -10,7 +10,7 @@ const FIRE = ['#3a0602', '#b42a04', '#ff7a10', '#ffcc3a', '#fffce0'], STEEL = ['
 // 渦の文様
 const swirl = (x, c, k, d, col, w) => { const P = Array.from({ length: 16 }, (_, i) => { const t = i / 15, a = d * (t * 9.4 + 0.6), q = k * (1 - t * 0.86); return [c[0] + Math.cos(a) * q, c[1] + Math.sin(a) * q]; }); ink(x, [[c[0] - d * k * 1.7, c[1] + k * 0.9], [c[0] - d * k * 0.2, c[1] + k * 1.15], ...P], w, col, 0.2, 0.7); };
 // 衣の部品。C は { robe 表, dark 襟と裾の暗い帯, trim 縁 }
-function kit(S, R, C) {
+export function kit(S, R, C) {
   const band = (x, l, w) => { x.save(); x.globalCompositeOperation = 'source-atop'; x.lineJoin = 'round'; const c = curve(l, 5); for (const [q, s] of [[w, css(C.trim[1])], [w * 0.92, css(C.trim[3])], [w * 0.74, css(C.trim[1])], [w * 0.68, css(C.dark[1])]]) { x.beginPath(); c.forEach((p) => x.lineTo(p[0], p[1])); x.lineWidth = q; x.strokeStyle = s; x.stroke(); } x.restore(); };
   const robe = (pts, folds, g, o = {}) => cloth(S, R.l(pts), folds.map(([l, w, h]) => [R.l(l), w, h]), o.cols || C.robe, { gain: g, T: 24, rim: C.rim, deco: (x) => { for (const l of o.hem || []) band(x, R.l(l), o.w || 46); if (o.deco) o.deco(x); } });
   // 襟：打ち合わせの帯。[点の並び]

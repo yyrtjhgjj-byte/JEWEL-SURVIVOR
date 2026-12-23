@@ -56,7 +56,7 @@ export function crown(S, line, w0, spikes, cols, jewel, o = {}) {
 // slim あごの細さ（0〜1）・jaw 口の開き（度）・eyes 'open' | 'shut' | 'none'・angry 眉の寄せ・old しわ・muscle(x, q) 肌の上への描き足し。返すのは口の座標系と点の写し方
 export function head3(S, R, o = {}) {
   const jaw = o.jaw || 0, J = R.sub([0, -0.3, 0.0], 0, -jaw), u = R.u(0, 0, 0.6), px = (v) => v * u / 80, mir = (l, s) => l.map((q) => [q[0] * s, ...q.slice(1)]), both = (f) => [-1, 1].flatMap(f), C = o.cols, SH = '#0a0410', an = o.angry || 0;
-  const skin = (x, f, g = 1) => paint(x, f, C, { gain: g * (o.gain || 1), rim: o.rim, rimA: o.rimA ?? 0.5, tex: (X, Y) => (fbm(X * 0.09, Y * 0.09) - 0.5) * (o.rough ?? 0.1) });
+  const skin = (x, f, g = 1) => paint(x, f, C, { gain: g * (o.gain || 1), rim: o.rim, rimA: o.rimA ?? 0.5, tex: o.tex || ((X, Y) => (fbm(X * 0.09, Y * 0.09) - 0.5) * (o.rough ?? 0.1)) });
   // ---- あご（開くときは別の部品）
   const chin = (Q, y) => [...both((s) => [[[0.5 * s, y + 0.02, 0.02, 0.25], [0.37 * s, y - 0.28, 0.24, 0.2], [0.14 * s, y - 0.52, 0.52, 0.17], [0, y - 0.54, 0.56, 0.17]]]), [[0, y - 0.2, 0.3, 0.3], [0, y - 0.46, 0.5, 0.2]]];
   if (jaw > 6) { const f = form(J, chin(J, -0.02), { k: 10, th: 9, bumps: [[[-0.12, -0.56, 0.74], [0.12, -0.56, 0.74], 0.1, 0.05]] }); S.layer((x) => skin(x, f, 0.92), { ol: 3.4 }); }
@@ -111,7 +111,7 @@ export function head3(S, R, o = {}) {
   return { J, u, px, mir };
 }
 
-// 頭の髪。生え際から後ろへ流す。rows は奥の段から [正面からの角度（50 で額の生え際・90 で耳の後ろ）, 本数, 長さ, 太さ, 明るさ]
+// 頭の髪。生え際から後ろへ流す。hull は束の外側の線の色。rows は奥の段から [正面からの角度（50 で額の生え際・90 で耳の後ろ）, 本数, 長さ, 太さ, 明るさ]
 export function scalp(S, H, cols, rows, o = {}) {
   const r = rng(o.seed || 9), [a0, a1] = o.arc || [-35, 215];
   for (const [cone, n, len, w, lum] of rows) S.layer((x) => {
@@ -120,5 +120,5 @@ export function scalp(S, H, cols, rows, o = {}) {
       const v = [c * (o.out ?? 0.8) + (o.wind?.[0] || 0), s * (o.up ?? 0.7) + (o.wind?.[1] || 0), -(o.back ?? 0.7)], d = H.d(at, v), u = H.u(...at);
       lock(x, d[0], d[1], d[2] * D2R + (r() - 0.5) * 0.3, len * u * Math.max(0.55, d[3]) * (0.75 + r() * 0.5), w * u, (c > 0 ? 1 : -1) * (o.curl ?? 0.5) * (s > -0.2 ? 1 : -0.6), cols, { root: 1, lum: lum + (r() - 0.5) * 0.12, seed: i * 3 + n + (o.seed || 0), wave: o.wave ?? 1, lw: o.lw ?? 2.2, line: o.line });
     }
-  }, { ol: 2.4, sh: 0.6, shB: 6 });
+  }, { ol: 2.4, sh: 0.6, shB: 6, line: o.hull });
 }
