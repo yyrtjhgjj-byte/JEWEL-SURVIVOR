@@ -35,7 +35,7 @@ let shaderBad = false;
 // 見た目の数値。mode：trace（透明）・cab（カボション）・facet（不透明なカット面）・tumble（丸く磨いた石）
 // t：長さ 1 進んだときに残る光の割合（RGB）、d：濃さ、pleo：横向きに進むときの色（多色性）、bi：バイカラーのもう一方の色
 // fog・fogD：乳白（中で散る光の色と濃さ）、kind：シェーダーの石の番号、ri：屈折率（不透明な石）
-// env：その石だけの照明（ENVS の名前）。exp・fire：その石だけの明るさ・ファイア（省くと 1.2・1.6）、spin0：置く向き（度。旧アイコンの向きに合わせる）、spark：小さく鋭い照明（分散の強い石）、fill：照明のあいだの暗い空の明るさの倍率（中が黒く沈む石の地の色を見せる）
+// env：その石だけの照明（ENVS の名前）。exp・fire：その石だけの明るさ・ファイア（省くと 1.2・1.6）、spin0：置く向き（度。旧アイコンの向きに合わせる）、spark：小さく鋭い照明（分散の強い石）、fill：照明のあいだの暗い空の明るさの倍率（中が黒く沈む石の地の色を見せる）、sheen：表の面の映り込みの強さ（省くと 1。大きな平らな面が白く光りすぎないように）
 const T = (cut, ior, disp, t, d, ex) => ({ mode: 'trace', cut, ior, disp, t, d, ...ex });
 const C = (cut, kind, ri) => ({ mode: 'cab', cut, kind, ri });
 export const GEM_LOOK = {
@@ -81,7 +81,8 @@ export const GEM_LOOK = {
   lg_sunrise: T('lgSunrise', 1.77, 0.018, [0.96, 0.04, 0.12], 1.3),
   lg_pinkstar: T('lgPink', 2.42, 0.044, [1.0, 0.42, 0.68], 1.1, { exp: 0.65, fire: 0.6, spark: true }),
   // 賢者の石：正八面体を真正面から見る（tilt0：手前へ傾ける角度。stand：揺れるとき、立ったまま縦の軸まわりに向きを変える）
-  philos: { mode: 'facet', cut: 'octa', kind: 2, ri: 1.72, exp: 0.82, tilt0: 0, stand: true },
+  // 屈折率を低め・分散を強めにして、正面から見ても中の面が見え、縁に虹色が出るようにする（ユーザーが試作で選んだ見た目）
+  philos: T('octa', 1.55, 0.05, [0.96, 0.1, 0.15], 1.0075, { exp: 0.715, fire: 2.4, env: 'philos', sheen: 0.25, tilt0: 0, stand: true }),
   obsidian: { mode: 'facet', cut: 'trillion', kind: 0, ri: 1.49, spin0: 180 },
   coal: { mode: 'facet', cut: 'lump', kind: 1, ri: 1.9 },
   granite: { mode: 'tumble', cut: 'tumble', kind: 0, ri: 1.55 },
@@ -235,7 +236,9 @@ const ENV_DIAMOND = { ...ENV_SPARK, L: lightsOf([...ring(3, 50, 13, 5, 15), ...r
 // アレキサンドライト：見る向きの真正面に小さな光を置き、頭の影を消す（テーブルの奥で反射して戻る光が青緑に明るく出る。
 // 正面寄りでも大きな光にすると、表の面で跳ね返って白くなる）
 const ENV_ALEX = { ...ENV_FACET, head: 0.1, L: lightsOf([...ring(6, 42, 13, 5, 15), ...ring(12, 68, 2.6, 30, 7), ...ring(1, 89.9, 10, 3, 0)], 1.3) };
-const ENVS = { diamond: ENV_DIAMOND, alex: ENV_ALEX };
+// 賢者の石：八面体は面が大きく傾いていて、ふだんの照明だけでは中が暗く沈むので、石の後ろから柔らかい光を 2 つ足す
+const ENV_PHILOS = { L: lightsOf([...ring(6, 42, 13, 5, 15), ...ring(12, 68, 0.8, 300, 7), ...ring(4, 18, 9, 3, 40), { az: 120, el: -70, r: 10, I: 1.4 }, { az: 300, el: -60, r: 8, I: 0.84 }], 1.8), sky0: 0.02, sky1: 0.045, floor: 0.05, head: 16, flag: 50 };
+const ENVS = { diamond: ENV_DIAMOND, alex: ENV_ALEX, philos: ENV_PHILOS };
 const ENV_CAB = { L: lightsOf([{ az: 135, el: 50, r: 15, I: 5.5 }, { az: 35, el: 36, r: 9, I: 3 }, { az: 250, el: 28, r: 8, I: 2.4 }, { az: 200, el: 18, r: 10, I: 1.2 }], 1.7), sky0: 0.03, sky1: 0.08, floor: 0.015, head: 8 };
 
 // ---------------------------------------------------------------- シェーダー
@@ -248,7 +251,7 @@ uniform vec2 uRes; uniform float uSpan, uExp; uniform mat3 uR; uniform int uMode
 uniform vec4 uP[112]; uniform int uN;
 uniform vec3 uIor, uSig, uSig2, uPleo; uniform float uPleoOn, uBiOn, uBiAt;
 uniform vec2 uCau; uniform int uNW; uniform float uPersp;
-uniform vec3 uAbc; uniform float uFogD; uniform vec3 uFogL; uniform float uCarve;
+uniform vec3 uAbc; uniform float uFogD; uniform vec3 uFogL; uniform float uCarve, uSheen;
 uniform vec4 uL[24]; uniform vec2 uLc[24]; uniform int uNL; uniform vec4 uEnv; uniform vec2 uHead; uniform vec2 uFlag;
 
 // 表の面で跳ね返る光だけに掛ける黒い板（撮影でカメラのまわりを黒く囲うのと同じ。広い平らな面が照明を丸ごと映して白く抜けないように）
@@ -302,7 +305,7 @@ vec3 trace(vec3 ro, vec3 rd, vec3 rr, float ior, out bool hit){
   if (uCarve > 0. && ni == 0) { float e = .004, h0 = carveH(p.xy); n = normalize(n - vec3(carveH(p.xy + vec2(e, 0)) - h0, carveH(p.xy + vec2(0, e)) - h0, 0) / e * .035 * uCarve); }
   float ci = -dot(n, rd), F = fres(ci, ior);
   vec3 rw = uR * (rr + 2. * dot(-n, rr) * n);
-  vec3 outv = vec3(F * env(rw) * flagF(rw));
+  vec3 outv = vec3(F * env(rw) * flagF(rw)) * uSheen;
   float k = 1. / ior, ct = sqrt(max(0., 1. - k * k * (1. - ci * ci)));
   vec3 v = k * rd + (k * ci - ct) * n; vec3 T = vec3(1. - F);
   for (int b = 0; b < 8; b++) {
@@ -502,27 +505,6 @@ vec3 coal(vec3 p, vec3 n, vec3 rd, float fid){
   if (rough) { vec3 g = floor(p * 70.); float h = hash3(g); if (h > .95) { vec3 fn = normalize(n + (vec3(hash3(g + 7.), hash3(g + 13.), hash3(g + 19.)) - .5) * 1.2); col += env(uR * reflect(rd, fn)) * .09; } }
   return col;
 }
-// 賢者の石：血の色の結晶。面ごとに光の向きで明暗を分け、中へ入った光が裏の面ではね返る模様を重ねて、稜線を光らせる
-vec3 philos(vec3 p, vec3 n, vec3 rd){
-  const vec3 KEY = vec3(-.52, .66, .54);
-  float ci = -dot(n, rd), F = fres(ci, uIor.y);
-  float key = max(0., dot(uR * n, KEY));
-  vec3 q = p, v = refract(rd, n, 1. / uIor.y); float in1 = 0., w = 1.;
-  for (int b = 0; b < 3; b++) {
-    float tm = 1e9; int ei = 0;
-    for (int i = 0; i < 8; i++) { float dn = dot(uP[i].xyz, v); if (dn <= 1e-6) continue; float t = (uP[i].w - dot(uP[i].xyz, q)) / dn; if (t < tm) { tm = t; ei = i; } }
-    q += v * tm; vec3 m = uP[ei].xyz;
-    float a = min(abs(q.x), min(abs(q.y), abs(q.z)));
-    in1 += w * (pow(max(0., dot(uR * -m, KEY) * .5 + .5), 5.) + .5 * smoothstep(.03, .0, a)) * exp(-tm * .6);
-    v -= 2. * dot(m, v) * m; q -= m * 1e-4; w *= .62;
-  }
-  // 面の中の濃淡：光の来る側ほど明るく、奥の角へ向かって沈む
-  float g = dot(uR * p, KEY) * .5 + .5;
-  vec3 col = mix(vec3(.02, .0004, .0012), vec3(.4, .004, .012), key * key) * (.35 + 1.1 * g * g) + vec3(.42, .006, .014) * in1 * (.5 + .3 * g);
-  col += min(env(uR * (rd + 2. * ci * n)), 1.) * F * vec3(1., .42, .4) * (.4 + .6 * g);
-  float d = min(abs(p.x), min(abs(p.y), abs(p.z)));
-  return col + vec3(1., .16, .13) * (smoothstep(.011, .003, d) * .5 + smoothstep(.06, 0., d) * .07) * (.45 + .9 * g);
-}
 vec4 facet(vec3 ro, vec3 rd){
   float tin = -1e9, tout = 1e9; int ni = -1;
   for (int i = 0; i < 112; i++) { if (i >= uN) break; vec4 q = uP[i]; float dn = dot(q.xyz, rd), dist = q.w - dot(q.xyz, ro);
@@ -530,7 +512,7 @@ vec4 facet(vec3 ro, vec3 rd){
     float t = dist / dn; if (dn < 0.) { if (t > tin) { tin = t; ni = i; } } else tout = min(tout, t); }
   if (tin > tout || ni < 0) return vec4(0);
   vec3 p = ro + rd * tin, n = uP[ni].xyz;
-  return vec4(uKind == 0 ? obsidian(p, n, rd) : uKind == 2 ? philos(p, n, rd) : coal(p, n, rd, float(ni)), 1.);
+  return vec4(uKind == 0 ? obsidian(p, n, rd) : coal(p, n, rd, float(ni)), 1.);
 }
 
 // ---- 丸く磨いた石（タンブル）：でこぼこの楕円体を少しずつ進んで探す
@@ -654,6 +636,7 @@ export function applyLook(gl, uni, id) {
   }
   gl.uniform1f(uni.uFogD, g.fogD || 0);
   gl.uniform1f(uni.uCarve, g.carve || 0);
+  gl.uniform1f(uni.uSheen, g.sheen == null ? 1 : g.sheen);
   gl.uniform3fv(uni.uFogL, (g.fog || [0, 0, 0]).map((v) => v * 0.75));
   if (g.mode === 'trace') {
     const s = sigmaOf(g.t, g.d);
@@ -673,7 +656,7 @@ export function applyLook(gl, uni, id) {
 
 // ---------------------------------------------------------------- 描く道具（キャンバス 1 枚に 1 つ）
 export { FS_TRACE, FS_POST, NW };
-const UNIFORMS = ['uFlag', 'uRes', 'uSpan', 'uExp', 'uR', 'uMode', 'uKind', 'uSS', 'uP', 'uN', 'uIor', 'uCau', 'uNW', 'uPersp', 'uSig', 'uSig2', 'uPleo', 'uPleoOn', 'uBiOn', 'uBiAt', 'uAbc', 'uL', 'uLc', 'uNL', 'uEnv', 'uHead', 'uFogD', 'uFogL', 'uCarve'];
+const UNIFORMS = ['uFlag', 'uRes', 'uSpan', 'uExp', 'uR', 'uMode', 'uKind', 'uSS', 'uP', 'uN', 'uIor', 'uCau', 'uNW', 'uPersp', 'uSig', 'uSig2', 'uPleo', 'uPleoOn', 'uBiOn', 'uBiAt', 'uAbc', 'uL', 'uLc', 'uNL', 'uEnv', 'uHead', 'uFogD', 'uFogL', 'uCarve', 'uSheen'];
 
 function createRenderer(canvas) {
   // 描けなかったときの手がかり（作れなかった理由・失った理由のメッセージ）
