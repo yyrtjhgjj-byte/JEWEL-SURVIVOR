@@ -218,6 +218,7 @@ button { font-family: inherit; cursor: pointer; color: inherit; }
 .cd-spec { display: flex; flex-direction: column; align-items: flex-start; margin-top: 2px; font-family: var(--font-jp); }
 .cd-spec small { font-size: 10.5px; color: var(--muted); letter-spacing: 0.12em; line-height: 1.5; margin-top: 4px; }
 .cd-spec b { font-size: 13px; font-weight: 700; line-height: 1.45; word-break: keep-all; }
+.cd-spec b.ban { color: #ff3a44; }
 /* ジュエル選択の展示（額装）：奥のベルベットと手前の枠は case-art.js の絵。宝石は gemIcon をそのまま置く */
 .showcase { position: relative; width: 120px; height: 148px; flex: none; border-radius: 8px; overflow: hidden; isolation: isolate; background: #0b0a10; box-shadow: 0 4px 14px rgba(0,0,0,0.5); }
 .showcase img, .showcase canvas { position: absolute; animation: none; }
@@ -896,6 +897,12 @@ button { font-family: inherit; cursor: pointer; color: inherit; }
 .ctag2.t-plain { color: var(--muted); border: 1px solid var(--line2); }
 
 .slotico.empty { background: rgba(10,10,18,0.3); border: 1px dashed rgba(255,255,255,0.22); }
+/* 賢者の石のラン：使えないウェポンの枠（錠前） */
+#slots .slotico.sealed { display: grid; place-items: center; background: rgba(30,5,9,0.6); border-color: rgba(214,40,52,0.42); }
+.slotico.sealed svg { width: 66%; height: 66%; display: block; }
+.slotico.sealed .sh { fill: none; stroke: #c23a42; stroke-width: 2.6; }
+.slotico.sealed .bd { fill: #b0242e; }
+.slotico.sealed .kh { fill: #1c0407; }
 .panel.backup { margin-top: 12px; }
 .backup .bk-head { display: flex; justify-content: space-between; align-items: baseline; font-family: var(--font-jp); font-weight: 700; font-size: 14px; padding: 4px 2px 10px; }
 .backup .bk-head small { font-weight: 400; font-size: 12px; color: var(--muted); }

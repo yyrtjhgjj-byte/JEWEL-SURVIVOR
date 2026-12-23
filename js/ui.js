@@ -572,7 +572,7 @@ export function showCharSelect() {
           <div class="sub"><span class="en ${g.en.length > 14 ? 'long' : ''}">${unlocked ? g.en : '???'}</span>${unlocked ? wordTag(sel) : ''}</div>
           <div class="cd-spec">
             <small>ウェポン</small><b>${w.name.replace('・', '・<wbr>')}</b>
-            <small>特性</small>${c.perk.split(' / ').map((s) => `<b>${s}</b>`).join('')}
+            <small>特性</small>${c.perk.split(' / ').map((s) => `<b>${s}</b>`).join('')}${c.ban ? `<b class="ban">${c.ban}</b>` : ''}
           </div>
         </div>
       </div>
@@ -2098,6 +2098,8 @@ function trainPanel(g) {
   if (big.style.fontSize !== fs) big.style.fontSize = fs;
 }
 
+// 賢者の石のランで使えないウェポンの枠に描く錠前
+const SEAL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path class="sh" d="M7.5 11.5V8a4.5 4.5 0 0 1 9 0v3.5"/><path class="bd" d="M4.5 11h15v7L16.5 21h-12Z"/><path class="kh" d="M12 13.3l1.9 2.3L12 18.7l-1.9-3.1Z"/></svg>';
 const LIFE_HEART = '<svg viewBox="0 0 24 22" aria-hidden="true"><path d="M12 20.5C5.2 15.2 1.2 11.6 1.2 7A5.3 5.3 0 0 1 12 4.6 5.3 5.3 0 0 1 22.8 7c0 4.6-4 8.2-10.8 13.5Z"/></svg>';
 export function hud(g) {
   if (g.train) trainPanel(g);
@@ -2123,10 +2125,10 @@ export function hud(g) {
   const key = g.weapons.map((w) => w.id + w.level + (w.evolved ? 'e' : '') + (w.lbN || 0)).join() + '|' + g.passives.map((p) => p.id + p.level + (p.lbN || 0)).join() + '|' + lives + '|' + g.arts.join();
   if (key !== lastSlots) {
     lastSlots = key;
-    const empty = (n, max) => '<div class="slotico empty"></div>'.repeat(Math.max(0, max - n));
+    const empty = (n, max, seal) => (seal ? `<div class="slotico sealed">${SEAL}</div>` : '<div class="slotico empty"></div>').repeat(Math.max(0, max - n));
     // CHAOS は絵が小さいので、リミットブレイクしたものは回数だけ（+n）を出す
     const lv = (x, base) => ((g.chaos || (g.train && g.train.chaos)) && x.lbN ? `<b class="lbn">+${x.lbN}</b>` : `<b>${base}${x.lbN ? `<i>+${x.lbN}</i>` : ''}</b>`);
-    H.slots.innerHTML = g.weapons.map((w) => `<div class="slotico ${evoMark(g, w)}"><img src="${gemIcon(WEAPONS[w.id].gem, 48)}">${lv(w, w.evolved ? '★' : w.level)}</div>`).join('') + empty(g.weapons.length, MAX_WEAPONS) +
+    H.slots.innerHTML = g.weapons.map((w) => `<div class="slotico ${evoMark(g, w)}"><img src="${gemIcon(WEAPONS[w.id].gem, 48)}">${lv(w, w.evolved ? '★' : w.level)}</div>`).join('') + empty(g.weapons.length, MAX_WEAPONS, g.stone) +
       '<i style="grid-column:1/-1;height:0"></i>' +
       g.passives.map((p) => `<div class="slotico"><img src="${gemIcon(PASSIVES[p.id].gem, 48)}">${lv(p, p.level)}</div>`).join('') + empty(g.passives.length, MAX_CHARMS) +
       // 残りの復活の回数（チャームの下にハートで並べる）
