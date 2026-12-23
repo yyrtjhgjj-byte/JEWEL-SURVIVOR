@@ -1,5 +1,5 @@
 // グラーキ：湖の底の主。金属のとげを逆立てた巨大な蛞蝓が身を起こし、三つの目で見下ろす
-import { D2R, Scene, paint, horn, BONE, gem, glow, ink, path, css, tone, mix, clamp, lerp, rng, fbm, curve, tentacle } from './kit.js';
+import { D2R, Scene, paint, horn, BONE, glow, ink, path, css, tone, mix, clamp, lerp, rng, fbm, curve, tentacle } from './kit.js';
 import { Rig, V, form, seam } from './rig.js';
 import { slimy, eyes, spikes } from './parts.js';
 
@@ -31,6 +31,5 @@ export function glaaki() {
   S.layer((x) => { path(x, H.l(rg(1.0))); x.fillStyle = '#0a020e'; x.fill(); x.save(); x.clip(); const c = H.p(0, 0, -0.2), u = H.u(0, 0, 0), g = x.createRadialGradient(c[0], c[1], u * 0.06, c[0], c[1], u); g.addColorStop(0, '#04000a'); g.addColorStop(0.3, '#3a0828'); g.addColorStop(0.75, '#a02c50'); g.addColorStop(1, '#4a0a28'); x.fillStyle = g; x.fillRect(0, 0, 1000, 1000); for (const k of [0.36, 0.52, 0.68, 0.84]) { x.strokeStyle = 'rgba(20,0,14,.7)'; x.lineWidth = u * 0.03; path(x, H.l(rg(k, 28, -0.1))); x.stroke(); } x.restore();
     for (const [k, n, h, w] of [[0.62, 15, 0.3, 0.055], [0.98, 19, 0.56, 0.085]]) for (let i = 0; i < n; i++) { const a = (i + 0.5) / n * 6.283, q = (t) => [Math.cos(a) * 1.02 * t, Math.sin(a) * 0.74 * t, -0.3 * (Math.cos(a) * t) ** 2 + (0.98 - t) * 0.5], hh = h * (0.75 + r() * 0.5); horn(x, H.l([q(k), q(k - hh * 0.55), q(k - hh)]), w * u, BONE, { lw: 2.6, lum: 0.08 - (k < 0.8 ? 0.16 : 0), pow: 0.85 }); } }, { ol: 0, sh: 0 });
   slimy(S, lipF, LP, { rim: '#ffc0e0', wet: 500 });
-  { const g = R.p(0.02, 4.82, 2.1); S.layer((x) => gem(x, g[0], g[1], 17, 24, '#8fa8ff', { set: MT[4], a: -0.1 }), { ol: 3.4, sh: 0.6 }); glow(S.x, g[0], g[1], 70, '#8fa8ff', 0.45); }
   return S.finish({ edge: '#b4c4ff', edgeA: 0.65, glow: [[480, 500, 490, '#4a4ac8', 0.34]] });
 }

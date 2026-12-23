@@ -15,7 +15,7 @@ export const scaly = (S, f, cols, o = {}) => S.layer((x) => {
 }, { ol: o.ol ?? 4, sh: o.sh });
 // ぬめった肌。wart はいぼの大きさ（0 でなし）
 export const slimy = (S, f, cols, o = {}) => S.layer((x) => {
-  paint(x, f, cols, { gain: o.gain || 1, rim: o.rim, rimA: o.rimA ?? 0.6, tex: (X, Y) => (fbm(X * 0.04, Y * 0.04) - 0.5) * 0.3 + (fbm(X * 0.14 + 9, Y * 0.14) - 0.5) * 0.16 });
+  paint(x, f, cols, { gain: o.gain || 1, rim: o.rim, rimA: o.rimA ?? 0.6, tex: (X, Y) => ((fbm(X * 0.04, Y * 0.04) - 0.5) * 0.3 + (fbm(X * 0.14 + 9, Y * 0.14) - 0.5) * 0.16) * (o.rough ?? 1) });
   if (o.wart) warts(x, f, { n: 5200, size: (X, Y) => (fbm(X * 0.02, Y * 0.02) > (o.bare ?? 0.5) ? o.wart * (0.4 + fbm(X * 0.03 + 4, Y * 0.03)) : 0), cols: typeof cols === 'function' ? cols : () => cols, seed: o.seed || 6 });
   wet(x, f, { dir: f.dir, n: o.wet ?? 600, min: 0.66, len: 10, w: 2, col: '#ffffff', a: 0.6 }); if (o.over) o.over(x);
 }, { ol: o.ol ?? 4, sh: o.sh });
