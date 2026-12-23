@@ -45,9 +45,9 @@ export function face(S, o = {}) {
   return { q, p, f };
 }
 // 冠：帯の曲線に沿って、棘と石を並べる。spikes [t, 長さ, 太さ, 傾き（度）]
-export function crown(S, line, w, spikes, cols, jewel, o = {}) {
-  const c = curve(line, 16), at = (t) => c[Math.round(t * (c.length - 1))];
-  S.layer((x) => { for (const [t, l, sw, d] of spikes) { const [a, b] = at(t), s = Math.sin(d * D2R), k = Math.cos(d * D2R); horn(x, [[a, b + 4], [a + s * l * 0.5, b - k * l * 0.55], [a + s * l, b - k * l]], sw, cols, { lum: 0.2, pow: o.pow }); } }, { ol: 3.4, sh: 0.6 });
+export function crown(S, line, w0, spikes, cols, jewel, o = {}) {
+  const z = o.k || 1, w = w0 * z, c = curve(line, 16), at = (t) => c[Math.round(t * (c.length - 1))];
+  S.layer((x) => { for (const [t, l0, sw, d] of spikes) { const [a, b] = at(t), l = l0 * z, s = Math.sin(d * D2R), k = Math.cos(d * D2R); horn(x, [[a, b + 4], [a + s * l * 0.5, b - k * l * 0.55], [a + s * l, b - k * l]], sw * z, cols, { lum: 0.2, pow: o.pow }); } }, { ol: 3.4, sh: 0.6 });
   const f = shade(tubes([line.map((p, i) => [p[0], p[1], i === 0 || i === line.length - 1 ? w * 0.7 : w])]), { soft: 1.6 });
   S.layer((x) => { paint(x, f, cols, { rimA: 0.3 }); for (let i = 1; i < 14; i++) { const [a, b] = at(i / 14); x.beginPath(); x.arc(a, b + w * 0.66, w * 0.16, 0, TAU); x.fillStyle = css(cols[i % 2 ? 3 : 1]); x.fill(); } for (const [t, s, col] of jewel) gem(x, ...at(t), w * 0.7 * s, w * 1.05 * s, col, { set: cols[4] }); }, { ol: 3.4 });
 }

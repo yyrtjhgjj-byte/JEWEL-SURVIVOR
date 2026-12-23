@@ -42,7 +42,7 @@ function navIcon(id) {
   if (id === 'home') return `<img src="${gemIcon(homeGem, 64)}" alt="">`;
   if (id === 'power') return `<img src="${shopIcon('might', 64)}" alt="">`;
   if (id === 'jewel') return `<img src="${roughIcon('large', ROUGH.large.color, 64)}" alt="">`;
-  if (id === 'archive') return `<img src="${enemyIcon('boss3', 24)}" alt="">`;
+  if (id === 'archive') return `<img src="${enemyIcon('slime', 13)}" alt="">`;
   // 経営：地球と航路
   if (id === 'biz') return '<svg class="mn-svg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c3 2.6 3 14.4 0 17M12 3.5c-3 2.6-3 14.4 0 17"/><path d="M4 6.5C9 3 17 5 21 10" class="mn-arc"/></svg>';
   return '<span class="mn-glyph">⚙</span>';
@@ -163,7 +163,7 @@ const HUBS = {
     const r = rankState();
     const tracks = trackList().filter((t) => !t.sec);
     return [
-      { id: 'library', en: 'LIBRARY', jp: '図鑑', c: '#7fd0ff', icon: img(enemyIcon('boss3', 40)), s: `敵 ${seen} / ${enemies.length}`, go: () => showZukan(save.tabs.zukan === 'trophy' ? 'gems' : save.tabs.zukan) },
+      { id: 'library', en: 'LIBRARY', jp: '図鑑', c: '#7fd0ff', icon: img(enemyIcon('slime', 13)), s: `敵 ${seen} / ${enemies.length}`, go: () => showZukan(save.tabs.zukan === 'trophy' ? 'gems' : save.tabs.zukan) },
       { id: 'records', en: 'RECORDS', jp: '実績', c: '#ffd24a', icon: '<span class="hc-ic medal m-gold"></span>', s: `${ach} / ${ACHIEVEMENTS.length}`, go: () => showZukan('trophy') },
       { id: 'rank', en: 'RANK', jp: 'ユーザーランク', c: rankColor(r.lv), icon: `<span class="hc-ic hc-rank rk-mat ${rankStyle(r.lv)}" style="--rk:${rankColor(r.lv)}"><b>${r.lv}</b></span>`, s: rankClass(r.lv).name, go: showRank },
       { id: 'jukebox', en: 'JUKEBOX', jp: 'ジュークボックス', c: '#b45cff', icon: glyph('♪'), s: `${tracks.filter((t) => t.open).length} / ${tracks.length} 曲`, go: showJukebox },
