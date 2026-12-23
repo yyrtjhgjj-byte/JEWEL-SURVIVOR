@@ -15,8 +15,8 @@ import {
 } from './atelier.js';
 import { show, el, $, topbar, gemColor, wordTag, refreshCoinPill, guard, haptic, getApp, upperLv, toast, openSheet, firstHint, fitText } from './ui.js';
 import { showHub } from './menu.js';
-import { mountLiveGem, liveGemOk } from './gem-gl.js';
-import { openGemView, LOUPE } from './gem-view.js';
+import { mountLiveGem, liveGemOk, hasRaw } from './gem-gl.js';
+import { openGemView, LOUPE, facePick, bindFace, syncFace } from './gem-view.js';
 import { currentSession, awardLot, rivalsOf, rivalMax, startPrice, settleWithoutYou, wantLabel } from './auction.js';
 import { BEASTS, BEAST_IDS, BEAST_COST, jewelStock, beastLevel, beastValue, beastStats, raiseBeast, beastIcon } from './beasts.js';
 
@@ -530,6 +530,7 @@ function gemDetail(id) {
           ${wordTag(id)}
         </div>
       </div>
+      ${has && hasRaw(id) ? `<div class="rrow2"><span>見た目</span>${facePick(id)}</div>` : ''}
       <div class="rrow2"><span>最高品質</span><b>${has ? gradeBadge(rec.best) : '—'}</b></div>
       <div class="rrow2"><span>最大カラット</span><b>${has ? rec.ct.toFixed(2) + ' ct' : '—'}</b></div>
       <div class="rrow2"><span>所持数</span><b>${jewelStock(id)}</b></div>
@@ -549,10 +550,11 @@ function gemDetail(id) {
   if (!has) return;
   const img = $('.gd-top img', ov);
   mountLiveGem(img, id);
+  bindFace(ov, id, () => mountLiveGem(img, id));
   const loupe = $('.gd-loupe', ov);
   if (!liveGemOk(id)) { loupe.remove(); return; }
   $('.gd-art', ov).classList.add('can-view');
-  $('.gd-art', ov).onclick = () => { audio.select(); openGemView(id, () => mountLiveGem(img, id)); };
+  $('.gd-art', ov).onclick = () => { audio.select(); openGemView(id, () => { syncFace(ov, id); mountLiveGem(img, id); }); };
 }
 
 
