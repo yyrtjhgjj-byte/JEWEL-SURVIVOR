@@ -236,6 +236,12 @@ export function lock(x, px, py, a, len, w, bend, cols, o = {}) {
   x.restore();
 }
 
+// しずく：(px, py) から下へ垂れ、先がふくらむ。l 長さ・w 太さ
+export function drip(x, px, py, l, w, cols, o = {}) {
+  const P = [[px - w * 0.3, py, 1], [px - w * 0.2, py + l * 0.3], [px - w * 0.22, py + l * 0.66], [px - w * 0.52, py + l * 0.86], [px, py + l + w * 0.2], [px + w * 0.52, py + l * 0.86], [px + w * 0.22, py + l * 0.66], [px + w * 0.2, py + l * 0.3], [px + w * 0.3, py, 1]];
+  path(x, P); x.strokeStyle = o.line || '#0a0206'; x.lineWidth = o.lw || 3; x.lineJoin = 'round'; x.stroke(); const g = x.createLinearGradient(px - w * 0.5, 0, px + w * 0.5, 0); [0.62, 0.8, 0.45, 0.2].forEach((t, i) => g.addColorStop([0, 0.3, 0.65, 1][i], css(tone(cols, t)))); x.fillStyle = g; x.fill();
+  x.fillStyle = css(tone(cols, 1), 0.9); x.beginPath(); x.ellipse(px - w * 0.16, py + l * 0.88, w * 0.09, w * 0.17, 0.2, 0, TAU); x.fill();
+}
 // ---------------------------------------------------------------- かたい部品
 // 角・牙・爪：根元から先へ細くなる曲がった錐。ribs は輪の筋の数
 export function horn(x, pts, w, cols, o = {}) {
@@ -285,13 +291,13 @@ export function gem(x, px, py, w, h, col, o = {}) {
 }
 // 鱗：形の中に、流れに沿って重ねて並べる。size は大きさ（px）または (x, y) => 大きさ
 export function scales(x, F, o) {
-  const { M, L, R } = F, s0 = typeof o.size === 'function' ? null : o.size, r = rng(o.seed || 9), P = [], rim = hex(o.rim || '#9cc4ff'), g = o.gap || s0 || 12;
+  const { M, L, R } = F, s0 = typeof o.size === 'function' ? null : o.size, r = rng(o.seed || 9), P = [], rim = hex(o.rim || '#9cc4ff'), g = o.gap || s0 || 12, [ox, oy] = o.org || [0, 0];
   let k = 0;
-  for (let y = 0; y < W; y += g * 0.62, k++) for (let i = (k & 1) * g * 0.5; i < W; i += g) { const q = (y | 0) * W + (i | 0); if (!(M[q] > 0.5) || (o.where && !o.where(i, y))) continue; const [a] = o.dir(i, y); P.push([i * Math.cos(a) + y * Math.sin(a), i, y, a, q]); }
+  for (let y = 0; y < W; y += g * 0.62, k++) for (let i = (k & 1) * g * 0.5; i < W; i += g) { const q = (y | 0) * W + (i | 0); if (!(M[q] > 0.5) || (o.where && !o.where(i, y))) continue; const [a] = o.dir(i, y); P.push([(i - ox) * Math.cos(a) + (y - oy) * Math.sin(a), i, y, a, q]); }
   P.sort((a, b) => b[0] - a[0]);
   for (const [, px, py, a, q] of P) {
     const s = s0 || o.size(px, py), t = clamp(L[q] * (o.gain || 1) + (r() - 0.5) * (o.jit ?? 0.14)), cs = o.cols(px, py), c = mix(tone(cs, t), rim, R[q] * (o.rimA ?? 0.6));
-    x.save(); x.translate(px, py); x.rotate(a);
+    x.save(); x.translate(px, py); x.rotate(a); if (o.long) x.scale(o.long, 1);
     const sh = (k) => { x.beginPath(); x.moveTo(-s * 0.5, -s * 0.5 * k); x.quadraticCurveTo(s * 0.5 * k, -s * 0.56 * k, s * 0.78 * k, 0); x.quadraticCurveTo(s * 0.5 * k, s * 0.56 * k, -s * 0.5, s * 0.5 * k); x.closePath(); };
     sh(1.14); x.fillStyle = css(mix(tone(cs, t * 0.2), '#02030a', 0.6)); x.fill();
     const gr = x.createLinearGradient(-s * 0.5, 0, s * 0.75, 0); gr.addColorStop(0, css(mix(c, '#02030a', 0.55))); gr.addColorStop(0.55, css(c)); gr.addColorStop(1, css(tone(cs, clamp(t + 0.16))));
