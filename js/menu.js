@@ -24,7 +24,7 @@ import { showBiz, bizBadge } from './biz-ui.js';
 import { showRebirth, rebirthCardText } from './rebirth.js';
 import { showSlot, slotState } from './slot.js';
 import { showLegends, legendCardText } from './legends.js';
-import { gateOpen, gateText } from './stages.js';
+import { gateOpen, gateText, philosOpen } from './stages.js';
 
 export const NAV = [
   { id: 'home', jp: 'ホーム', en: 'HOME', c: '#f6f4fb' },
@@ -117,7 +117,8 @@ const unseenAuction = () => {
 const HUB_BADGES = {
   power: () => ({
     workshop: canBuy(SHOP, save.upgrades, shopCost) ? DOT : '',
-    masterworks: save.upperShop && canBuy(UPPER_SHOP.filter((it) => gateOpen(save, it.id)), save.upgrades2 || {}, (it, lv) => it.cost[lv]) ? DOT : '',
+    // 賢者の石の精製が現れてから、行を一度押すまで NEW
+    masterworks: philosOpen(save) && !save.seen.philos ? 'NEW' : save.upperShop && canBuy(UPPER_SHOP.filter((it) => gateOpen(save, it.id)), save.upgrades2 || {}, (it, lv) => it.cost[lv]) ? DOT : '',
   }),
   jewel: () => {
     const rough = totalRough();

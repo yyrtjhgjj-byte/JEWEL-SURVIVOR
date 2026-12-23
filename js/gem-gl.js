@@ -80,6 +80,8 @@ export const GEM_LOOK = {
   lg_mughal: T('lgTablet', 1.58, 0.014, [0.12, 0.78, 0.4], 2.0, { carve: 1, fogD: 1.6, fog: [0.12, 0.85, 0.42], fill: 3 }),
   lg_sunrise: T('lgSunrise', 1.77, 0.018, [0.96, 0.04, 0.12], 1.3),
   lg_pinkstar: T('lgPink', 2.42, 0.044, [1.0, 0.42, 0.68], 1.1, { exp: 0.65, fire: 0.6, spark: true }),
+  // 賢者の石：正八面体を真正面から見る（tilt0：手前へ傾ける角度。stand：揺れるとき、立ったまま縦の軸まわりに向きを変える）
+  philos: { mode: 'facet', cut: 'octa', kind: 2, ri: 1.72, exp: 0.82, tilt0: 0, stand: true },
   obsidian: { mode: 'facet', cut: 'trillion', kind: 0, ri: 1.49, spin0: 180 },
   coal: { mode: 'facet', cut: 'lump', kind: 1, ri: 1.9 },
   granite: { mode: 'tumble', cut: 'tumble', kind: 0, ri: 1.55 },
@@ -196,8 +198,14 @@ function lump() {
   }
   return P;
 }
+// 正八面体：頂点が真上・真下・左右・手前・奥を向く（賢者の石）
+function octa() {
+  const k = 1 / Math.sqrt(3), P = [];
+  for (const x of [k, -k]) for (const y of [k, -k]) for (const z of [k, -k]) P.push([x, y, z, k]);
+  return P;
+}
 export const CUTS = {
-  point, lump,
+  point, lump, octa,
   brilliant: () => brilliant(OUT.round()), oval: () => brilliant(OUT.oval()), cushion: () => brilliant(OUT.cushion(), { tableIn: 0.4 }),
   pear: () => brilliant(OUT.pear(), { tableIn: 0.34, rot: Math.PI / 8 }), trillion: () => brilliant(OUT.trillion(), { mains: 6, tableIn: 0.36, rot: Math.PI / 2 }),
   step: () => stepCut({ a: 1, b: 0.74, corner: 0.2 }), baguette: () => stepCut({ a: 1, b: 0.52, corner: 0, crownT: [46, 34, 22], pavT: [58, 50, 42, 36] }),
@@ -494,6 +502,27 @@ vec3 coal(vec3 p, vec3 n, vec3 rd, float fid){
   if (rough) { vec3 g = floor(p * 70.); float h = hash3(g); if (h > .95) { vec3 fn = normalize(n + (vec3(hash3(g + 7.), hash3(g + 13.), hash3(g + 19.)) - .5) * 1.2); col += env(uR * reflect(rd, fn)) * .09; } }
   return col;
 }
+// 賢者の石：血の色の結晶。面ごとに光の向きで明暗を分け、中へ入った光が裏の面ではね返る模様を重ねて、稜線を光らせる
+vec3 philos(vec3 p, vec3 n, vec3 rd){
+  const vec3 KEY = vec3(-.52, .66, .54);
+  float ci = -dot(n, rd), F = fres(ci, uIor.y);
+  float key = max(0., dot(uR * n, KEY));
+  vec3 q = p, v = refract(rd, n, 1. / uIor.y); float in1 = 0., w = 1.;
+  for (int b = 0; b < 3; b++) {
+    float tm = 1e9; int ei = 0;
+    for (int i = 0; i < 8; i++) { float dn = dot(uP[i].xyz, v); if (dn <= 1e-6) continue; float t = (uP[i].w - dot(uP[i].xyz, q)) / dn; if (t < tm) { tm = t; ei = i; } }
+    q += v * tm; vec3 m = uP[ei].xyz;
+    float a = min(abs(q.x), min(abs(q.y), abs(q.z)));
+    in1 += w * (pow(max(0., dot(uR * -m, KEY) * .5 + .5), 5.) + .5 * smoothstep(.03, .0, a)) * exp(-tm * .6);
+    v -= 2. * dot(m, v) * m; q -= m * 1e-4; w *= .62;
+  }
+  // 面の中の濃淡：光の来る側ほど明るく、奥の角へ向かって沈む
+  float g = dot(uR * p, KEY) * .5 + .5;
+  vec3 col = mix(vec3(.02, .0004, .0012), vec3(.4, .004, .012), key * key) * (.35 + 1.1 * g * g) + vec3(.42, .006, .014) * in1 * (.5 + .3 * g);
+  col += min(env(uR * (rd + 2. * ci * n)), 1.) * F * vec3(1., .42, .4) * (.4 + .6 * g);
+  float d = min(abs(p.x), min(abs(p.y), abs(p.z)));
+  return col + vec3(1., .16, .13) * (smoothstep(.011, .003, d) * .5 + smoothstep(.06, 0., d) * .07) * (.45 + .9 * g);
+}
 vec4 facet(vec3 ro, vec3 rd){
   float tin = -1e9, tout = 1e9; int ni = -1;
   for (int i = 0; i < 112; i++) { if (i >= uN) break; vec4 q = uP[i]; float dn = dot(q.xyz, rd), dist = q.w - dot(q.xyz, ro);
@@ -501,7 +530,7 @@ vec4 facet(vec3 ro, vec3 rd){
     float t = dist / dn; if (dn < 0.) { if (t > tin) { tin = t; ni = i; } } else tout = min(tout, t); }
   if (tin > tout || ni < 0) return vec4(0);
   vec3 p = ro + rd * tin, n = uP[ni].xyz;
-  return vec4(uKind == 0 ? obsidian(p, n, rd) : coal(p, n, rd, float(ni)), 1.);
+  return vec4(uKind == 0 ? obsidian(p, n, rd) : uKind == 2 ? philos(p, n, rd) : coal(p, n, rd, float(ni)), 1.);
 }
 
 // ---- 丸く磨いた石（タンブル）：でこぼこの楕円体を少しずつ進んで探す
@@ -724,7 +753,7 @@ function createRenderer(canvas) {
       gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
     }
     const clear = g.mode === 'trace';
-    const tilt = (clear || g.mode === 'facet' ? 12 : 18) + rockT;
+    const tilt = (g.tilt0 != null ? g.tilt0 : clear || g.mode === 'facet' ? 12 : 18) + rockT;
     const spin = (g.spin0 != null ? g.spin0 : PORTRAIT.includes(g.cut) ? 90 : 0) + rockS;
     const exp = o && o.exp != null ? o.exp : g.exp || 1.2;
     const glint = o && o.glint != null ? o.glint : GLINT;
@@ -873,7 +902,9 @@ function tick(now) {
     const t = (now - L.t0) / 1000;
     // 出たときは画像と同じ真っ直ぐの向き（0）から揺れ始める。最初に揺れる向きは L.dir（mountLiveGem で決める）
     drew = { id: L.id, W, H: W, ss: 1, scale: L.scale, dt };
-    L.r.draw(W, 10 * Math.sin(t * 0.9) * L.dir[0], 14 * Math.sin(t * 0.6) * L.dir[1], 1);
+    const rt = 10 * Math.sin(t * 0.9) * L.dir[0], rs = 14 * Math.sin(t * 0.6) * L.dir[1];
+    if (GEM_LOOK[L.id].stand) L.r.draw(W, 0, 0, 1, { yaw: rs * 1.6, pitch: rt * 0.8 });
+    else L.r.draw(W, rt, rs, 1);
   }
   if (!L.shown) {
     L.shown = true;

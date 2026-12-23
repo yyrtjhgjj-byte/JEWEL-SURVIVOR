@@ -595,7 +595,7 @@ onSaveFail(() => setTimeout(() => UI.toast('セーブできません', '端末�
 const keptIcons = [];
 setTimeout(() => {
   paintMedals();
-  preloadImages([...Object.keys(GEMS).map((id) => `img/gems/${id}.webp`), ...LEGENDS.map((L) => `img/gems/lg_${L.id}.webp`), ...BEAST_IDS.map((id) => `img/beasts/${id}.webp`)]).then(() => {
+  preloadImages([...[...Object.keys(GEMS), 'philos'].map((id) => `img/gems/${id}.webp`), ...LEGENDS.map((L) => `img/gems/lg_${L.id}.webp`), ...BEAST_IDS.map((id) => `img/beasts/${id}.webp`)]).then(() => {
     for (const u of [...Object.keys(GEMS).map((id) => gemImage(id)), ...BEAST_IDS.map((id) => beastIcon(id))]) {
       const im = new Image();
       im.src = u;

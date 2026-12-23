@@ -3,7 +3,11 @@
 //  座標は半径 1。石は平らな面に分け、面の向きで明暗をつける（光は左上から。敵の絵の「結晶カット」と同じ考え方）
 // =====================================================================
 import { TAU, rand, ease } from './util.js';
-import { softSprite, dotSprite, starSprite } from './render.js';
+import { softSprite as soft0, dotSprite as dot0, starSprite as star0 } from './render.js';
+import { K, isRed, redRGB, reddenCtx, onRedChange } from './red.js';
+
+// 色はどれも K() を通す（賢者の石のランでは赤になる。red.js）。描いておく絵は sprite・big の中で置き換わるので、その場で描く色だけ書く
+const softSprite = (c) => soft0(K(c)), dotSprite = (c) => dot0(K(c)), starSprite = (c) => star0(K(c));
 
 // [いちばん暗い, 暗い, 中間, 明るい, 光]、edge：外の縁、rim：内の縁、glow：まわりの光
 export const SHOT_COL = {
@@ -38,7 +42,7 @@ function sprite(key, half, draw) {
   const pad = 1.28;
   c = document.createElement('canvas');
   c.width = c.height = Math.ceil(h * 2 * pad * RES);
-  const x = c.getContext('2d');
+  const x = reddenCtx(c.getContext('2d'));
   x.translate(c.width / 2, c.height / 2);
   x.scale(h * RES, h * RES);
   x.lineJoin = 'round';
@@ -307,7 +311,7 @@ function tailSprite(col, core) {
   if (c) return c;
   c = document.createElement('canvas');
   c.width = 128; c.height = 32;
-  const x = c.getContext('2d'), im = x.createImageData(128, 32), A = hex(col), B = hex(core);
+  const x = c.getContext('2d'), im = x.createImageData(128, 32), A = hex(K(col)), B = hex(K(core));
   for (let j = 0; j < 32; j++) {
     for (let i = 0; i < 128; i++) {
       const t = (i + 0.5) / 128, v = Math.abs((j - 15.5) / 16), w = (0.18 + 0.82 * Math.pow(t, 0.8)) * (t > 0.7 ? Math.sqrt(Math.max(0.0001, 1 - ((t - 0.7) / 0.3) ** 2)) : 1);
@@ -330,7 +334,7 @@ function ribbon(ctx, pts, w, col, alpha, off = 0) {
   const n = pts.length / 2;
   if (n < 3) return;
   ctx.globalAlpha = alpha;
-  ctx.fillStyle = col;
+  ctx.fillStyle = K(col);
   ctx.beginPath();
   for (let q = 0; q < n * 2; q++) {
     const side = q < n ? 1 : -1, i = q < n ? q : n * 2 - 1 - q, j = Math.min(i, n - 2), k = i / (n - 1);
@@ -344,7 +348,7 @@ function ribbon(ctx, pts, w, col, alpha, off = 0) {
 function arcTail(ctx, cx, cy, R, as, d, span, half, layers, M, scale) {
   for (const [len, wid, al, col] of layers) {
     ctx.globalAlpha = al * scale;
-    ctx.fillStyle = col;
+    ctx.fillStyle = K(col);
     ctx.beginPath();
     for (const a0 of as) {
       for (let i = 0; i <= M * 2; i++) {
@@ -387,7 +391,7 @@ const DRAW = {
       ctx.lineJoin = 'round';
       for (const [c, w, q] of [['#ff7fb4', 1.6, 1], ['#a8ffc8', 1.4, -1]]) {
         ctx.globalAlpha = 0.9;
-        ctx.strokeStyle = c;
+        ctx.strokeStyle = K(c);
         ctx.lineWidth = w;
         ctx.beginPath();
         ctx.moveTo(h * 0.8, 0);
@@ -447,7 +451,7 @@ const DRAW = {
     ctx.restore();
     ctx.globalCompositeOperation = 'source-over';
     ctx.globalAlpha = 1;
-    ctx.fillStyle = '#8a5200';
+    ctx.fillStyle = K('#8a5200');
     ctx.beginPath();
     ctx.ellipse(h * 0.16 * (1 - f), 0, h * f + h * 0.08, h, 0, 0, TAU);
     ctx.fill();
@@ -540,7 +544,7 @@ export function drawOrbs(ctx, p, orbs, n, half, time, scale, lite) {
   for (let r = 0; r < orbs.length; r += n) {
     if (n < 2) break;
     ctx.globalAlpha = 0.42 * scale;
-    ctx.strokeStyle = '#9cc4ff';
+    ctx.strokeStyle = K('#9cc4ff');
     ctx.lineWidth = 1.1;
     ctx.beginPath();
     for (let k = 0; k < n; k++) ctx[k ? 'lineTo' : 'moveTo'](orbs[r + k].x, orbs[r + k].y);
@@ -581,7 +585,7 @@ function big(key, unit, pad, draw) {
   if (c) return c;
   c = document.createElement('canvas');
   c.width = c.height = Math.ceil(unit * 2 * pad);
-  const x = c.getContext('2d');
+  const x = reddenCtx(c.getContext('2d'));
   x.translate(c.width / 2, c.height / 2);
   x.scale(unit, unit);
   x.lineJoin = 'round';
@@ -671,9 +675,9 @@ export function drawSlash(ctx, p, sl, half, k) {
   ctx.rotate(sl.a - half * sl.dir + h * sl.dir);
   // 内へ溶ける紫の光
   const g = ctx.createRadialGradient(0, 0, R * 0.45, 0, 0, R);
-  g.addColorStop(0, 'rgba(110,60,190,0)');
-  g.addColorStop(0.6, 'rgba(120,68,200,0.2)');
-  g.addColorStop(1, 'rgba(165,115,240,0.6)');
+  g.addColorStop(0, K('rgba(110,60,190,0)'));
+  g.addColorStop(0.6, K('rgba(120,68,200,0.2)'));
+  g.addColorStop(1, K('rgba(165,115,240,0.6)'));
   ctx.globalAlpha = al;
   ctx.fillStyle = g;
   blade(0.55);
@@ -681,7 +685,7 @@ export function drawSlash(ctx, p, sl, half, k) {
   // 黒い刃と、縁の照り返し
   for (const [d, col, a] of [[0.24, '#170a2b', 0.85], [0.1, '#8f62d6', 1], [0.035, '#f6eeff', 1]]) {
     ctx.globalAlpha = al * a;
-    ctx.fillStyle = col;
+    ctx.fillStyle = K(col);
     blade(d);
     ctx.fill();
   }
@@ -811,14 +815,16 @@ const soften = (hex) => {
 };
 function beamPatterns(ctx) {
   if (beamTex) return beamTex;
-  const make = (draw) => { const c = document.createElement('canvas'); c.width = BT; c.height = BH; draw(c.getContext('2d')); return ctx.createPattern(c, 'repeat'); };
+  const make = (draw) => { const c = document.createElement('canvas'); c.width = BT; c.height = BH; draw(reddenCtx(c.getContext('2d'))); return ctx.createPattern(c, 'repeat'); };
   const body = make((x) => {
     const im = x.createImageData(BT, BH);
+    // 赤のランでは、虹の色の代わりに赤の濃淡を流す
+    const at = (i) => (isRed() ? redRGB(Array(3).fill(140 + 45 * Math.sin((i / BT) * TAU * 4))) : hsl((720 - (i / BT) * 360) % 360, 0.95 * BEAM_SAT, 0.58)), white = isRed() ? redRGB([255, 255, 255]) : [255, 255, 255];
     for (let i = 0; i < BT; i++) {
-      const col = hsl((720 - (i / BT) * 360) % 360, 0.95 * BEAM_SAT, 0.58), flow = 0.85 + 0.15 * Math.sin((i / BT) * TAU * 3);
+      const col = at(i), flow = 0.85 + 0.15 * Math.sin((i / BT) * TAU * 3);
       for (let j = 0; j < BH; j++) {
         const v = Math.abs(j - BH / 2 + 0.5) / (BH / 2), core = Math.exp(-((v * 5.2) ** 2)), rim = Math.exp(-(((v - 0.6) * 22) ** 2)) * 0.5, wide = Math.exp(-((v * 1.5) ** 8)) * 0.5 + Math.exp(-((v * 1.5) ** 2)) * 0.22 + rim, o = (j * BT + i) * 4;
-        for (let q = 0; q < 3; q++) im.data[o + q] = col[q] + (255 - col[q]) * Math.min(1, core * 0.92 + rim * 0.7);
+        for (let q = 0; q < 3; q++) im.data[o + q] = col[q] + (white[q] - col[q]) * Math.min(1, core * 0.92 + rim * 0.7);
         im.data[o + 3] = 255 * Math.min(1, wide * flow * Math.min(1, (1 - v) * 4) + core * 0.85);
       }
     }
@@ -861,7 +867,7 @@ export function drawBeams(ctx, p, ang, n, L, W, time, lite) {
       // 光線に巻きつく 2 本の細い光
       ctx.lineWidth = 1.1;
       for (const [c, q] of [['#ffc2ea', 0], ['#b0f4ff', Math.PI]]) {
-        ctx.strokeStyle = c;
+        ctx.strokeStyle = K(c);
         ctx.globalAlpha = 0.4;
         ctx.beginPath();
         for (let x = 0; x <= L; x += hw * 0.3) ctx[x ? 'lineTo' : 'moveTo'](x, Math.sin((x * 1.3) / hw - time * 20 + q) * hw * 0.5 * Math.min(1, x / 40));
@@ -922,6 +928,15 @@ export function drawQuartz(ctx, x, y, a, h) {
   put(ctx, quartz(12), h);
   ctx.restore();
 }
+
+// 色の読み替えが切り替わったら、描いておいた絵を捨てて描き直す
+onRedChange(() => {
+  for (const m of [cache, tails, bigs]) {
+    for (const c of m.values()) c.width = c.height = 1;
+    m.clear();
+  }
+  beamTex = null;
+});
 
 // ---------------------------------------------------------------- 破片・羽根・花びら（位置と向きは fx.js が入れておく。fx.js の kind。PIECE のどれか。色の代わりに SHOT_COL の名前を渡す）
 export function drawPiece(ctx, p, t) {

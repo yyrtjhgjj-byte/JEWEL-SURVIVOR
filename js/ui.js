@@ -2,14 +2,14 @@
 //  UI：タイトル / レベルアップ / 宝箱 / ガチャ / 図鑑 / リザルト
 // =====================================================================
 import {
-  ACH_GROUPS, charUnlockText, GEMS, WEAPONS, WEAPON_IDS, WEAPON_MAX, PASSIVES, PASSIVE_IDS, MAX_WEAPONS, MAX_CHARMS, CHARACTERS, CHAR_IDS, ENEMIES, SHOP, UPPER_SHOP, shopCost,
+  ACH_GROUPS, PHILOS, charUnlockText, GEMS, WEAPONS, WEAPON_IDS, WEAPON_MAX, PASSIVES, PASSIVE_IDS, MAX_WEAPONS, MAX_CHARMS, CHARACTERS, CHAR_IDS, ENEMIES, SHOP, UPPER_SHOP, shopCost,
   ACHIEVEMENTS, GACHA_COST, GACHA10_COST, GACHA100_COST, GACHA100_UR, GACHA_TABLE, EXCHANGE, LIMIT_BREAK, charmLbText, charmLbMax,
 } from './data.js';
 import { gemIcon, coinIcon, roughIcon, artifactIcon, enemyImg, setEnemyImg, fillEnemyIcons, shopIcon, pickaxeIcon } from './render.js';
 import { mountLiveGem, GEM_LOOK } from './gem-gl.js';
 import { diagCrashes, diagLaunches, diagNotes, clearDiag, diagNote, diagNow } from './diag.js';
 import { ARTIFACTS, ARTIFACT_BY_ID, artifactUnlocked, unlockedArtifacts, artifactByAch } from './artifacts.js';
-import { STAGES, STAGE_BY_ID, HEAT_MAX, heatMods, runPower, CHAPTERS, enemyChapter, FINALE_STAGES, stageTag, rushStep, gateOpen, gateText } from './stages.js';
+import { STAGES, STAGE_BY_ID, HEAT_MAX, heatMods, runPower, CHAPTERS, enemyChapter, FINALE_STAGES, stageTag, rushStep, gateOpen, gateText, philosOpen } from './stages.js';
 import { fmt, fmtTime, pick, todayStr, setHTML } from './util.js';
 import { ELEMENTS, elemOf, elementMul } from './elements.js';
 import { rankClass, rankNeed, rankCoinMul, rankState, RANK_CLASSES } from './rank.js';
@@ -445,6 +445,8 @@ export function openHelp(spec) {
 export let homeGem = 'ruby';
 let titleIntro = true;
 function nextHomeGem() {
+  // 賢者の石を選んでいる間は、ホームもずっと賢者の石
+  if (save.selected === PHILOS.id && save.unlocked[PHILOS.id]) { homeGem = PHILOS.id; return; }
   let bag = (save.homeBag || []).filter((id) => GEMS[id]);
   if (!bag.length) {
     bag = Object.keys(GEMS);
@@ -478,14 +480,23 @@ export function showTitle() {
     </div>`);
   titleIntro = false;
   show(node);
+  fitLine(node, '.title-hero .word b', 16);
   const tap = (id, fn) => $(id, node).addEventListener('click', () => { audio.unlock(); audio.tap(); fn(); });
   tap('#t-play', showCharSelect);
   tap('#t-rank', showRank);
   tap('#t-howto', showHowTo);
-  loginBonus();
+  if (!loginBonus()) philosNotice();
   // 宝石をその場で描く（最初の 1 回はシェーダーの準備に少しかかるので、画面を出してから）
   $('.th-gem', node).style.setProperty('--dir', Math.random() < 0.5 ? 1 : -1);
   setTimeout(() => mountLiveGem($('.title-hero img', node), cid), 80);
+}
+
+// 第4章をクリアしたあと、ホームに戻ったときに 1 回だけ知らせる
+function philosNotice() {
+  if (!philosOpen(save) || save.seen.philosNote) return;
+  save.seen.philosNote = true;
+  persist();
+  setTimeout(() => { notice('MASTERWORKS', '上位工房に「賢者の石の精製」が追加されました', 3200); audio.milestone(); }, 500);
 }
 
 // ------------------------------------------------------------------ ログインボーナス
@@ -494,10 +505,11 @@ const LOGIN_REWARDS = [
   { tier: 'shard', n: 2 }, { tier: 'rough', n: 1 }, { tier: 'shard', n: 3 }, { tier: 'rough', n: 2 },
   { tier: 'large', n: 1 }, { tier: 'rough', n: 3 }, { tier: 'mystic', n: 1 },
 ];
+// 出したら true
 function loginBonus() {
   const today = todayStr();
   const L = save.login;
-  if (L.last === today) return;
+  if (L.last === today) return false;
   L.days = (L.days || 0) + 1;
   L.last = today;
   const day = ((L.days - 1) % 7) + 1;
@@ -521,7 +533,9 @@ function loginBonus() {
     audio.unlock(); audio.chestOpen(); haptic(); node.remove();
     // 下のメニューの「宝石」の印（未研磨の原石数）を更新
     refreshNav();
+    philosNotice();
   };
+  return true;
 }
 
 // ================================================================== キャラ選択
@@ -555,7 +569,7 @@ export function showCharSelect() {
         </div>
         <div>
           <div class="name">${unlocked ? g.jp : '???'}</div>
-          <div class="sub"><span class="en">${unlocked ? g.en : '???'}</span>${unlocked ? wordTag(sel) : ''}</div>
+          <div class="sub"><span class="en ${g.en.length > 14 ? 'long' : ''}">${unlocked ? g.en : '???'}</span>${unlocked ? wordTag(sel) : ''}</div>
           <div class="cd-spec">
             <small>ウェポン</small><b>${w.name.replace('・', '・<wbr>')}</b>
             <small>特性</small>${c.perk.split(' / ').map((s) => `<b>${s}</b>`).join('')}
@@ -563,18 +577,22 @@ export function showCharSelect() {
         </div>
       </div>
       <div class="lore">${unlocked ? g.lore : '🔒 解放条件：' + charUnlockText(sel)}</div>`);
+    fitLine(node, '.char-detail .name', 14);
     $('#go', node).disabled = !unlocked;
     if (unlocked) mountLiveGem($('.sc-gem', node), sel);
   };
-  CHAR_IDS.forEach((id) => {
-    const cell = el(`<button class="char-cell ${save.unlocked[id] ? '' : 'locked'} ${id === sel ? 'sel' : ''}" style="--c:${gemColor(id)}">
+  // 賢者の石は、精製したら罫線の下に 1 つだけ置く（精製するまでは何も出さない）
+  const extra = save.unlocked[PHILOS.id] ? [PHILOS.id] : [];
+  [...CHAR_IDS, ...extra].forEach((id, i) => {
+    if (id === PHILOS.id) grid.appendChild(el('<i class="char-sep"></i>'));
+    const cell = el(`<button class="char-cell ${id === PHILOS.id ? 'solo' : ''} ${save.unlocked[id] ? '' : 'locked'} ${id === sel ? 'sel' : ''}" style="--c:${gemColor(id)}">
       <img src="${gemIcon(id, 96)}">
       ${save.unlocked[id] && !save.seen.chars[id] && !CHARACTERS[id].start ? '<b class="mn-badge">NEW</b>' : ''}</button>`);
     cell.onclick = () => {
       // 新しく使えるようになった印は、一度押したら消す
       const nb = $('.mn-badge', cell);
       if (nb) { nb.remove(); save.seen.chars[id] = true; persist(); }
-      audio.cardFlip(CHAR_IDS.indexOf(id) % 5);
+      audio.cardFlip(i % 5);
       sel = id;
       grid.querySelectorAll('.char-cell').forEach((x) => x.classList.remove('sel'));
       cell.classList.add('sel');
@@ -659,9 +677,12 @@ export function showStageSelect() {
     return st.finale ? STAGES.filter((x) => x.chapter === st.finale).every((x) => cleared(x.id)) : cleared(id);
   };
   let rsel = rushOk(save.rushStage) ? save.rushStage : (STAGES.find((st) => cleared(st.id)) || {}).id || null;
-  const lo = save.rushLoadout || (save.rushLoadout = { w: [CHARACTERS[save.selected] ? CHARACTERS[save.selected].weapon : 'ruby'], p: [] });
+  // 賢者の石で入ったときは、BOSS モードもトレーニングもウェポンは石 1 つだけ（選んであるウェポンは残しておく）
+  const stone = save.selected === PHILOS.id;
+  const firstW = !stone && CHARACTERS[save.selected] ? CHARACTERS[save.selected].weapon : 'ruby';
+  const lo = save.rushLoadout || (save.rushLoadout = { w: [firstW], p: [] });
   // 欠けた・今は無い石が入ったセーブでも開けるように整える
-  lo.w = (Array.isArray(lo.w) ? lo.w : []).filter((id) => WEAPONS[id]);
+  lo.w = (Array.isArray(lo.w) ? lo.w : []).filter((id) => WEAPON_IDS.includes(id));
   lo.p = (Array.isArray(lo.p) ? lo.p : []).filter((id) => PASSIVES[id]);
   // 秘宝の持ち込み（通常のステージと BOSS モードで共通）
   const artHTML = () => {
@@ -700,12 +721,13 @@ export function showStageSelect() {
     const lap = best ? Math.floor(best / rushPer(rsel)) : 0;
     setHTML($('#opts', node), `${artHTML()}
       ${best ? `<div class="toggle-row" style="margin-bottom:10px"><span>CHECKPOINT<small>最高記録の ${best + 1} 体目（${lap + 1} 周目${lap ? ` ×${rushStep(STAGE_BY_ID[rsel]) ** lap}` : ''}）から。BOSS TREASURE ×${best + 1} を開けた状態で始める</small></span><button class="switch ${save.rushFromBest ? 'on' : ''}" id="rfrom"></button></div>` : ''}
-      <div class="rp-head"><span>WEAPON</span><b>${lo.w.length} / ${MAX_WEAPONS}</b></div>
-      <div class="rush-pick">${pickHTML(WEAPON_IDS, lo.w, MAX_WEAPONS, 'w')}</div>
+      <div class="rp-head"><span>WEAPON</span><b>${stone ? '1 / 1' : `${lo.w.length} / ${MAX_WEAPONS}`}</b></div>
+      <div class="rush-pick">${stone ? pickHTML([PHILOS.id], [PHILOS.id], 1, 'w') : pickHTML(WEAPON_IDS, lo.w, MAX_WEAPONS, 'w')}</div>
       <div class="rp-head"><span>CHARM</span><b>${lo.p.length} / ${MAX_CHARMS}</b></div>
-      <div class="rush-pick">${pickHTML(PASSIVE_IDS, lo.p, MAX_CHARMS, 'p', pairsOf(lo.w))}</div>`);
+      <div class="rush-pick">${pickHTML(PASSIVE_IDS, lo.p, MAX_CHARMS, 'p', stone ? {} : pairsOf(lo.w))}</div>`);
     fitText($('#opts', node));
     node.querySelectorAll('.rp').forEach((b) => (b.onclick = () => {
+      if (b.dataset.id === PHILOS.id) return;
       const arr = b.dataset.k === 'w' ? lo.w : lo.p, max = b.dataset.k === 'w' ? MAX_WEAPONS : MAX_CHARMS;
       const i = arr.indexOf(b.dataset.id);
       if (i >= 0) arr.splice(i, 1);
@@ -718,14 +740,16 @@ export function showStageSelect() {
     artWire(renderRush);
     const rf = $('#rfrom', node);
     if (rf) rf.onclick = () => { save.rushFromBest = !save.rushFromBest; rf.classList.toggle('on', save.rushFromBest); audio.tap(); persist(); };
-    $('#go', node).disabled = !rsel || !lo.w.length;
+    $('#go', node).disabled = !rsel || !(stone || lo.w.length);
   };
   // トレーニング：的と、武器・チャームのレベル・進化・リミットブレイク（save.trainCfg）
-  const tc = save.trainCfg || (save.trainCfg = { target: 'dummy', stage: 1, crowdHp: 1500, low: false, w: [{ id: CHARACTERS[save.selected] ? CHARACTERS[save.selected].weapon : 'ruby', lv: WEAPON_MAX, evo: false, lb: 0 }], p: [] });
+  const tc = save.trainCfg || (save.trainCfg = { target: 'dummy', stage: 1, crowdHp: 1500, low: false, w: [{ id: firstW, lv: WEAPON_MAX, evo: false, lb: 0 }], p: [] });
   if (!(tc.stage >= 1)) tc.stage = 1;
   if (!(tc.crowdHp > 0)) tc.crowdHp = 1500;
   if (tc.target !== 'crowd') tc.target = 'dummy';
-  for (const k of ['w', 'p', 'cw', 'cp']) if (tc[k] !== undefined || k === 'w' || k === 'p') tc[k] = (Array.isArray(tc[k]) ? tc[k] : []).filter((it) => it && (k === 'w' || k === 'cw' ? WEAPONS[it.id] : PASSIVES[it.id]));
+  for (const k of ['w', 'p', 'cw', 'cp']) if (tc[k] !== undefined || k === 'w' || k === 'p') tc[k] = (Array.isArray(tc[k]) ? tc[k] : []).filter((it) => it && (k === 'w' || k === 'cw' ? WEAPON_IDS.includes(it.id) : PASSIVES[it.id]));
+  // 賢者の石のレベル・進化・リミットブレイク
+  if (stone && !(tc.stone && tc.stone.lv >= 1)) tc.stone = { id: PHILOS.id, lv: WEAPON_MAX, evo: false, lb: 0 };
   const trMax = (it, k) => (k === 'w' ? WEAPON_MAX : PASSIVES[it.id].max);
   const trLbMax = (it, k) => (k === 'w' ? 10 : charmLbMax(it.id));
   // まとめて：LV と LB を最小・最大に、ウェポンは進化も（LB と進化は最大レベルでだけ効くので、最大レベルにもする）
@@ -761,6 +785,10 @@ export function showStageSelect() {
   // CHAOS（解放済みなら）：枠の上限なしで全部を持てる。装備は別に覚える（切り替えてもふつうの選択が消えないように）。最初は全部を最大レベル・進化済みで
   const trChaos = () => chaosOpen() && !!tc.chaos;
   const trLists = () => {
+    const L = trSets();
+    return stone ? { ...L, w: [tc.stone], mw: 1 } : L;
+  };
+  const trSets = () => {
     if (!trChaos()) return { w: tc.w, p: tc.p, mw: MAX_WEAPONS, mp: MAX_CHARMS };
     if (!Array.isArray(tc.cw)) tc.cw = WEAPON_IDS.map((id) => ({ id, lv: WEAPON_MAX, evo: true, lb: 0 }));
     if (!Array.isArray(tc.cp)) tc.cp = PASSIVE_IDS.map((id) => ({ id, lv: PASSIVES[id].max, evo: false, lb: 0 }));
@@ -774,16 +802,17 @@ export function showStageSelect() {
     setHTML($('#opts', node), `${artHTML()}
       <div class="toggle-row" style="margin-bottom:10px"><span>HP 25%<small>自機の HP を 25% に固定する</small></span><button class="switch ${tc.low ? 'on' : ''}" id="tlow"></button></div>
       ${chaosOpen() ? `<div class="toggle-row" style="margin-bottom:10px"><span>CHAOS<small>ウェポン・チャームを全部持てる<br>的の HP ×${CHAOS}</small></span><button class="switch ${ch ? 'on' : ''}" id="tchaos"></button></div>` : ''}
-      <div class="rp-head"><span>WEAPON</span>${allBtn('w', L.w.length, L.mw)}<b>${L.w.length} / ${L.mw}</b></div>
-      <div class="rush-pick">${pickHTML(WEAPON_IDS, ids(L.w), L.mw, 'w')}</div>
+      <div class="rp-head"><span>WEAPON</span>${stone ? '' : allBtn('w', L.w.length, L.mw)}<b>${L.w.length} / ${L.mw}</b></div>
+      <div class="rush-pick">${pickHTML(stone ? [PHILOS.id] : WEAPON_IDS, ids(L.w), L.mw, 'w')}</div>
       ${trBulk(L.w, 'w')}
       <div class="tr-list">${L.w.map((it) => trRow(it, 'w')).join('')}</div>
       <div class="rp-head"><span>CHARM</span>${allBtn('p', L.p.length, L.mp)}<b>${L.p.length} / ${L.mp}</b></div>
-      <div class="rush-pick">${pickHTML(PASSIVE_IDS, ids(L.p), L.mp, 'p', pairsOf(ids(L.w)))}</div>
+      <div class="rush-pick">${pickHTML(PASSIVE_IDS, ids(L.p), L.mp, 'p', stone ? {} : pairsOf(ids(L.w)))}</div>
       ${trBulk(L.p, 'p')}
       <div class="tr-list">${L.p.map((it) => trRow(it, 'p')).join('')}</div>`);
     fitText($('#opts', node));
     node.querySelectorAll('.rp').forEach((b) => (b.onclick = () => {
+      if (b.dataset.id === PHILOS.id) return;
       const k = b.dataset.k, arr = k === 'w' ? L.w : L.p, max = k === 'w' ? L.mw : L.mp;
       const i = arr.findIndex((x) => x.id === b.dataset.id);
       if (i >= 0) arr.splice(i, 1);
@@ -848,6 +877,7 @@ export function showStageSelect() {
     c.chaos = trChaos();
     delete c.cw;
     delete c.cp;
+    delete c.stone;
     return c;
   };
   const renderOpts = () => {
@@ -1049,11 +1079,11 @@ export function showStageSelect() {
       return;
     }
     if (ch === 'boss') {
-      if (!rsel || !lo.w.length) return;
+      if (!rsel || !(stone || lo.w.length)) return;
       audio.select();
       save.rushStage = rsel;
       persist();
-      app.startGame(save.selected, { stageId: rsel, rush: { w: [...lo.w], p: [...lo.p], from: save.rushFromBest ? rushBest(rsel) : 0 }, artifact: save.artSel || null, artifact2: upperLv('art2') ? save.artSel2 : null });
+      app.startGame(save.selected, { stageId: rsel, rush: { w: stone ? [PHILOS.id] : [...lo.w], p: [...lo.p], from: save.rushFromBest ? rushBest(rsel) : 0 }, artifact: save.artSel || null, artifact2: upperLv('art2') ? save.artSel2 : null });
       return;
     }
     audio.select();
@@ -1094,6 +1124,26 @@ export function checkUpperShop() {
     save.upperShop = true;
     persist();
   }
+}
+// 賢者の石を精製した画面
+function stoneScene() {
+  const G = GEMS[PHILOS.id];
+  audio.evolve();
+  haptic();
+  const node = el(`
+    <div class="screen dark evo-screen">
+      <img class="evo-gem" src="${gemIcon(PHILOS.id, 200)}" alt="" style="filter:drop-shadow(0 0 40px ${gemColor(PHILOS.id)})">
+      <div class="evo-from">${G.en}</div>
+      <div class="evo-name">${G.jp}</div>
+      <div class="evo-desc">初期ウェポン石に追加</div>
+      <div class="tap-hint" id="tap">TAP TO CONTINUE</div>
+      <div class="flash"></div>
+    </div>`);
+  screens().appendChild(node);
+  setTimeout(() => audio.bigWin(), 700);
+  guard(node, 1300);
+  setTimeout(() => { const t = $('#tap', node); if (t) t.style.opacity = 1; }, 1300);
+  node.onclick = () => { audio.tap(); node.remove(); };
 }
 export function showShop(upper = false) {
   const up = upper ? save.upgrades2 : save.upgrades;
@@ -1186,6 +1236,38 @@ export function showShop(upper = false) {
       });
     });
   };
+  // 上位工房のいちばん下：賢者の石の精製（1 回きり。返金・実績・最大の数には入らない）。第4章をクリアするまで行そのものを出さない
+  const stoneGot = () => !!save.unlocked[PHILOS.id];
+  const stoneRow = () => {
+    if (!upper || !philosOpen(save)) return '';
+    return `<div class="lrow stone-row" data-id="${PHILOS.id}" role="button" tabindex="0">
+        <img class="lr-ico" src="${gemIcon(PHILOS.id, 72)}" alt="">
+        <div class="lr-mid"><div class="lr-line"><b class="lr-name">賢者の石の精製</b>${save.seen.philos ? '' : '<b class="mn-badge">NEW</b>'}</div>
+          <div class="lr-line"><span class="lr-val">${stoneGot() ? GEMS[PHILOS.id].jp : '初期ウェポン石を精製'}</span></div></div>
+        ${stoneGot() ? '<span class="lbtn max">精製済</span>' : `<button class="lbtn gold" ${save.coins < PHILOS.cost ? 'disabled' : ''}>${coinIco}${fmt(PHILOS.cost)}</button>`}</div>`;
+  };
+  // 高いうえに返金できないので、行の値段を押しても買わず、シートで買う
+  const stoneSheet = () => {
+    if (!save.seen.philos) { save.seen.philos = true; persist(); render(); refreshNav(); }
+    const G = GEMS[PHILOS.id], got = stoneGot();
+    openSheet(`<div class="sht-head"><img class="sht-ico" src="${gemIcon(PHILOS.id, 96)}" alt=""><div><div class="sht-name">賢者の石の精製</div><div class="sht-sub">${G.en}</div></div></div>
+      <div class="sht-body"><div class="sht-kv"><span>初期ウェポン石</span><b>${G.jp}</b></div>
+        <div class="sht-note">全額返金の対象外</div></div>
+      <div class="sht-acts">${got ? '' : `<button class="btn big primary" data-sact ${save.coins < PHILOS.cost ? 'disabled' : ''}>精製<span class="sht-cost">${coinIco}${fmt(PHILOS.cost)}</span></button>`}
+        <button class="btn" data-close>閉じる</button></div>`, (sh, close) => {
+      sh.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-sact]');
+        if (!b || b.disabled || stoneGot() || save.coins < PHILOS.cost) return;
+        save.coins -= PHILOS.cost;
+        save.unlocked[PHILOS.id] = true;
+        persist();
+        refreshCoinPill();
+        render();
+        close();
+        stoneScene();
+      });
+    });
+  };
   const render = () => {
     const v = spent();
     $('#refund', node).innerHTML = `全額返金 ${coinIco}${fmt(v)}`;
@@ -1197,13 +1279,14 @@ export function showShop(upper = false) {
         <div class="lr-mid"><div class="lr-line"><b class="lr-name">${it.name}</b>${lvPips(lv, it.max)}</div>
           <div class="lr-line"><span class="lr-val">${shut(it) ? gateText(it.id) : shopEffectNext(it, lv)}</span></div></div>
         ${btnHTML(it, lv)}</div>`;
-    }).join(''));
+    }).join('') + stoneRow());
     fitLine(list, '.lr-name', 10.5);
     fitLine(list, '.lr-val', 9.5);
   };
   list.addEventListener('click', (e) => {
     const row = e.target.closest('.lrow');
     if (!row) return;
+    if (row.dataset.id === PHILOS.id) { audio.tap(); stoneSheet(); return; }
     const it = ITEMS.find((x) => x.id === row.dataset.id);
     const b = e.target.closest('[data-act]');
     if (b) {
@@ -2042,7 +2125,7 @@ export function hud(g) {
     const empty = (n, max) => '<div class="slotico empty"></div>'.repeat(Math.max(0, max - n));
     // CHAOS は絵が小さいので、リミットブレイクしたものは回数だけ（+n）を出す
     const lv = (x, base) => ((g.chaos || (g.train && g.train.chaos)) && x.lbN ? `<b class="lbn">+${x.lbN}</b>` : `<b>${base}${x.lbN ? `<i>+${x.lbN}</i>` : ''}</b>`);
-    H.slots.innerHTML = g.weapons.map((w) => `<div class="slotico ${w.evolved ? 'evo' : g.hasPassive(WEAPONS[w.id].evo.with) ? 'evok' : ''}"><img src="${gemIcon(WEAPONS[w.id].gem, 48)}">${lv(w, w.evolved ? '★' : w.level)}</div>`).join('') + empty(g.weapons.length, MAX_WEAPONS) +
+    H.slots.innerHTML = g.weapons.map((w) => `<div class="slotico ${evoMark(g, w)}"><img src="${gemIcon(WEAPONS[w.id].gem, 48)}">${lv(w, w.evolved ? '★' : w.level)}</div>`).join('') + empty(g.weapons.length, MAX_WEAPONS) +
       '<i style="grid-column:1/-1;height:0"></i>' +
       g.passives.map((p) => `<div class="slotico"><img src="${gemIcon(PASSIVES[p.id].gem, 48)}">${lv(p, p.level)}</div>`).join('') + empty(g.passives.length, MAX_CHARMS) +
       // 残りの復活の回数（チャームの下にハートで並べる）
@@ -2101,13 +2184,13 @@ export function banner(text, kind = '', sub = '') {
   setTimeout(() => b.remove(), life);
 }
 // メニューの操作の結果（消した・読み込んだ・統合した など）。どの画面・シートよりも手前の真ん中に、1 枚だけ出す
-export function notice(label, text) {
+export function notice(label, text, ms = 2000) {
   const n = el('<div class="notice"><span class="label"></span><b></b></div>');
   $('.label', n).textContent = label;
   $('b', n).textContent = text;
   $('#notice').replaceChildren(n);
-  setTimeout(() => n.classList.add('out'), 2000);
-  setTimeout(() => n.remove(), 2300);
+  setTimeout(() => n.classList.add('out'), ms);
+  setTimeout(() => n.remove(), ms + 300);
 }
 export function toast(title, sub, label = 'ACHIEVEMENT UNLOCKED') {
   const box = $('#toasts');
@@ -2124,12 +2207,15 @@ export function toast(title, sub, label = 'ACHIEVEMENT UNLOCKED') {
 // ================================================================== レベルアップ
 // カードの目印：図鑑未登録 / 進化との関係
 const T_NEW = '<span class="ctag2 t-new">図鑑未登録</span>';
+// 装備の枠の印：進化済み（evo）・進化できる（evok。相方のチャームを持っている、相方のないウェポンは最大レベル）
+const evoMark = (g, w) => (w.evolved ? 'evo' : g.evoReady(w) && (WEAPONS[w.id].evo.with || w.level >= WEAPON_MAX) ? 'evok' : '');
 function evoTagsForCharm(g, id, owned) {
   const ws = g.weapons.filter((w) => !w.evolved && WEAPONS[w.id].evo.with === id).map((w) => WEAPONS[w.id].name);
   if (!ws.length) return '';
   return ws.map((n) => `<span class="ctag2 ${owned ? 't-pair' : 't-evo'}">${owned ? '所持済・' : ''}進化素材：${n}</span>`).join('');
 }
 function evoTagForWeapon(g, def) {
+  if (!def.evo.with) return `<span class="ctag2 t-plain">進化：Lv${WEAPON_MAX}</span>`;
   const has = g.hasPassive(def.evo.with);
   const cj = GEMS[def.evo.with].jp;
   return has
@@ -2153,7 +2239,7 @@ function choiceInfo(g, c) {
       return { ...base, sub: w.evolved ? def.evo.name : def.name, lv: `LIMIT BREAK ${(w.lbN || 0) + 1}`, desc: LIMIT_BREAK[c.stat].t, word, rar: g.choiceRar(c), tags: '' };
     }
     if (c.type === 'evo') {
-      return { ...base, sub: def.evo.name, lv: 'EVOLUTION', desc: def.evo.desc, word: `${gem.jp} ＋ ${GEMS[def.evo.with].jp}`, rar: g.choiceRar(c), tags: save.seen.evos[c.id] ? '' : T_NEW };
+      return { ...base, sub: def.evo.name, lv: 'EVOLUTION', desc: def.evo.desc, word: def.evo.with ? `${gem.jp} ＋ ${GEMS[def.evo.with].jp}` : word, rar: g.choiceRar(c), tags: save.seen.evos[c.id] || c.id === PHILOS.id ? '' : T_NEW };
     }
     const w = g.getWeapon(c.id);
     const next = Math.min(WEAPON_MAX, w.level + (c.double ? 2 : 1));
@@ -2309,7 +2395,7 @@ export function levelUp(g, done) {
       const info = choiceInfo(g, c);
       const card = el(`<button class="card r-${info.rar}">
         <img src="${info.icon}">
-        <div class="cbody"><div class="clv">${info.kind ? `<span class="ckind ${info.kind}">${info.kind === 'w' ? 'ウェポン' : 'チャーム'}</span>` : ''}${info.lv}${elemTag((WEAPONS[c.id] || PASSIVES[c.id] || {}).gem)}</div><div class="cname">${info.name}${info.sub ? `<small class="csub">${info.sub}</small>` : ''}</div>
+        <div class="cbody"><div class="clv">${info.kind ? `<span class="ckind ${info.kind}">${info.kind === 'w' ? 'ウェポン' : 'チャーム'}</span>` : ''}${info.lv}${elemTag((WEAPONS[c.id] || PASSIVES[c.id] || {}).gem)}</div><div class="cname ${info.name.length > 10 ? 'stack' : ''}">${info.name}${info.sub ? `<small class="csub">${info.sub}</small>` : ''}</div>
           ${info.tags ? `<div class="ctags">${info.tags}</div>` : ''}
           <div class="cdesc">${info.desc}</div><div class="cword">${info.word}</div></div>
         <span class="ctag rarbadge r-${info.rar}">${info.rar}</span>
@@ -2380,13 +2466,13 @@ export function levelUp(g, done) {
 // オートコレクト：進化の画面は出さず、自機の上に名前だけ出す（宝箱は中身の一覧に進化も載るので文字は出さない）
 function evolveQuiet(g, w, text = true) {
   const def = WEAPONS[w.id];
-  save.seen.evos[w.id] = true;
+  if (w.id !== PHILOS.id) save.seen.evos[w.id] = true;
   audio.evolve();
   if (text) g.fx.text(g.player.x, g.player.y - 58, `EVOLUTION ${def.evo.name}`, { size: 14, color: '#fff', rainbow: true, life: 1.6, vy: -40 });
 }
 export function evolveScene(w, done) {
   const def = WEAPONS[w.id];
-  save.seen.evos[w.id] = true;
+  if (w.id !== PHILOS.id) save.seen.evos[w.id] = true;
   audio.evolve();
   haptic();
   const node = el(`
@@ -2394,7 +2480,7 @@ export function evolveScene(w, done) {
       <div class="rays"></div>
       <img class="evo-gem" src="${gemIcon(def.gem, 200)}" style="filter:drop-shadow(0 0 30px #fff) drop-shadow(0 0 60px ${gemColor(def.gem)})">
       <div class="big-title prism-text">EVOLUTION</div>
-      <div class="evo-from">${def.name} ＋ ${GEMS[def.evo.with].jp}「${GEMS[def.evo.with].word}」</div>
+      <div class="evo-from">${def.name}${def.evo.with ? ` ＋ ${GEMS[def.evo.with].jp}「${GEMS[def.evo.with].word}」` : ''}</div>
       <div class="evo-name">${def.evo.name}</div>
       <div class="evo-desc">${def.evo.desc}</div>
       <div class="tap-hint" id="tap">TAP TO CONTINUE</div>
@@ -2552,7 +2638,7 @@ export function rushWarp(g, m, done) {
       <div class="chest-msg"><div class="big-title prism-text" style="font-size:min(10vw,44px)">BOSS TREASURE</div><div class="warp-n">×${m.n}</div></div>
       <div class="panel warp-panel">
         <div class="pause-build">
-          ${g.weapons.map((w) => `<div class="slotico ${w.evolved ? 'evo' : g.hasPassive(WEAPONS[w.id].evo.with) ? 'evok' : ''}" style="--i:${i++}"><img src="${gemIcon(WEAPONS[w.id].gem, 64)}"><b>${w.evolved ? '★' : w.level}${w.lbN ? `<i>+${w.lbN}</i>` : ''}</b></div>`).join('')}
+          ${g.weapons.map((w) => `<div class="slotico ${evoMark(g, w)}" style="--i:${i++}"><img src="${gemIcon(WEAPONS[w.id].gem, 64)}"><b>${w.evolved ? '★' : w.level}${w.lbN ? `<i>+${w.lbN}</i>` : ''}</b></div>`).join('')}
         </div>
         <div class="pause-build">
           ${g.passives.map((p) => `<div class="slotico" style="--i:${i++}"><img src="${gemIcon(PASSIVES[p.id].gem, 64)}"><b>${p.level}${p.lbN ? `<i>+${p.lbN}</i>` : ''}</b></div>`).join('')}
@@ -2605,7 +2691,7 @@ function loadRow(g, kind, it) {
   const max = kind === 'w' ? WEAPON_MAX : def.max;
   const lv = evo ? 'EVO' : it.level >= max ? 'MAX' : `LV ${it.level}`;
   // 進化前のウェポンは、進化の相方のチャーム（持っていれば明るく）
-  const pair = kind === 'w' && !evo && def.evo ? `<img class="pl-pair ${g.hasPassive(def.evo.with) ? 'on' : ''}" src="${gemIcon(def.evo.with, 32)}" alt="">` : '';
+  const pair = kind === 'w' && !evo && def.evo && def.evo.with ? `<img class="pl-pair ${g.hasPassive(def.evo.with) ? 'on' : ''}" src="${gemIcon(def.evo.with, 32)}" alt="">` : '';
   return `<button class="pl-row ${kind} ${evo ? 'evo' : ''}"><img class="pl-ico" src="${gemIcon(def.gem, 64)}" alt="">
     <span class="pl-n"><b>${gem.jp}</b><small>${sub}</small></span>${pair}<span class="pl-lv">${lv}${it.lbN ? `<i>+${it.lbN}</i>` : ''}</span>
     <span class="pl-d">${desc}</span></button>`;

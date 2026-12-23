@@ -45,7 +45,7 @@ const EARTH_CHANCE = 0.4;
 // 装備から属性の数と倍率を数え直す
 export function recalcElements(g) {
   const cnt = {};
-  for (const w of g.weapons) { const k = elemOf(WEAPONS[w.id].gem); if (k) cnt[k] = (cnt[k] || 0) + 1; }
+  for (const w of g.acting) { const k = elemOf(WEAPONS[w.id].gem); if (k) cnt[k] = (cnt[k] || 0) + 1; }
   for (const p of g.passives) { const k = elemOf(PASSIVES[p.id].gem); if (k) cnt[k] = (cnt[k] || 0) + 1; }
   g.elemCnt = cnt;
   g.elemMul = {};

@@ -15,6 +15,7 @@ import { drawShopIcon } from './shop-art.js';
 import { drawCutGem } from './gem-art.js';
 import { gemImage } from './gem-gl.js';
 import { diagCanvas } from './diag.js';
+import { K, reddenCtx, onRedChange } from './red.js';
 
 const RES = 2; // スプライトの 解像度倍率
 
@@ -1034,7 +1035,7 @@ export function itemSprite(kind) {
   } else if (kind === 'heart') {
     drawGem(ctx, 11, { color: '#ff4d8d', light: '#ffc2d9', dark: '#9a0040' }, 'heart');
   } else if (kind === 'dew') {
-    drawGem(ctx, 10, { color: '#5fd4f5', light: '#f0fcff', dark: '#1a7fa8' }, 'drop');
+    drawGem(ctx, 10, { color: K('#5fd4f5'), light: K('#f0fcff'), dark: K('#1a7fa8') }, 'drop');
   } else if (kind === 'magnet') {
     ctx.lineWidth = 6;
     ctx.lineCap = 'butt';
@@ -1173,11 +1174,15 @@ export function pillarSprite(r, v) {
 // 三日月／満月
 // ペクトライトのイルカ（横向き、頭が +x）
 let dolphinCache = null;
+onRedChange(() => {
+  dolphinCache = null;
+  itemCache.delete('dew');
+});
 export function dolphinSprite() {
   if (dolphinCache) return dolphinCache;
   const S = 46;
   const c = makeCanvas(S * RES, S * RES);
-  const ctx = c.getContext('2d');
+  const ctx = reddenCtx(c.getContext('2d'));
   ctx.scale(RES, RES);
   ctx.translate(S / 2, S / 2);
   ctx.lineJoin = 'round';

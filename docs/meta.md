@@ -5,6 +5,7 @@
 ## 工房・採掘・研磨・百獣・オークション
 
 - 工房・上位工房（`data.js` の `SHOP` / `UPPER_SHOP`）：上位工房は最大 Lv で ON／OFF 可（工房は ON／OFF なし、`save.upgradesOff` は使わない）。全額返金は実払額（`save.shopPaid`）を返す。上位工房が開いたら `save.upperShop` を立てる（`ui.js` の `checkUpperShop`。実績が見る）。強化 Lv は `save.upgrades2`、ラン外強化（採掘の極意・裏オークション）は `ui.js` の `upperLv(id)`（OFF なら 0）。
+- 賢者の石の精製：上位工房のいちばん下の行（`ui.js` の `stoneRow`・`stoneSheet`。`UPPER_SHOP` には入れない＝全額返金・ON／OFF・最大の数・実績の対象外）。第4章をクリアするまで（`stages.js` の `philosOpen`）画面のどこにも出さないので、`GATES` にも入れない。現れたらホームで 1 回知らせ（`save.seen.philosNote`）、行を押すまで NEW（`save.seen.philos`）。精製すると `save.unlocked.philos`。
 - 画面・モードの解放（`stages.js` の `GATES`：id → クリアするステージの番号。百獣だけは `{ t, ok }` で、どれか 1 体を召喚できる宝石を持ったら開き、条件の文は「研磨を沢山行う」。ユーザーの指定）：採掘・交換所・オークション・経営・上位工房・百獣・スロット・伝説の宝石、BOSS モード・トレーニング、HURRY・HYPER・ENDLESS、上位工房の採掘の極意・裏オークション。判定はすべて `gateOpen(save, id)`、鍵の文は `gateText(id)`、名前は `GATE_NAME`。ハブのカードと上位工房の行は id が同じなら自動で鍵が付き、遊び方の一覧（`gateRows`）とリザルトの「解放」（`settleRun` の `opened`）も表から出る。ランの外（研磨・落札）で開いたものは `main.js` の `toastOpened` が知らせる。1 つのステージに固めず散らす（ユーザーの希望）。
 - 一度開いたものは `save.opened` に書き（`noteOpened`）、`GATES` の番号を変えても閉じない。`save.opened` の無い古いセーブ・前世は `openedBefore` で当時の条件から作る。転生後は最初から順に開き、開いたままなのは経営だけ（会社があるとき。ユーザーの指定）。
 - 採掘（id は `gacha`）・交換所（`data.js`）：ジェムダスト（採掘の副産物・スロット）の使いみちは交換所の原石だけ（ユーザーの指定）。交換所の選べる原石（`EXCHANGE.pick`、天井扱いで高め）は `save.pickRough`（「宝石|等級」別、`atelier.js` の `pickRoughs`）に入り、「選んだ原石」から手動研磨（`startPolish`・`applyPolish` の `pick`、`nextGem` は動かさず自動研磨に使わない）。100 連は秘石 `GACHA100_UR` 個以上確定でレア度別に山積み表示（`ui.js` の `gachaStacks`）。
