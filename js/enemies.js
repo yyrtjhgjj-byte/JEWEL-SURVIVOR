@@ -5,6 +5,7 @@
 import { ENEMIES } from './data.js';
 import { TAU, rand, chance } from './util.js';
 import { audio } from './audio.js';
+import { ouroborosAI } from './ouroboros.js';
 
 function aim(e, p) {
   const d = Math.hypot(p.x - e.x, p.y - e.y) || 1;
@@ -1288,93 +1289,8 @@ export const AI = {
     }
   },
 
-  // ウロボロス（凝固）：己の尾を噛む蛇。胴（ouroseg）で輪を作って自機を囲み、輪の中心は自機をゆっくり追う。
-  // 頭は輪の上を回りながら内側へ扇、胴はとびとびに内側へ弾。輪の締めつけと、牙の雨を交互に。
-  // HP が半分を切ると逆に回り出して速くなる。胴の位置は game.js の updateEnemies（h.ring）で決める
-  ouroboros(g, e, dt, dist, mv) {
-    const p = g.player;
-    const enraged = e.hp < e.maxHp * 0.5;
-    if (!e.ring) {
-      const N = 30;
-      // 輪の半径は画面の幅に合わせる（縦長の画面でも頭が画面の外へ出にくいように）
-      const R0 = Math.max(150, Math.min(250, g.viewW * 0.44));
-      e.ring = { cx: p.x, cy: p.y, R: R0, R0, step: TAU / (N + 1.6), dir: 1, sqT: 0 };
-      e.ang = Math.atan2(e.y - p.y, e.x - p.x);
-      e.segs = [];
-      for (let i = 0; i < N; i++) {
-        const s = g.spawnEnemy('ouroseg', e.x, e.y);
-        s.parent = e;
-        s.idx = i;
-        s.dmg = e.dmg * 0.4;
-        e.segs.push(s);
-      }
-      e.obT = 2; e.ob2 = 5; e.ob3 = 3; e.obPat = 0; e.obK = 0;
-    }
-    const ring = e.ring;
-    mv.spd = 0;
-    e.warpT = 0;
-    // 輪の中心は自機をゆっくり追う（輪の外へ出ても、また囲みに来る）
-    const dx = p.x - ring.cx, dy = p.y - ring.cy, d = Math.hypot(dx, dy) || 1;
-    const follow = Math.min(d, (d > ring.R ? 120 : 45) * dt);
-    ring.cx += (dx / d) * follow;
-    ring.cy += (dy / d) * follow;
-    // 締めつけ：半径を縮めて、しばらくしてから戻す
-    if (ring.sqT > 0) {
-      ring.sqT -= dt;
-      const target = ring.sqT > 1.6 ? ring.R0 * (enraged ? 0.62 : 0.7) : ring.R0;
-      ring.R += (target - ring.R) * Math.min(1, dt * 1.6);
-    } else ring.R += (ring.R0 - ring.R) * Math.min(1, dt * 1.2);
-    if (enraged && !e.obRev) {
-      e.obRev = true;
-      ring.dir = -1;
-      g.hooks.banner('UNUS EST OMNIA', 'boss', '一は全 — 輪が逆に回り出す');
-      audio.evolve();
-    }
-    e.ang += ring.dir * (enraged ? 0.62 : 0.45) * dt;
-    e.x = ring.cx + Math.cos(e.ang) * ring.R;
-    e.y = ring.cy + Math.sin(e.ang) * ring.R;
-    e.obT -= dt;
-    e.ob2 -= dt;
-    e.ob3 -= dt;
-    if (e.obT <= 0) {
-      // 頭：内側（自機）へ扇
-      e.obT = enraged ? 1.7 : 2.2;
-      const a0 = Math.atan2(p.y - e.y, p.x - e.x);
-      const n = enraged ? 7 : 5;
-      for (let i = 0; i < n; i++) shoot(g, e, a0 + (i - (n - 1) / 2) * 0.15, 175, 8, { color: '#ff4a5f', mul: 0.55 });
-    }
-    if (e.ob3 <= 0) {
-      // 胴：とびとびの鱗から、輪の中心へ向けて弾
-      e.ob3 = enraged ? 2.6 : 3.4;
-      e.obK = (e.obK + 1) % 3;
-      for (let i = e.obK; i < e.segs.length; i += 3) {
-        const s = e.segs[i];
-        if (!s.alive) continue;
-        const a = Math.atan2(ring.cy - s.y, ring.cx - s.x);
-        g.ebullets.push({ x: s.x, y: s.y, vx: Math.cos(a) * 95, vy: Math.sin(a) * 95, r: 7, dmg: e.dmg * 0.5, life: 6, color: '#ffd27a' });
-      }
-    }
-    if (e.ob2 <= 0) {
-      e.ob2 = enraged ? 6 : 7.5;
-      e.obPat = (e.obPat + 1) % 2;
-      if (e.obPat === 0) {
-        ring.sqT = 4.2;
-        g.hooks.banner('COAGULATIO', 'warning', '輪が締めつけてくる — 体に触れないように');
-        audio.warning();
-      } else {
-        // 牙の雨：輪の中のあちこちに牙が突き刺さる
-        const n = enraged ? 8 : 6;
-        for (let i = 0; i < n; i++) {
-          const a = rand(TAU), R = i < 2 ? rand(0, 25) : rand(40, ring.R * 0.7);
-          const x = ring.cx + Math.cos(a) * R, y = ring.cy + Math.sin(a) * R;
-          warn(g, x, y, 40, 1.0 + i * 0.08, '#ff4a5f', (g2) => {
-            g2.fx.burst(x, y, '#ff6a7a', 10, 180, 0.4, 8);
-            if (Math.hypot(g2.player.x - x, g2.player.y - y) < 40 + g2.player.r) g2.hurtPlayer(e.dmg * 0.8);
-          }, e);
-        }
-      }
-    }
-  },
+  // ウロボロス（凝固）：動きが特別なので ouroboros.js にある
+  ouroboros: ouroborosAI,
 
   emperor(g, e, dt, dist, mv) {
     const p = g.player;
