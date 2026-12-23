@@ -321,7 +321,7 @@ export function helpTopics() {
       ],
     },
     records: {
-      en: 'ARCHIVE', jp: '記録', icon: () => enemyIcon('boss3', 24),
+      en: 'ARCHIVE', jp: '記録', icon: () => enemyIcon('slime', 13),
       lead: '図鑑・実績・ユーザーランク・ジュークボックスを閲覧できます。',
       parts: [
         { id: 'library', h: '図鑑', p: 'ウェポン・チャーム・敵・秘宝・ステージを収録。取得済み装備をタップするとレベル別数値・挙動・進化先・LB 候補の詳細を開きます（強化前の素数値）。敵は「新グラ／旧グラ」で絵を切り替えられます。' },
