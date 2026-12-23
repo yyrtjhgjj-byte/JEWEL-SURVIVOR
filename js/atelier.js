@@ -3,7 +3,7 @@
 //  ラン中に拾った原石を研磨して宝石にし、宝石ごとの「練度」に応じて
 //  小さな永続ボーナスを得る。
 // =====================================================================
-import { GEMS } from './data.js';
+import { GEMS, CHARACTERS } from './data.js';
 import { save } from './save.js';
 import { chance, weightedPick } from './util.js';
 
@@ -128,6 +128,13 @@ export function rollCarat(tier) {
   return +(a + (b - a) * Math.pow(Math.random(), 1.8)).toFixed(2);
 }
 
+// 宝石を手に入れたジュエルは、解放の条件を満たしていなくても使える。今回の宝石で開いたら true
+export function openByGem(id) {
+  if (!CHARACTERS[id] || save.unlocked[id]) return false;
+  save.unlocked[id] = true;
+  return true;
+}
+
 // 研磨の結果をセーブに反映し、変化を返す
 // pick：選べる原石を使う（中身が決まっているので nextGem は動かさない）
 export function applyPolish(tier, gemId, grade, ct, pick = false) {
@@ -150,6 +157,7 @@ export function applyPolish(tier, gemId, grade, ct, pick = false) {
   return {
     gemId, grade, ct, tier, pick,
     isNew: before.n === 0,
+    opened: openByGem(gemId),
     bestUp: grade > before.best && before.n > 0,
     ctUp: ct > before.ct && before.n > 0,
     mBefore: before.m, mAfter: mastery(rec),

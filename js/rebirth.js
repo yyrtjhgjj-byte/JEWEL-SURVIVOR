@@ -6,7 +6,6 @@
 import { save, defaults, replaceSave, pastLife, writePast, clearPast, persist } from './save.js';
 import { rankNeed } from './rank.js';
 import { BEAST_COST } from './beasts.js';
-import { EXCHANGE } from './data.js';
 import { STAGES, openedBefore } from './stages.js';
 import { fmt } from './util.js';
 import { isBiz2, refundLegend } from './biz.js';
@@ -47,9 +46,8 @@ function rankFromXp(t) {
   while (t >= rankNeed(lv)) { t -= rankNeed(lv); lv++; }
   return { lv, xp: t };
 }
-// 今の人生で使った分（戻して足す）：工房・上位工房に払ったコイン、覚醒に使ったジェムダスト、百獣に使った宝石
+// 今の人生で使った分（戻して足す）：工房・上位工房に払ったコイン、百獣に使った宝石
 const paidCoins = (N) => num((N.shopPaid || {}).front) + num((N.shopPaid || {}).upper);
-const awakenDust = (N) => Object.values(N.awaken || {}).reduce((a, v) => a + num(v), 0) * EXCHANGE.awaken;
 
 // 前世 P と今の人生 N を合わせたセーブ（どちらも書き換えない）。ここに無い項目は前世のまま。
 // 経営・ログインボーナス・設定は人生をまたいで続くので、今の人生のものを使う
@@ -57,7 +55,7 @@ export function mergeLives(P, N) {
   const R = clone(P);
   R.coins = num(P.coins) + num(N.coins) + paidCoins(N);
   R.totalCoins = num(P.totalCoins) + num(N.totalCoins);
-  R.dust = num(P.dust) + num(N.dust) + awakenDust(N);
+  R.dust = num(P.dust) + num(N.dust);
   R.rough = addMap(P.rough, N.rough);
   R.pickRough = addMap(P.pickRough, N.pickRough);
   const J = R.jewels || (R.jewels = {});
@@ -83,6 +81,8 @@ export function mergeLives(P, N) {
     const v = N.seen[k];
     seen[k] = v && typeof v === 'object' ? orMap(seen[k], v) : seen[k] || v;
   }
+  // ジュエル選択の NEW の印ができる前の前世：使えたジュエルは押したことにする
+  if (!(P.migrated || {}).charSeen) seen.chars = orMap(seen.chars, P.unlocked);
   R.chaosOpen = !!(P.chaosOpen || N.chaosOpen);
   R.upperShop = !!(P.upperShop || N.upperShop);
   R.opened = orMap((P.migrated || {}).opened ? P.opened : openedBefore(P), N.opened);

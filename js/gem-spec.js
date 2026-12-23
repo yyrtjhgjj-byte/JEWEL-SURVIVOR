@@ -2,7 +2,7 @@
 //  武器・チャームのくわしいページ（図鑑のカードを押すと開く）
 //  数値はどれも強化（攻撃力・工房・チャームなど）を入れない素の値。くわしい動きの文は WEAPON_SPEC・CHARM_SPEC
 // =====================================================================
-import { GEMS, WEAPONS, PASSIVES, CHARACTERS, LIMIT_BREAK, WEAPON_MAX, charmLbText, charmLbMax, WEAPON_IDS } from './data.js';
+import { GEMS, WEAPONS, PASSIVES, CHARACTERS, LIMIT_BREAK, WEAPON_MAX, charmLbText, charmLbMax, WEAPON_IDS, charUnlockText } from './data.js';
 import { ELEMENTS, elemOf } from './elements.js';
 import { MASTERY_BONUS, statText } from './atelier.js';
 import { gemIcon } from './render.js';
@@ -394,7 +394,7 @@ function weaponBody(id) {
     sec('進化', `<p class="sp-cond">Lv${WEAPON_MAX} でチャーム「${GEMS[def.evo.with].jp}」を持つ</p>${evoBody}`) +
     sec('リミットブレイク', `<p class="sp-cond">Lv${WEAPON_MAX}（進化済みか、もう進化できないとき）のレベルアップで、次の中から出る</p>${list(lbs)}`) +
     elementSec(def.gem) +
-    (ch ? sec('ジュエル', list([`特性：${ch.perk}`, `解放：${ch.start ? '最初から使える' : ch.unlock || ''}`])) : '') +
+    (ch ? sec('ジュエル', list([`特性：${ch.perk}`, `解放：${charUnlockText(def.gem)}`])) : '') +
     masterySec(def.gem);
 }
 

@@ -2,6 +2,7 @@
 //  ステージ定義
 //  waves: [開始秒, 出現する敵, 同時出現上限, 1秒あたりの出現数]
 // =====================================================================
+import { canBeast } from './beasts.js';
 
 // ステージ1（従来）の出現表
 const WAVES_WASTES = [
@@ -438,20 +439,23 @@ export function runPower(st, heat) {
   return { ...st.run, hp: st.run.hp * up, dmg: st.run.dmg * (L.dmg / st.run.dmg) ** k, boss: Object.fromEntries(Object.entries(st.run.boss).map(([id, v]) => [id, v * up])) };
 }
 
-// 画面・モード・上位工房の一部を少しずつ開く：何番のステージをクリアすると開くか（表の順に、遊び方とリザルトにも出る）
-export const GATES = { mining: 1, train: 1, exchange: 2, boss: 2, auction: 3, hurry: 3, biz: 4, masterworks: 5, beasts: 6, hyper: 7, slot: 8, endless: 9, blackAuction: 10, legends: 12, mine100: 14 };
+// 画面・モード・上位工房の一部を少しずつ開く：何番のステージをクリアすると開くか（表の順に、遊び方とリザルトにも出る）。
+// ステージのクリアでないものは { t: 条件の文, ok: 開いているか }
+export const GATES = { mining: 1, train: 1, exchange: 2, boss: 2, auction: 3, hurry: 3, biz: 4, masterworks: 5, beasts: { t: '研磨を沢山行う', ok: canBeast }, hyper: 7, slot: 8, endless: 9, blackAuction: 10, legends: 12, mine100: 14 };
 export const GATE_NAME = {
   mining: '採掘', train: 'トレーニング', exchange: '交換所', boss: 'BOSS モード', auction: 'オークション', hurry: 'HURRY', biz: '経営', masterworks: '上位工房', beasts: '百獣',
   hyper: 'HYPER', slot: 'ジュエル・スロット', endless: 'ENDLESS', blackAuction: '裏オークション', legends: '伝説の宝石', mine100: '採掘 100 連',
 };
-export const gateText = (id) => `STAGE ${GATES[id]} をクリアで解放`;
+export const gateText = (id) => GATES[id].t || `STAGE ${GATES[id]} をクリアで解放`;
 const clearedNo = (s, no) => !!((s.stages || {})[STAGES[no - 1].id] || {}).cleared;
 // 開いているか。一度開いたものは save.opened に書いてあり、GATES の番号をあとから変えても閉じない
-export const gateOpen = (save, id) => !GATES[id] || !!(save.opened || {})[id] || clearedNo(save, GATES[id]);
-// 開いているものを save.opened に書く
+export const gateOpen = (save, id) => !GATES[id] || !!(save.opened || {})[id] || (GATES[id].ok ? GATES[id].ok(save) : clearedNo(save, GATES[id]));
+// 開いているものを save.opened に書く。新しく書いたものを返す
 export function noteOpened(save) {
   const o = save.opened || (save.opened = {});
-  for (const id in GATES) if (gateOpen(save, id)) o[id] = true;
+  const add = Object.keys(GATES).filter((id) => !o[id] && gateOpen(save, id));
+  for (const id of add) o[id] = true;
+  return add;
 }
 // save.opened が無いころのセーブで、もう開いていたもの（main.js の migrateSave と、前世との合流で使う）。
 // reborn：転生したあとの人生（そのころは全部開いていたが、経営のほかはクリアしたステージのぶんだけにする）

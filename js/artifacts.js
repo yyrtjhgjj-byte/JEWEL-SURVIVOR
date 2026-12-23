@@ -2,7 +2,7 @@
 //  秘宝（ARTIFACT）
 //  ヴァンサバのアルカナにあたる、ラン全体の性質を変える宝石の道具。
 //  開始時に 1 つ、2 体目以降の中ボス（4:00 以降）の撃破で 1 つ選べる（選ばないことも可）。
-//  解放は実績（ach）の達成で行う。
+//  解放は実績（ach）の達成で行う。was：前に解放の条件だった実績（もう無いもの）。持っていれば開いたままにする。
 // =====================================================================
 import { save } from './save.js';
 
@@ -21,7 +21,7 @@ export const ARTIFACTS = [
     desc: 'すべての攻撃が、命中時に 8% の確率で敵を凍結させる（ボスを除く）' },
   { id: 'scale', no: 'VII', name: '黄金の天秤', en: 'GOLDEN SCALE', gem: 'titanite', ach: 'coin500',
     desc: 'コインを拾うとゴールドフィーバーが起きることがある。フィーバー中は敵がコインを落とし、コインを拾うと HP が回復する' },
-  { id: 'crown', no: 'VIII', name: '職人の王冠', en: 'ARTISAN CROWN', gem: 'ruby', ach: 'awaken3',
+  { id: 'crown', no: 'VIII', name: '職人の王冠', en: 'ARTISAN CROWN', gem: 'ruby', ach: 'polish100', was: 'awaken3',
     desc: '初期ウェポンの弾数 +3' },
   { id: 'hope', no: 'IX', name: '呪われた宝石', en: 'HOPE DIAMOND', gem: 'sapphire', ach: 'clear3',
     desc: '1 分ごとにエリートが追加で出現する。エリートは撃破で宝箱を落とす' },
@@ -35,8 +35,10 @@ export const ARTIFACT_MAX = 3; // 1 ランで持てる数
 
 export function artifactUnlocked(id) {
   const a = ARTIFACT_BY_ID[id];
-  return !!(a && save.achievements[a.ach]);
+  return !!(a && (save.achievements[a.ach] || (a.was && save.achievements[a.was])));
 }
+// この実績で新しく開く秘宝（すでに開いていたものは出さない）
+export const artifactByAch = (ach) => ARTIFACTS.find((a) => a.ach === ach && !(a.was && save.achievements[a.was]));
 export function unlockedArtifacts() {
-  return ARTIFACTS.filter((a) => save.achievements[a.ach]).map((a) => a.id);
+  return ARTIFACTS.filter((a) => artifactUnlocked(a.id)).map((a) => a.id);
 }

@@ -26,7 +26,7 @@ const BASE = process.env.BASE || 'http://localhost:8123';
     for (const st of STAGES) s.stages[st.id] = { cleared: true, heat: 6, best: 420 };
     s.chaosOpen = true; s.chaosRec = { wastes: { cleared: true, best: 420 } };
     s.bossRush = { wastes: 7, finale1: 3 };
-    for (const id of D.CHAR_IDS) { s.unlocked[id] = true; s.awaken[id] = 2; }
+    for (const id of D.CHAR_IDS) s.unlocked[id] = true;
     for (const it of D.SHOP) s.upgrades[it.id] = it.max;
     s.upgrades2 = {}; for (const it of D.UPPER_SHOP) s.upgrades2[it.id] = it.max;
     s.upperShop = true;
@@ -56,7 +56,7 @@ const BASE = process.env.BASE || 'http://localhost:8123';
   });
   // 欠けさせ方
   const muts = [['(そのまま)', (s) => s]];
-  const homog = new Set(['jewels', 'stages', 'unlocked', 'kills', 'achievements', 'upgrades', 'upgrades2', 'awaken', 'heatSels', 'chaosRec', 'bossRush', 'beasts']);
+  const homog = new Set(['jewels', 'stages', 'unlocked', 'kills', 'achievements', 'upgrades', 'upgrades2', 'heatSels', 'chaosRec', 'bossRush', 'beasts']);
   for (const k of Object.keys(base)) {
     muts.push([`-${k}`, (s) => { delete s[k]; return s; }]);
     const v = base[k];

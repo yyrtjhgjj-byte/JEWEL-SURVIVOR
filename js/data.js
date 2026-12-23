@@ -545,6 +545,8 @@ export const CHARACTERS = {
   amethyst: { weapon: 'amethyst', perk: '攻撃力 +10% / クリティカル威力 +25%', stats: { might: 0.1, critDmg: 0.25 }, unlock: '経営で鉱山を2つ持つ' },
 };
 export const CHAR_IDS = Object.keys(CHARACTERS);
+// 解放の条件の文（HTML）。どのジュエルも、その宝石を磨いて手に入れれば条件を満たしていなくても使える（atelier.js の openByGem）
+export const charUnlockText = (id) => (CHARACTERS[id].unlock ? `${CHARACTERS[id].unlock}、<span class="nw">または研磨で入手</span>` : '最初から使える');
 
 // ---------------------------------------------------------------------
 //  敵勢力「ダスク」— 宝石の輝きを喰らう闇
@@ -882,9 +884,7 @@ export const ACHIEVEMENTS = [
   { id: 'coll14', m: 1, meta: true, name: 'コレクター', t: '宝石を14種類コレクションする', coins: 400, unlock: 'opal', check: (r, s) => Object.values(s.jewels).filter((j) => j.n).length >= 14 },
   { id: 'coll28', m: 2, meta: true, name: 'ジュエル・マスター', t: '宝石を全種類コレクションする', coins: 3000, check: (r, s) => Object.values(s.jewels).filter((j) => j.n).length >= Object.keys(GEMS).length },
   { id: 'master', m: 2, meta: true, name: '極めし輝き', t: 'いずれかの宝石の練度を最大にする', coins: 1500, check: (r, s) => Object.values(s.jewels).some((j) => j.best >= 4 && j.n >= 30) },
-  // 覚醒・採掘
-  { id: 'awaken3', m: 1, meta: true, name: '覚醒者', t: 'いずれかのジュエルを覚醒 ★3 にする', coins: 500, check: (r, s) => Object.values(s.awaken).some((v) => v >= 3) },
-  { id: 'awaken5', m: 2, meta: true, name: 'フル・アウェイクン', t: 'いずれかのジュエルを覚醒 ★5 にする', coins: 2000, check: (r, s) => Object.values(s.awaken).some((v) => v >= 5) },
+  // 採掘・伝説の宝石・スロット
   { id: 'gacha100', m: 1, meta: true, name: 'ディープ・マイナー', t: '採掘を100回する', coins: 1500, check: (r, s) => s.stats.gacha >= 100 },
   { id: 'legend1', m: 1, meta: true, name: 'レジェンダリー', t: '伝説の宝石を 1 つ完成させる', coins: 5000, check: (r, s) => legendsDone(s) >= 1 },
   { id: 'legendAll', m: 3, meta: true, name: 'ヒストリー・オブ・ジュエルズ', t: '伝説の宝石をすべて完成させる', coins: 100000, check: (r, s) => legendsDone(s) >= LEGENDS.length },
@@ -936,7 +936,7 @@ export const ACHIEVEMENTS = [
   { id: 'kills100k', m: 2, meta: true, name: '十万の骸', t: '累計で10万体撃破', coins: 5000, check: (r, s) => s.stats.kills >= 1e5 },
 ];
 // 実績の画面の見出し（[見出し, その見出しの最初の実績の id]）。ACHIEVEMENTS の並びで、次の見出しの手前までがその見出しの中
-export const ACH_GROUPS = [['撃破数', 'kill1'], ['レベル', 'lv10'], ['生存時間', 'time3'], ['ステージクリア', 'clear'], ['ヒート・モード', 'heat1'], ['縛りクリア', 'solo'], ['ボス', 'boss1'], ['最終ボス連戦', 'finale1_3'], ['装備・進化', 'full'], ['フィーバー・コンボ', 'fever'], ['ダメージ', 'dmg1m'], ['戦い方', 'miracle'], ['コイン', 'coin500'], ['研磨工房', 'polish1'], ['覚醒・採掘', 'awaken3'], ['百獣', 'beast1'], ['オークション', 'auction1'], ['工房', 'backroom'], ['経営', 'biz1'], ['やり込み', 'allchars']];
+export const ACH_GROUPS = [['撃破数', 'kill1'], ['レベル', 'lv10'], ['生存時間', 'time3'], ['ステージクリア', 'clear'], ['ヒート・モード', 'heat1'], ['縛りクリア', 'solo'], ['ボス', 'boss1'], ['最終ボス連戦', 'finale1_3'], ['装備・進化', 'full'], ['フィーバー・コンボ', 'fever'], ['ダメージ', 'dmg1m'], ['戦い方', 'miracle'], ['コイン', 'coin500'], ['研磨工房', 'polish1'], ['採掘・伝説・スロット', 'gacha100'], ['百獣', 'beast1'], ['オークション', 'auction1'], ['工房', 'backroom'], ['経営', 'biz1'], ['やり込み', 'allchars']];
 
 // ---------------------------------------------------------------------
 //  ガチャ
@@ -956,11 +956,9 @@ export const GACHA_TABLE = [
 export const EXCHANGE = {
   mystic: 40, // 秘石 1 個
   large: 15, // 大原石 1 個
-  awaken: 30, // 覚醒 1 段階（解放済みのジュエル、最大 5）
   // 選べる原石（中身の宝石を選べる。狙った宝石が出るまで研磨し続けなくて済むための天井なので高め）
   pick: { shard: 200, rough: 300, large: 400, mystic: 500 },
 };
-export const AWAKEN_MAX = 5;
 export const RARITY = {
   N: { name: 'N', color: '#7dffb0', rank: 0 },
   R: { name: 'R', color: '#7fd0ff', rank: 1 },

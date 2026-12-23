@@ -122,6 +122,8 @@ export function beastValue(id, lv = beastLevel(id)) {
   const b = BEASTS[id];
   return lv ? b.base + b.step * (lv - 1) : 0;
 }
+// どれか 1 体でも召喚できるか（召喚したものがあれば、宝石を使ったあとでもそのまま）。百獣の画面が開く条件（stages.js の GATES）
+export const canBeast = (s) => BEAST_IDS.some((id) => ((s.beasts || {})[id] || 0) > 0 || (((s.jewels || {})[id] || {}).have || 0) >= BEAST_COST);
 // 召喚（Lv0→1）と強化（Lv+1）。宝石が足りなければ false
 export function raiseBeast(id) {
   const r = save.jewels[id];

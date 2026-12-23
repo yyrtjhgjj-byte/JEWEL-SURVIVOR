@@ -2,7 +2,7 @@
 //  研磨工房の画面（研磨ミニゲーム・一括研磨・コレクション）
 // =====================================================================
 import { DMG_SHOW } from './legends-data.js';
-import { GEMS, CHARACTERS } from './data.js';
+import { GEMS, CHARACTERS, charUnlockText } from './data.js';
 import { GEM_FACTS } from './gem-facts.js';
 import { gemIcon, roughIcon, drawRough } from './render.js';
 import { fmt, rand } from './util.js';
@@ -29,6 +29,8 @@ export function gradeBadge(g, big) {
 function pips(m) {
   return `<span class="mpips">${Array.from({ length: MASTERY_MAX }, (_, i) => `<i class="${i < m ? 'on' : ''}"></i>`).join('')}</span>`;
 }
+// 手に入れた宝石で、ジュエル選択のジュエルが開いたとき
+const T_OPENED = '<span class="ctag2 t-evo">初期ウェポン解放</span>';
 const metaAch = () => { const a = getApp(); if (a && a.checkMetaAchievements) a.checkMetaAchievements(); };
 
 // ================================================================== 画面
@@ -137,7 +139,8 @@ function autoPolish(tier, count, box) {
   for (const r of res) (by[r.gemId] = by[r.gemId] || []).push(r);
   for (const [id, rs] of Object.entries(by)) {
     const best = Math.max(...rs.map((r) => r.grade));
-    const tags = [rs.some((r) => r.isNew) ? '<span class="ctag2 t-new">NEW</span>' : '', rs.some((r) => r.mAfter > r.mBefore) ? '<span class="ctag2 t-evo">練度UP</span>' : ''].join('');
+    // ジュエルが開いたときは、その札だけにする（NEW・練度UP まで並べると、長い名前が細かく折れる）
+    const tags = rs.some((r) => r.opened) ? T_OPENED : [rs.some((r) => r.isNew) ? '<span class="ctag2 t-new">NEW</span>' : '', rs.some((r) => r.mAfter > r.mBefore) ? '<span class="ctag2 t-evo">練度UP</span>' : ''].join('');
     sl.appendChild(el(`<div class="sum-row"><img src="${gemIcon(id, 48)}"><span>${GEMS[id].jp}${rs.length > 1 ? ` ×${rs.length}` : ''}</span>${tags}${gradeBadge(best)}</div>`));
   }
   $('#screens').appendChild(ov);
@@ -413,6 +416,7 @@ function reveal(res, score) {
   const R = ROUGH[res.tier];
   const tags = [
     res.isNew ? '<span class="ctag2 t-new">NEW</span>' : '',
+    res.opened ? T_OPENED : '',
     res.bestUp ? '<span class="ctag2 t-evo">最高品質 更新</span>' : '',
     res.ctUp ? '<span class="ctag2 t-pair">最大カラット 更新</span>' : '',
   ].join('');
@@ -533,7 +537,7 @@ function gemDetail(id) {
       <div class="rrow2"><span>練度</span><b>${m} / ${MASTERY_MAX} ${pips(m)}</b></div>
       <div class="rrow2"><span>ボーナス</span><b>${m ? gemBonusText(id, m) : '—'}</b></div>
       <div class="gd-next">${next.length ? next.join('<br>') : '練度は最大です'}</div>
-      ${CHARACTERS[id] && !save.unlocked[id] ? `<div class="gd-next gd-weapon">ウェポンの解放：${CHARACTERS[id].unlock}</div>` : ''}
+      ${CHARACTERS[id] && !save.unlocked[id] ? `<div class="gd-next gd-weapon">ウェポンの解放：${charUnlockText(id)}</div>` : ''}
       ${g.lore ? `<div class="gd-lore">${has ? g.lore : ''}</div>` : ''}
       ${factsHtml(id, has)}
       <div class="pfoot"><button class="btn" id="ok">閉じる</button></div>
@@ -840,7 +844,7 @@ function startBidding(sess, lot, black) {
     metaAch();
     refreshCoinPill();
     setTimeout(() => {
-      const tags = won && r ? [r.isNew ? '<span class="ctag2 t-new">NEW</span>' : '', r.bestUp ? '<span class="ctag2 t-evo">最高品質 更新</span>' : '', r.ctUp ? '<span class="ctag2 t-pair">最大カラット 更新</span>' : ''].join('') : '';
+      const tags = won && r ? [r.isNew ? '<span class="ctag2 t-new">NEW</span>' : '', r.opened ? T_OPENED : '', r.bestUp ? '<span class="ctag2 t-evo">最高品質 更新</span>' : '', r.ctUp ? '<span class="ctag2 t-pair">最大カラット 更新</span>' : ''].join('') : '';
       const ov = el(`<div class="screen reveal-screen auc-sold ${black ? 'black' : ''} ${won ? 'won' : ''}">
         <div class="rays-clip"><div class="rays"></div></div>
         <div class="sold-stamp">SOLD</div>

@@ -8,8 +8,9 @@ import { audio } from './audio.js';
 import { save, persist, loadIssue, onSaveFail, pastLife } from './save.js';
 import { isBiz2, fromOld, runBoost } from './biz.js';
 import { checkPast } from './rebirth.js';
-import { ACHIEVEMENTS, GEMS, ENEMIES, SHOP, UPPER_SHOP, shopCost } from './data.js';
-import { ARTIFACTS } from './artifacts.js';
+import { ACHIEVEMENTS, CHAR_IDS, GEMS, ENEMIES, SHOP, UPPER_SHOP, shopCost } from './data.js';
+import { artifactByAch } from './artifacts.js';
+import { openByGem } from './atelier.js';
 import { STAGES, STAGE_BY_ID, stageTag, rushStep, GATES, GATE_NAME, gateOpen, noteOpened, openedBefore } from './stages.js';
 import { starSprite, clearEnemySprites, warmEnemySprites, readyBossArt } from './render.js';
 import { preloadImages } from './util.js';
@@ -150,15 +151,22 @@ function checkAchievements(r, live) {
     if (!a.check(r || {}, save)) continue;
     save.achievements[a.id] = true;
     save.coins += a.coins;
-    if (a.unlock && !save.unlocked[a.unlock]) {
-      save.unlocked[a.unlock] = true;
-    }
-    got.push(a);
-    const art = ARTIFACTS.find((x) => x.ach === a.id);
-    if (live) UI.toast(a.name, `+${a.coins} コイン${a.unlock ? ` ／ ${GEMS[a.unlock].jp} 解放` : ''}${art ? ` ／ 秘宝「${art.name}」解放` : ''}`);
+    // 宝石を手に入れて先に開いていたジュエルは「解放」と出さない
+    const open = a.unlock && !save.unlocked[a.unlock] ? a.unlock : null;
+    if (open) save.unlocked[open] = true;
+    got.push({ ...a, unlock: open });
+    const art = artifactByAch(a.id);
+    if (live) UI.toast(a.name, `+${a.coins} コイン${open ? ` ／ ${GEMS[open].jp} 解放` : ''}${art ? ` ／ 秘宝「${art.name}」解放` : ''}`);
   }
   if (got.length) persist();
   return got;
+}
+
+// ランの外（研磨・落札）で開いた画面を知らせる
+function toastOpened() {
+  const got = noteOpened(save);
+  for (const id of got) UI.toast(GATE_NAME[id], '解放', 'UNLOCKED');
+  if (got.length) persist();
 }
 
 // ------------------------------------------------------------------ ゲーム
@@ -462,10 +470,11 @@ function migrateSave() {
     persist();
   }
   // 上位工房の中身を専用の強化に入れ替えた：旧上位工房（工房の半分の効果）で強化していた分は、払ったコインを全額返す
-  let upperRefund = 0;
+  const refunds = [];
   if (Object.keys(save.upgrades2 || {}).some((k) => !UPPER_SHOP.some((it) => it.id === k))) {
-    upperRefund = save.shopPaid.upper || 0;
-    save.coins += upperRefund;
+    const back = save.shopPaid.upper || 0;
+    save.coins += back;
+    if (back) refunds.push(['上位工房の入れ替えに伴い返金', `+${back.toLocaleString()} コイン`, 'MASTERWORKS']);
     save.upgrades2 = {};
     save.upgrades2Off = {};
     save.shopPaid.upper = 0;
@@ -511,12 +520,29 @@ function migrateSave() {
       persist();
     }
   }
-  return upperRefund;
+  // 覚醒を無くした：使ったジェムダスト（1 段階 30）を返す
+  if (save.awaken) {
+    const back = Object.values(save.awaken).reduce((a, v) => a + (Number.isFinite(v) ? v : 0), 0) * 30;
+    delete save.awaken;
+    save.dust = (save.dust || 0) + back;
+    if (back) refunds.push(['覚醒の廃止に伴い返還', `+${back.toLocaleString()} ジェムダスト`, 'EXCHANGE']);
+    persist();
+  }
+  // ジュエル選択の NEW：印ができる前から使えたジュエルには付けない
+  if (!mig.charSeen) {
+    mig.charSeen = true;
+    save.seen.chars = { ...save.unlocked };
+    persist();
+  }
+  // 宝石を持っているジュエルは使えるようにする（研磨で解放できるようになる前に手に入れた分）
+  if (CHAR_IDS.filter((id) => save.jewels[id] && save.jewels[id].n && openByGem(id)).length) persist();
+  if (noteOpened(save).length) persist();
+  return refunds;
 }
 checkPast(); // 転生・合流の途中で落ちていたら続きをする
-const upperRefund = migrateSave();
+const refunds = migrateSave();
 
-UI.initUI({ startGame, toTitle, toStageSelect, migrateSave, checkMetaAchievements: () => checkAchievements(null, true) });
+UI.initUI({ startGame, toTitle, toStageSelect, migrateSave, checkMetaAchievements: () => { checkAchievements(null, true); toastOpened(); } });
 // セーブから判定する実績は、起動したときにも見る（条件をあとから足した実績も、満たしていればここで取れる）
 if (!DEBUG.autostart) setTimeout(() => { if (checkAchievements(null, true).length) UI.refreshCoinPill(); }, 1500);
 
@@ -557,7 +583,7 @@ if (DEBUG.autostart) {
   // 中断したランがあれば再開の画面が出るので、落ちた知らせは出さない（再開の画面に重なって意味がわかりにくい）
   const hadRun = !!save.pendingRun;
   recoverPendingRun(); // 再開の確認はタイトル（ログインボーナス）の上に出す
-  if (upperRefund) setTimeout(() => UI.toast('上位工房の入れ替えに伴い返金', `+${upperRefund.toLocaleString()} コイン`, 'MASTERWORKS'), 900);
+  if (refunds.length) setTimeout(() => refunds.forEach((x) => UI.toast(...x)), 900);
   if (loadIssue) setTimeout(() => UI.toast('セーブを読み込めませんでした', loadIssue === 'prev' ? '前回の起動時の内容で始めます' : '設定のバックアップから読み込めます', 'SAVE ERROR'), 600);
   if (crashed && !hadRun) setTimeout(() => UI.toast('前回は途中で終了しました', '設定の「動作の記録」に残しました', 'DIAGNOSTIC'), 1500);
 }

@@ -42,7 +42,7 @@
 ## ナビ・遷移・再描画
 
 - 下メニュー（`menu.js`）：ホーム・強化・宝石・経営・記録・その他。ホームは START と HOW TO PLAY のみ、他は `HUBS` から開く（経営のみハブなしで直接地図）。新要素はハブにカード追加。`data-nav` 付き画面で `show()` がメニューを出し（`.has-nav` で下部確保）、無し画面（ジュエル選択・ステージ選択・研磨本番・競り・リザルト・ラン中）では隠す。重ね画面（`.screen.dim` など）はメニュー上に重なる。
-- 印（`menu.js` の `HUB_BADGES`）：数＝未研磨原石・召喚／強化できる百獣、NEW＝未閲覧（`seen`）のオークション回（今の品に参加できるコインがあるときだけ）、点＝買える強化・FEVER。下メニューは宝石のみ原石数、他は印があれば点（経営は `bizBadge`）。
+- 印（`menu.js` の `HUB_BADGES`）：数＝未研磨原石・召喚／強化できる百獣、NEW＝未閲覧（`seen`）のオークション回（今の品に参加できるコインがあるときだけ）、点＝買える強化・FEVER。下メニューは宝石のみ原石数、他は印があれば点（経営は `bizBadge`）。ジュエル選択のマスの NEW も同じ札（`.mn-badge`、左上）。
 - 状態の記憶：ホーム宝石は全種袋引き（`save.homeBag`・`ui.js` の `homeGem`、下メニューのホームアイコン共通）。図鑑の前回タブ・敵章は `save.tabs`。リザルトの STAGE は `main.js` の `toStageSelect`（遊んだ章か BOSS タブ）。
 - 戻りスクロール復元：`‹` で戻ったとき離れた位置へ戻す（`ui.js` の `show` が `scrollMem`・`data-trail`・`screenKey` で管理。間にミニゲーム等を挟んでも復元）。`tools/test/scrollback.js` で確認。
 - 同画面の再描画：スクロール位置を保つ（`show` で作り直さず中身更新、宝石画面は `atelier-ui.js` の `reopen`）。更新は `util.js` の `setHTML`（`patch`）を使う（`innerHTML` は `img` 再生成で iPhone がチラつく。並びがずれると後ろが全再生成になるので、無いときも空要素を同位置に置く）。同画面の出し直しは入場アニメなし（`.screen.redraw`）。再生成は `tools/test/flicker.js` で検出。
