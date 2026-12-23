@@ -5,7 +5,7 @@
 // =====================================================================
 import { GEMS } from './data.js';
 import { gemIcon } from './render.js';
-import { GEM_LOOK, mountLiveGem } from './gem-gl.js';
+import { gemLook, mountLiveGem, hasRaw, isRaw, setRaw } from './gem-gl.js';
 import { el, $, topbar, gemColor } from './ui.js';
 import { audio } from './audio.js';
 
@@ -24,9 +24,26 @@ const defaults = (g) => ({ exp: g.exp || 1.2, fire: g.fire == null ? 1.6 : g.fir
 // 虫眼鏡のアイコン
 export const LOUPE = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.2" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M14.6 14.6 20.5 20.5" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>';
 
+// カットした姿と原石の姿がある宝石の、切り替えのボタン（宝石の詳細と鑑賞画面。ない宝石では空）。押すと姿を変えて onPick を呼ぶ
+export const facePick = (id) => (hasRaw(id) ? `<span class="face-pick">${[['カット', false], ['原石', true]].map(([t, raw]) => `<button class="chip ${isRaw(id) === raw ? 'on' : ''}" data-raw="${+raw}">${t}</button>`).join('')}</span>` : '');
+// 今の姿のボタンに印を付ける（鑑賞画面で変えて戻ったときにも呼ぶ）
+export const syncFace = (root, id) => root.querySelectorAll('.face-pick .chip').forEach((b) => b.classList.toggle('on', isRaw(id) === (b.dataset.raw === '1')));
+export function bindFace(root, id, onPick) {
+  for (const b of root.querySelectorAll('.face-pick .chip')) {
+    b.onclick = () => {
+      const raw = b.dataset.raw === '1';
+      if (isRaw(id) === raw) return;
+      audio.select();
+      setRaw(id, raw);
+      syncFace(root, id);
+      onPick();
+    };
+  }
+}
+
 // onClose：閉じたあとに呼ぶ（下の画面の宝石を描き直すため）。meta：GEMS にない石（伝説の宝石）の名前と色 { en, jp, color }
 export function openGemView(id, onClose, meta) {
-  const look = GEM_LOOK[id], g = meta || GEMS[id] || (look && look.meta);
+  const look = gemLook(id), g = meta || GEMS[id] || (look && look.meta);
   if (!g || !look) return;
   const clear = look.mode === 'trace';
   const S = { yaw: 0, pitch: 0, zoom: 1, ...defaults(look), rock: true, drag: false, vx: 0, vy: 0, clock: 0, at: 0, dirty: true, still: false };
@@ -36,6 +53,7 @@ export function openGemView(id, onClose, meta) {
       ${topbar(g.en, g.jp, '', 'collection#view')}
       <div class="gv-stage"><img class="gv-gem" src="${gemIcon(id)}" alt="" draggable="false"></div>
       <div class="gv-ctl">
+        ${hasRaw(id) ? `<div class="gv-face"><span>見た目</span>${facePick(id)}</div>` : ''}
         ${sliders.map(([k, name, lo, hi, st]) => `<label class="gv-sl"><span>${name}</span><input type="range" data-k="${k}" min="${lo}" max="${hi}" step="${st}"><output></output></label>`).join('')}
         <div class="gv-btns"><button class="btn small" id="gvrock">ゆらす</button><button class="btn small" id="gvreset">リセット</button></div>
       </div>
@@ -67,7 +85,7 @@ export function openGemView(id, onClose, meta) {
   $('#gvrock', node).onclick = () => { audio.tap(); S.rock = !S.rock; S.dirty = true; syncUi(); };
   $('#gvreset', node).onclick = () => {
     audio.tap();
-    Object.assign(S, { yaw: 0, pitch: 0, zoom: 1, vx: 0, vy: 0, clock: 0, ...defaults(look), dirty: true });
+    Object.assign(S, { yaw: 0, pitch: 0, zoom: 1, vx: 0, vy: 0, clock: 0, ...defaults(gemLook(id)), dirty: true });
     syncUi();
   };
   const close = () => {
@@ -163,4 +181,9 @@ export function openGemView(id, onClose, meta) {
     },
   };
   mountLiveGem($('.gv-gem', node), id, ctl);
+  bindFace(node, id, () => {
+    Object.assign(S, { ...defaults(gemLook(id)), dirty: true });
+    syncUi();
+    mountLiveGem($('.gv-gem', node), id, ctl);
+  });
 }

@@ -7,6 +7,7 @@ import { MAX_WEAPONS, MAX_CHARMS, WEAPON_MAX, GACHA_COST, GACHA10_COST, GACHA100
 import { ARTIFACT_MAX, ARTIFACTS } from './artifacts.js';
 import { ELEMENTS, GEM_ELEMENT } from './elements.js';
 import { gemIcon, roughIcon, shopIcon, pickaxeIcon, gavelIcon, enemyIcon, artifactIcon, itemSprite, xpSprite, coinIcon } from './render.js';
+import { hasRaw } from './gem-gl.js';
 import { ROUGH } from './atelier.js';
 import { beastIcon } from './beasts.js';
 import { BREAK_TIME, RUSH_GAP } from './game.js';
@@ -267,6 +268,7 @@ export function helpTopics() {
             [null, 'ゆらす ／ リセット', '自動揺動の切替・初期位置へ復帰'],
           ],
           note: 'スライダー調整は閉じるとリセットされます。' },
+        { h: 'カットと原石', p: `${Object.keys(GEMS).filter(hasRaw).map((id) => GEMS[id].jp).join('・')}は、宝石の詳細か鑑賞モードの「見た目」で、カットした姿と原石の姿を切り替えられます。選んだ姿は、ほかの画面のアイコンにも使われます。` },
       ],
     },
     beasts: {

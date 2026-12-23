@@ -18,7 +18,7 @@ import { paintMedals } from './medal-art.js';
 import * as UI from './ui.js';
 import { addRankExp, runExp, settleRank } from './rank.js';
 import { initDiag } from './diag.js';
-import { gemImage } from './gem-gl.js';
+import { gemImage, hasRaw } from './gem-gl.js';
 import { LEGENDS } from './legends-data.js';
 import { BEAST_IDS, beastIcon } from './beasts.js';
 
@@ -600,7 +600,7 @@ onSaveFail(() => setTimeout(() => UI.toast('セーブできません', '端末�
 const keptIcons = [];
 setTimeout(() => {
   paintMedals();
-  preloadImages([...[...Object.keys(GEMS), 'philos'].map((id) => `img/gems/${id}.webp`), ...LEGENDS.map((L) => `img/gems/lg_${L.id}.webp`), ...BEAST_IDS.map((id) => `img/beasts/${id}.webp`)]).then(() => {
+  preloadImages([...[...Object.keys(GEMS), ...Object.keys(GEMS).filter(hasRaw).map((id) => `${id}_raw`), 'philos'].map((id) => `img/gems/${id}.webp`), ...LEGENDS.map((L) => `img/gems/lg_${L.id}.webp`), ...BEAST_IDS.map((id) => `img/beasts/${id}.webp`)]).then(() => {
     for (const u of [...Object.keys(GEMS).map((id) => gemImage(id)), ...BEAST_IDS.map((id) => beastIcon(id))]) {
       const im = new Image();
       im.src = u;
