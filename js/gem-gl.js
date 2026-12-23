@@ -1188,7 +1188,8 @@ vec4 slab(vec3 ro, vec3 rd){
   float bl = F2 < 1. ? (1. - F2) * behind(uR * vo) : 0.;
   col += T * vec3(.9, 1., .92) * (bl + F2 * .28 * irr(uR * reflect(v, -n2)) * .5 + g2 * .5);
   // 溝の中はつや消しで、白っぽく見える
-  col = mix(col * (1. - .5 * sh), vec3(.014, .1, .055) * (.25 + .95 * irr(uR * n)), g * .78);
+  bool bk = n0.z < -.86;
+  col = mix(col * (1. - (bk ? .72 : .5) * sh), (bk ? mix(vec3(.17, .42, .27), vec3(.42, .68, .5), smoothstep(.6, .95, g)) : vec3(.014, .1, .055)) * (.25 + .95 * irr(uR * n)), g * (bk ? .72 : .78));
   vec3 rw = uR * (rd + 2. * cv * n);
   float sp = studio(rw, 1.25) * mix(1., .35, g) + .05 + .22 * smoothstep(-.1, 1., rw.y);
   return vec4(col * (1. - F) + F * sp * vec3(.96, 1., .97), 1.);
