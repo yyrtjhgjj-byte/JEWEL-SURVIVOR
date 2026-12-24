@@ -107,17 +107,15 @@ export const BEASTS = {
       ['p', 25, 71, 14, 58, 12, 48, 16, 47, 19, 57, 29, 68],
     ],
   },
-  // 守り：火力は百獣でどこまでも伸びるので、守りも上限なしで伸びるようにする。
-  // ward：受けるダメージを 1 + ward で割る（いくら育っても 0 にはならない）。endure：倒れるはずの 1 発を HP 1 で耐える（ENDURE_CD ÷ endure 秒に 1 回）
+  // 守り：火力は百獣でどこまでも伸びるので、守りも上限なしで伸びるようにする。受けるダメージを 1 + ward で割る（いくら育っても 0 にはならない）
   pectolite: { name: 'ホッキョクギツネ', stat: 'ward', base: 0.25, step: 0.025 },
-  rhodochrosite: { name: 'エゾヒグマ', stat: 'endure', base: 1, step: 0.03 },
+  // ブレイクは、ダウンのあとに必ず間が空く（game.js の BREAK_LOCK）ので、上限なしで伸ばしても壊れない
+  rhodochrosite: { name: 'エゾヒグマ', stat: 'breakUp', base: 0.2, step: 0.02 },
   coral: { name: 'レッドタビー', stat: 'greed', base: 0.2, step: 0.02 },
 };
 export const BEAST_IDS = Object.keys(BEASTS);
 // 彫刻の絵がある動物
 export const BEAST_ART = BEAST_IDS.filter((id) => BEASTS[id].shape);
-const ENDURE_CD = 90;
-export const endureCd = (v) => ENDURE_CD / v;
 
 // 宝石の所持数（研磨・落札で +1、召喚・強化で使う）
 export function jewelStock(id) {
