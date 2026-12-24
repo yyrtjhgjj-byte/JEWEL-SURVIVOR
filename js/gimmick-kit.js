@@ -27,37 +27,48 @@ export function inBeam(px, py, x, y, a, len, w, r = 0) {
   return nx * nx + ny * ny < (w / 2 + r) ** 2;
 }
 
-// 予告の線。明るい攻撃の上でも読めるように、暗い縁を敷いてから引く（形は先に作っておく）
-export function warnLine(ctx, color, alpha = 0.9) {
-  ctx.globalAlpha = alpha * 0.6;
-  ctx.strokeStyle = '#000';
-  ctx.lineWidth = 5;
-  ctx.stroke();
+// 予告の線。敵弾と同じく 黒の外縁 → 白の縁 → 色の芯 の順に重ねる（どんな背景・攻撃の上でも見えるように。形は先に作っておく）。
+// w は太さの倍率（雑魚の細い予告など）
+export function warnLine(ctx, color, alpha = 1, w = 1) {
   ctx.globalAlpha = alpha;
+  ctx.strokeStyle = '#000';
+  ctx.lineWidth = 7.4 * w;
+  ctx.stroke();
+  ctx.strokeStyle = '#fff';
+  ctx.lineWidth = 5 * w;
+  ctx.stroke();
   ctx.strokeStyle = color;
-  ctx.lineWidth = 2;
+  ctx.lineWidth = 2.6 * w;
   ctx.stroke();
 }
+// 予告の中の塗り：暗く落としてから色をのせる（明るい攻撃の上でも、範囲がわかるように）
+const SHADE = 0.3;
 
-// 帯の予告（予告の間は細い線が太くなっていく）。s：{ x, y, a, len, w, t, T, color }
-export function drawBeamWarn(ctx, s) {
+// 帯の予告（予告の間は細い線が太くなっていく）。s：{ x, y, a, len, w, t, T, color }。w は線の太さの倍率
+export function drawBeamWarn(ctx, s, w = 1) {
   const k = Math.min(1, s.t / s.T);
   ctx.save();
   ctx.translate(s.x, s.y);
   ctx.rotate(s.a);
-  ctx.globalAlpha = 0.18 + 0.3 * k;
+  ctx.globalAlpha = SHADE;
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, -s.w / 2, s.len, s.w);
+  ctx.globalAlpha = 0.3 + 0.3 * k;
   ctx.fillStyle = s.color;
   ctx.fillRect(0, (-s.w / 2) * k, s.len, s.w * k);
-  ctx.setLineDash([10, 8]);
   ctx.beginPath();
   ctx.rect(0, -s.w / 2, s.len, s.w);
-  warnLine(ctx, s.color);
-  ctx.setLineDash([]);
+  warnLine(ctx, s.color, 1, w);
   ctx.restore();
 }
 
 // 予告の円（k は 0〜1 の進み具合。a：塗りの濃さ）
-export function drawCircleWarn(ctx, x, y, r, k, color, a = 0.12 + 0.26 * k) {
+export function drawCircleWarn(ctx, x, y, r, k, color, a = 0.3 + 0.3 * k) {
+  ctx.globalAlpha = SHADE;
+  ctx.fillStyle = '#000';
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, TAU);
+  ctx.fill();
   ctx.globalAlpha = a;
   ctx.fillStyle = color;
   ctx.beginPath();

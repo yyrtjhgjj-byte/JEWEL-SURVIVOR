@@ -16,11 +16,13 @@ export const BEASTS = {
   diamond: { name: 'マンチカン', stat: 'crit', base: 0.1, step: 0.01 },
   // 守り：火力は百獣でどこまでも伸びるので、守りも上限なしで伸びるようにする。受けるダメージを 1 + ward で割る（いくら育っても 0 にはならない）
   pectolite: { name: 'ホッキョクギツネ', stat: 'ward', base: 0.25, step: 0.025 },
-  // ブレイクは、ダウンのあとに必ず間が空く（game.js の BREAK_LOCK）ので、上限なしで伸ばしても壊れない
-  rhodochrosite: { name: 'エゾヒグマ', stat: 'breakUp', base: 0.2, step: 0.02 },
+  // 即死だけを防ぐ：1 発で受けるダメージの上限（下の hitCap）。伸びは小さめ（ユーザーの指定）
+  rhodochrosite: { name: 'エゾヒグマ', stat: 'hitCap', base: 1, step: 0.02 },
   coral: { name: 'レッドタビー', stat: 'greed', base: 0.2, step: 0.02 },
 };
 export const BEAST_IDS = Object.keys(BEASTS);
+// 1 発で受けるダメージの上限（最大 HP の割合）。Lv1 で 80%、育つほど 40% に近づく。0（召喚していない）なら上限なし
+export const hitCap = (v) => (v ? 0.4 + 0.4 / v : Infinity);
 
 // 宝石の所持数（研磨・落札で +1、召喚・強化で使う）
 export function jewelStock(id) {

@@ -506,17 +506,19 @@ function dragonGround(ctx, e) {
   if (e.air && n.mode === 'air') { const z = n.z || 0; drawShadow(ctx, e.type, n.x, n.y + 10, (3.4 + 1.9 * z) * e.r, (e.faceTo || 1) > 0 ? Math.PI : 0, 0.75 - 0.15 * z); }
   if (e.air && n.mode === 'fly' && n.ang !== undefined) drawShadow(ctx, e.type, e.x + 10, e.y + e.r, 4.4 * e.r, n.ang, 0.6);
 }
-// 竜の予告（攻撃の上・竜の下）
+// 竜の予告（攻撃の上・竜の下）。カメラを引いているので、線を太くする
+const WARN_W = 1.4;
 export function dragonWarn(ctx, e) {
   const n = e.nd;
-  if ((n.mode === 'fly' || n.mode === 'charge') && n.L && n.L.t < n.L.T) drawBeamWarn(ctx, n.L);
+  if ((n.mode === 'fly' || n.mode === 'charge') && n.L && n.L.t < n.L.T) drawBeamWarn(ctx, n.L, WARN_W);
   if (n.mode === 'breath' && !(e.breakT > 0) && n.t < 0.85) {
     const k = n.t / 0.85, cone = (R) => { ctx.beginPath(); ctx.moveTo(n.mx, n.my); ctx.arc(n.mx, n.my, R, n.a - FAN, n.a + FAN); ctx.closePath(); };
-    ctx.fillStyle = '#ff6a3d'; ctx.globalAlpha = 0.2 + 0.26 * k;
+    ctx.fillStyle = '#000'; ctx.globalAlpha = 0.3;
+    cone(BREATH); ctx.fill();
+    ctx.fillStyle = '#ff6a3d'; ctx.globalAlpha = 0.3 + 0.3 * k;
     cone(BREATH * (0.35 + 0.65 * k)); ctx.fill();
-    ctx.setLineDash([10, 8]);
-    cone(BREATH); warnLine(ctx, '#ff6a3d');
-    ctx.setLineDash([]); ctx.globalAlpha = 1;
+    cone(BREATH); warnLine(ctx, '#ff6a3d', 1, WARN_W);
+    ctx.globalAlpha = 1;
   }
 }
 // 空にいる竜（影の上へ、落ちてくるほど近い）
