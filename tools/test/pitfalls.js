@@ -406,6 +406,27 @@ const freeze = () => {
     is('あとの百獣（最後のステージの手前まで・サンゴ 10 個）', await late({ stages: done(last - 1), jewels: { coral: { n: 10, best: 1, ct: 1, have: 10 } } }), 'false 7');
     is('あとの百獣（全ステージ）', await late({ stages: done(last), jewels: { coral: { n: 10, best: 1, ct: 1, have: 10 } } }), 'true 11');
     is('あとの百獣（クリア前に召喚してあった）', await late({ stages: done(6), beasts: { coral: 2 } }), 'true 11');
+    // スロットの不正モード：料金は 1 度だけ、賭け金は固定、JP で終わる。フィーバーの残りがある間は始められない
+    is('スロットの不正モード', await p.evaluate(async () => {
+      const U = await import('/js/slot.js'), C = await import('/js/slot-core.js'), s = window.__save, q = (x) => document.querySelector(x), wait = (t) => new Promise((r) => setTimeout(r, t)), out = [];
+      s.coins = 1e9;
+      s.slot = { pool: 2e8, bet: 1, free: 2, freeBet: 1e6 };
+      U.showSlot(() => {});
+      out.push(q('#slrig').disabled);
+      s.slot.free = 0;
+      U.showSlot(() => {});
+      q('#slrig').click();
+      await wait(500);
+      const b = q('[data-sact]');
+      b.click(); b.click();
+      out.push(1e9 - s.coins === C.rigFee(2e8, 1e5), s.slot.rig, [...document.querySelectorAll('.sl-bet')].every((x) => x.disabled));
+      const r = Math.random;
+      Math.random = () => 0.9999;
+      q('#slgo').click();
+      Math.random = r;
+      out.push(s.slot.jp, s.slot.rig, s.coins < 1e9);
+      return out.join(' ');
+    }), 'true true 100000 true 1 0 true');
     // まとめて掘る・まとめて磨く：回数・確定の秘石・原石と宝石の数が合うか
     is('まとめて掘る・磨く', await p.evaluate(async () => {
       const D = await import('/js/data.js'), A = await import('/js/atelier.js'), s = window.__save, bad = [];

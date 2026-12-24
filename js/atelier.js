@@ -56,7 +56,7 @@ const STAT_LABEL = {
 export function statText(k, v) {
   // 百獣の守り：割り算の軽減は、減る割合で出す
   if (k === 'ward') return `被ダメージ軽減 ${(v / (1 + v) * 100).toFixed(1)}%`;
-  if (k === 'hitCap') return `1 発の上限 HPの${(hitCap(v) * 100).toFixed(1)}%`;
+  if (k === 'hitCap') return `1 発の被ダメ 最大HPの${(hitCap(v) * 100).toFixed(1)}%まで`;
   const [label, unit] = STAT_LABEL[k] || [k, ''];
   const pct = unit === '%';
   const n = pct ? Math.abs(v) * 100 : Math.abs(v);

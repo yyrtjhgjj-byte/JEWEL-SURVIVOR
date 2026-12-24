@@ -13,6 +13,7 @@ import { beastIcon, BEAST_BULK, BEAST_COST, BEAST_STAGE } from './beasts.js';
 import { BREAK_TIME, RUSH_GAP, THIEF_LIFE } from './game.js';
 import { GATES, GATE_NAME, HEAT_MAX, HEAT_JUMP, RUSH_JUMP, hidden } from './stages.js';
 import { save } from './save.js';
+import { SLOT_RIG, jpOdds } from './slot-core.js';
 
 // レア度・品質の色の並び（良い順）。遊び方とレベルアップ画面で使う
 export const RARITY_ORDER = `<span class="rar-order"><b class="prism-text">虹</b> › <b style="color:#f0c252">金</b> › <b style="color:#c792ff">紫</b> › <b style="color:#7fd0ff">青</b> › <b style="color:#5be0a4">緑</b> › <b style="color:#e8e6f2">白</b></span>`;
@@ -373,6 +374,7 @@ export function helpTopics() {
         { h: 'フィーバーと JP', rows: [
           [null, 'FEVER', '★ が盤面に 3 つで無料 8 回転・配当 ×2（中断時は残り回数を保持）。'],
           [null, 'JACKPOT', 'JP が 1 列揃いで積立払出＋秘石（最高額賭けで全額）。'],
+          [null, '不正モード', `料金を払うと、JP が出るまで JP の確率が 1/${jpOdds(SLOT_RIG.w)} に上がります。料金は JP の払い戻しの ${SLOT_RIG.fee} 倍です。期間中は賭け金を変えられません。`],
         ], note: 'JP 積立は転生後も引き継がれます。FEVER 残回数は初期化され、前世と統合すると戻ります。' },
       ],
     },

@@ -134,7 +134,7 @@
 ## 6. リリース手順
 
 1. 作業ブランチはセッションで指定されたもの。main に取り込むときに origin/main から作り直すので、先に `git status` で未コミットの新規ファイルを確認する。
-2. sw.js の `CACHE` の版数を 1 つ上げる（現在 `jewel-survivor-v401`）。新しいファイルは `ASSETS`（ボスの絵は `BOSS_PICS`）にも足す。**そのあと毎回** `PRELOAD=1 node tools/test/files.js` を実行する（index.html の JS の URL に、同じ版の番号 `?v=` が付く。番号が変わらないと、iPhone はアプリを終了するまでメモリにある古い JS を使い続ける）。
+2. sw.js の `CACHE` の版数を 1 つ上げる（現在 `jewel-survivor-v402`）。新しいファイルは `ASSETS`（ボスの絵は `BOSS_PICS`）にも足す。**そのあと毎回** `PRELOAD=1 node tools/test/files.js` を実行する（index.html の JS の URL に、同じ版の番号 `?v=` が付く。番号が変わらないと、iPhone はアプリを終了するまでメモリにある古い JS を使い続ける）。
 3. `node --check` と、変えた箇所だけのテスト。`files.js`・`fonts.js`・`quality.js`（§7。合わせて 15 秒ほど）は毎回回す。
 4. 取り込み：
    ```sh
@@ -178,7 +178,7 @@ node tools/test/gem-bake.js all beasts             # 百獣の絵だけ書き出
 node tools/test/boss-bake.js [kyuki,konton]       # ボスの絵を書き出す（img/bosses。省くと全部）
 node tools/test/loot-bake.js [crown,gold]          # 戦利品の絵を書き出す（img/loot。省くと全部。7 分ほど）
 node tools/test/biz-sim.js 50 1500                 # 経営のバランス（日数、1 ランの平均コイン。OFF=route,shop… で仕組みを外す・SET='{…}' で B2 を上書き・QUIET=1 で合否だけ。ブラウザ不要）
-node tools/test/slot-sim.js 3000000 0              # ジュエル・スロットの還元率（回数、賭け金の番号。ブラウザ不要）
+node tools/test/slot-sim.js 3000000 0              # ジュエル・スロットの還元率（回数、賭け金の番号。RIG=1 で不正モードの収支。ブラウザ不要）
 node tools/test/audit.js <フォルダ> [375x667,375x600,390x844]   # 全画面の点検（文字の切れ・単語の途中の折れ・はみ出し・重なり・横スクロール。桁の大きい所持数で回す。画像も残す）
 node tools/test/enemy-sheet.js 出力.png rebis:2,slime@#3a8fb8 [列数] [マスの大きさ]   # 敵の絵の一覧（名前[:コマ][@色]。all で全部。右下はラン中の大きさ）
 node tools/test/files.js                           # ファイルの一覧の点検（index.html の版の番号が sw.js と同じか、先読みと ASSETS に抜けがないか。PRELOAD=1 で index.html を書き直す）

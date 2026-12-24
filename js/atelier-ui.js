@@ -460,8 +460,9 @@ function reveal(res, score) {
 function bonusSheet(title, stats) {
   const rows = Object.entries(stats).map(([k, v]) => {
     const t = statText(k, v), m = t.match(/^(.*)\s(\S+)$/);
-    return `<div class="sht-kv"><span>${m ? m[1] : t}</span><b>${m ? m[2] : ''}</b></div>`;
-  }).join('');
+    return [m ? m[1] : t, m ? m[2] : ''];
+  // 値が長いもの（エゾヒグマの「最大HPの〇%まで」）は、最後に横幅いっぱいで置く
+  }).sort((a, b) => (a[1].length > 8) - (b[1].length > 8)).map(([a, b]) => `<div class="sht-kv ${b.length > 8 ? 'wide' : ''}"><span>${a}</span><b>${b}</b></div>`).join('');
   openSheet(`<div class="sht-head"><div><div class="sht-name">${title}</div></div></div>
     <div class="sht-body sht-grid">${rows || '<div class="sht-note">まだボーナスはありません</div>'}</div>
     <div class="sht-acts"><button class="btn" data-close>閉じる</button></div>`);
@@ -600,9 +601,9 @@ function beastDetail(id) {
     setHTML(box, `<div class="bd-art ${lv ? '' : 'none'}"><img src="${beastIcon(id, 200)}"></div>
       <div class="gd-name">${B.name}</div>
       <div class="rrow2"><span>レベル</span><b>${lv ? `Lv ${lv}` : '未召喚'}</b></div>
-      <div class="rrow2"><span>効果</span><b>${lv ? statText(B.stat, beastUse(id)) : '—'}</b></div>
+      <div class="rrow2"><span>効果</span><b>${lv ? `<span class="nw">${statText(B.stat, beastUse(id))}</span>` : '—'}</b></div>
       ${B.set && lv ? `<label class="bd-set"><span>調節</span><input type="range" min="0" max="${units()}" step="1" id="bset"><small>最大 ${statText(B.stat, beastValue(id)).split(' ').pop()}</small></label>` : ''}
-      <div class="rrow2"><span>${lv ? '強化後' : '召喚後'}</span><b>${bulk && k ? `<small class="bd-to">Lv ${lv + k}</small>` : ''}${statText(B.stat, beastValue(id, lv + (k || 1)))}</b></div>
+      <div class="rrow2"><span>${lv ? '強化後' : '召喚後'}</span><b>${bulk && k ? `<small class="bd-to nw">Lv ${lv + k}</small> ` : ''}<span class="nw">${statText(B.stat, beastValue(id, lv + (k || 1)))}</span></b></div>
       <div class="rrow2"><span>${g.jp}の所持数</span><b>${fmt(n)}</b></div>
       <div class="pfoot"><button class="btn big primary" id="bup" ${k ? '' : 'disabled'}>${bulk ? '一括で強化' : lv ? '強化' : '召喚'}<span class="sub">${g.jp} ×${fmt(beastPrice(id, k || 1))}</span></button>
       <button class="btn" id="ok">閉じる</button></div>`);
