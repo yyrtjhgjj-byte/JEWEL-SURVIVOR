@@ -74,7 +74,7 @@ async function run(page, c) {
 
 (async () => {
   const { STAGES } = await import('../../js/stages.js');
-  const [a, b] = (process.argv[2] || '1-22').split('-').map(Number);
+  const [a, b] = (process.argv[2] || '1-23').split('-').map(Number);
   const nos = (process.argv[2] || '').includes(',') ? process.argv[2].split(',').map(Number) : STAGES.map((s) => s.no).filter((x) => x >= a && x <= (b || a));
   const times = +(process.argv[3] || 3), skill = process.argv[4] || 'mid', heat = +(process.argv[5] || 0), grow = process.argv[6] === undefined ? null : +process.argv[6];
   const jobs = nos.flatMap((no) => Array.from({ length: times }, (_, i) => ({ no, stage: STAGES[no - 1].id, skill, heat, grow, seed: i + 1, real: !!process.env.REAL, chaos: !!process.env.CHAOS }))), res = {};

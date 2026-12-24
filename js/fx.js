@@ -290,7 +290,8 @@ export class FX {
       let sc = t.pop * (popT < 1 ? 0.4 + popT * 1.0 : 1.4 - Math.min(0.4, (age - 0.12) * 2));
       const alpha = Math.min(1, t.life / 0.25);
       ctx.globalAlpha = alpha;
-      const size = Math.round(t.size * sc);
+      // textK：カメラを引いている間も、字は読める大きさに（duel.js）
+      const size = Math.round(t.size * sc * (this.textK || 1));
       if (size < 2) continue;
       ctx.font = `${t.crit || t.rainbow ? 'italic ' : ''}700 ${size}px "Rajdhani", "IBM Plex Sans JP", sans-serif`;
       ctx.lineWidth = Math.max(2, size * 0.18);

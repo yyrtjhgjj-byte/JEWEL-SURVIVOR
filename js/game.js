@@ -6,7 +6,7 @@ import {
   charmLbMax, charmLbPer,
 } from './data.js';
 import { TAU, rand, randi, pick, chance, weightedPick, mix, ease } from './util.js';
-import { STAGES, STAGE_BY_ID, HEAT_MAX, heatMods, runPower, TIME_SCALE, rushStep } from './stages.js';
+import { STAGES, STAGE_BY_ID, HEAT_MAX, heatMods, runPower, TIME_SCALE, rushStep, rushList } from './stages.js';
 import { AI, onEnemyKilled, thiefTick, spillEaten, spawnWall, tickWalls, moveInWall } from './enemies.js';
 import { FORM2, harmless, drawOuroboros, drawDevour } from './ouroboros.js';
 import { SERPENT_WARM, warmSerpent } from './serpent.js';
@@ -27,6 +27,7 @@ import { BOSS_ART, BOSS_MATES } from './boss-art.js';
 import { spriteOf, putEnemy, bakedArt, drawPlayer, xpSprite, itemSprite, roughSprite, backgroundTile, starSprite, dotSprite, softSprite, gemSprite } from './render.js';
 import { audio, FEVER_TEMPO } from './audio.js';
 import { drawCircleWarn } from './gimmick-kit.js';
+import { beginDuel, resumeDuel, stepScene, stepArena, drawDuelFloor, drawDuelWall, drawScene, dragonAir, dragonWarn, duelAvoid } from './duel.js';
 import { diagNote, diagQuality } from './diag.js';
 import { save } from './save.js';
 
@@ -253,7 +254,7 @@ export class Game {
     // 最高記録の続きから始めたときの開始位置（それまでに倒した数。rushWarp）
     this.rushFrom = 0;
     this.rushNextT = 3;
-    this.rushOrder = this.stage.events.filter((e) => e.type === 'boss').map((e) => ({ enemy: e.enemy, mul: e.mul || 1, t: e.t, home: e.home }));
+    this.rushOrder = rushList(this.stage).map((e) => ({ enemy: e.enemy, mul: e.mul || 1, t: e.t, home: e.home }));
     // 最終ボス連戦：いま戦っているボスのもとのステージ（ボスが呼ぶ雑魚の強さにも使う）
     this.rushHome = null;
     this.hazards = new Hazards(this, this.rush || this.train ? { ...this.stage, hazard: null } : this.stage);
@@ -555,8 +556,9 @@ export class Game {
     this.zoom = Math.min(W, H) / 370;
     if (Math.max(W, H) / this.zoom > 1100) this.zoom = Math.max(W, H) / 1100;
     this.zoom *= CAM_SCALE; // カメラを引く（小さいほど広く見える）
-    this.viewW = W / this.zoom;
-    this.viewH = H / this.zoom;
+    // 一対一（duel.js）の間は、cam（位置。無ければ自機）を中心に camK 倍まで引く。絵は zoom の細かさで描いたものを縮めて貼る
+    this.viewW = W / (this.zoom * (this.camK || 1));
+    this.viewH = H / (this.zoom * (this.camK || 1));
     this.viewR = Math.hypot(this.viewW, this.viewH) / 2;
   }
 
@@ -657,8 +659,10 @@ export class Game {
   }
 
   update(dt) {
+    // 一対一のボスが来る場面の間は、ゲームを止めて場面だけ進める
+    if (this.duel && this.duel.cine && this.state === 'play') { stepScene(this, dt); return; }
     // 最終ボスを倒したら画面の時計を止める（倒した時刻が生存時間になる）
-    if (!this.won()) this.time += dt * (this.hurry ? 2 : 1);
+    if (!this.won()) this.time += dt * (this.hurry ? 2 : 1) + this.hazards.skip(dt);
     this.clock += dt;
     const p = this.player;
     // スローモーション
@@ -719,6 +723,10 @@ export class Game {
     else if (this.rush) this.rushDirector(dt);
     else if (!this.won()) this.director(dt);
     this.hazards.update(dt);
+    if (this.duel) {
+      if (this.duel.cine) return;
+      stepArena(this);
+    }
 
     // ---- ぶき
     // 秘宝「研磨ホイール」・ギミックの攻撃速度アップ（モノリスの進化など）
@@ -789,6 +797,8 @@ export class Game {
   }
 
   director(dt) {
+    // 一対一の間は、雑魚も出来事も出さない
+    if (this.duel) return;
     const t = this.time;
     // イベント
     const EV = this.stage.events;
@@ -881,11 +891,14 @@ export class Game {
     // 最終ボス連戦は、ボスごとにもとのステージの強さと曲を使う
     this.rushHome = ev.home ? STAGE_BY_ID[ev.home] : null;
     const hs = this.rushHome || this.stage;
-    const e = this.spawnEnemy(ev.enemy, p.x + Math.cos(a) * (this.viewR * 0.8), p.y + Math.sin(a) * (this.viewR * 0.8), { mul: ev.mul });
+    const duel = !!ENEMIES[ev.enemy].duel;
+    const e = duel ? this.startDuel(ev.enemy, { mul: ev.mul }) : this.spawnEnemy(ev.enemy, p.x + Math.cos(a) * (this.viewR * 0.8), p.y + Math.sin(a) * (this.viewR * 0.8), { mul: ev.mul });
     e.dmg *= 1 + Math.min(ev.t / TIME_SCALE, 900) / 600;
     e.atkT = 2;
     e.atk2 = 5;
     this.boss = e;
+    // 一対一のボスの初回は、来る場面（duel.js）が名前・曲・HP バーを出す
+    if (duel && this.duel.cine) return;
     this.hooks.bossBar(e);
     this.hooks.banner(ENEMIES[ev.enemy].name, 'boss', `${lap + 1} 周目 ・ ${(this.rushKills % n) + 1} / ${n}`);
     // keepBgm のステージ（アザトース）は、目覚めの曲のまま次の周に入らないよう、ボスが出るたびにステージの曲へ戻す
@@ -1119,6 +1132,11 @@ export class Game {
       this.hooks.banner('WARNING', 'warning', '強大な反応が接近中');
       audio.warning();
       this.fx.shake(6);
+    } else if (ev.type === 'boss' && ENEMIES[ev.enemy].duel) {
+      // 一対一のボス：ギミックが待つものを待ってから来る（hazards5.js の arrive）
+      const gm = this.hazards.gm;
+      if (gm && gm.arrive) gm.arrive(this.hazards);
+      else this.startDuel(ev.enemy);
     } else if (ev.type === 'boss') {
       const a = -Math.PI / 2 + rand(-0.5, 0.5);
       const e = this.spawnEnemy(ev.enemy, p.x + Math.cos(a) * (this.viewR * 0.8), p.y + Math.sin(a) * (this.viewR * 0.8), { mul: ev.mul || 1 });
@@ -1133,6 +1151,11 @@ export class Game {
       this.fx.shake(12);
       save.seen.enemies[ev.enemy] = true;
     }
+  }
+
+  // 一対一のボスを出す（duel.js）。はじめの場面の間はゲームが止まる
+  startDuel(type = this.stage.finalBoss, o = {}) {
+    return (this.boss = beginDuel(this, (x, y) => this.spawnEnemy(type, x, y, o)));
   }
 
   // ボス戦の曲（ステージの bossBgm・finalBgm。第1章は boss・final）
@@ -1931,7 +1954,7 @@ export class Game {
     this.bosses++;
     // 最終ボス：ここでクリアが決まる（ENDLESS でもクリアは記録する。ランはそのまま続く）
     const last = e.type === this.stage.finalBoss && !this.cleared && !this.rush;
-    if (last) this.cleared = true;
+    if (last) { this.cleared = true; this.wonAt = this.clock; }
     (this.bossLog = this.bossLog || []).push(e.type + '@' + Math.round(this.time));
     // 別のボスがまだ生きていれば、そちらを表示対象にする
     // （最終ボスを倒したときは、ENDLESS でなければ残りの敵も消えるので、表示対象もない）
@@ -2170,7 +2193,8 @@ export class Game {
   }
   // ボスに関わらない知らせ（ギミック・大群・アイテム・秘宝）。ボスと戦っている間は字を出さない（絵と音は出る）
   sideBanner(text, kind, sub) {
-    if (!this.fighting() && !this.won()) this.hooks.banner(text, kind, sub);
+    // カウントダウンのステージも出さない（真ん中には箱の中身が出る）
+    if (!this.fighting() && !this.won() && !this.stage.count) this.hooks.banner(text, kind, sub);
   }
   startFever() {
     this.feverDur = 10 + this.stats.feverUp; // 上位工房「フィーバー延長」
@@ -2180,7 +2204,7 @@ export class Game {
     this.feverNeed = Math.round(this.feverNeed * 1.35);
     audio.fever();
     audio.tempoMul = FEVER_TEMPO;
-    this.hooks.fever(true, this.fighting());
+    this.hooks.fever(true, this.fighting() || !!this.stage.count);
     this.fx.confetti(this.player.x, this.player.y, 50, 420);
   }
 
@@ -2404,15 +2428,18 @@ export class Game {
     this.xp += v;
     while (this.xp >= this.xpNext) {
       this.xp -= this.xpNext;
-      this.level++;
-      this.xpNext = xpFor(this.level);
-      if (this.won()) continue; // ランが終わるので、レベルの数字だけ上げて選ぶ画面は出さない
-      this.pendingLevels++;
-      // CHAOS はレベルアップ 1 回で CHAOS 回選ぶ（pick 回目。演出は 1 回目だけ）
-      if (this.chaos) for (let k = 1; k <= CHAOS; k++) this.modalQueue.push({ type: 'level', pick: k });
-      else this.modalQueue.push({ type: 'level' });
-      if (this.artSet.has('musicbox')) this.starfall(); // 秘宝「流星のオルゴール」
+      this.addLevel();
     }
+  }
+  addLevel() {
+    this.level++;
+    this.xpNext = xpFor(this.level);
+    if (this.won()) return; // ランが終わるので、レベルの数字だけ上げて選ぶ画面は出さない
+    this.pendingLevels++;
+    // CHAOS はレベルアップ 1 回で CHAOS 回選ぶ（pick 回目。演出は 1 回目だけ）
+    if (this.chaos) for (let k = 1; k <= CHAOS; k++) this.modalQueue.push({ type: 'level', pick: k });
+    else this.modalQueue.push({ type: 'level' });
+    if (this.artSet.has('musicbox')) this.starfall(); // 秘宝「流星のオルゴール」
   }
 
   // 復活：画面が白く光り、画面内の敵を一掃する（白い光は撃破と復活だけ。アイテムには使わない）
@@ -2608,8 +2635,9 @@ export class Game {
     return Math.round((big ? rand(150, 400) : rand(30, 120)) * n * this.stats.greed);
   }
   // plus：追加の枠（BOSS モード）。中のコインは追加の枠には付けない
-  rollChest(big, plus = 0) {
-    const base = this.chestCount(big);
+  // exact：中身の数を決めて開ける（お通しの竜の金の宝箱）
+  rollChest(big, plus = 0, exact = 0) {
+    const base = exact || this.chestCount(big);
     // CHAOS は中身の数を CHAOS 倍（コインは増やさない）
     const n = (base + plus) * (this.chaos ? CHAOS : 1);
     const items = [];
@@ -2719,7 +2747,7 @@ export class Game {
     // （BOSS モードの開始時のまとめの画面は、中身を反映し終えているので残さない）
     const modals = [...(this.state === 'modal' && this.curModal && !this.curModal.applied ? [this.curModal] : []), ...this.modalQueue].filter((m) => m.type !== 'rushWarp');
     return {
-      v: 1, time: this.time, level: this.level, xp: this.xp, kills: this.kills, coins: this.coins, totalDmg: this.totalDmg,
+      v: 1, time: this.time, clock: this.clock, ...(this.hazards.gm && this.hazards.gm.save ? { gm: this.hazards.gm.save(this.hazards) } : {}), level: this.level, xp: this.xp, kills: this.kills, coins: this.coins, totalDmg: this.totalDmg,
       dmgBy: { ...this.dmgBy }, killsByType: { ...this.killsByType }, maxCombo: this.maxCombo, combo: this.comboT > 0 ? this.combo : 0,
       feverGauge: this.feverGauge, feverNeed: this.feverNeed, fevers: this.fevers, evolvedCount: this.evolvedCount, bosses: this.bosses, miracles: this.miracles,
       weapons: this.weapons.map((w) => ({ id: w.id, level: w.level, evolved: w.evolved, lb: w.lb, lbN: w.lbN, ...(w.live ? { bag: stoneBag(w) } : {}) })),
@@ -2744,6 +2772,9 @@ export class Game {
     this.passives = s.passives.map((x) => ({ id: x.id, level: x.level, ...(x.lbN ? { lbN: x.lbN } : {}) }));
     for (const id of s.arts) this.addArtifact(id, true);
     for (const k of S) if (s[k] !== undefined) this[k] = s[k];
+    // カウントダウンのステージは、画面の時計と実際の秒数がずれている（生存時間は実際の秒数）
+    if (this.stage.count && s.clock > 0) this.clock = s.clock;
+    if (s.gm && this.hazards.gm && this.hazards.gm.load) this.hazards.gm.load(this.hazards, s.gm);
     this.revives = s.revives;
     this.cleared = !!s.cleared; // ENDLESS で最終ボスを倒した後の再開
     this.xpNext = xpFor(this.level);
@@ -2770,6 +2801,7 @@ export class Game {
       // アザトースは目覚めた後から（奏者は眠りの間だけ、作り直す）。攻撃のタイマーも目覚めたときと同じ値にする
       if (b.woke) { e.azWoke = true; e.azInit = true; e.charging = true; e.azT = 2; e.az2 = 3.5; e.azPat = 0; }
       this.boss = e;
+      if (ENEMIES[b.type].duel) resumeDuel(this, e);
     }
     if (this.boss) {
       this.hooks.bossBar(this.boss);
@@ -2795,7 +2827,8 @@ export class Game {
 
   results() {
     return {
-      time: this.time, kills: this.kills, level: this.level, coins: this.coins + this.clearCoins, damage: this.totalDmg,
+      // カウントダウンのステージの時間は、実際にかかった秒数（倒したらその時刻）
+      time: this.stage.count ? this.wonAt || this.clock : this.time, ...(this.stage.count && !this.rush ? { boxes: this.hazards.s.opens } : {}), kills: this.kills, level: this.level, coins: this.coins + this.clearCoins, damage: this.totalDmg,
       roughGot: { ...this.roughGot }, hyper: this.hyper, hurry: this.hurry, chaos: this.chaos, arts: [...this.arts], healed: this.healedTotal, moved: this.moved, maxCombo: this.maxCombo, fevers: this.fevers, evolved: this.evolvedCount, bosses: this.bosses,
       miracles: this.miracles, weaponCount: this.weapons.length, cleared: this.cleared, dmgBy: { ...this.dmgBy },
       weapons: this.weapons.map((w) => ({ id: w.id, level: w.level, evolved: w.evolved })),
@@ -2860,7 +2893,7 @@ export class Game {
     return [...this.enemies.filter((e) => !heads.includes(e) && !(e.segment && heads.includes(e.parent))), ...heads.flatMap((h) => [...h.segs.filter((s) => s.alive).reverse(), h])];
   }
   inView(e, pad = 0) {
-    const p = this.player;
+    const p = this.cam || this.player;
     return Math.abs(e.x - p.x) < this.viewW / 2 + pad && Math.abs(e.y - p.y) < this.viewH / 2 + pad;
   }
   randomEnemyInView() {
@@ -2915,7 +2948,7 @@ export class Game {
       const nx = p.x - (o.x + ax * t), ny = p.y - (o.y + ay * t), d = Math.hypot(nx, ny) || 1;
       if (d < 70) { fx += (nx / d) * 0.25 + ay * Math.sign(L.va || 1) * 0.1; fy += (ny / d) * 0.25 - ax * Math.sign(L.va || 1) * 0.1; }
     }
-    const hv = this.hazards.botAvoid(p);
+    const hv = this.duel ? duelAvoid(this, p) : this.hazards.botAvoid(p);
     if (hv) { fx += hv[0]; fy += hv[1]; }
     if (this.hazards.kind === 'lava') {
       for (const o of this.hazards.around(p.x, p.y, this._bl || (this._bl = []))) {
@@ -2958,8 +2991,8 @@ export class Game {
   render() {
     const ctx = this.ctx;
     const p = this.player;
-    const z = this.zoom * this.dpr;
-    const camX = p.x + this.fx.shakeX, camY = p.y + this.fx.shakeY;
+    const z = this.zoom * this.dpr * (this.camK || 1), cam = this.cam || p;
+    const camX = cam.x + this.fx.shakeX, camY = cam.y + this.fx.shakeY;
     ctx.setTransform(z, 0, 0, z, this.canvas.width / 2 - camX * z, this.canvas.height / 2 - camY * z);
     const L = camX - this.viewW / 2, T = camY - this.viewH / 2;
     this.fx.view = { x: camX, y: camY, w: this.viewW / 2, h: this.viewH / 2, z, ex: this.canvas.width / 2 - camX * z, ey: this.canvas.height / 2 - camY * z };
@@ -2977,6 +3010,7 @@ export class Game {
 
     // じめん
     this.hazards.drawGround(ctx);
+    if (this.duel) drawDuelFloor(this, ctx);
     for (const a of this.areas) if (this.inView(a, a.r)) drawArea(ctx, a, this.clock, this.fx.lite || this.fx.ultra);
     for (const w of this.drawn) if (w.id === 'angelite') LOGIC.angelite.draw(this, w, w.s, ctx);
 
@@ -3071,11 +3105,13 @@ export class Game {
       drawCircleWarn(ctx, w.x, w.y, w.r, k, w.color, 0.2 + 0.3 * k);
     }
     this.hazards.drawWarns(ctx);
+    if (this.duel && this.boss && this.boss.nd) dragonWarn(ctx, this.boss);
 
     // 敵と自機は攻撃エフェクトより上に描く（エフェクトが重なっても見失わないように）
     // てき
     for (const e of this.drawOrder()) {
-      if (!e.alive || (!this.inView(e, e.r * 2) && !e.ob)) continue;
+      // air：空にいるボス（duel.js が、自機より上に描く）
+      if (!e.alive || e.air || (!this.inView(e, e.r * 2) && !e.ob)) continue;
       // 1 本につながった蛇（体は頭の番でまとめて描く。節は状態の輪だけ）
       const snake = !!(e.ob || (e.segment && e.parent.ob));
       if (e.ob) drawOuroboros(ctx, this, e, GLOW_T, GLOW_BOSS);
@@ -3083,10 +3119,11 @@ export class Game {
       const fr = e.sprFrame !== undefined ? e.sprFrame : FLAP.has(e.type) ? Math.floor(this.clock * 9 + e.anim) % 2 : (e.charging || e.fuse !== undefined) ? 1 : 0;
       const spr = snake ? null : spriteOf(e, fr);
       if (e.fade > 0) ctx.globalAlpha = Math.abs(e.fade - 0.25) * 3.5;
-      const sq = Math.sin(this.clock * 9 + e.anim) * 0.06;
+      // 構えている竜（nd）は、ゆっくり大きく息をする
+      const sq = e.nd ? Math.sin(this.clock * 2.2) * 0.022 : Math.sin(this.clock * 9 + e.anim) * 0.06;
       if (!snake && (e.elite || e.boss || e.ai === 'thief')) {
         ctx.globalCompositeOperation = 'lighter';
-        const g = starSprite(e.boss ? '#ff3ddc' : '#ffd24a');
+        const g = starSprite(e.boss ? e.glow || '#ff3ddc' : '#ffd24a');
         const s = e.r * 2.4;
         ctx.drawImage(g, e.x - s, e.y - s, s * 2, s * 2);
         ctx.globalCompositeOperation = 'source-over';
@@ -3106,7 +3143,7 @@ export class Game {
       const side = !!BOSS_ART[e.spr] && !e.segment;
       if (side) {
         const dx = this.player.x - e.x;
-        if (Math.abs(dx) > e.r * 0.3) e.faceTo = dx > 0 ? -1 : 1;
+        if (Math.abs(dx) > e.r * 0.3 && !e.holdFace) e.faceTo = dx > 0 ? -1 : 1;
         e.face = (e.face ?? e.faceTo ?? 1) + ((e.faceTo ?? 1) - (e.face ?? 1)) * 0.3;
         ctx.save();
         ctx.translate(e.x, 0);
@@ -3152,9 +3189,10 @@ export class Game {
       if (st && !(e.frozenT > 0)) {
         // 輪は描いておいた絵を貼る（属性の攻撃が広がると、画面じゅうの敵に付くため）
         let q = e._ring;
-        if (!q || q.st !== st || q.r !== e.r || q.c.z !== z) {
+        const bz = this.zoom * this.dpr;
+        if (!q || q.st !== st || q.r !== e.r || q.c.z !== bz) {
           const R = e.r * 1.12 + 2;
-          q = e._ring = { st, r: e.r, c: bakedArt(`status:${st}:${e.r}`, R + 2, z, (x) => { x.strokeStyle = ELEMENTS[st].color; x.lineWidth = 2; x.beginPath(); x.arc(0, 0, R, 0, TAU); x.stroke(); }) };
+          q = e._ring = { st, r: e.r, c: bakedArt(`status:${st}:${e.r}`, R + 2, bz, (x) => { x.strokeStyle = ELEMENTS[st].color; x.lineWidth = 2; x.beginPath(); x.arc(0, 0, R, 0, TAU); x.stroke(); }) };
         }
         const c = q.c;
         ctx.globalAlpha = 0.5 + 0.25 * Math.sin(this.clock * 10 + e.phase);
@@ -3186,7 +3224,7 @@ export class Game {
     // プレイヤー（いちばん うえ）
     if (this.state !== 'dying' && this.state !== 'over') {
       if (p.iT > 0 && Math.floor(this.clock * 20) % 2 === 0) ctx.globalAlpha = 0.5;
-      drawPlayer(ctx, p, this.clock, this.charId, z);
+      drawPlayer(ctx, p, this.clock, this.charId, this.zoom * this.dpr);
       if (this.earthT > 0) {
         // 土の加護：足元に回る土色の輪
         ctx.strokeStyle = ELEMENTS.earth.color;
@@ -3203,6 +3241,10 @@ export class Game {
       ctx.globalAlpha = 1;
     }
 
+    if (this.duel) {
+      drawDuelWall(this, ctx);
+      if (this.boss && this.boss.alive && this.boss.air) dragonAir(ctx, this.boss);
+    }
     this.hazards.drawOverlay(ctx);
 
     // レーザー
@@ -3276,6 +3318,7 @@ export class Game {
     }
 
     this.fx.drawTexts(ctx, this.clock);
+    if (this.hazards.gm && this.hazards.gm.top) this.hazards.gm.top(this.hazards, ctx);
     if (this.stoneFx) this.drawStoneFx(ctx);
 
     // HP バー
@@ -3309,6 +3352,7 @@ export class Game {
       ctx.globalAlpha = 1;
     }
     this.hazards.drawScreen(ctx, CW, CH, this.dpr);
+    if (this.duel && this.duel.cine) drawScene(this, ctx, CW, CH, this.dpr);
     if (this.timeStopT > 0) {
       ctx.fillStyle = 'rgba(120,200,255,0.12)';
       ctx.fillRect(0, 0, CW, CH);
@@ -3356,6 +3400,7 @@ export class Game {
   }
 
   drawIndicators(ctx, camX, camY) {
+    if (this.duel && this.duel.cine) return;
     const items = [];
     if (this.boss && this.boss.alive) items.push({ x: this.boss.x, y: this.boss.y, color: '#ff3ddc', label: 'BOSS' });
     for (const pk of this.pickups) if (pk.kind === 'chest' || pk.kind === 'bigchest') items.push({ x: pk.x, y: pk.y, color: '#ffc21a', label: 'CHEST' });

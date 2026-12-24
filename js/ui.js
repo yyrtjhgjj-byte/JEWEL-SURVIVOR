@@ -9,7 +9,7 @@ import { gemIcon, coinIcon, roughIcon, artifactIcon, enemyImg, setEnemyImg, fill
 import { mountLiveGem, liveId, GEM_LOOK } from './gem-gl.js';
 import { diagCrashes, diagLaunches, diagNotes, clearDiag, diagNote, diagNow } from './diag.js';
 import { ARTIFACTS, ARTIFACT_BY_ID, artifactUnlocked, unlockedArtifacts, artifactByAch, artNew, artSeen } from './artifacts.js';
-import { STAGES, STAGE_BY_ID, HEAT_MAX, heatMods, runPower, CHAPTERS, enemyChapter, FINALE_STAGES, stageTag, rushStep, gateOpen, gateText, philosOpen, chaosOpen as chaosDone } from './stages.js';
+import { STAGES, STAGE_BY_ID, HEAT_MAX, heatMods, runPower, CHAPTERS, enemyChapter, FINALE_STAGES, stageTag, rushStep, rushList, gateOpen, gateText, philosOpen, chaosOpen as chaosDone } from './stages.js';
 import { playUnlocks, hasUnlocks, unlocking } from './unlock.js';
 import { fmt, fmtTime, pick, todayStr, setHTML, imgUrl } from './util.js';
 import { ELEMENTS, elemOf, elementMul } from './elements.js';
@@ -660,10 +660,14 @@ const chaosOpen = () => chaosDone(save);
 // 出撃設定のモード（クリア済みのステージで選べる。開く順は stages.js の GATES）：セーブの名前・ボタンの id・説明
 const MODES = [['hurry', 'hu', 'ステージの時間が 2 倍速で進む'], ['hyper', 'hy', '自機・敵の移動速度 ×1.65、敵弾 ×1.2、獲得コイン ×1.5'], ['endless', 'en', '最終ボス撃破後も続行（敵が際限なく強化）']];
 const modeOn = (k) => gateOpen(save, k) && !!save[k];
+// ENDLESS は、残り時間を数えるステージ（count）では選べない（0 で一対一になり、続きがない）
+const modeFor = (st, k) => !(k === 'endless' && st.count);
+// ステージの記録：最長（残り時間を数えるステージは、クリアの最速）
+const bestText = (r) => (r.fast ? `最速 ${fmtTime(r.fast)}` : r.best ? `最長 ${fmtTime(r.best)}` : '');
 // CHAOS の記録（ふつうの記録とは別）
 function chaosNote(id) {
   const c = (save.chaosRec || {})[id];
-  return c && c.best ? `<br>記録：${c.cleared ? 'クリア ・ ' : ''}最長 ${fmtTime(c.best)}` : '';
+  return c && bestText(c) ? `<br>記録：${c.cleared ? 'クリア ・ ' : ''}${bestText(c)}` : '';
 }
 export function stageUnlocked(st) {
   return st.no === 1 || !!stageRec(STAGES[st.no - 2].id).cleared;
@@ -746,7 +750,7 @@ export function showStageSelect() {
   };
   // BOSS モードの最高記録と、1 周のボスの数
   const rushBest = (id) => (id && (save.bossRush || {})[id]) || 0;
-  const rushPer = (id) => STAGE_BY_ID[id].events.filter((e) => e.type === 'boss').length;
+  const rushPer = (id) => rushList(STAGE_BY_ID[id]).length;
   // 武器・チャームを自由に選ぶ並び（BOSS モードとトレーニングで共通）。
   // pairs：選んだ武器の進化の相方のチャーム → その武器の宝石（枠を光らせ、右上に武器の印を出す）
   const pickHTML = (ids, list, max, k, pairs = {}) => ids.map((id) => {
@@ -946,7 +950,7 @@ export function showStageSelect() {
     else if (arts.length) chips.push('<span class="sb-c muted">秘宝 なし</span>');
     if (rec.cleared) {
       chips.push(`<span class="sb-c ${h > 0 ? 'heat' : 'muted'}">HEAT ${h}</span>`);
-      for (const k of ['endless', 'hyper', 'hurry']) if (modeOn(k)) chips.push(`<span class="sb-c on">${k.toUpperCase()}</span>`);
+      for (const k of ['endless', 'hyper', 'hurry']) if (modeOn(k) && modeFor(STAGE_BY_ID[sel], k)) chips.push(`<span class="sb-c on">${k.toUpperCase()}</span>`);
       if (chaosOpen() && save.chaos) chips.push('<span class="sb-c chaos">CHAOS</span>');
     } else if (!chips.length) {
       chips.push('<span class="sb-c muted">出撃設定なし</span>');
@@ -974,7 +978,7 @@ export function showStageSelect() {
         setHTML(body, `${artHTML()}
           <div class="toggle-row"><span>HEAT<small>${rec.cleared ? `敵HP ×${(m.hp * rp.hp / base.hp).toFixed(2)} ／ 敵攻撃 ×${(m.dmg * rp.dmg / base.dmg).toFixed(2)} ／ 獲得コイン ×${coinMul.toFixed(1)}` : 'このステージをクリアすると解放'}</small></span>
             <div class="heat-ctl"><button class="iconbtn" id="hm" ${h <= 0 ? 'disabled' : ''}>−</button><b class="heat-val h${h}">${h}</b><button class="iconbtn" id="hp" ${h >= maxHeat ? 'disabled' : ''}>＋</button></div></div>
-          ${MODES.filter(([k]) => rec.cleared && gateOpen(save, k)).map(([k, id, t]) => `<div class="toggle-row" style="margin-top:10px"><span>${k.toUpperCase()}<small>${t}</small></span><button class="switch ${save[k] ? 'on' : ''}" id="${id}"></button></div>`).join('')}
+          ${MODES.filter(([k]) => rec.cleared && gateOpen(save, k) && modeFor(st, k)).map(([k, id, t]) => `<div class="toggle-row" style="margin-top:10px"><span>${k.toUpperCase()}<small>${t}</small></span><button class="switch ${save[k] ? 'on' : ''}" id="${id}"></button></div>`).join('')}
           ${rec.cleared && chaosOpen() ? `<div class="toggle-row" style="margin-top:10px"><span>CHAOS<small>全装備で開始<br>強化・宝箱・敵の強さ ×${CHAOS}${chaosNote(sel)}</small></span><button class="switch ${save.chaos ? 'on' : ''}" id="ch"></button></div>` : ''}`);
         const sync = () => { persist(); draw(); renderOpts(); };
         $('#hm', body).onclick = () => { hs[sel] = Math.max(0, h - 1); audio.tap(); sync(); };
@@ -997,7 +1001,8 @@ export function showStageSelect() {
     // 章のタブは、開いた章と次の章（🔒）まで。BOSS・TRAINING は開いてから（stages.js の GATES）
     const chOpen = (c) => STAGES.some((st) => st.chapter === c.no && stageUnlocked(st));
     const shown = CHAPTERS.filter((c, i) => i === 0 || chOpen(c) || chOpen(CHAPTERS[i - 1]) || c.no === ch);
-    $('#chtabs', node).innerHTML = shown.map((c) => `<button class="tab ${c.no === ch ? 'on' : ''}" data-c="${c.no}">${chOpen(c) ? c.name : `🔒 ${c.name}`}</button>`).join('') +
+    // 章が増えても 1 段に収まるように、章は「第」と「章」の間に数字だけを並べる
+    $('#chtabs', node).innerHTML = `<span class="ch-set"><i>第</i>${shown.map((c) => `<button class="tab ch-n ${c.no === ch ? 'on' : ''} ${chOpen(c) ? '' : 'lk'}" data-c="${c.no}" aria-label="${c.name}${chOpen(c) ? '' : '（未解放）'}">${c.no}</button>`).join('')}<i>章</i></span>` +
       [['boss', 'BOSS'], ['train', 'TRAINING']].filter(([id]) => gateOpen(save, id)).map(([id, t]) => `<button class="tab ${ch === id ? 'on' : ''}" data-c="${id}">${t}</button>`).join('');
     $('#chtabs', node).querySelectorAll('.tab').forEach((b) => (b.onclick = () => {
       audio.tap();
@@ -1081,6 +1086,7 @@ export function showStageSelect() {
         }
         // 章の最後に、その章の最終ボスだけと連戦する「最終ボス連戦」
         const fin = FINALE_STAGES.find((x) => x.finale === c.no);
+        if (!fin) continue;
         const fok = rushOk(fin.id);
         const fbest = (save.bossRush || {})[fin.id] || 0;
         const fcard = el(`<button class="stage-card rush-card finale ${fok ? '' : 'locked'} ${fin.id === rsel ? 'sel' : ''}">
@@ -1102,7 +1108,7 @@ export function showStageSelect() {
         <div class="st-head"><span class="st-no">STAGE ${st.no}</span>${rec.cleared ? `<span class="st-clear">CLEAR${rec.heat ? ` ・ HEAT ${rec.heat}` : ''}</span>` : ''}</div>
         <div class="st-name">${open ? st.name : '？？？'}${open ? `<span class="en">${st.en}</span>` : ''}</div>
         <div class="st-desc">${open ? st.desc : '🔒 前のステージをクリアで解放'}</div>
-        ${open ? `<div class="st-meta"><span>${st.hazardText}</span><span>${fmtTime(st.time)}</span>${rec.best ? `<span>最長 ${fmtTime(rec.best)}</span>` : ''}</div>` : ''}
+        ${open ? `<div class="st-meta"><span>${st.hazardText}</span><span>${fmtTime(st.time)}</span>${bestText(rec) ? `<span>${bestText(rec)}</span>` : ''}</div>` : ''}
       </button>`);
       if (open) card.onclick = () => { sel = st.id; audio.cardFlip(st.no); markSel(card); renderOpts(); };
       if (open) scenes.push([card, st]);
@@ -1132,7 +1138,7 @@ export function showStageSelect() {
     save.selectedStage = sel;
     persist();
     const rec = stageRec(sel);
-    app.startGame(save.selected, { stageId: sel, heat: Math.min((save.heatSels || {})[sel] ?? 0, rec.cleared ? Math.min(HEAT_MAX, (rec.heat ?? 0) + 1) : 0), endless: !!rec.cleared && modeOn('endless'), hyper: !!rec.cleared && modeOn('hyper'), hurry: !!rec.cleared && modeOn('hurry'), chaos: !!rec.cleared && chaosOpen() && !!save.chaos, artifact: save.artSel || null, artifact2: upperLv('art2') ? save.artSel2 : null });
+    app.startGame(save.selected, { stageId: sel, heat: Math.min((save.heatSels || {})[sel] ?? 0, rec.cleared ? Math.min(HEAT_MAX, (rec.heat ?? 0) + 1) : 0), endless: !!rec.cleared && modeOn('endless') && modeFor(STAGE_BY_ID[sel], 'endless'), hyper: !!rec.cleared && modeOn('hyper'), hurry: !!rec.cleared && modeOn('hurry'), chaos: !!rec.cleared && chaosOpen() && !!save.chaos, artifact: save.artSel || null, artifact2: upperLv('art2') ? save.artSel2 : null });
   };
 }
 
@@ -1706,7 +1712,7 @@ export function showZukan(tab = save.tabs.zukan, ch = save.tabs.zukanCh) {
       const bosses = st.events.filter((e) => e.type === 'boss').map((e) => (save.seen.enemies[e.enemy] ? ENEMIES[e.enemy].name : '???'));
       const item = el(`<div class="zitem zstage ${open ? 'tap' : 'unk'}" style="border-left:3px solid ${st.pal.accent}">
         <div><div class="zname">STAGE ${st.no}　${open ? st.name : '???'}</div>
-          <div class="zevo">${rec.cleared ? `クリア ・ HEAT ${rec.heat || 0} ・ 最長 ${fmtTime(rec.best || 0)}` : rec.best ? `最長 ${fmtTime(rec.best)}` : open ? '未挑戦' : '未解放'}</div>
+          <div class="zevo">${rec.cleared ? `クリア ・ HEAT ${rec.heat || 0}${bestText(rec) ? ` ・ ${bestText(rec)}` : ''}` : bestText(rec) ? bestText(rec) : open ? '未挑戦' : '未解放'}</div>
         </div></div>`);
       if (open) item.onclick = () => {
         audio.tap();
@@ -1714,7 +1720,7 @@ export function showZukan(tab = save.tabs.zukan, ch = save.tabs.zukanCh) {
           <div class="sht-body"><div class="sht-note sht-text">${st.desc}</div>
             <div class="sht-kv"><span>ギミック</span><b>${st.hazardText}</b></div>
             <div class="sht-kv"><span>ボス</span><b>${bosses.join(' → ')}</b></div>
-            <div class="sht-kv"><span>記録</span><b>${rec.cleared ? `クリア ・ HEAT ${rec.heat || 0} ・ 最長 ${fmtTime(rec.best || 0)}` : rec.best ? `最長 ${fmtTime(rec.best)}` : '未挑戦'}</b></div></div>
+            <div class="sht-kv"><span>記録</span><b>${rec.cleared ? `クリア ・ HEAT ${rec.heat || 0}${bestText(rec) ? ` ・ ${bestText(rec)}` : ''}` : bestText(rec) ? bestText(rec) : '未挑戦'}</b></div></div>
           <div class="sht-acts"><button class="btn" data-close>閉じる</button></div>`);
       };
       if (open) scenes.push([item, st]);
@@ -2032,6 +2038,7 @@ const H = {};
 let lastSlots = '', lastCoins = -1, lastKills = -1, lastCombo = 0, lastLv = -1;
 export function hudShow(on) {
   $('#hud').classList.toggle('hidden', !on);
+  for (const o of document.querySelectorAll('#ntguide, .skippop')) o.remove();
   if (on) {
     Object.assign(H, {
       xp: $('#xpfill'), lv: $('#lvtext'), timer: $('#timer'), rushlap: $('#rushlap'), kills: $('#kills'), coins: $('#coins'),
@@ -2040,7 +2047,8 @@ export function hudShow(on) {
     });
     lastSlots = ''; lastCoins = -1; lastKills = -1; lastCombo = 0; lastLv = -1;
     H.boss.classList.add('hidden');
-    H.hud.classList.remove('fever');
+    H.hud.classList.remove('fever', 'cine', 'duel');
+    H.timer.classList.remove('skip', 'hurry');
     H.combo.classList.add('hidden');
   }
 }
@@ -2156,8 +2164,8 @@ export function hud(g) {
   H.xp.style.transform = `scaleX(${Math.min(1, g.xp / g.xpNext)})`;
   const lvKey = g.level + (g.autoOn ? 'a' : '');
   if (lvKey !== lastLv) { H.lv.innerHTML = `LV ${g.level}${g.autoOn ? '<span class="autotag">AUTO</span>' : ''}`; lastLv = lvKey; }
-  const t = fmtTime(g.time);
-  if (H.timer.textContent !== t) H.timer.textContent = t;
+  if (g.stage.count && !g.rush) countHud(g);
+  else { const t = fmtTime(g.time); if (H.timer.textContent !== t) H.timer.textContent = t; }
   if (g.rush) {
     // 周と、いま出ているボス（次のボスが出るまでは倒したボス）が 1 周の何体目か
     const n = g.rushOrder.length, c = g.rushCur ?? g.rushKills;
@@ -2209,6 +2217,22 @@ export function bossBar(e) {
   if (!e) { H.boss.classList.add('hidden'); return; }
   H.boss.classList.remove('hidden');
   H.bossName.textContent = ENEMIES[e.type].name;
+}
+// 一対一（duel.js）：場面の間（cine）は計器をしまい、戦いの間（fight）は要らない数字を出さない
+export function duelHud(k) {
+  H.hud.classList.toggle('cine', k === 'cine');
+  H.hud.classList.add('duel');
+  if (k !== 'cine') return;
+  $('#banners').innerHTML = '';
+  $('#movehint').classList.add('hidden');
+}
+// 残り時間を数えるステージの時計。箱を開けて時間が飛んでいる間（skip）は大きく金色に、最後の 10 秒（hurry）は赤く小数まで
+function countHud(g) {
+  const left = Math.max(0, g.stageTime - g.time), cls = H.timer.classList;
+  const t = left <= 10 ? left.toFixed(1) : fmtTime(Math.ceil(left));
+  if (H.timer.textContent !== t) H.timer.textContent = t;
+  cls.toggle('skip', g.hazards.s.skip > 0);
+  cls.toggle('hurry', left <= 10);
 }
 // quiet：知らせの字を出さない（ボスと戦っている間）
 export function feverUI(on, quiet = false) {
@@ -2361,6 +2385,14 @@ function autoPicked(g, c) {
   const p = g.player;
   if (c.type === 'heal25') return;
   const info = choiceInfo(g, c);
+  if (g.stage.count && !g.rush) {
+    // お通しの竜は続けて上がるので、自機の下に 1 行ずつずらして出す（上には箱の中身が出る）
+    const q = g.pickLine || (g.pickLine = { t: -9, i: 0 });
+    q.i = g.clock - q.t < 0.9 ? (q.i + 1) % 4 : 0;
+    q.t = g.clock;
+    g.fx.text(p.x, p.y + 44 + q.i * 14, `${info.name} ${info.lv}`, { size: 12, color: RAR_TEXT[info.rar], rainbow: info.rar === 'UR', life: 0.95, vy: 6 });
+    return;
+  }
   // CHAOS は続けて選ぶので、何回目かで高さをずらす
   const k = (g.curModal && g.curModal.pick) || 1;
   g.fx.text(p.x, p.y - 40 - (k - 1) * 15, `${info.name} ${info.lv}`, { size: 13, color: RAR_TEXT[info.rar], rainbow: info.rar === 'UR', life: 1.2, vy: -40 });
@@ -2572,6 +2604,29 @@ function chestTiles(items, merge = items.length > 5) {
   return tiles;
 }
 
+// 金の宝箱（お通しの竜）の中身を、自機の上に小さく出す
+export function lootLines(g, items) {
+  const p = g.player;
+  const tiles = chestTiles(items, true);
+  // 進化を先に。多いとき（CHAOS）は 5 行までにして、残りは数だけ出す
+  tiles.sort((a, b) => (b.c.type === 'evo') - (a.c.type === 'evo'));
+  const more = tiles.length > 6 ? tiles.splice(5).reduce((a, t) => a + t.k, 0) : 0;
+  const lines = tiles.map(({ c }) => {
+    const def = c.type === 'wup' || c.type === 'evo' || c.type === 'lb' ? WEAPONS[c.id] : PASSIVES[c.id];
+    const name = GEMS[def.gem].jp;
+    return { str: `${name} ${itemLabel(g, c)}`, color: c.type === 'evo' ? '#fff' : c.type === 'lb' || c.type === 'plb' ? RAR_TEXT.R : RAR_TEXT.N, rainbow: c.type === 'evo' };
+  });
+  if (more) lines.push({ str: `ほか ${more} 件の強化`, color: RAR_TEXT.N });
+  lines.forEach((l, i) => g.fx.text(p.x, p.y - 116 - (lines.length - 1 - i) * 15, l.str, { size: 12, color: l.color, rainbow: l.rainbow, life: 1.7, vy: -30, pri: true }));
+  for (const e of items.filter((c) => c.type === 'evo')) evolveQuiet(g, g.getWeapon(e.id), false);
+}
+// 残り時間が飛ぶとき：時計の横に、飛んだ秒数を出す
+export function skipPop(n) {
+  for (const o of document.querySelectorAll('.skippop')) o.remove();
+  const b = el(`<div class="skippop">−${n}</div>`);
+  $('#hudtop').appendChild(b);
+  setTimeout(() => b.remove(), 1500);
+}
 // オートコレクト：宝箱の画面を出さずにその場で開け、中身（同じ石はまとめる）とコインを自機の上に小さく出す
 function autoChest(g, big, done, plus) {
   const c0 = g.coins;
@@ -2861,7 +2916,7 @@ export function results(res, cleared, extra) {
       <div class="result-head">
         ${res.rush ? '<div class="big-title prism-text">BOSS RUSH</div>' : cleared ? '<div class="big-title prism-text">STAGE CLEAR</div>' : '<div class="big-title lose">GAME OVER</div>'}
         <div class="sub-title" style="margin-top:6px">${res.rush ? 'BOSS ・ ' : ''}${stageTag(STAGE_BY_ID[res.stageId])}　${STAGE_BY_ID[res.stageId].name}${res.heat ? `　HEAT ${res.heat}` : ''}${res.endless ? '　ENDLESS' : ''}${res.hyper ? '　HYPER' : ''}${res.hurry ? '　HURRY' : ''}${res.chaos ? '　CHAOS' : ''}</div>
-        ${extra.chaosBest ? '<div class="hint" style="margin-top:6px;color:#ffe39a">CHAOS の最長記録を更新</div>' : ''}
+        ${extra.chaosBest ? `<div class="hint" style="margin-top:6px;color:#ffe39a">CHAOS の${STAGE_BY_ID[res.stageId].count ? '最速' : '最長'}記録を更新</div>` : ''}
         ${extra.firstClear ? `<div class="hint" style="margin-top:6px;color:#ffe39a">${firstGains(res.stageId, extra).map((t, i, a) => `<span class="nw">${t}${i < a.length - 1 ? ' ／' : ''}</span>`).join(' ')}</div>` : ''}
       </div>
       <div class="panel" id="rows"></div>
@@ -2893,7 +2948,8 @@ export function results(res, cleared, extra) {
     // BOSS モードは倒したボスの数（周回数）を先頭に。レベルは上がらないので出さない
     ...(res.rush ? [['倒したボス', `${res.rush.kills} 体（${res.rush.laps} 周）`, extra.rushBest]] : []),
     ...(res.rush && res.rush.from ? [['開始', `${res.rush.from + 1} 体目から`]] : []),
-    ['生存時間', fmtTime(res.time), extra.newBest.time],
+    [STAGE_BY_ID[res.stageId].count && cleared ? 'クリアタイム' : '生存時間', fmtTime(res.time), extra.newBest.time],
+    ...(res.boxes !== undefined ? [['金の宝箱', `${res.boxes} 個`, false]] : []),
     ['撃破数', fmt(res.kills), extra.newBest.kills],
     ...(res.rush ? [] : [['レベル', 'LV ' + res.level, extra.newBest.level]]),
     ['総ダメージ', fmt(res.damage), extra.newBest.damage],

@@ -80,8 +80,10 @@ const say = (ok, name, v = '') => { if (!ok) bad++; console.log(`${ok ? 'ok' : '
     () => flow(11, '#stage', ['next'], 'HURRY・HYPER・ENDLESS[OK]', 'ステージ選択', SE),
     () => flow(11, '#home', ['next'], 'HURRY・HYPER・ENDLESS[OK]', 'ホーム', LOW),
     () => flow(12, '#home', ['go'], '伝説の宝石[開く・あとで]', '伝説の宝石', LOW),
-    () => flow(22, '#home', ['next', 'go'], 'CHAOS[次へ] 賢者の石の精製[開く・あとで]', '上位工房のシート', SE),
-    () => flow(22, '#stage', ['next', 'next'], 'CHAOS[次へ] 賢者の石の精製[開く・あとで]', 'ステージ選択', LOW),
+    () => flow(22, '#home', ['go'], '賢者の石の精製[開く・あとで]', '上位工房のシート', SE),
+    () => flow(22, '#stage', ['next'], '賢者の石の精製[開く・あとで]', 'ステージ選択', LOW),
+    // CHAOS は最後のステージ（全部のクリア）
+    () => flow(23, '#stage', ['next'], 'CHAOS[OK]', 'ステージ選択', SE),
     // 見せないと決めたものだけのクリア
     ...[2, 7, 9, 10, 14].map((no) => async () => { const p = await open(no); await p.click('#home'); say(await none(p) && !(await left(p)), `STAGE ${no}：出ない`); await p.context().close(); }),
     // リザルトで閉じても、次に開いたホームで出る。割れたあとはもう出ない

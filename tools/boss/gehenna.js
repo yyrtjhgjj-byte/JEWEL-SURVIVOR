@@ -1,11 +1,11 @@
-// インフェルノ・ドラゴン：財宝の上に構える炎の竜。四つ足で踏みしめた重い体、溶岩のように割れ目が光る鱗、金の腹と金の飾り、王冠のような角、燃える翼
+// ゲヘナ・ドラゴン：財宝の上に構える炎の竜。四つ足で踏みしめた重い体、溶岩のように割れ目が光る鱗、金の腹と金の飾り、王冠のような角、燃える翼
 import { D2R, W, canvas, Scene, paint, path, horn, glow, gem, ink, css, tone, mix, clamp, lerp, rng, fbm, cells, curve, solid, maskOf, shade, lock, scales, GOLD } from './kit.js';
 import { Rig, V, form, seam, limb, cuff } from './rig.js';
 import { scaly, spikes } from './parts.js';
 import { dragonHead, dragonWing, plates } from './dragon.js';
 
 const SC = ['#030103', '#13060a', '#46080e', '#b22214', '#ff7a42'], LV = ['#7a1402', '#e8480a', '#ff9420', '#ffd050', '#fff6c0'], BL = ['#1c0a04', '#70340a', '#c88428', '#ffd070', '#fff8d8'], WG = ['#0a0103', '#3c0508', '#a01e0a', '#ff7a14', '#fff09a'], HN = ['#050306', '#1e1418', '#5c4034', '#e0a648', '#fff0b8'], FIRE = ['#4a0802', '#c8300a', '#ff7a10', '#ffb428', '#ffe878'], RIM = '#ff9a4a';
-export function inferno() {
+export function gehenna() {
   const S = new Scene(), r = rng(41), R = new Rig({ yaw: -50, pitch: 11, k: 54, c: [560, 640], at: [0, 3.9, 0], eye: 19 }), VN = [0, -0.6, 0.8], DR = [0, 0.8, -0.6];
   // 溶岩の割れ目：鱗の上から、板の境に沿って光らせる。濃い所と途切れる所がある
   const lava = (x, f, k = 1) => {

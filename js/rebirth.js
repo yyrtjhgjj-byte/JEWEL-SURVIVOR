@@ -28,7 +28,9 @@ function recMap(a = {}, b = {}) {
   for (const k in b) {
     const x = r[k] || (r[k] = {}), y = b[k] || {};
     for (const f in y) {
-      if (typeof y[f] === 'number') x[f] = Math.max(num(x[f]), y[f]);
+      // fast はクリアの最速なので、短い方
+      if (f === 'fast') x[f] = Math.min(x[f] || Infinity, y[f]);
+      else if (typeof y[f] === 'number') x[f] = Math.max(num(x[f]), y[f]);
       else if (y[f]) x[f] = x[f] || y[f];
     }
   }

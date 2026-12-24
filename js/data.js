@@ -724,6 +724,8 @@ export const ENEMIES = {
   // トレーニングの的（動かない・攻撃しない。HP は game.js の trainSpawn で決める。図鑑には出さない）
   dummy: { name: '木人', hp: 1, speed: 0, dmg: 0, r: 30, xp: 0, boss: true, dummy: true, ai: 'none', desc: '' },
   dummy_s: { name: '木人', hp: 1, speed: 0, dmg: 0, r: 13, xp: 0, dummy: true, ai: 'none', sprite: 'dummy', desc: '' },
+  // 一対一のボス（duel.js）。HP は stages.js の RUN
+  gehenna: { name: 'ゲヘナ・ドラゴン', hp: 560000, speed: 0, dmg: 23, r: 48, xp: 5000, boss: true, duel: true, ai: 'gehenna', color: '#8a1f1f', desc: '財宝の山に居座る炎の竜。その場に構えて火を吐き、囲いの中で一対一を挑んでくる。' },
 };
 
 // ---------------------------------------------------------------------
@@ -840,6 +842,7 @@ export const ACHIEVEMENTS = [
   { id: 'clear20', m: 1, name: 'ピーコックス・テイル', t: 'STAGE 20 の最終ボスを倒す', check: (r) => r.cleared && r.stageId === 'fermentatio' },
   { id: 'clear21', m: 1, name: 'ボーン・イン・ア・フラスク', t: 'STAGE 21 の最終ボスを倒す', check: (r) => r.cleared && r.stageId === 'distillatio' },
   { id: 'clear22', m: 2, name: 'マグナム・オプス', t: 'STAGE 22 の最終ボスを倒す', check: (r) => r.cleared && r.stageId === 'coagulatio' },
+  { id: 'clear23', m: 1, name: 'アミューズ・ブーシュ', t: 'STAGE 23 の最終ボスを倒す', check: (r) => r.cleared && r.stageId === 'otoshi' },
   { id: 'chapter1', m: 2, meta: true, name: 'ダスク・イクリプス', t: '第1章のステージをすべてクリア', check: (r, s) => ['wastes', 'cavern', 'magma', 'tundra', 'void'].every((id) => s.stages[id] && s.stages[id].cleared) },
   { id: 'chapter2', m: 2, meta: true, name: 'ツアー・コンプリート', t: '第2章のステージをすべてクリア', check: (r, s) => ['deep', 'rlyeh', 'lake', 'carcosa', 'space', 'azathoth'].every((id) => s.stages[id] && s.stages[id].cleared) },
   { id: 'chapter3', m: 2, meta: true, name: 'マンデート・オブ・ヘヴン', t: '第3章のステージをすべてクリア', check: (r, s) => ['yushu', 'uzan', 'sanki', 'chuou'].every((id) => s.stages[id] && s.stages[id].cleared) },
