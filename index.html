@@ -18,68 +18,11 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+JP:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&family=Rajdhani:wght@700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/style.css">
-  <!-- 起動に要る JS を、import を順にたどるのを待たずに一度に取りに行く（抜けは tools/test/files.js で点検） -->
-  <link rel="modulepreload" href="js/main.js">
-  <link rel="modulepreload" href="js/game.js">
-  <link rel="modulepreload" href="js/auction.js">
-  <link rel="modulepreload" href="js/input.js">
-  <link rel="modulepreload" href="js/audio.js">
-  <link rel="modulepreload" href="js/save.js">
-  <link rel="modulepreload" href="js/biz.js">
-  <link rel="modulepreload" href="js/rebirth.js">
-  <link rel="modulepreload" href="js/data.js">
-  <link rel="modulepreload" href="js/artifacts.js">
-  <link rel="modulepreload" href="js/atelier.js">
-  <link rel="modulepreload" href="js/stages.js">
-  <link rel="modulepreload" href="js/render.js">
-  <link rel="modulepreload" href="js/util.js">
-  <link rel="modulepreload" href="js/medal-art.js">
-  <link rel="modulepreload" href="js/ui.js">
-  <link rel="modulepreload" href="js/rank.js">
-  <link rel="modulepreload" href="js/diag.js">
-  <link rel="modulepreload" href="js/gem-gl.js">
-  <link rel="modulepreload" href="js/legends-data.js">
-  <link rel="modulepreload" href="js/beasts.js">
-  <link rel="modulepreload" href="js/enemies.js">
-  <link rel="modulepreload" href="js/ouroboros.js">
-  <link rel="modulepreload" href="js/serpent.js">
-  <link rel="modulepreload" href="js/hazards.js">
-  <link rel="modulepreload" href="js/fx.js">
-  <link rel="modulepreload" href="js/elements.js">
-  <link rel="modulepreload" href="js/weapons.js">
-  <link rel="modulepreload" href="js/philos.js">
-  <link rel="modulepreload" href="js/red.js">
-  <link rel="modulepreload" href="js/shot-art.js">
-  <link rel="modulepreload" href="js/boss-art.js">
-  <link rel="modulepreload" href="js/songs.js">
-  <link rel="modulepreload" href="js/biz-data.js">
-  <link rel="modulepreload" href="js/enemy-art.js">
-  <link rel="modulepreload" href="js/enemy-art1.js">
-  <link rel="modulepreload" href="js/enemy-art2.js">
-  <link rel="modulepreload" href="js/enemy-art3.js">
-  <link rel="modulepreload" href="js/enemy-art4.js">
-  <link rel="modulepreload" href="js/artifact-art.js">
-  <link rel="modulepreload" href="js/shop-art.js">
-  <link rel="modulepreload" href="js/gem-art.js">
-  <link rel="modulepreload" href="js/howto.js">
-  <link rel="modulepreload" href="js/menu.js">
-  <link rel="modulepreload" href="js/scene-art.js">
-  <link rel="modulepreload" href="js/case-art.js">
-  <link rel="modulepreload" href="js/gem-spec.js">
-  <link rel="modulepreload" href="js/mughal-art.js">
-  <link rel="modulepreload" href="js/gimmick-kit.js">
-  <link rel="modulepreload" href="js/hazards2.js">
-  <link rel="modulepreload" href="js/hazards3.js">
-  <link rel="modulepreload" href="js/hazards4.js">
-  <link rel="modulepreload" href="js/atelier-ui.js">
-  <link rel="modulepreload" href="js/jukebox.js">
-  <link rel="modulepreload" href="js/biz-ui.js">
-  <link rel="modulepreload" href="js/slot.js">
-  <link rel="modulepreload" href="js/legends.js">
-  <link rel="modulepreload" href="js/gem-facts.js">
-  <link rel="modulepreload" href="js/gem-view.js">
-  <link rel="modulepreload" href="js/biz-map.js">
-  <link rel="modulepreload" href="js/slot-core.js">
+  <!-- JS の一覧（tools/test/files.js が書く。手で直さない）：import の行き先に版の番号を付ける対応表と、起動に要る JS の先読み -->
+  <!-- JS:START -->
+  <script type="importmap">{"imports":{"./js/artifact-art.js":"./js/artifact-art.js?v=360","./js/artifacts.js":"./js/artifacts.js?v=360","./js/atelier-ui.js":"./js/atelier-ui.js?v=360","./js/atelier.js":"./js/atelier.js?v=360","./js/auction.js":"./js/auction.js?v=360","./js/audio.js":"./js/audio.js?v=360","./js/beasts.js":"./js/beasts.js?v=360","./js/bgm-old.js":"./js/bgm-old.js?v=360","./js/biz-data.js":"./js/biz-data.js?v=360","./js/biz-map.js":"./js/biz-map.js?v=360","./js/biz-ui.js":"./js/biz-ui.js?v=360","./js/biz.js":"./js/biz.js?v=360","./js/boss-art.js":"./js/boss-art.js?v=360","./js/case-art.js":"./js/case-art.js?v=360","./js/chip.js":"./js/chip.js?v=360","./js/data.js":"./js/data.js?v=360","./js/diag.js":"./js/diag.js?v=360","./js/elements.js":"./js/elements.js?v=360","./js/enemies.js":"./js/enemies.js?v=360","./js/enemy-art.js":"./js/enemy-art.js?v=360","./js/enemy-art1.js":"./js/enemy-art1.js?v=360","./js/enemy-art2.js":"./js/enemy-art2.js?v=360","./js/enemy-art3.js":"./js/enemy-art3.js?v=360","./js/enemy-art4.js":"./js/enemy-art4.js?v=360","./js/enemy-old.js":"./js/enemy-old.js?v=360","./js/fx.js":"./js/fx.js?v=360","./js/game.js":"./js/game.js?v=360","./js/gem-art.js":"./js/gem-art.js?v=360","./js/gem-facts.js":"./js/gem-facts.js?v=360","./js/gem-gl.js":"./js/gem-gl.js?v=360","./js/gem-spec.js":"./js/gem-spec.js?v=360","./js/gem-view.js":"./js/gem-view.js?v=360","./js/gimmick-kit.js":"./js/gimmick-kit.js?v=360","./js/hazards.js":"./js/hazards.js?v=360","./js/hazards2.js":"./js/hazards2.js?v=360","./js/hazards3.js":"./js/hazards3.js?v=360","./js/hazards4.js":"./js/hazards4.js?v=360","./js/howto.js":"./js/howto.js?v=360","./js/input.js":"./js/input.js?v=360","./js/jukebox.js":"./js/jukebox.js?v=360","./js/legends-data.js":"./js/legends-data.js?v=360","./js/legends.js":"./js/legends.js?v=360","./js/main.js":"./js/main.js?v=360","./js/medal-art.js":"./js/medal-art.js?v=360","./js/menu.js":"./js/menu.js?v=360","./js/mughal-art.js":"./js/mughal-art.js?v=360","./js/ouroboros.js":"./js/ouroboros.js?v=360","./js/philos.js":"./js/philos.js?v=360","./js/rank.js":"./js/rank.js?v=360","./js/rebirth.js":"./js/rebirth.js?v=360","./js/red.js":"./js/red.js?v=360","./js/render.js":"./js/render.js?v=360","./js/save.js":"./js/save.js?v=360","./js/scene-art.js":"./js/scene-art.js?v=360","./js/serpent.js":"./js/serpent.js?v=360","./js/shop-art.js":"./js/shop-art.js?v=360","./js/shot-art.js":"./js/shot-art.js?v=360","./js/slot-core.js":"./js/slot-core.js?v=360","./js/slot.js":"./js/slot.js?v=360","./js/songs.js":"./js/songs.js?v=360","./js/stages.js":"./js/stages.js?v=360","./js/ui.js":"./js/ui.js?v=360","./js/util.js":"./js/util.js?v=360","./js/weapons.js":"./js/weapons.js?v=360"}}</script>
+  <link rel="modulepreload" href="js/main.js?v=360"><link rel="modulepreload" href="js/game.js?v=360"><link rel="modulepreload" href="js/auction.js?v=360"><link rel="modulepreload" href="js/input.js?v=360"><link rel="modulepreload" href="js/audio.js?v=360"><link rel="modulepreload" href="js/save.js?v=360"><link rel="modulepreload" href="js/biz.js?v=360"><link rel="modulepreload" href="js/rebirth.js?v=360"><link rel="modulepreload" href="js/data.js?v=360"><link rel="modulepreload" href="js/atelier.js?v=360"><link rel="modulepreload" href="js/stages.js?v=360"><link rel="modulepreload" href="js/render.js?v=360"><link rel="modulepreload" href="js/boss-art.js?v=360"><link rel="modulepreload" href="js/util.js?v=360"><link rel="modulepreload" href="js/medal-art.js?v=360"><link rel="modulepreload" href="js/ui.js?v=360"><link rel="modulepreload" href="js/rank.js?v=360"><link rel="modulepreload" href="js/diag.js?v=360"><link rel="modulepreload" href="js/gem-gl.js?v=360"><link rel="modulepreload" href="js/legends-data.js?v=360"><link rel="modulepreload" href="js/beasts.js?v=360"><link rel="modulepreload" href="js/enemies.js?v=360"><link rel="modulepreload" href="js/ouroboros.js?v=360"><link rel="modulepreload" href="js/serpent.js?v=360"><link rel="modulepreload" href="js/hazards.js?v=360"><link rel="modulepreload" href="js/artifacts.js?v=360"><link rel="modulepreload" href="js/fx.js?v=360"><link rel="modulepreload" href="js/elements.js?v=360"><link rel="modulepreload" href="js/weapons.js?v=360"><link rel="modulepreload" href="js/philos.js?v=360"><link rel="modulepreload" href="js/red.js?v=360"><link rel="modulepreload" href="js/shot-art.js?v=360"><link rel="modulepreload" href="js/songs.js?v=360"><link rel="modulepreload" href="js/biz-data.js?v=360"><link rel="modulepreload" href="js/enemy-art.js?v=360"><link rel="modulepreload" href="js/enemy-art1.js?v=360"><link rel="modulepreload" href="js/enemy-art2.js?v=360"><link rel="modulepreload" href="js/enemy-art3.js?v=360"><link rel="modulepreload" href="js/enemy-art4.js?v=360"><link rel="modulepreload" href="js/artifact-art.js?v=360"><link rel="modulepreload" href="js/shop-art.js?v=360"><link rel="modulepreload" href="js/gem-art.js?v=360"><link rel="modulepreload" href="js/howto.js?v=360"><link rel="modulepreload" href="js/menu.js?v=360"><link rel="modulepreload" href="js/scene-art.js?v=360"><link rel="modulepreload" href="js/case-art.js?v=360"><link rel="modulepreload" href="js/gem-spec.js?v=360"><link rel="modulepreload" href="js/mughal-art.js?v=360"><link rel="modulepreload" href="js/gimmick-kit.js?v=360"><link rel="modulepreload" href="js/hazards2.js?v=360"><link rel="modulepreload" href="js/hazards3.js?v=360"><link rel="modulepreload" href="js/hazards4.js?v=360"><link rel="modulepreload" href="js/atelier-ui.js?v=360"><link rel="modulepreload" href="js/jukebox.js?v=360"><link rel="modulepreload" href="js/biz-ui.js?v=360"><link rel="modulepreload" href="js/slot.js?v=360"><link rel="modulepreload" href="js/legends.js?v=360"><link rel="modulepreload" href="js/gem-facts.js?v=360"><link rel="modulepreload" href="js/gem-view.js?v=360"><link rel="modulepreload" href="js/biz-map.js?v=360"><link rel="modulepreload" href="js/slot-core.js?v=360">
+  <!-- JS:END -->
 </head>
 <body>
   <div id="app">
@@ -110,6 +53,6 @@
     <div id="toasts"></div>
     <div id="notice"></div>
   </div>
-  <script type="module" src="js/main.js"></script>
+  <script type="module" src="js/main.js?v=360"></script>
 </body>
 </html>

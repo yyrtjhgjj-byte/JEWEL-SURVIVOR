@@ -664,14 +664,15 @@ async function updateNow(found) {
   });
 }
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
-  const hadController = !!navigator.serviceWorker.controller;
+  let hadController = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((reg) => {
     swReg = reg;
     // アプリに戻ってきたときにも更新を確認する（iOS のホーム画面アプリは再読み込みされないため）
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reg.update().catch(() => {}); });
   }).catch(() => {});
   navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (!hadController) return; // 初回インストール時は不要
+    // 初めて入ったときは読み込み直さない（次からは新しい版）
+    if (!hadController) { hadController = true; return; }
     if (safeToReload()) location.reload();
     else reloadPending = true;
   });

@@ -130,7 +130,7 @@
 ## 6. リリース手順
 
 1. 作業ブランチはセッションで指定されたもの。main に取り込むときに origin/main から作り直すので、先に `git status` で未コミットの新規ファイルを確認する。
-2. sw.js の `CACHE` の版数を 1 つ上げる（現在 `jewel-survivor-v359`）。新しいファイルは `ASSETS`（ボスの絵は `BOSS_PICS`）にも足す。起動時に読む JS を足した・減らしたときは、`PRELOAD=1 node tools/test/files.js` で index.html の先読みの一覧を書き直す。
+2. sw.js の `CACHE` の版数を 1 つ上げる（現在 `jewel-survivor-v360`）。新しいファイルは `ASSETS`（ボスの絵は `BOSS_PICS`）にも足す。**そのあと毎回** `PRELOAD=1 node tools/test/files.js` を実行する（index.html の JS の URL に、同じ版の番号 `?v=` が付く。番号が変わらないと、iPhone はアプリを終了するまでメモリにある古い JS を使い続ける）。
 3. `node --check` と、変えた箇所だけのテスト。`files.js`・`fonts.js`・`quality.js`（§7。合わせて 15 秒ほど）は毎回回す。
 4. 取り込み：
    ```sh
@@ -145,6 +145,7 @@
 
 - SW はネットワーク優先（画像の img/・icons/ だけは保存分を優先。版を上げるとインストールで取り直す。Google Fonts の書体は別の入れ物に置き、版を上げても残す）。ページ本体は少し待って返事がなければ保存分で開き、その直後は JS なども保存分を優先する（新旧のファイルが混ざると起動しないので、まとめて保存分にする）。
 - 新しい SW に切り替わったときの自動の再読み込みは、何も開いていないタイトル画面にいて、中断したランも無いときだけ（main.js の safeToReload）。ホームの「今すぐ更新」（updateNow）も同じ道で読み込み直す。
+- JS は URL の版の番号（`?v=`）で新旧を分ける。import の行き先は index.html の対応表（`importmap`）が番号付きに読み替えるので、JS の中の import はそのまま書く。対応表が効かない読み込み（`audioWorklet.addModule` など）は、`import.meta.url` の番号を自分で引き継ぐ。sw.js の保存分は番号を外した名前で持つ（`keyOf`）。
 - アプリアイコンを変えたら index.html と manifest の `?v=` を上げる。ホーム画面のアイコンは追加し直さないと変わらず、その際セーブが消えることも伝える。
 
 ## 7. 開発とテスト
@@ -175,7 +176,8 @@ node tools/test/biz-sim.js 50 1500                 # 経営のバランス（日
 node tools/test/slot-sim.js 3000000 0              # ジュエル・スロットの還元率（回数、賭け金の番号。ブラウザ不要）
 node tools/test/audit.js <フォルダ> [375x667,375x600,390x844]   # 全画面の点検（文字の切れ・単語の途中の折れ・はみ出し・重なり・横スクロール。桁の大きい所持数で回す。画像も残す）
 node tools/test/enemy-sheet.js 出力.png rebis:2,slime@#3a8fb8 [列数] [マスの大きさ]   # 敵の絵の一覧（名前[:コマ][@色]。all で全部。右下はラン中の大きさ）
-node tools/test/files.js                           # ファイルの一覧の点検（index.html の先読みと sw.js の ASSETS に、起動に要る JS の抜けがないか。PRELOAD=1 で先読みを書き直す）
+node tools/test/files.js                           # ファイルの一覧の点検（index.html の版の番号が sw.js と同じか、先読みと ASSETS に抜けがないか。PRELOAD=1 で index.html を書き直す）
+node tools/test/update.js [前の版のフォルダ]       # 更新の点検（アプリを開いたまま新しい版を配り、自動の読み込み直しのあとに全部新しいか。WebKit を使うので先に apt-get install -y webkit2gtk-driver。index.html の JS の読み方・sw.js・更新の流れを変えたとき。15 秒ほど）
 node tools/test/fonts.js                           # 書体の点検（名前を出している書体・太さが全部読み込まれているか）
 node tools/test/quality.js                         # 画質の自動調整の点検（低電力モード・途中だけ重いなど、端末の条件をまねる）
 node tools/test/growth.js [ruby,kyanite …]         # 育ちきったときの点検（弾速 20 倍でも当たるか、分光プリズムがなめらかか。弾・当たり判定・攻撃範囲を変えたとき）

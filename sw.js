@@ -1,5 +1,5 @@
 // オフラインでも あそべるように キャッシュする
-const CACHE = 'jewel-survivor-v359';
+const CACHE = 'jewel-survivor-v360';
 const ASSETS = [
   './', './index.html', './css/style.css', './manifest.webmanifest',
   './js/main.js', './js/game.js', './js/weapons.js', './js/philos.js', './js/red.js', './js/data.js', './js/render.js', './js/enemy-art.js', './js/enemy-art1.js', './js/enemy-art2.js', './js/enemy-art3.js', './js/enemy-art4.js', './js/enemy-old.js', './js/boss-art.js', './js/fx.js', './js/shot-art.js',
@@ -64,7 +64,12 @@ const CACHE_FIRST_FOR = 15000;
 let cacheFirstUntil = 0;
 
 // まず URL のまま探し（速い）、なければ ? 以降を無視して探す（アイコンの ?v= など。全部をなめるので遅い）
-const fromCache = (req) => caches.match(req).then((r) => r || caches.match(req, { ignoreSearch: true }));
+const fromCache = (req) => caches.match(keyOf(req)).then((r) => r || caches.match(req, { ignoreSearch: true }));
+// JS の URL には版の番号（?v=。index.html）が付く。保存分は番号を外した名前で持つ
+function keyOf(req) {
+  const u = new URL(req.url);
+  return u.origin === location.origin && u.pathname.endsWith('.js') ? u.origin + u.pathname : req;
+}
 
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET') return;
@@ -81,7 +86,7 @@ self.addEventListener('fetch', (e) => {
     return req.then((res) => {
       if (res.ok && sameOrigin) {
         const copy = res.clone();
-        caches.open(url.pathname.includes('/img/bosses/') ? PICS : CACHE).then((c) => c.put(e.request, copy));
+        caches.open(url.pathname.includes('/img/bosses/') ? PICS : CACHE).then((c) => c.put(keyOf(e.request), copy));
       }
       return res;
     });

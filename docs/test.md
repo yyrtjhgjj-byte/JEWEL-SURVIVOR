@@ -39,7 +39,8 @@ for i in 0 1 2 3; do node tools/test/same.js $i/4 & done; wait   # 全ステー�
 前の版との比べは「前の版が正しい」ことが前提で、前から壊れているものは「差なし」になる。エラーも差も出ない不具合は、正解を決めて確かめる点検で拾う（公開の前に毎回回す。悪いところがあれば終了コード 1）：
 
 ```sh
-node tools/test/files.js      # 起動に要る JS が、index.html の先読みと sw.js の ASSETS に全部入っているか
+node tools/test/files.js      # index.html の JS の一覧に今の版の番号が付いているか、起動に要る JS が先読みと sw.js の ASSETS に全部入っているか
+node tools/test/update.js     # アプリを開いたまま版が変わったとき、読み込み直しのあとに新しい版が動くか（iPhone と同じ WebKit で見る。Chromium では古い JS の使い回しが出ない）
 node tools/test/fonts.js      # 名前を出している書体・太さが読み込まれているか、キャンバスの書体が起動だけで使えるか
 node tools/test/quality.js    # autoRes を端末の条件（普通・低電力・途中だけ重い …）で動かし、下がる・戻る・動作の記録が正しいか
 node tools/test/growth.js     # 弾速 20 倍でも火力が落ちないか、分光プリズムの範囲がなめらかか（弾・当たり判定・攻撃範囲を変えたとき。10 秒ほど）
