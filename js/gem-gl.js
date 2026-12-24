@@ -357,8 +357,8 @@ in vec2 a; void main(){ gl_Position = vec4(a, 0., 1.); }`;
 // 石の描き方の番号：0 透明石、1 スター（伝説のルビーとサファイア）、2 コハク、3 ジャスパー、4 ネフライトとクリソプレーズ、5 石炭、6 オブシディアン、7 御影石、
 // 8 オパール、9 ムーンストーン、10 ラブラドライト、11 サンゴとエンジェライト、12 ターコイズ、13 ラリマー、14 インカローズ、15 マラカイト、16 ムガル・エメラルド。
 // 番号ごとに別のプログラムにして、出ている石の分だけ準備する（1 本にまとめると、最初の 1 枚が出るまでが長くなる）
-const partOf = (g) => (g.mode === 'trace' ? 0 : g.mode === 'facet' ? 5 : g.mode === 'tumble' ? 7 : g.mode === 'slab' ? 16 : g.mode === 'milk' ? 17 : g.mode === 'jet' ? 18 : { 0: 8, 1: 9, 2: 10, 3: 12, 4: 2, 5: 14, 6: 3, 7: 11, 8: 4, 9: 4, 10: 11, 11: 13, 12: 15, 16: 6 }[g.kind] || 1);
-const fsStone = (part) => `#version 300 es
+export const partOf = (g) => (g.mode === 'trace' ? 0 : g.mode === 'facet' ? 5 : g.mode === 'tumble' ? 7 : g.mode === 'slab' ? 16 : g.mode === 'milk' ? 17 : g.mode === 'jet' ? 18 : { 0: 8, 1: 9, 2: 10, 3: 12, 4: 2, 5: 14, 6: 3, 7: 11, 8: 4, 9: 4, 10: 11, 11: 13, 12: 15, 16: 6 }[g.kind] || 1);
+export const fsStone = (part) => `#version 300 es
 #define PART ${part}
 precision highp float; precision highp int;
 out vec4 o;

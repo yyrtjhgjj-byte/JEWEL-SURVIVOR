@@ -72,7 +72,7 @@
 | js/mughal-art.js | ムガル・エメラルドの彫り（表の祈りの言葉と裏の花）の地図。gem-gl.js が読む |
 | js/gem-view.js | 宝石の鑑賞モード（コレクションの宝石と伝説の宝石の詳細から開く） |
 | js/gem-spec.js | 武器・チャームのくわしいページ（図鑑のカードから開く）。くわしい動きの文 `WEAPON_SPEC`・`CHARM_SPEC` |
-| img/gems/ / img/beasts/ | 宝石のアイコンと百獣の絵（書き出した画像。tools/gem-bake.html・tools/beast-art.js・tools/test/gem-bake.js） |
+| img/gems/ / img/beasts/ | 宝石のアイコンと百獣の絵（書き出した画像。tools/gem-bake.html・tools/beast-art.js（石）・tools/beast-shapes.js（動物の輪郭）・tools/test/gem-bake.js） |
 | img/loot/ / tools/loot/ | 戦利品の絵（書き出した画像）と、絵を描く計算（tools/loot-bake.html・tools/test/loot-bake.js） |
 | js/fx.js | パーティクル・ダメージ数字・揺れ・フラッシュ |
 | js/audio.js | WebAudio の効果音と BGM の切り替え |
@@ -96,7 +96,7 @@
 | sw.js | Service Worker（ネットワーク優先） |
 | tools/test/ | Playwright のテストと計測（§7） |
 | TODO-gems.md | 未実装の宝石の候補（ユーザーのリスト）と、元ネタのジュエルパワー |
-| TODO-beasts.md | 百獣の宿題（被ダメージの天井の案・3D モデルの作り直し） |
+| TODO-beasts.md | 百獣の宿題（被ダメージの天井の案） |
 | TODO-legends.md | 伝説の宝石の下調べ（出典・換算・本物のカット。光線追跡で足すもの） |
 | ISSUES.md | 未解決の事案（原因がわからず、再発したら直すもの） |
 
@@ -134,7 +134,7 @@
 ## 6. リリース手順
 
 1. 作業ブランチはセッションで指定されたもの。main に取り込むときに origin/main から作り直すので、先に `git status` で未コミットの新規ファイルを確認する。
-2. sw.js の `CACHE` の版数を 1 つ上げる（現在 `jewel-survivor-v386`）。新しいファイルは `ASSETS`（ボスの絵は `BOSS_PICS`）にも足す。**そのあと毎回** `PRELOAD=1 node tools/test/files.js` を実行する（index.html の JS の URL に、同じ版の番号 `?v=` が付く。番号が変わらないと、iPhone はアプリを終了するまでメモリにある古い JS を使い続ける）。
+2. sw.js の `CACHE` の版数を 1 つ上げる（現在 `jewel-survivor-v387`）。新しいファイルは `ASSETS`（ボスの絵は `BOSS_PICS`）にも足す。**そのあと毎回** `PRELOAD=1 node tools/test/files.js` を実行する（index.html の JS の URL に、同じ版の番号 `?v=` が付く。番号が変わらないと、iPhone はアプリを終了するまでメモリにある古い JS を使い続ける）。
 3. `node --check` と、変えた箇所だけのテスト。`files.js`・`fonts.js`・`quality.js`（§7。合わせて 15 秒ほど）は毎回回す。
 4. 取り込み：
    ```sh
