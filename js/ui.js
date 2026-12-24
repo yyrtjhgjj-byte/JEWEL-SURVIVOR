@@ -9,7 +9,7 @@ import { gemIcon, coinIcon, roughIcon, artifactIcon, enemyImg, setEnemyImg, fill
 import { mountLiveGem, liveId, GEM_LOOK } from './gem-gl.js';
 import { diagCrashes, diagLaunches, diagNotes, clearDiag, diagNote, diagNow } from './diag.js';
 import { ARTIFACTS, ARTIFACT_BY_ID, artifactUnlocked, unlockedArtifacts, artifactByAch, artNew, artSeen } from './artifacts.js';
-import { STAGES, STAGE_BY_ID, HEAT_MAX, heatMods, runPower, CHAPTERS, enemyChapter, FINALE_STAGES, stageTag, rushStep, gateOpen, gateText, philosOpen, chaosOpen as chaosDone } from './stages.js';
+import { STAGES, STAGE_BY_ID, HEAT_MAX, HEAT_FULL, heatMods, runPower, CHAPTERS, enemyChapter, FINALE_STAGES, stageTag, rushStep, gateOpen, gateText, philosOpen, chaosOpen as chaosDone } from './stages.js';
 import { playUnlocks, hasUnlocks, unlocking } from './unlock.js';
 import { fmt, fmtTime, pick, todayStr, setHTML, imgUrl } from './util.js';
 import { ELEMENTS, elemOf, elementMul } from './elements.js';
@@ -1000,12 +1000,14 @@ export function showStageSelect() {
         const body = $('#stg-sht-body', sh);
         setHTML(body, `${artHTML()}
           <div class="toggle-row"><span>HEAT<small>${rec.cleared ? `敵HP ×${(m.hp * rp.hp / base.hp).toFixed(2)} ／ 敵攻撃 ×${(m.dmg * rp.dmg / base.dmg).toFixed(2)} ／ 獲得コイン ×${coinMul.toFixed(1)}` : 'このステージをクリアすると解放'}</small></span>
-            <div class="heat-ctl"><button class="iconbtn" id="hm" ${h <= 0 ? 'disabled' : ''}>−</button><b class="heat-val h${h}">${h}</b><button class="iconbtn" id="hp" ${h >= maxHeat ? 'disabled' : ''}>＋</button></div></div>
+            <div class="heat-ctl"><button class="iconbtn" id="hm" ${h <= 0 ? 'disabled' : ''}>−</button><b class="heat-val h${Math.min(h, HEAT_FULL)}">${h}</b><button class="iconbtn" id="hp" ${h >= maxHeat ? 'disabled' : ''}>＋</button></div></div>
+          ${maxHeat >= 10 ? `<div class="heat-q"><button class="btn small" data-hq="-10" ${h <= 0 ? 'disabled' : ''}>−10</button><button class="btn small" data-hq="10" ${h >= maxHeat ? 'disabled' : ''}>＋10</button><button class="btn small" data-hq="99" ${h >= maxHeat ? 'disabled' : ''}>最大 ${maxHeat}</button></div>` : ''}
           ${MODES.filter(([k]) => rec.cleared && gateOpen(save, k) && modeFor(st, k)).map(([k, id, t]) => `<div class="toggle-row" style="margin-top:10px"><span>${k.toUpperCase()}<small>${t}</small></span><button class="switch ${save[k] ? 'on' : ''}" id="${id}"></button></div>`).join('')}
           ${rec.cleared && chaosOpen() ? `<div class="toggle-row" style="margin-top:10px"><span>CHAOS<small>全装備で開始<br>強化・宝箱・敵の強さ ×${CHAOS}${chaosNote(sel)}</small></span><button class="switch ${save.chaos ? 'on' : ''}" id="ch"></button></div>` : ''}`);
         const sync = () => { persist(); draw(); renderOpts(); };
         $('#hm', body).onclick = () => { hs[sel] = Math.max(0, h - 1); audio.tap(); sync(); };
         $('#hp', body).onclick = () => { hs[sel] = Math.min(maxHeat, h + 1); audio.tap(); sync(); };
+        body.querySelectorAll('[data-hq]').forEach((b) => (b.onclick = () => { hs[sel] = Math.max(0, Math.min(maxHeat, h + +b.dataset.hq)); audio.tap(); sync(); }));
         artWire(sync, body);
         const en = $('#en', body);
         if (en) en.onclick = () => { save.endless = !save.endless; audio.tap(); sync(); };

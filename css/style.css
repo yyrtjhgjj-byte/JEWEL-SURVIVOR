@@ -880,6 +880,9 @@ button { font-family: inherit; cursor: pointer; color: inherit; }
 .heat-ctl { display: flex; align-items: center; gap: 10px; }
 .heat-ctl .iconbtn { width: 36px; height: 36px; font-size: 18px; }
 .heat-ctl .iconbtn:disabled { filter: brightness(0.35); }
+.heat-q { display: flex; justify-content: flex-end; gap: 6px; margin-top: 6px; }
+.heat-q .btn { margin: 0; min-width: 58px; }
+.heat-q .btn:disabled { opacity: 0.35; }
 .heat-val { display: inline-block; font-size: 26px; min-width: 30px; text-align: center; }
 .heat-val.h1, .heat-val.h2 { color: #ffd23d; }
 .heat-val.h3, .heat-val.h4 { color: #ff8a3d; text-shadow: 0 0 10px #ff6a3d; }
