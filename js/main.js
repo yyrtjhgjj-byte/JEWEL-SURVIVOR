@@ -181,6 +181,9 @@ const hooks = {
   hud: (g) => UI.hud(g),
   banner: (t, k, s) => UI.banner(t, k, s),
   bossBar: (e) => UI.bossBar(e),
+  duel: (k) => UI.duelHud(k),
+  lootLines: (g, items) => UI.lootLines(g, items),
+  skipPop: (n) => UI.skipPop(n),
   fever: (on, quiet) => UI.feverUI(on, quiet),
   coinPop: () => UI.coinPop(),
   haptic: () => UI.haptic(),
@@ -246,7 +249,7 @@ function startGame(charId, opt = {}) {
     ...botHooks,
     // トレーニングは実績も判定しない
     checkAchievements: (r, live) => { if (!opt.train) achDuringRun.push(...checkAchievements(r, live)); },
-  },{ charId, artifact: opt.artifact || null, artifact2: opt.artifact2 || null, endless: !opt.rush && !opt.train && !!opt.endless, hyper: !opt.train && !!opt.hyper, hurry: !opt.rush && !opt.train && !!opt.hurry, chaos: !opt.rush && !opt.train && !!opt.chaos, stageId: stage.id, heat: opt.rush || opt.train ? 0 : opt.heat || 0, rush: opt.rush || null, train: opt.train || null, bot: DEBUG.bot, god: DEBUG.god, startTime: opt.resume ? opt.resume.time : DEBUG.start, build: DEBUG.build, noRender: DEBUG.norender });
+  },{ charId, artifact: opt.artifact || null, artifact2: opt.artifact2 || null, endless: !opt.rush && !opt.train && !stage.count && !!opt.endless, hyper: !opt.train && !!opt.hyper, hurry: !opt.rush && !opt.train && !!opt.hurry, chaos: !opt.rush && !opt.train && !!opt.chaos, stageId: stage.id, heat: opt.rush || opt.train ? 0 : opt.heat || 0, rush: opt.rush || null, train: opt.train || null, bot: DEBUG.bot, god: DEBUG.god, startTime: opt.resume ? opt.resume.time : DEBUG.start, build: DEBUG.build, noRender: DEBUG.norender });
   achDuringRun = [];
   window.__game = game; // デバッグ用
   UI.hudShow(true);
@@ -291,6 +294,17 @@ function finishRun(res, cleared) {
   UI.results(res, cleared, extra);
 }
 
+// ステージの記録：ふつうは最長（best）。残り時間を数えるステージ（count）は、クリアの最速（fast）。更新したら true
+function noteBest(rec, stage, res, cleared) {
+  if (stage.count) {
+    if (!cleared || (rec.fast && rec.fast <= res.time)) return false;
+    rec.fast = res.time;
+    return true;
+  }
+  const up = res.time > (rec.best || 0);
+  rec.best = Math.max(rec.best || 0, res.time);
+  return up;
+}
 // ランの成績をセーブに反映する（コイン・原石・記録・ステージのクリアなど）
 function settleRun(res, cleared) {
   delete save.pendingRun;
@@ -308,8 +322,7 @@ function settleRun(res, cleared) {
   if (res.chaos && !res.rush) {
     const cr = save.chaosRec || (save.chaosRec = {});
     const c = cr[stage.id] || (cr[stage.id] = {});
-    chaosBest = res.time > (c.best || 0);
-    c.best = Math.max(c.best || 0, res.time);
+    chaosBest = noteBest(c, stage, res, cleared);
     if (cleared) c.cleared = true;
   }
   const rec = res.rush || res.chaos ? { cleared: true } : save.stages[stage.id] || (save.stages[stage.id] = {});
@@ -326,7 +339,7 @@ function settleRun(res, cleared) {
     }
     rec.heat = Math.max(rec.heat ?? 0, res.heat || 0);
   }
-  rec.best = Math.max(rec.best || 0, res.time);
+  const hadFast = !!rec.fast, fastBest = noteBest(rec, stage, res, cleared) && hadFast;
   // ヒート・HYPER の倍率はラン中のコインに掛け済み（game.js の computeStats）
   const coinsEarned = Math.round(res.coins + (firstClear ? stage.reward : cleared ? 500 : 0));
   save.coins += coinsEarned;
@@ -346,6 +359,7 @@ function settleRun(res, cleared) {
     newBest[k] = v > (save.best[k] || 0) && save.stats.runs > 1;
     if (v > (save.best[k] || 0)) save.best[k] = v;
   }
+  if (stage.count) newBest.time = fastBest;
   // このクリアで開いた画面の名前（リザルトに出す）
   noteOpened(save);
   const opened = shut.filter((id) => gateOpen(save, id)).map((id) => GATE_NAME[id]).join('・');
@@ -548,6 +562,12 @@ function migrateSave() {
   if (!mig.chaos4) {
     mig.chaos4 = true;
     if (STAGES.filter((st) => st.chapter <= 3).every((st) => (save.stages[st.id] || {}).cleared)) save.chaosOpen = true;
+    persist();
+  }
+  // 第5章を足す前に第4章までをすべてクリアしていたセーブも、CHAOS は開いたままにする
+  if (!mig.chaos5) {
+    mig.chaos5 = true;
+    if (STAGES.filter((st) => st.chapter <= 4).every((st) => (save.stages[st.id] || {}).cleared)) save.chaosOpen = true;
     persist();
   }
   // 解放条件を実績に移したキャラ：すでにその実績を持っていれば解放しておく

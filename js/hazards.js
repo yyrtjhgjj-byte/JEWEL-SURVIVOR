@@ -9,9 +9,10 @@ import { CHUNK, hashRng } from './gimmick-kit.js';
 import { G2 } from './hazards2.js';
 import { G3 } from './hazards3.js';
 import { G4 } from './hazards4.js';
+import { G5 } from './hazards5.js';
 
 // 章ごとのギミック（kind ごとに init・terrain・update・描画などを持つ）
-const GIMMICKS = { ...G2, ...G3, ...G4 };
+const GIMMICKS = { ...G2, ...G3, ...G4, ...G5 };
 export class Hazards {
   constructor(g, stage) {
     this.g = g;
@@ -115,6 +116,11 @@ export class Hazards {
       }
     }
     return best;
+  }
+
+  // 画面の時計に足す秒数（お通しの竜：箱を開けると残り時間が飛ぶ）
+  skip(dt) {
+    return this.gm && this.gm.skip ? this.gm.skip(this, dt) : 0;
   }
 
   // 経験値への補正

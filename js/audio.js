@@ -529,6 +529,21 @@ class AudioEngine {
       });
     });
   }
+  // 竜の咆哮（k：大きさ）
+  roar(k = 1) {
+    const v = (Math.round(k * 4) / 4 || 0.25) * 1.4;
+    this.sample(`roar${v}`, 1.7, () => {
+      // 低い唸り 2 本と、声（上がってから落ちる）2 本
+      this.tone(92, 1.45, { type: 'sawtooth', vol: 0.15 * v, slide: 40, attack: 0.09 });
+      this.tone(61, 1.45, { type: 'sawtooth', vol: 0.16 * v, slide: 33, attack: 0.09 });
+      [[150, 265, 95, 0.12], [159, 283, 101, 0.09]].forEach(([p0, p1, p2, m]) => {
+        this.tone(p0, 0.34, { type: 'sawtooth', vol: m * v, slide: p1, attack: 0.05 });
+        this.tone(p1, 1.1, { type: 'sawtooth', vol: m * v, slide: p2, attack: 0.03, when: 0.22 });
+      });
+      this.noise(1.35, { vol: 0.34 * v, freq: 900, slide: 170, q: 0.8, type: 'lowpass' });
+      this.noise(0.9, { vol: 0.12 * v, freq: 2300, slide: 600, q: 2.2, when: 0.08 });
+    });
+  }
   whoosh() {
     if (!this.throttle('whoosh', 120)) return;
     this.sample('whoosh', 0.3, () => this.noise(0.25, { vol: 0.08, freq: 600, slide: 3000, q: 3 }));

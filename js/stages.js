@@ -365,6 +365,24 @@ export const STAGES = [
   }),
 ];
 
+// 第5章：竜。count：残り時間を数えるステージ（中ボスなし。0 になると一対一のボスが来る。時刻は秒そのもので、下の 0.7 倍はかけない）
+STAGES.push({
+  id: 'otoshi', no: 23, chapter: 5, name: 'お通しの竜', en: 'COMPULSORY APPETIZER', count: true, time: 180,
+  desc: '3 分のカウントダウン。瓦礫から出る金の宝箱を開けるほど強くなり、竜が早く来る。',
+  hazard: 'nest', hazardText: '瓦礫・金の宝箱', hp: 4.8, dmg: 3, reward: 46000, bgm: 'boss4', bossBgm: 'boss4', finalBgm: 'ouroboros', tempBgm: true,
+  pal: { bg: '#1c1209', grid: '255,190,90', mark: '255,214,130', dust: '255,226,170', glow: 'rgba(230,140,30,0.24)', accent: '#ffb33a' },
+  tint: '#8a5626',
+  waves: [
+    [0, ['bat', 'slime'], 70, 9], [20, ['bat', 'slime', 'ghost'], 105, 13], [45, ['ghost', 'toge', 'bat', 'slime'], 140, 16],
+    [80, ['golem', 'toge', 'ghost', 'bat', 'kogane'], 175, 19], [125, ['knight', 'golem', 'toge', 'bat', 'kogane'], 210, 22],
+  ],
+  events: [
+    { t: 18, type: 'elite', enemy: 'ghost' }, { t: 40, type: 'swarm', enemy: 'bat', n: 40 }, { t: 60, type: 'elite', enemy: 'toge' }, { t: 85, type: 'ring', enemy: 'ghost', n: 44 },
+    { t: 105, type: 'elite', enemy: 'golem' }, { t: 130, type: 'swarm', enemy: 'bat', n: 70 }, { t: 150, type: 'elite', enemy: 'knight' }, { t: 180, type: 'boss', enemy: 'gehenna' },
+  ],
+  finalBoss: 'gehenna',
+});
+
 // 12分ステージの 540秒前後はボス戦なので軽めに
 {
   const v = STAGES[4].waves;
@@ -377,6 +395,7 @@ export const STAGES = [
 // 敵の硬さなどの曲線も game.js で同じ倍率で縮める（progress）。ボスの前の予告（warning）は、ボスの 8 秒前のまま
 export const TIME_SCALE = 0.7;
 for (const st of STAGES) {
+  if (st.count) continue;
   st.time = Math.floor((st.time * TIME_SCALE) / 60) * 60; // ステージの長さは分単位（秒は切り捨て）
   // 虚空聖堂は、ボス戦中の軽い出現の始まりも、切り捨てたボスの時刻に合わせる（合わせないと最終ボスで 24 秒遅れる）。後ろに残った手前の出現は外す
   const light = new Set(st.id === 'void' ? st.events.filter((e) => e.type === 'boss').map((e) => e.t) : []);
@@ -419,6 +438,7 @@ const RUN = {
   fermentatio: [4.3, 2.3, [110, 520, 3905], [625, 825, 2895]],
   distillatio: [4.7, 2.35, [130, 560, 3660], [690, 790, 2100]],
   coagulatio: [5.2, 2.5, [115, 450, 9010], [605, 910, 5170]],
+  otoshi: [4, 2.4, [2000], [2000]],
 };
 for (const st of STAGES) {
   const [hp, dmg, boss, rush] = RUN[st.id];
@@ -430,11 +450,13 @@ for (const st of STAGES) {
 
 export const STAGE_BY_ID = Object.fromEntries(STAGES.map((s) => [s.id, s]));
 
-// ヒートを入れた通常のランの敵の強さ（heatMods を掛ける前）。ヒートが高いほど、前のステージでも最後のステージの強さに近づける
+// ヒートを入れた通常のランの敵の強さ（heatMods を掛ける前）。ヒートが高いほど、ほかのステージもいちばん強いステージの強さに近づける
 // （育ちきっていても、ヒートを上げればどのステージでも歯ごたえが出るように）。HEAT_PULL：最大のヒートで近づく割合
 const HEAT_PULL = 0.5;
+// いちばん敵の硬いステージ（最後のステージとは限らない）
+const TOP_RUN = STAGES.reduce((a, s) => (s.run.hp > a.run.hp ? s : a)).run;
 export function runPower(st, heat) {
-  const L = STAGES[STAGES.length - 1].run, k = HEAT_PULL * Math.min(1, heat / HEAT_MAX);
+  const L = TOP_RUN, k = HEAT_PULL * Math.min(1, heat / HEAT_MAX);
   const up = (L.hp / st.run.hp) ** k;
   return { ...st.run, hp: st.run.hp * up, dmg: st.run.dmg * (L.dmg / st.run.dmg) ** k, boss: Object.fromEntries(Object.entries(st.run.boss).map(([id, v]) => [id, v * up])) };
 }
@@ -496,7 +518,8 @@ const FINALE_NAMES = {
 };
 // 最終ボス連戦の 1 周の中で、最後のボスの HP を何倍にするか
 const FINALE_RAMP = 3;
-export const FINALE_STAGES = CHAPTERS.map((c) => {
+// ステージが 2 つに満たない章と、名前の決まっていない章には、まだ無い
+export const FINALE_STAGES = CHAPTERS.filter((c) => FINALE_NAMES[c.no]).map((c) => {
   const sts = STAGES.filter((x) => x.chapter === c.no);
   const last = sts[sts.length - 1];
   return {
@@ -510,6 +533,8 @@ for (const st of FINALE_STAGES) STAGE_BY_ID[st.id] = st;
 export const stageTag = (st) => (st.finale ? 'FINALE' : `STAGE ${st.no}`);
 // BOSS モードで 1 周ごとに強くなる倍率（最終ボス連戦は周を短くするため 3 倍、ほかは 2 倍）
 export const rushStep = (st) => (st && st.finale ? 3 : 2);
+// BOSS モードで 1 周に戦うボスの並び。1 体しかいないステージ（第5章）は、同じボスと 3 回戦って 1 周
+export const rushList = (st) => { const b = st.events.filter((e) => e.type === 'boss'); return b.length === 1 ? [b[0], b[0], b[0]] : b; };
 // 敵が最初に登場する章（ステージの出現表・イベントから。ボスが呼ぶ眷属などはステージの kin。どこにも書いていない敵は第1章）
 export function enemyChapter(id) {
   for (const st of STAGES) {

@@ -67,6 +67,7 @@ export const BOSS_ART = {
   rebis: { n: 3, c: [0.5, 0.5], k: 1.16 },
   pavo: { n: 2, c: [0.42, 0.58], k: 1.1 },
   homunculus: { n: 3, c: [0.53, 0.56], k: 1.05 },
+  gehenna: { n: 1, c: [0.55, 0.6], k: 1.24 },
 };
 // ボスが途中で出す仲間のうち、描き込んだ絵を持つもの。ボスと一緒にランの始めに読み込む（書き忘れると、出てきたとき enemy-art の絵のままになる）
 export const BOSS_MATES = { bufo: ['aquila'], worm: ['wormseg'], azathoth: ['piper'] };
