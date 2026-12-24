@@ -695,6 +695,33 @@ vec3 opal(vec3 h, vec3 n, vec3 rd){
 
 #if PART == 9
 // ---- ムーンストーン：中の平行な薄い層が、照明を青白く散らして返す。ドームで曲がった光が真ん中に浮いて見え、傾けるとすべる
+// 中の割れ目（「ムカデ」と呼ばれる、ムーンストーンならではの傷）：細い平行線を、はしごのように短い割れ目がつなぎ、
+// 外へ出た所で斜めに折れて、どれも同じ向きに伸びる。真ん中ほど長く、両端で消える
+const int CN = 2;
+const vec2 CD = vec2(.956, .292);
+const vec4 CP[2] = vec4[2](vec4(-.42, -.21, .15, .028), vec4(-.5, -.05, .075, .017));
+const float CZ[2] = float[2](.3, .19);
+float hair(float d, float w, float b){ float e = w + b; return exp(-d * d / (e * e)) * w / e; }
+// q は割れ目の中での位置（x が長い向き）、L は長さの半分、H は足の長さ、px は 1 画素の幅、b はぼけ
+float centi(vec2 q, float L, float H, float sd, float px, float b, float tw){
+  float u = q.x / L, y = abs(q.y), g = H * .3; if (abs(u) >= 1. || y > H * 1.5) return 0.;
+  float en = sqrt(1. - u * u), side = q.y > 0. ? 1. : 2., bl = max(b, px * .7), ou = max(0., y - g), sl = ou > 0. ? .62 : 0.;
+  // 平行線：途中でとぎれ、ごくわずかに揺れる
+  float yy = q.y + g * .3 * (vnoise(vec2(q.x * 26., sd), 3.) - .5), r = 0.;
+  for (int k = 0; k < 4; k++) { float fk = float(k), at = (fk / 1.5 - 1.) * g; r += hair(abs(yy - at), .0007, bl) * smoothstep(.25, .6, vnoise(vec2(q.x * 22. + fk * 9., sd), 11.)) * (k == 0 || k == 3 ? .75 : .45); }
+  r *= smoothstep(1., .82, abs(u));
+  // 短い割れ目：斜めに折れた分をまっすぐに戻してから、近くの 3 本を見る
+  float x = q.x + (q.y > 0. ? 1. : -1.) * ou * .62, D = .0112, c0 = floor(x / D);
+  for (int j = -1; j <= 1; j++) {
+    vec2 id = vec2(c0 + float(j), sd); float a = hash(id, 21.), e = hash(id, 22. + side), xc = (id.x + .5 + .55 * (a - .5)) * D, uc = clamp(xc / L, -1., 1.);
+    float Hi = H * (1. - uc * uc) * (.35 + .65 * e) * step(.12, e), tp = clamp(ou / max(Hi, 1e-4), 0., 1.);
+    float w = ou > 0. ? .00125 * (.6 + 1.1 * tp) * sqrt(1. - tp) : .0007 * step(.3, hash(id, 31.));
+    if (w <= 0.) continue;
+    r += hair(abs(x - xc) / sqrt(1. + sl * sl), w, bl) * (.4 + 1.1 * pow(.5 + .5 * sin(6.283 * hash(id, 41. + side) + tw), 2.)) * (ou > 0. ? 1. : .6) * en;
+  }
+  // 割れ目のまわりの、かすかな白いにじみ
+  return r + .07 * en * en * exp(-q.y * q.y / (H * H * .5));
+}
 vec3 moon(vec3 h, vec3 n, vec3 rd){
   mat3 Rt = transpose(uR); vec3 a2 = uAbc * uAbc;
   float cv = max(0., -dot(n, rd)), F = .04 + .96 * pow(1. - cv, 5.);
@@ -720,15 +747,13 @@ vec3 moon(vec3 h, vec3 n, vec3 rd){
   vec3 pe = h + v * t1; vec2 e = pe.xy / uAbc.xy; float el = length(e), sd = dot(e, k);
   float cres = exp(-pow((el - .8) / .16, 2.)) * pow(clamp(sd / max(el, .01) * .5 + .5, 0., 1.), 4.);
   col += T * vec3(.9, .94, 1.) * (.02 + .26 * cres + .08 * smoothstep(.75, 1., el));
-  // 細い割れ目（ムカデ）：まっすぐな筋から、短い足が左右に出る
-  for (int i = 0; i < 3; i++) {
-    float fi = float(i); vec3 a = rnd3(fi + 31.), b = rnd3(fi + 77.);
-    vec2 c = (a.xy - .5) * vec2(1.2, .8); float an = -.5 + .25 * (b.x - .5); vec2 dr = vec2(cos(an), sin(an)), q = (h + v * (.05 + .12 * a.z)).xy - c;
-    float s = dot(q, dr), y = dot(q, vec2(-dr.y, dr.x)), L = .13 + .16 * b.y; if (abs(s) > L) continue;
-    float body = 1. - smoothstep(.001, .0045, abs(y + .006 * sin(s * 30. + fi)));
-    float lg = fract(s * 34.), H = .035 * (1. - pow(abs(s) / L, 2.)) * (.4 + .6 * hash(vec2(floor(s * 34.), fi), 3.));
-    float leg = (1. - smoothstep(.06, .16, abs(lg - .5))) * step(abs(y), H) * (1. - abs(y) / max(H, 1e-4));
-    col += vec3(.65, .8, 1.) * max(body * .5, leg * .6) * (.12 + 2.2 * glowL(outDir(h, v, normalize(M0), a2, 1.52), 8.)) * .8;
+  // 中の小さな割れ目：高さの違う水平な面に、同じ向きにそろえて置く。奥のものほどぼけて、石の乳白に沈む
+  float cg = .1 + 1.5 * glowL(outDir(h, v, normalize(M0), a2, 1.52), 8.), px = uSpan / (min(uRes.x, uRes.y) * float(uSS)), tw = 9. * uR[2].x + 7. * uR[2].y;
+  for (int i = 0; i < CN; i++) {
+    vec4 c = CP[i]; float tc = (CZ[i] - h.z) / v.z; if (tc < 0. || tc > t1) continue;
+    vec2 q = (h + v * tc).xy - c.xy; q = vec2(dot(q, CD), dot(q, vec2(-CD.y, CD.x)));
+    float ci = centi(q, c.z, c.w, float(i) * 7. + 3., px, .0005 + .012 * tc * tc, tw); if (ci <= 0.) continue;
+    col += vec3(.78, .9, 1.) * exp(-ss * 1.6 * tc) * ci * cg;
   }
   vec3 rw = uR * (rd + 2. * cv * n);
   return col * (1. - F) + F * (studio(rw, 1.) + .03 + .06 * smoothstep(-.2, 1., rw.y));

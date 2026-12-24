@@ -444,18 +444,21 @@ export function openHelp(spec) {
 // 袋はセーブに残すので、アプリを開き直しても偏らない。下のメニューのホームのアイコンも同じ宝石
 export let homeGem = 'ruby';
 let titleIntro = true;
+// 全種を混ぜた袋。最初に出るのが、直前と同じ宝石にならないようにする
+function homeDeck(last) {
+  const bag = Object.keys(GEMS);
+  for (let i = bag.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [bag[i], bag[j]] = [bag[j], bag[i]]; }
+  if (bag[bag.length - 1] === last) bag.unshift(bag.pop());
+  return bag;
+}
 function nextHomeGem() {
   // 賢者の石を選んでいる間は、ホームもずっと賢者の石
   if (save.selected === PHILOS.id && save.unlocked[PHILOS.id]) { homeGem = PHILOS.id; return; }
   let bag = (save.homeBag || []).filter((id) => GEMS[id]);
-  if (!bag.length) {
-    bag = Object.keys(GEMS);
-    for (let i = bag.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [bag[i], bag[j]] = [bag[j], bag[i]]; }
-    // 混ぜ直した袋の最初が、直前と同じ宝石にならないように
-    if (bag[bag.length - 1] === homeGem) bag.unshift(bag.pop());
-  }
+  if (!bag.length) bag = homeDeck(homeGem);
   homeGem = bag.pop();
-  save.homeBag = bag;
+  // 空になったら、直前の宝石がわかるうちに混ぜ直す（アプリを開き直すと忘れてしまう）
+  save.homeBag = bag.length ? bag : homeDeck(homeGem);
   persist();
 }
 export function showTitle() {
