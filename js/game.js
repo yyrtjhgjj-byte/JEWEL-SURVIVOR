@@ -406,6 +406,9 @@ export class Game {
       s.speed += 0.1 * n;
       s.duration += 0.1 * n;
     }
+    // 賢者の石：最大 HP の半分を石に吸われる（ゲージの右半分が黒くつぶれる。render の HP バー）
+    this.hpEaten = CHARACTERS[this.charId].weapon === PHILOS.id ? 1 - PHILOS.hp : 0;
+    s.maxHp *= 1 - this.hpEaten;
     s.greed *= rankCoinMul(); // ユーザーランクによる獲得コインの倍率
     if (this.run && !this.chaos) s.greed *= this.run.coin;
     // ヒート・HYPER のコインの倍率もラン中に掛ける（HUD のコインとリザルトの獲得コインが一致するように）
@@ -3280,9 +3283,17 @@ export class Game {
       const w = 34;
       ctx.fillStyle = 'rgba(255,255,255,0.12)';
       ctx.fillRect(p.x - w / 2 - 1, p.y + 21, w + 2, 6);
-      const r = Math.max(0, p.hp / p.maxHp);
+      const r = Math.max(0, p.hp / p.maxHp), eat = w * this.hpEaten;
+      if (eat) {
+        // 石に吸われた分：赤黒くつぶれて、回復しない
+        ctx.fillStyle = '#2b0409';
+        ctx.fillRect(p.x + w / 2 - eat, p.y + 21, eat + 1, 6);
+        ctx.fillStyle = '#7c0d1c';
+        ctx.fillRect(p.x + w / 2 - eat, p.y + 21, 1, 6);
+        ctx.fillRect(p.x + w / 2 - eat, p.y + 26, eat + 1, 1);
+      }
       ctx.fillStyle = r > 0.5 ? '#4ade80' : r > 0.25 ? '#ffc21a' : '#ff3d6e';
-      ctx.fillRect(p.x - w / 2, p.y + 22, w * r, 4);
+      ctx.fillRect(p.x - w / 2, p.y + 22, (w - eat) * r, 4);
     }
 
     // がめんの はしの やじるし（ボス / たからばこ）
