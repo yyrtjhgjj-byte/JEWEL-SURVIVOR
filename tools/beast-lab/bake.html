@@ -1,0 +1,9 @@
+<!doctype html><meta charset=utf-8><script type=module>
+import {sculpt,flat,fitOf} from './lab.js'; import {A,O} from './animals.js';
+const B=(a)=>O[a].yaw+(O[a].flash||0);const url=(c,W)=>{const k=document.createElement('canvas');k.width=k.height=W;const x=k.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(c,0,0,W,W);return k.toDataURL('image/webp',.88)};
+window.still=(a,W)=>url(sculpt(a,A[a],O[a].s,{...O[a],base:B(a),W:1024,ss:1}),W);
+window.plate=(a,W)=>url(flat(a,A[a],O[a].s,{...O[a],base:B(a),W:1024,ss:1}),W);
+window.fit=(a,ys)=>fitOf(a,A[a],O[a].s,ys.map(y=>({...O[a],yaw:y,base:B(a)})));
+window.frame=(a,y,f,W)=>url(sculpt(a,A[a],O[a].s,{...O[a],yaw:y,base:B(a),fit:f,W:768,ss:1}),W);
+window.ready=1;
+</script>
