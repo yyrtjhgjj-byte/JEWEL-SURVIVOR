@@ -447,7 +447,7 @@ export const WEAPON_IDS = Object.keys(WEAPONS);
 // 賢者の石（ラピス・フィロソフォルム）：span 秒ごとにほかのウェポンに変化する（動きは philos.js）。
 // GEMS・WEAPONS・CHARACTERS には数え上げられない形で足す（Object.keys に出ないので、図鑑・コレクション・実績・候補・選択の一覧には載らず、id で引いたときだけ見つかる）。
 // 変化したウェポンに掛ける倍率：dmg 威力（Lv1〜Lv4 以上。始めから 4 枠ぶんだと強すぎるので、4 枠が埋まっていくのに合わせて増やす。CHAOS は weapons.js の stoneMul）・area 攻撃範囲（上限 AREA_CAP の中で掛かる）・dur 持続
-export const PHILOS = { id: 'philos', span: 3, dmg: [1.1, 2.2, 3.3, 4.5], area: 1.5, dur: 1.5, cost: 1000000 };
+export const PHILOS = { id: 'philos', span: 3, hp: 0.5, dmg: [1.1, 2.2, 3.3, 4.5], area: 1.5, dur: 1.5, cost: 1000000 };
 const hide = (o, v) => Object.defineProperty(o, PHILOS.id, { value: v, enumerable: false });
 hide(GEMS, { jp: 'ラピス・フィロソフォルム', en: 'LAPIS PHILOSOPHORUM', word: '完全', kana: 'かんぜん', color: '#c80a1e', light: '#ff9a8c', dark: '#3a0006', glow: '#ff2436', cut: 'round',
   lore: '完全なる賢者の石。黒・白・黄を経て至った赤の極致は、あらゆる宝石の姿を写しとる。' });
@@ -560,7 +560,7 @@ export const CHARACTERS = {
   amethyst: { weapon: 'amethyst', perk: '攻撃力 +10% / クリティカル威力 +25%', stats: { might: 0.1, critDmg: 0.25 }, unlock: '経営で鉱山を2つ持つ' },
 };
 export const CHAR_IDS = Object.keys(CHARACTERS);
-hide(CHARACTERS, { weapon: 'philos', perk: '3秒ごとに変化', ban: 'ほかのウェポンは持てない', stats: {}, unlock: '' });
+hide(CHARACTERS, { weapon: 'philos', perk: '3秒ごとに変化', ban: 'ほかのウェポンは持てない / 命を半分吸われる', stats: {}, unlock: '' });
 // 解放の条件の文（HTML）。どのジュエルも、その宝石を磨いて手に入れれば条件を満たしていなくても使える（atelier.js の openByGem）
 export const charUnlockText = (id) => (CHARACTERS[id].unlock ? `${CHARACTERS[id].unlock}、<span class="nw">または研磨で入手</span>` : '最初から使える');
 

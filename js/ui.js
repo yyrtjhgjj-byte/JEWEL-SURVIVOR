@@ -613,7 +613,7 @@ export function showCharSelect() {
           <div class="sub"><span class="en ${g.en.length > 14 ? 'long' : ''}">${unlocked ? g.en : '???'}</span>${unlocked ? wordTag(sel) : ''}</div>
           <div class="cd-spec">
             <small>ウェポン</small><b>${w.name.replace('・', '・<wbr>')}</b>
-            <small>特性</small>${c.perk.split(' / ').map((s) => `<b>${s}</b>`).join('')}${c.ban ? `<b class="ban">${c.ban}</b>` : ''}
+            <small>特性</small>${c.perk.split(' / ').map((s) => `<b>${s}</b>`).join('')}${(c.ban ? c.ban.split(' / ') : []).map((s) => `<b class="ban">${s}</b>`).join('')}
           </div>
         </div>
       </div>
