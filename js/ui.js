@@ -1389,7 +1389,7 @@ export function showGacha() {
       ${topbar('MINING', '採掘', undefined, 'mining')}
       <div class="altar" id="altar"><div class="ring"></div><div class="ring r2"></div><img class="core" src="${pickaxeIcon(160)}"></div>
       <div id="gres" class="center-col"></div>
-      <div class="mine-rows" id="gbtns">${pulls.map((b) => `<button class="mrow" id="g${b.n}" data-n="${b.n}"><b>×${b.n}</b><span>${b.t}</span><em>${coinIco}${fmt(b.cost)}</em></button>`).join('')}</div>
+      <div class="mine-rows" id="gbtns">${pulls.map((b) => `<button class="mrow" id="g${b.n}" data-n="${b.n}"><b>×${b.n}</b><span>${b.t}</span><em><div>${coinIco}${fmt(b.cost)}</div>${b.n > 1 ? `<small>${Math.round((1 - b.cost / (GACHA_COST * b.n)) * 100)}% OFF</small>` : ''}</em></button>`).join('')}</div>
       <button class="btn dust-btn" id="gex" ${gateOpen(save, 'exchange') ? '' : 'disabled'}>EXCHANGE<span class="sub">${gateOpen(save, 'exchange') ? '交換所' : gateText('exchange')} ／ ジェムダスト <b id="dustn">${fmt(save.dust || 0)}</b></span></button>
       <div class="odds">UR 3%：秘石 ／ SSR 10%：大原石 ／ SR 27%：原石 ／ R 60%：原石の欠片 ×2<br>掘るたびにジェムダスト（UR 10 ／ SSR 5 ／ SR 2 ／ R 1）が貯まり、交換所で秘石・大原石・指定原石と交換できます</div>
     </div>`);
