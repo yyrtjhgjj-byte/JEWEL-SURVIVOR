@@ -3469,3 +3469,14 @@ html.lite .sl-marquee::before, html.lite .sl-marquee::after { animation: none; }
 #chtabs .ch-set .tab.on { font-weight: 700; }
 #chtabs .ch-set .tab.lk { opacity: 0.45; }
 #chtabs > .tab { flex: 0 0 auto; padding-inline: 7px; }
+
+/* 個数を選ぶ行（交換所）：[−] n [＋] と、＋10・＋100・最大。幅が足りなければ 2 段になる */
+.qty { display: flex; flex-wrap: wrap; gap: 8px; }
+.qty-n { flex: 1 1 132px; display: flex; align-items: stretch; border: 1px solid var(--line2); }
+.qty-n .iconbtn { flex: none; width: 42px; height: 42px; border: 0; background: rgba(255,255,255,0.05); font-size: 19px; }
+.qty-n b { flex: 1; align-self: center; text-align: center; font: 700 19px var(--font-mono); color: #fff; }
+.qty-q { flex: 1 1 150px; display: flex; gap: 6px; }
+.qty-q .btn { flex: 1 1 0; min-width: 0; margin: 0; padding: 0 4px; height: 44px; font-size: 13px; white-space: nowrap; }
+.qty .iconbtn:disabled, .qty .btn:disabled { opacity: 0.35; }
+.pk-foot { position: sticky; bottom: -14px; z-index: 4; display: grid; gap: 8px; margin: 4px -16px -14px; padding: 10px 16px 12px; background: #0d0f17; border-top: 1px solid var(--line); }
+.pk-foot .pk-btns { position: static; padding: 0; background: none; }
