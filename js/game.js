@@ -2121,7 +2121,7 @@ export class Game {
       if (!f.boom) {
         f.boom = true;
         this.fx.shake(28);
-        this.fx.shock(p.x, p.y, '#ff8a90', Math.max(W, H));
+        this.fx.screenFlash(0.8, '#ffd0c8');
         for (let i = 0; i < 4; i++) this.fx.ring(p.x, p.y, 20, Math.max(W, H) * (0.5 + i * 0.25), 0.7 + i * 0.25, i % 2 ? '#ffd24a' : '#ff4a5a', 10 - i * 2);
         this.fx.burst(p.x, p.y, '#ff4a5a', 50, 700, 1.4, 22);
         this.fx.burst(p.x, p.y, '#ffd24a', 40, 500, 1.2, 16);

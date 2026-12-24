@@ -74,7 +74,7 @@
 | js/gem-spec.js | 武器・チャームのくわしいページ（図鑑のカードから開く）。くわしい動きの文 `WEAPON_SPEC`・`CHARM_SPEC` |
 | img/gems/ / img/beasts/ | 宝石のアイコンと百獣の絵（書き出した画像。tools/gem-bake.html・tools/beast-art.js（石）・tools/beast-shapes.js（動物の輪郭）・tools/test/gem-bake.js） |
 | img/loot/ / tools/loot/ | 戦利品の絵（書き出した画像）と、絵を描く計算（tools/loot-bake.html・tools/test/loot-bake.js） |
-| js/fx.js | パーティクル・ダメージ数字・揺れ・衝撃波・全画面の光（撃破と復活だけ） |
+| js/fx.js | パーティクル・ダメージ数字・揺れ・フラッシュ |
 | js/audio.js | WebAudio の効果音と BGM の切り替え |
 | js/chip.js / songs.js | BGM の音源（MML の読み込み、チップ音源と楽器の音源、残響。AudioWorklet）と、全曲の楽譜・音色 |
 | js/bgm-old.js | 旧曲（チップ音源にする前の BGM。ジュークボックスの「旧曲」だけで鳴らす） |
@@ -134,7 +134,7 @@
 ## 6. リリース手順
 
 1. 作業ブランチはセッションで指定されたもの。main に取り込むときに origin/main から作り直すので、先に `git status` で未コミットの新規ファイルを確認する。
-2. sw.js の `CACHE` の版数を 1 つ上げる（現在 `jewel-survivor-v396`）。新しいファイルは `ASSETS`（ボスの絵は `BOSS_PICS`）にも足す。**そのあと毎回** `PRELOAD=1 node tools/test/files.js` を実行する（index.html の JS の URL に、同じ版の番号 `?v=` が付く。番号が変わらないと、iPhone はアプリを終了するまでメモリにある古い JS を使い続ける）。
+2. sw.js の `CACHE` の版数を 1 つ上げる（現在 `jewel-survivor-v397`）。新しいファイルは `ASSETS`（ボスの絵は `BOSS_PICS`）にも足す。**そのあと毎回** `PRELOAD=1 node tools/test/files.js` を実行する（index.html の JS の URL に、同じ版の番号 `?v=` が付く。番号が変わらないと、iPhone はアプリを終了するまでメモリにある古い JS を使い続ける）。
 3. `node --check` と、変えた箇所だけのテスト。`files.js`・`fonts.js`・`quality.js`（§7。合わせて 15 秒ほど）は毎回回す。
 4. 取り込み：
    ```sh

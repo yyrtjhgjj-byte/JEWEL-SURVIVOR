@@ -133,7 +133,7 @@ export function beginDuel(g, spawn) {
   g.hooks.duel('cine');
   audio.stopBgm();
   audio.bomb(true);
-  g.fx.shock(p.x, p.y, '#ff9a3d', g.viewR * 0.8);
+  g.fx.screenFlash(0.5, '#ff9a3d');
   g.fx.shake(14);
   const c = d.cine, tap = () => { if (seen && c.t > 0.7) c.tap = true; };
   c.off = () => window.removeEventListener('pointerdown', tap);

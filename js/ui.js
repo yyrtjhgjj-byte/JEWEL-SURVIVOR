@@ -1205,15 +1205,6 @@ export function checkUpperShop() {
   }
 }
 // 賢者の石を精製した画面
-// 弾ける演出（採掘・進化・スロットの当たりなど）：at の要素（無ければ画面の真ん中あたり）から、菱形の枠と細い光の線が広がる。
-// 画面全体は光らせない（全画面の光はラン中の撃破と復活だけ。ユーザーの指定）
-export function burst(node, color = '#fff', at = null) {
-  const R = node.getBoundingClientRect(), r = at && at.getBoundingClientRect(), n = 16;
-  const x = r && r.width ? r.left + r.width / 2 - R.left : R.width / 2, y = r && r.width ? r.top + r.height / 2 - R.top + node.scrollTop : R.height * 0.42;
-  const b = el(`<div class="fxb" style="left:${x.toFixed(0)}px;top:${y.toFixed(0)}px;--fc:${color}"><i></i><i></i><i></i>${Array.from({ length: n }, (_, i) => `<b style="--a:${((i + 0.5) * 360) / n}deg;--l:${i % 2 ? 0.62 : 1}"></b>`).join('')}</div>`);
-  node.appendChild(b);
-  setTimeout(() => b.remove(), 900);
-}
 function stoneScene() {
   const G = GEMS[PHILOS.id];
   audio.evolve();
@@ -1225,9 +1216,9 @@ function stoneScene() {
       <div class="evo-name">${G.jp}</div>
       <div class="evo-desc">初期ウェポン石に追加</div>
       <div class="tap-hint" id="tap">TAP TO CONTINUE</div>
+      <div class="flash"></div>
     </div>`);
   screens().appendChild(node);
-  burst(node, gemColor(PHILOS.id), $('.evo-gem', node));
   setTimeout(() => audio.bigWin(), 700);
   guard(node, 1300);
   setTimeout(() => { const t = $('#tap', node); if (t) t.style.opacity = 1; }, 1300);
@@ -1392,6 +1383,14 @@ export function showShop(upper = false) {
 // ================================================================== ガチャ
 const RANK_COLOR = { R: '#7fd0ff', SR: '#c78bff', SSR: '#ffd24a', UR: '#ffffff' };
 
+// 採掘が弾ける演出：at の要素から、菱形の枠と細い光の線が広がる（何度も続けて掘るので、画面全体は光らせない。ユーザーの指定）
+function burst(node, color, at) {
+  const R = node.getBoundingClientRect(), r = at.getBoundingClientRect(), n = 16;
+  const x = r.left + r.width / 2 - R.left, y = r.top + r.height / 2 - R.top + node.scrollTop;
+  const b = el(`<div class="fxb" style="left:${x.toFixed(0)}px;top:${y.toFixed(0)}px;--fc:${color}"><i></i><i></i><i></i>${Array.from({ length: n }, (_, i) => `<b style="--a:${((i + 0.5) * 360) / n}deg;--l:${i % 2 ? 0.62 : 1}"></b>`).join('')}</div>`);
+  node.appendChild(b);
+  setTimeout(() => b.remove(), 900);
+}
 export function showGacha() {
   // 掘る回数：下の行ほど深く掘る
   const pulls = [{ n: 1, cost: GACHA_COST, t: '' }, { n: 10, cost: GACHA10_COST, t: '大原石以上 1 枠確定' }, ...GACHA_BULK.filter((b) => upperLv('mine100') >= b.lv).map((b) => ({ ...b, t: `秘石 ${b.ur} 個以上確定` }))];
@@ -2632,9 +2631,9 @@ export function evolveScene(w, done) {
       <div class="evo-name">${def.evo.name}</div>
       <div class="evo-desc">${def.evo.desc}</div>
       <div class="tap-hint" id="tap">TAP TO CONTINUE</div>
+      <div class="flash"></div>
     </div>`);
   screens().appendChild(node);
-  burst(node, gemColor(def.gem), $('.evo-gem', node));
   setTimeout(() => audio.bigWin(), 700);
   guard(node, 1300);
   setTimeout(() => { const t = $('#tap', node); if (t) t.style.opacity = 1; }, 1300);
