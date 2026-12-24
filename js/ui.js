@@ -685,6 +685,8 @@ const chaosOpen = () => chaosDone(save);
 const MODES = [['hurry', 'hu', 'ステージの時間が 2 倍速で進む'], ['hyper', 'hy', '自機・敵の移動速度 ×1.65、敵弾 ×1.2、獲得コイン ×1.5'], ['endless', 'en', '最終ボス撃破後も続行（敵が際限なく強化）']];
 const modeOn = (k) => gateOpen(save, k) && !!save[k];
 // ENDLESS は、残り時間を数えるステージ（count）では選べない（0 で一対一になり、続きがない）
+// HEAT をまとめて動かすボタン（±HEAT_MAX は 最大 と 0）。1000 からは 2 段（上が下げる・下が上げる）
+const heatSteps = (max) => (max >= 1000 ? [-1000, -100, -10, -HEAT_MAX, 1000, 100, 10, HEAT_MAX] : max >= 100 ? [-100, -10, 10, 100, HEAT_MAX] : [-10, 10, HEAT_MAX]);
 const modeFor = (st, k) => !(k === 'endless' && st.count);
 // ステージの記録：最長（残り時間を数えるステージは、クリアの最速）
 const bestText = (r) => (r.fast ? `最速 ${fmtTime(r.fast)}` : r.best ? `最長 ${fmtTime(r.best)}` : '');
@@ -1000,9 +1002,9 @@ export function showStageSelect() {
         const coinMul = (1 + (0.3 + 0.06 * upperLv('heatCoin')) * h) * (save.chaos ? 1 : STAGE_BY_ID[sel].run.coin);
         const body = $('#stg-sht-body', sh);
         setHTML(body, `${artHTML()}
-          <div class="toggle-row"><span>HEAT<small>${rec.cleared ? `敵HP ×${(m.hp * rp.hp / base.hp).toFixed(2)} ／ 敵攻撃 ×${(m.dmg * rp.dmg / base.dmg).toFixed(2)} ／ 獲得コイン ×${coinMul.toFixed(1)}` : 'このステージをクリアすると解放'}</small></span>
+          <div class="toggle-row"><span>HEAT<small>${rec.cleared ? [['敵HP', m.hp * rp.hp / base.hp], ['敵攻撃', m.dmg * rp.dmg / base.dmg], ['獲得コイン', coinMul]].map(([t, v]) => `<span class="nw">${t} ×${v >= 100 ? fmt(Math.round(v)) : v.toFixed(2)}</span>`).join(' ／ ') : 'このステージをクリアすると解放'}</small></span>
             <div class="heat-ctl"><button class="iconbtn" id="hm" ${h <= 0 ? 'disabled' : ''}>−</button><b class="heat-val h${Math.min(h, HEAT_FULL)}">${h}</b><button class="iconbtn" id="hp" ${h >= maxHeat ? 'disabled' : ''}>＋</button></div></div>
-          ${maxHeat >= 10 ? `<div class="heat-q">${[...(maxHeat >= 100 ? [-100] : []), -10, 10, ...(maxHeat >= 100 ? [100] : [])].map((v) => `<button class="btn small" data-hq="${v}" ${(v < 0 ? h <= 0 : h >= maxHeat) ? 'disabled' : ''}>${v < 0 ? '−' : '＋'}${Math.abs(v)}</button>`).join('')}<button class="btn small" data-hq="${HEAT_MAX}" ${h >= maxHeat ? 'disabled' : ''}>最大 ${maxHeat}</button></div>` : ''}
+          ${maxHeat >= 10 ? `<div class="heat-q ${maxHeat >= 1000 ? 'wide' : ''}">${heatSteps(maxHeat).map((v) => `<button class="btn small" data-hq="${v}" ${(v < 0 ? h <= 0 : h >= maxHeat) ? 'disabled' : ''}>${v === HEAT_MAX ? `最大 ${maxHeat}` : v === -HEAT_MAX ? '0' : `${v < 0 ? '−' : '＋'}${Math.abs(v)}`}</button>`).join('')}</div>` : ''}
           ${MODES.filter(([k]) => rec.cleared && gateOpen(save, k) && modeFor(st, k)).map(([k, id, t]) => `<div class="toggle-row" style="margin-top:10px"><span>${k.toUpperCase()}<small>${t}</small></span><button class="switch ${save[k] ? 'on' : ''}" id="${id}"></button></div>`).join('')}
           ${rec.cleared && chaosOpen() ? `<div class="toggle-row" style="margin-top:10px"><span>CHAOS<small>全装備で開始<br>強化・宝箱・敵の強さ ×${CHAOS}${chaosNote(sel)}</small></span><button class="switch ${save.chaos ? 'on' : ''}" id="ch"></button></div>` : ''}`);
         const sync = () => { persist(); draw(); renderOpts(); };

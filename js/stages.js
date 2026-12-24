@@ -572,7 +572,7 @@ export function enemyChapter(id) {
 
 // ヒート（難易度上昇）。レベルごとの補正。
 // HEAT_FULL より上は、HP・攻撃力・コインだけが伸びる（速さと湧く数まで伸ばすと、避けようがなくなり、重くもなる）
-export const HEAT_MAX = 999, HEAT_FULL = 20;
+export const HEAT_MAX = 9999, HEAT_FULL = 20;
 export function heatMods(h) {
   const m = Math.min(h, HEAT_FULL);
   return {
