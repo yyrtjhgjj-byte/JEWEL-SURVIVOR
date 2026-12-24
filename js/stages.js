@@ -533,6 +533,8 @@ for (const st of FINALE_STAGES) STAGE_BY_ID[st.id] = st;
 export const stageTag = (st) => (st.finale ? 'FINALE' : `STAGE ${st.no}`);
 // BOSS モードで 1 周ごとに強くなる倍率（最終ボス連戦は周を短くするため 3 倍、ほかは 2 倍）
 export const rushStep = (st) => (st && st.finale ? 3 : 2);
+// 攻撃力は HP よりゆるく伸ばす（同じ倍率だと、数周で必ず一撃になる）。HP が 2 倍の周で 1.2 倍、3 倍の周で約 1.3 倍
+export const RUSH_DMG = Math.log2(1.2);
 // 飛び級：ボスを楽に倒せるうちは先へ飛ぶ（育ちきっていると、ちょうどよい強さまで瞬殺が続くため）。
 // [倒すまでの秒数, HEAT の上限の伸び（最終ボス）, BOSS モードで飛ばす周（その周でいちばんかかったボス）]。秒数は攻撃が通る間だけ数える（game.js の openT）
 export const JUMP = [[2, 30, 4], [5, 15, 3], [10, 10, 2], [20, 5, 1]];

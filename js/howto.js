@@ -9,7 +9,7 @@ import { ELEMENTS, GEM_ELEMENT } from './elements.js';
 import { gemIcon, roughIcon, shopIcon, pickaxeIcon, gavelIcon, enemyIcon, artifactIcon, itemSprite, xpSprite, coinIcon } from './render.js';
 import { hasRaw } from './gem-gl.js';
 import { ROUGH } from './atelier.js';
-import { beastIcon } from './beasts.js';
+import { BEASTS, beastIcon } from './beasts.js';
 import { BREAK_TIME, RUSH_GAP, THIEF_LIFE } from './game.js';
 import { GATES, GATE_NAME, HEAT_MAX, JUMP } from './stages.js';
 
@@ -213,7 +213,7 @@ export function helpTopics() {
         { h: '編成', p: `ウェポン ${MAX_WEAPONS}・チャーム ${MAX_CHARMS} を自由に組んで Lv1 から開始（雑魚・経験値・フィーバーなし）。`,
           note: '進化相方のチャームは枠色がウェポン色になり、右上に印が付きます。' },
         { h: '強化', p: '開始時と撃破ごとに BOSS TREASURE を獲得。撃破数に応じて宝箱枠が増加し、オートコレクト ON ならその場で開封されます。' },
-        { h: '周回と最終ボス連戦', p: `撃破 ${RUSH_GAP} 秒後に次ボス出現。装備が育つまでの数体は HP が控えめ。1 周ごとに強さ ×2（章クリア解放の最終ボス連戦は ×3、後のボスほど HP が多い）。` },
+        { h: '周回と最終ボス連戦', p: `撃破 ${RUSH_GAP} 秒後に次ボス出現。装備が育つまでの数体は HP が控えめ。1 周ごとに HP ×2・攻撃力 ×1.2（章クリア解放の最終ボス連戦は HP ×3・攻撃力 ×1.3、後のボスほど HP が多い）。` },
         { id: 'skip', h: '飛び級', p: 'その周のボスを全員早く倒すと、先の周へ飛びます。いちばん時間のかかったボスの秒数で決まり、飛ばした周の BOSS TREASURE はまとめて開きます（コインと原石はなし）。最終ボス連戦は飛ぶ周が少なめです。', rows: JUMP.map(([t, , l]) => [null, `${t} 秒以内`, `${l} 周飛ばす`]) },
         { h: '報酬・CHECKPOINT', p: 'リザルトで原石を一括獲得。CHECKPOINT ON で最高記録の次ボスから開始（そこまでの宝箱は一括適用、飛ばした分の報酬なし）。' },
       ],
@@ -282,7 +282,8 @@ export function helpTopics() {
       en: 'BEASTS', jp: '百獣', icon: () => beastIcon('sapphire'),
       lead: '同じ宝石を 10 個消費し、対応する宝石彫刻を召喚・強化します。',
       parts: [
-        { h: '召喚・強化とボーナス', p: '召喚と 10 個ごとの強化で固有永続ボーナスが上昇。さらに召喚済み 1 種につき与ダメージ +5%。使用してもコレクション練度は下がりません。' },
+        { h: '召喚・強化とボーナス', p: '召喚と 10 個ごとの強化で固有永続ボーナスが上昇（上限なし）。さらに召喚済み 1 種につき与ダメージ +5%。使用してもコレクション練度は下がりません。' },
+        { h: '守りの百獣', rows: [[null, BEASTS.pectolite.name, '受けるダメージを割合で軽減。'], [null, BEASTS.rhodochrosite.name, '倒れるはずの一撃を HP 1 で耐える。強化すると、次に耐えられるまでが短くなります。']] },
       ],
     },
     auction: {

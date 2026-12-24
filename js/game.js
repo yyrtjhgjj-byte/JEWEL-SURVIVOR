@@ -6,13 +6,13 @@ import {
   charmLbMax, charmLbPer,
 } from './data.js';
 import { TAU, rand, randi, pick, chance, weightedPick, mix, ease } from './util.js';
-import { STAGES, STAGE_BY_ID, HEAT_FULL, heatMods, runPower, TIME_SCALE, rushStep, rushJump } from './stages.js';
+import { STAGES, STAGE_BY_ID, HEAT_FULL, heatMods, runPower, TIME_SCALE, rushStep, rushJump, RUSH_DMG } from './stages.js';
 import { AI, onEnemyKilled, thiefTick, spillEaten, spawnWall, tickWalls, moveInWall } from './enemies.js';
 import { FORM2, harmless, drawOuroboros, drawDevour } from './ouroboros.js';
 import { SERPENT_WARM, warmSerpent } from './serpent.js';
 import { Hazards } from './hazards.js';
 import { collectionStats, eliteDrop, bossDrop, upgradeTier, ROUGH } from './atelier.js';
-import { beastStats } from './beasts.js';
+import { beastStats, endureCd } from './beasts.js';
 import { LEGEND_DMG, legendsDone } from './legends-data.js';
 import { ARTIFACT_BY_ID, ARTIFACT_MAX, unlockedArtifacts } from './artifacts.js';
 import { FX } from './fx.js';
@@ -98,6 +98,8 @@ const stepsFor = (dt, acc) => {
 
 // BOSS モード（ステージのボスの連戦）：ボスを倒してから次のボスが出るまでの秒数
 export const RUSH_GAP = 5;
+// 百獣（エゾヒグマ）が耐えたあと、何も受けない秒数
+const ENDURE_SAFE = 1.5;
 
 // 羽ばたく敵（絵のコマを交互に切り替える）
 const FLAP = new Set(['bat', 'byakhee', 'kochou', 'washiko', 'aquila']);
@@ -228,6 +230,7 @@ export class Game {
     this.arts = [];
     this.artSet = new Set();
     this.revBuff = 0; // 護石のペンダント：復活した回数
+    this.endureT = 0; // 百獣（エゾヒグマ）：次に耐えられるまでの秒数
     this.healedTotal = 0;
     this.moved = 0;
     this.goldFeverT = 0;
@@ -716,6 +719,7 @@ export class Game {
     }
     p.iT = Math.max(0, p.iT - dt);
     p.reviveT = Math.max(0, (p.reviveT || 0) - dt);
+    this.endureT = Math.max(0, this.endureT - dt);
     p.hurtT = Math.max(0, p.hurtT - dt);
     if (this.stats.regen > 0) this.heal(this.stats.regen * dt, true);
 
@@ -1104,7 +1108,7 @@ export class Game {
     const t = lapBonus ? bossDrop(true, h) : bossDrop(e.type === (this.rushHome || this.stage).finalBoss, h);
     this.roughGot[upgradeTier(t, this.stage.no, h, this.stats.roughUp)]++;
   }
-  // BOSS モードの強さの倍率（1 周するたびに 2 倍。HP と攻撃力に掛ける）
+  // BOSS モードの強さの倍率（1 周するたびに 2 倍。HP に掛ける。攻撃力は RUSH_DMG 乗）
   rushMul() {
     return this.rush ? rushStep(this.stage) ** Math.floor(this.rushKills / this.rushOrder.length) : 1;
   }
@@ -1208,7 +1212,7 @@ export class Game {
       const k = this.rushMul();
       e.hp *= k;
       e.maxHp *= k;
-      e.dmg *= k;
+      e.dmg *= k ** RUSH_DMG;
     }
     this.enemies.push(e);
     if (!d.prop && !d.dummy) save.seen.enemies[type] = true;
@@ -2263,7 +2267,8 @@ export class Game {
     if ((p.iT > 0 && !o.ignoreIT) || p.reviveT > 0 || this.god || this.state !== 'play') return;
     if (this.won()) return; // 最終ボス撃破後、クリア画面までは被弾しない
     if (this.bot) { const k = o.src || 'other'; (this.dmgTaken = this.dmgTaken || {})[k] = (this.dmgTaken[k] || 0) + dmg; }
-    dmg = Math.max(1, Math.round((dmg - this.stats.armor) * (1 - Math.min(0.6, this.stats.guard || 0)) * earthGuard(this)));
+    dmg = Math.max(1, Math.round((dmg - this.stats.armor) * (1 - Math.min(0.6, this.stats.guard || 0)) / (1 + this.stats.ward) * earthGuard(this)));
+    if (dmg >= p.hp && this.stats.endure > 0 && this.endureT <= 0) { this.endure(); return; }
     p.hp -= dmg;
     this.hurt += dmg;
     if (!o.ignoreIT) p.iT = 0.45;
@@ -2275,6 +2280,22 @@ export class Game {
       this.hooks.haptic();
     }
     if (p.hp <= 0) this.die();
+  }
+
+  // 百獣（エゾヒグマ）：倒れるはずの 1 発を HP 1 で耐え、少しの間だけ何も受けない
+  endure() {
+    const p = this.player;
+    this.hurt += Math.max(0, p.hp - 1);
+    p.hp = 1;
+    p.iT = p.reviveT = ENDURE_SAFE;
+    p.hurtT = 0.3;
+    this.endureT = endureCd(this.stats.endure);
+    this.fx.text(p.x, p.y - 30, '耐えた', { size: 18, color: GEMS.rhodochrosite.light, stroke: 'rgba(0,0,0,0.7)', life: 1.1, pri: true });
+    this.fx.ring(p.x, p.y, 10, 90, 0.45, GEMS.rhodochrosite.color, 8);
+    this.fx.burst(p.x, p.y, GEMS.rhodochrosite.color, 16, 220, 0.6, 9);
+    this.fx.shake(8);
+    audio.hurt();
+    this.hooks.haptic();
   }
 
   die() {
@@ -2783,13 +2804,13 @@ export class Game {
       roughGot: { ...this.roughGot }, healedTotal: this.healedTotal, moved: this.moved, charmed: this.charmed || 0, milestoneIdx: this.milestoneIdx,
       hp: p.hp, modals: modals.map((m) => ({ type: m.type, big: !!m.big, ...(m.plus ? { plus: m.plus } : {}), ...(m.pick ? { pick: m.pick } : {}) })),
       nextEndlessBoss: this.nextEndlessBoss, nextEndlessEvent: this.nextEndlessEvent, lodestoneNext: this.lodestoneNext, hopeNext: this.hopeNext,
-      endlessBoss: this.endlessBoss || null, cleared: this.cleared, hurt: this.hurt, rushKills: this.rushKills, rushNextT: this.rushNextT, rushFrom: this.rushFrom, rushDone: this.rushDone, rushSkip: this.rushSkip, rushSlow: this.rushSlow, finalT: this.finalT,
+      endlessBoss: this.endlessBoss || null, cleared: this.cleared, hurt: this.hurt, rushKills: this.rushKills, rushNextT: this.rushNextT, rushFrom: this.rushFrom, rushDone: this.rushDone, rushSkip: this.rushSkip, rushSlow: this.rushSlow, finalT: this.finalT, endureT: this.endureT,
       bossList: this.enemies.filter((e) => e.alive && e.boss && e.ai !== 'piper' && !e.shareTo).map((e) => ({ type: e.type, hp: e.hp, maxHp: e.maxHp, artChest: !!e.artChest, breakNeed: e.breakNeed || 1, breakLock: e.breakLock || 0, woke: !!e.azWoke, ...(e.hitOn ? { open: e.openT } : {}) })),
     };
   }
   restore(s) {
     const S = ['level', 'xp', 'kills', 'coins', 'totalDmg', 'maxCombo', 'feverGauge', 'feverNeed', 'fevers', 'evolvedCount', 'bosses', 'miracles', 'revBuff', 'rerolls', 'skips', 'banishes',
-      'healedTotal', 'moved', 'charmed', 'milestoneIdx', 'nextEndlessBoss', 'nextEndlessEvent', 'lodestoneNext', 'hopeNext', 'endlessBoss', 'hurt', 'rushKills', 'rushNextT', 'rushFrom', 'rushDone', 'rushSkip', 'rushSlow', 'finalT', 'autoPick'];
+      'healedTotal', 'moved', 'charmed', 'milestoneIdx', 'nextEndlessBoss', 'nextEndlessEvent', 'lodestoneNext', 'hopeNext', 'endlessBoss', 'hurt', 'rushKills', 'rushNextT', 'rushFrom', 'rushDone', 'rushSkip', 'rushSlow', 'finalT', 'endureT', 'autoPick'];
     this.weapons = [];
     for (const x of s.weapons) {
       const w = this.addWeapon(x.id);

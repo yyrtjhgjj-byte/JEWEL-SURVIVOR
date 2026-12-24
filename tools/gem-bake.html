@@ -7,12 +7,12 @@
 // js/gem-gl.js の計算で宝石のアイコン（img/gems/*.webp）を、tools/beast-art.js で百獣の絵（img/beasts/*.webp）を書き出す。
 // 書き出しは tools/test/gem-bake.js が window.bake・window.bakeBeast を呼んで保存する。このページを開くだけでも宝石の一覧で見られる
 import { GEM_LOOK, bakeGem } from '../js/gem-gl.js';
-import { BEAST_IDS } from '../js/beasts.js';
+import { BEAST_ART } from '../js/beasts.js';
 import { bakeBeast } from './beast-art.js';
 window.bake = (id, size, rockT, rockS) => bakeGem(id, size, rockT, rockS);
 window.bakeBeast = (id, size) => bakeBeast(id, size);
 window.gemIds = Object.keys(GEM_LOOK);
-window.beastIds = BEAST_IDS;
+window.beastIds = BEAST_ART;
 const g = document.getElementById('g');
 // 書き出しの script から開いたとき（?bake）は一覧を描かない
 if (!location.search.includes('bake')) for (const id of window.gemIds) {
