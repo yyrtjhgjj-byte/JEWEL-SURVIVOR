@@ -10,7 +10,7 @@ import { audio } from './audio.js';
 import { save, persist } from './save.js';
 import {
   ROUGH, ROUGH_IDS, GRADES, gradeFromScore, COLLECTION_IDS, MASTERY_MAX,
-  mastery, nextMilestone, collectionStats, gemBonusText, statText, nextGem, rollCarat, applyPolish, autoGrade,
+  mastery, nextMilestone, collectionStats, gemBonusText, statText, nextGem, rollCarat, applyPolish, polishMany,
   collectionCount, pickRoughs, pickKey,
 } from './atelier.js';
 import { show, el, $, topbar, cornerBtn, gemColor, wordTag, refreshCoinPill, guard, haptic, getApp, upperLv, toast, openSheet, firstHint, fitText } from './ui.js';
@@ -86,10 +86,10 @@ function renderPolish(box) {
     const bulk = Math.min(n, Math.floor(save.coins / R.cost));
     const row = el(`<div class="lrow rough-row ${n ? '' : 'off'}">
       <img class="lr-ico" src="${roughIcon(t, R.color, 72)}" alt="">
-      <div class="lr-mid"><div class="lr-line"><b class="lr-name">${R.name}</b><small class="lr-lv">×${n}</small></div>
+      <div class="lr-mid"><div class="lr-line"><b class="lr-name">${R.name}</b><small class="lr-lv">×${fmt(n)}</small></div>
         <div class="lr-line"><span class="lr-sub">${R.ct[0]}〜${R.ct[1]}ct ・ ${R.facets} 面 ・ <i class="coin-ico"></i>${fmt(R.cost)}</span></div></div>
       <button class="lbtn gold" data-a="play" ${can ? '' : 'disabled'}>研磨</button>
-      <button class="lbtn" data-a="auto" ${bulk > 0 ? '' : 'disabled'}>自動${bulk > 1 ? ` ×${bulk}` : ''}</button>
+      <button class="lbtn" data-a="auto" ${bulk > 0 ? '' : 'disabled'}>自動${bulk > 1 ? `<small>×${fmt(bulk)}</small>` : ''}</button>
     </div>`);
     $('[data-a=play]', row).onclick = () => { audio.select(); startPolish(t); };
     $('[data-a=auto]', row).onclick = () => { audio.tap(); autoPolish(t, bulk, box); };
@@ -121,12 +121,8 @@ function renderPolish(box) {
 function autoPolish(tier, count, box) {
   const R = ROUGH[tier];
   if (count <= 0) return;
-  const res = [];
-  for (let i = 0; i < count; i++) {
-    if (save.coins < R.cost || !save.rough[tier]) break;
-    save.coins -= R.cost;
-    res.push(applyPolish(tier, nextGem(tier), autoGrade(), rollCarat(tier)));
-  }
+  save.coins -= R.cost * count;
+  const res = polishMany(tier, count);
   persist();
   metaAch();
   refreshCoinPill(); // 実績のコインも反映してから表示
@@ -134,19 +130,15 @@ function autoPolish(tier, count, box) {
   haptic();
   const ov = el(`<div class="screen dim at-over">
     <div class="panel at-sum">
-      <div class="label">自動研磨 — ${R.name} ×${res.length}</div>
+      <div class="label">自動研磨 — ${R.name} ×${fmt(count)}</div>
       <div class="sum-list"></div>
       <div class="pfoot"><button class="btn primary" id="ok">OK</button></div>
     </div></div>`);
   const sl = $('.sum-list', ov);
-  // 同じ宝石はまとめて表示
-  const by = {};
-  for (const r of res) (by[r.gemId] = by[r.gemId] || []).push(r);
-  for (const [id, rs] of Object.entries(by)) {
-    const best = Math.max(...rs.map((r) => r.grade));
+  for (const g of res) {
     // ジュエルが開いたときは、その札だけにする（NEW・練度UP まで並べると、長い名前が細かく折れる）
-    const tags = rs.some((r) => r.opened) ? T_OPENED : [rs.some((r) => r.isNew) ? '<span class="ctag2 t-new">NEW</span>' : '', rs.some((r) => r.mAfter > r.mBefore) ? '<span class="ctag2 t-evo">練度UP</span>' : ''].join('');
-    sl.appendChild(el(`<div class="sum-row"><img src="${gemIcon(id, 48)}"><span>${GEMS[id].jp}${rs.length > 1 ? ` ×${rs.length}` : ''}</span>${tags}${gradeBadge(best)}</div>`));
+    const tags = g.opened ? T_OPENED : [g.isNew ? '<span class="ctag2 t-new">NEW</span>' : '', g.mUp ? '<span class="ctag2 t-evo">練度UP</span>' : ''].join('');
+    sl.appendChild(el(`<div class="sum-row"><img src="${gemIcon(g.gemId, 48)}"><span>${GEMS[g.gemId].jp}${g.count > 1 ? ` ×${fmt(g.count)}` : ''}</span>${tags}${gradeBadge(g.best)}</div>`));
   }
   $('#screens').appendChild(ov);
   guard($('#ok', ov), 400);

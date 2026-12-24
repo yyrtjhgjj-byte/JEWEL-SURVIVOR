@@ -3,7 +3,7 @@
 // =====================================================================
 import {
   ACH_GROUPS, PHILOS, charUnlockText, GEMS, WEAPONS, WEAPON_IDS, WEAPON_MAX, PASSIVES, PASSIVE_IDS, MAX_WEAPONS, MAX_CHARMS, CHARACTERS, CHAR_IDS, ENEMIES, SHOP, UPPER_SHOP, shopCost,
-  ACHIEVEMENTS, GACHA_COST, GACHA10_COST, GACHA_BULK, gachaPull, EXCHANGE, LIMIT_BREAK, charmLbText, charmLbMax,
+  ACHIEVEMENTS, GACHA_COST, GACHA10_COST, GACHA_BULK, gachaPull, gachaBulk, EXCHANGE, LIMIT_BREAK, charmLbText, charmLbMax,
 } from './data.js';
 import { gemIcon, chestIcon, coinIcon, roughIcon, artifactIcon, enemyImg, setEnemyImg, fillEnemyIcons, shopIcon, pickaxeIcon, warmIcons } from './render.js';
 import { mountLiveGem, liveId, GEM_LOOK } from './gem-gl.js';
@@ -1424,7 +1424,8 @@ export function showGacha() {
     if (save.coins < cost) return;
     save.coins -= cost;
     save.stats.gacha += n;
-    const results = gachaPull(n);
+    // 100 連からは、レア度ごとにまとめた結果
+    const bulk = GACHA_BULK.find((b) => b.n === n), results = bulk ? gachaBulk(bulk) : gachaPull(n);
     for (const r of results) save.rough[r.tier] = (save.rough[r.tier] || 0) + r.n;
     save.dust = (save.dust || 0) + results.reduce((a, r) => a + r.dust, 0);
     persist();
@@ -1454,8 +1455,8 @@ export function showGacha() {
     altar.classList.add('hidden');
     if (n === 1) {
       res.appendChild(el(gachaCardHTML(results[0], true)));
-    } else if (n >= 100) {
-      await gachaStacks(res, results);
+    } else if (bulk) {
+      await gachaStacks(res, results, n);
     } else {
       const wrap = el('<div class="gacha-result"></div>');
       res.appendChild(wrap);
@@ -1477,15 +1478,7 @@ export function showGacha() {
 }
 
 // 100 連からの結果：レア度ごとに 1 つの山に重ねて、手に入った原石の数を数え上げる（低いレア度から順に）
-async function gachaStacks(box, results) {
-  const by = {};
-  for (const r of results) {
-    const g = by[r.rank] || (by[r.rank] = { rank: r.rank, tier: r.tier, count: 0, n: 0, dust: 0 });
-    g.count++;
-    g.n += r.n;
-    g.dust += r.dust;
-  }
-  const groups = Object.values(by).sort((a, b) => rankNum(b.rank) - rankNum(a.rank));
+async function gachaStacks(box, groups, pulls) {
   const wrap = el('<div class="gacha-stacks"></div>');
   box.appendChild(wrap);
   const nodes = groups.map((g) => {
@@ -1493,21 +1486,21 @@ async function gachaStacks(box, results) {
     const s = el(`<div class="gstack r-${g.rank}">
       <div class="gs-pile"><i class="ghost"></i><i class="ghost"></i>
         <div class="gcard r-${g.rank}"><span class="rarbadge r-${g.rank}">${g.rank}</span><img src="${roughIcon(g.tier, R.color, 72)}"><div class="gn">${R.name}</div></div>
-        <b class="gs-n">×0</b></div>
+        <b class="gs-n ${g.n >= 1e4 ? 'wide' : ''}">×0</b></div>
       <div class="gs-total">ジェムダスト +${fmt(g.dust)}</div>
     </div>`);
     s.style.visibility = 'hidden';
     wrap.appendChild(s);
     return s;
   });
-  const dust = results.reduce((a, r) => a + r.dust, 0);
-  box.appendChild(el(`<div class="gs-sum">${results.length} 連 ／ ジェムダスト +${fmt(dust)}</div>`));
+  const dust = groups.reduce((a, g) => a + g.dust, 0);
+  box.appendChild(el(`<div class="gs-sum">${fmt(pulls)} 連 ／ ジェムダスト +${fmt(dust)}</div>`));
   for (let i = groups.length - 1; i >= 0; i--) {
     const s = nodes[i], g = groups[i];
     s.style.visibility = '';
     s.classList.add('in');
     audio.cardFlip(groups.length - 1 - i);
-    await countUp($('.gs-n', s), g.n, 380 + Math.min(100, g.count) * 6, (v) => '×' + Math.round(v));
+    await countUp($('.gs-n', s), g.n, 380 + Math.min(100, g.count) * 6, (v) => '×' + fmt(Math.round(v)));
     haptic();
     await wait(120);
   }

@@ -32,6 +32,30 @@ export function fmtShort(n) {
   return String(n);
 }
 
+// 確率 p の抽選を n 回して、当たった回数。回数が多いときは 1 回ずつ引かず、正規分布で近似する（100 万回でもすぐ返る）
+export function binom(n, p) {
+  if (n <= 0 || p <= 0) return 0;
+  if (p >= 1) return n;
+  const v = n * p * (1 - p);
+  if (v < 400) {
+    let k = 0;
+    for (let i = 0; i < n; i++) if (Math.random() < p) k++;
+    return k;
+  }
+  const g = Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(2 * Math.PI * Math.random());
+  return Math.max(0, Math.min(n, Math.round(n * p + Math.sqrt(v) * g)));
+}
+// 重み ws で n 回引いて、それぞれ何回出たか
+export function drawCounts(n, ws) {
+  let left = n, W = ws.reduce((a, w) => a + w, 0);
+  return ws.map((w, i) => {
+    const k = i === ws.length - 1 ? left : binom(left, w / W);
+    left -= k;
+    W -= w;
+    return k;
+  });
+}
+
 // その日の日付の文字列（ログインボーナス・経営の配当の 1 日の区切り）
 export function todayStr(d = new Date()) {
   return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;

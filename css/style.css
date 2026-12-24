@@ -2710,6 +2710,11 @@ html.lite .sl-marquee::before, html.lite .sl-marquee::after { animation: none; }
 .rough-row { gap: 7px; padding: 8px; }
 .rough-row .lr-sub { font-size: 10.5px; }
 .rough-row .lbtn { padding: 7px 8px; font-size: 12px; }
+/* 個数の桁が増えたら、名前の下に折り返す */
+.rough-row .lr-mid { min-width: 0; }
+.rough-row .lr-line { flex-wrap: wrap; justify-content: flex-start; column-gap: 7px; row-gap: 2px; }
+.rough-row .lbtn[data-a=auto] { flex-direction: column; gap: 2px; min-width: 66px; line-height: 1.15; }
+.rough-row .lbtn small { font: 500 10px/1.1 var(--font-mono); letter-spacing: -0.02em; color: #aab0c4; white-space: nowrap; }
 .pips i { width: 9px; height: 4px; border-radius: 0; background: rgba(255,255,255,0.12); }
 .pips i.on { background: var(--gold); box-shadow: none; }
 .pips.max i.on { background: var(--ok); box-shadow: none; }
@@ -3257,12 +3262,12 @@ html.lite .sl-marquee::before, html.lite .sl-marquee::after { animation: none; }
 /* 採掘の回数：深さの目盛り。下の行（たくさん掘る）ほど、左の縦の線が濃く太い */
 .mine-rows { width: 100%; max-width: 520px; --cut: 12px; --bc: color-mix(in srgb, var(--acc) 42%, #20232e); border: 1px solid var(--bc); clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%);
   background: linear-gradient(-45deg, var(--bc) calc(var(--cut) * 0.7071 + 1px), transparent 0) border-box, rgba(10, 12, 19, 0.86); counter-reset: d; }
-.mrow { --k: 0.18; position: relative; display: grid; grid-template-columns: 80px 1fr auto; align-items: center; gap: 10px; width: 100%; min-height: 50px; padding: 8px 18px 8px 24px; border: 0; background: none; color: #fff; text-align: left; font: inherit; cursor: pointer; }
+.mrow { --k: 0.18; position: relative; display: grid; grid-template-columns: 104px 1fr auto; align-items: center; gap: 10px; width: 100%; min-height: 50px; padding: 8px 18px 8px 24px; border: 0; background: none; color: #fff; text-align: left; font: inherit; cursor: pointer; }
 .mrow + .mrow { border-top: 1px solid rgba(255, 255, 255, 0.08); }
 .mrow::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--acc); opacity: var(--k); }
 /* 目盛り：行の頭の短い線 */
 .mrow::after { content: ''; position: absolute; left: 3px; top: 50%; width: 9px; height: 1px; background: var(--acc); opacity: 0.8; }
-.mrow:nth-child(2) { --k: 0.4; } .mrow:nth-child(3) { --k: 0.6; } .mrow:nth-child(4) { --k: 0.8; } .mrow:nth-child(5) { --k: 1; }
+.mrow:nth-child(2) { --k: 0.4; } .mrow:nth-child(3) { --k: 0.6; } .mrow:nth-child(4) { --k: 0.8; } .mrow:nth-child(n+5) { --k: 1; }
 .mrow b { font: 600 20px/1 var(--font-mono); letter-spacing: -0.02em; }
 .mrow span { font-size: 11.5px; color: #aab0c4; line-height: 1.35; white-space: nowrap; }
 .mrow em { font: 600 13.5px/1 var(--font-mono); color: var(--gold); display: grid; gap: 5px; justify-items: end; }
@@ -3393,6 +3398,9 @@ html.lite .sl-marquee::before, html.lite .sl-marquee::after { animation: none; }
 .gs-pile .gcard img { width: 42px; height: 42px; }
 .gs-n { right: -10px; bottom: -5px; font-family: var(--font-mono); font-size: 22px; text-shadow: 0 2px 0 #000; }
 .gstack.r-UR .gs-n { filter: drop-shadow(0 2px 0 #000); }
+/* 桁の大きい数は、札の枠に重ねず下に出す */
+.gs-pile:has(.gs-n.wide) { margin-bottom: 14px; }
+.gs-n.wide { right: 50%; bottom: -17px; transform: translateX(50%); font-size: 20px; white-space: nowrap; }
 
 .zitem.zstage { padding-right: 28px; }
 .zitem.zstage .zname { font-size: clamp(12px, 3.4vw, 14px); text-overflow: ellipsis; }
@@ -3525,8 +3533,8 @@ html.lite .sl-marquee::before, html.lite .sl-marquee::after { animation: none; }
   .bx-r1 .bx-help { width: 28px; }
   .bx-r1 .coinpill { padding-left: 6px; padding-right: 6px; gap: 4px; font-size: 11px; }
 }
-/* 幅 389 までの端末の採掘：確定の説明を回数の下に出す（横に並べると 1 文字だけ折れる） */
-@media (max-width: 389px) {
+/* スマートフォンの採掘：確定の説明を回数の下に出す（横に並べると、×1000000 と重なる） */
+@media (max-width: 480px) {
   .mrow { grid-template-columns: 1fr auto; row-gap: 5px; }
   .mrow span { grid-row: 2; grid-column: 1; }
   .mrow em { display: contents; }
@@ -3534,6 +3542,12 @@ html.lite .sl-marquee::before, html.lite .sl-marquee::after { animation: none; }
   .mrow em div { grid-column: 2; }
   .mrow em small { grid-row: 2; grid-column: 2; text-align: right; align-self: center; }
   .mrow span:empty { display: none; }
+}
+/* 幅 320 の端末の一覧：名前や値段の桁が長い行は、段の印や説明を次の行へ送る */
+@media (max-width: 350px) {
+  .lrow .lr-line { flex-wrap: wrap; row-gap: 3px; }
+  .rough-row .lr-ico { width: 28px; height: 28px; }
+  .rough-row .lr-sub { white-space: normal; }
 }
 /* 背の低い端末の百獣の詳細：絵を小さくして、調節のつまみまで見えるようにする */
 @media (max-height: 620px) {

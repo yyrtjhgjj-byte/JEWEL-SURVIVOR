@@ -406,6 +406,22 @@ const freeze = () => {
     is('あとの百獣（最後のステージの手前まで・サンゴ 10 個）', await late({ stages: done(last - 1), jewels: { coral: { n: 10, best: 1, ct: 1, have: 10 } } }), 'false 7');
     is('あとの百獣（全ステージ）', await late({ stages: done(last), jewels: { coral: { n: 10, best: 1, ct: 1, have: 10 } } }), 'true 11');
     is('あとの百獣（クリア前に召喚してあった）', await late({ stages: done(6), beasts: { coral: 2 } }), 'true 11');
+    // まとめて掘る・まとめて磨く：回数・確定の秘石・原石と宝石の数が合うか
+    is('まとめて掘る・磨く', await p.evaluate(async () => {
+      const D = await import('/js/data.js'), A = await import('/js/atelier.js'), s = window.__save, bad = [];
+      for (const b of D.GACHA_BULK) {
+        const g = D.gachaBulk(b), n = g.reduce((a, x) => a + x.count, 0), ur = (g.find((x) => x.rank === 'UR') || {}).count;
+        if (n !== b.n || !(ur >= b.ur)) bad.push(`×${b.n} 回数 ${n} 秘石 ${ur}`);
+      }
+      for (const n of [1, 2, 7, 5000, 1140000]) {
+        s.jewels = {};
+        s.rough.shard = n + 3;
+        const was = s.stats.polished || 0, r = A.polishMany('shard', n), J = Object.values(s.jewels), sum = (k) => J.reduce((a, x) => a + x[k], 0);
+        const got = [r.reduce((a, x) => a + x.count, 0), sum('n'), sum('have'), s.stats.polished - was, s.rough.shard - 3];
+        if (got.join() !== [n, n, n, n, 0].join() || J.some((x) => !(x.best >= 0 && x.best <= 1 && x.ct >= A.ROUGH.shard.ct[0] && x.ct <= A.ROUGH.shard.ct[1]))) bad.push(`${n} 個 ${got}`);
+      }
+      return bad.join(' ／ ');
+    }), '');
     // 百獣の値段：50 レベルごとに 2 倍。1 つずつでもまとめてでも、減る宝石の数は同じ。使った数は転生の合流で戻る
     await see({ ...now6, beasts: {}, jewels: { ruby: { n: 1, best: 1, ct: 1, have: 545 } } });
     is('百獣の値段（宝石 545 個）', await p.evaluate(async () => {
