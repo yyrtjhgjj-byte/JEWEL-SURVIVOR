@@ -9,7 +9,7 @@ import { ELEMENTS, GEM_ELEMENT } from './elements.js';
 import { gemIcon, roughIcon, shopIcon, pickaxeIcon, gavelIcon, enemyIcon, artifactIcon, itemSprite, xpSprite, coinIcon } from './render.js';
 import { hasRaw } from './gem-gl.js';
 import { ROUGH } from './atelier.js';
-import { BEASTS, beastIcon } from './beasts.js';
+import { beastIcon } from './beasts.js';
 import { BREAK_TIME, RUSH_GAP, THIEF_LIFE } from './game.js';
 import { GATES, GATE_NAME, HEAT_MAX, JUMP } from './stages.js';
 
@@ -283,7 +283,6 @@ export function helpTopics() {
       lead: '同じ宝石を 10 個消費し、対応する宝石彫刻を召喚・強化します。',
       parts: [
         { h: '召喚・強化とボーナス', p: '召喚と 10 個ごとの強化で固有永続ボーナスが上昇（上限なし）。さらに召喚済み 1 種につき与ダメージ +5%。使用してもコレクション練度は下がりません。' },
-        { h: '守りの百獣', rows: [[null, BEASTS.pectolite.name, '受けるダメージを割合で軽減。'], [null, BEASTS.rhodochrosite.name, '倒れるはずの一撃を HP 1 で耐える。強化すると、次に耐えられるまでが短くなります。']] },
       ],
     },
     auction: {
