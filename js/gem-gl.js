@@ -57,7 +57,7 @@ export const GEM_LOOK = {
   peridot: T('step', 1.67, 0.02, [0.6, 0.92, 0.12], 1.0),
   iolite: T('pear', 1.54, 0.017, [0.26, 0.24, 0.93], 1.8, { pleo: [0.56, 0.52, 0.76], spin0: 180 }),
   kyanite: T('baguette', 1.72, 0.02, [0.12, 0.32, 0.95], 1.1),
-  tourmaline: T('baguette', 1.63, 0.017, [1.0, 0.19, 0.46], 1.4, { bi: [0.13, 0.82, 0.33], exp: 1.1 }),
+  tourmaline: T('baguette', 1.63, 0.017, [1.0, 0.36, 0.58], 1.35, { bi: [0.3, 0.87, 0.5], exp: 0.78, fill: 3 }),
   titanite: T('trillion', 1.95, 0.051, [0.86, 0.88, 0.32], 0.8, { spin0: 180, fire: 6, env: 'titan' }),
   milkyquartz: { mode: 'milk', cut: 'asscher', kind: 1, ri: 1.544, env: 'diamond' },
   milkyquartz_raw: { mode: 'milk', cut: 'point', kind: 0, ri: 1.544, spin0: -18, tilt0: 8 },
