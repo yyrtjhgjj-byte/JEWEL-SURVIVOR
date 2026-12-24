@@ -6,7 +6,7 @@ import {
   charmLbMax, charmLbPer,
 } from './data.js';
 import { TAU, rand, randi, pick, chance, weightedPick, mix, ease } from './util.js';
-import { STAGES, STAGE_BY_ID, HEAT_MAX, heatMods, runPower, TIME_SCALE, rushStep, rushList } from './stages.js';
+import { STAGES, STAGE_BY_ID, HEAT_MAX, heatMods, runPower, TIME_SCALE, rushStep } from './stages.js';
 import { AI, onEnemyKilled, thiefTick, spillEaten, spawnWall, tickWalls, moveInWall } from './enemies.js';
 import { FORM2, harmless, drawOuroboros, drawDevour } from './ouroboros.js';
 import { SERPENT_WARM, warmSerpent } from './serpent.js';
@@ -254,7 +254,7 @@ export class Game {
     // 最高記録の続きから始めたときの開始位置（それまでに倒した数。rushWarp）
     this.rushFrom = 0;
     this.rushNextT = 3;
-    this.rushOrder = rushList(this.stage).map((e) => ({ enemy: e.enemy, mul: e.mul || 1, t: e.t, home: e.home }));
+    this.rushOrder = this.stage.events.filter((e) => e.type === 'boss').map((e) => ({ enemy: e.enemy, mul: e.mul || 1, t: e.t, home: e.home }));
     // 最終ボス連戦：いま戦っているボスのもとのステージ（ボスが呼ぶ雑魚の強さにも使う）
     this.rushHome = null;
     this.hazards = new Hazards(this, this.rush || this.train ? { ...this.stage, hazard: null } : this.stage);
@@ -467,7 +467,7 @@ export class Game {
   bossHp(type, st, mul) {
     // 予定表にないボス（ボスが呼ぶ仲間）は、最終ボスとの HP の比で決める
     const of = (B) => (B[type] || ENEMIES[type].hp * B[st.finalBoss] / ENEMIES[st.finalBoss].hp) * mul;
-    return this.run ? of(this.run.boss) * this.adapt() * (this.chaos ? CHAOS_BOSS : 1) : of(st.run.rush) * (this.rush ? RUSH_WARM[this.rushKills] || 1 : 1);
+    return this.run ? of(this.run.boss) * this.adapt() * (this.chaos ? CHAOS_BOSS : 1) : of(st.run.rush) * (this.rush ? RUSH_WARM[this.rushKills * this.rushUnit] || 1 : 1);
   }
 
   // 自機の火力の目安（武器 1 つの群れへの DPS の目安：Lv1 約 300、Lv4 約 700、Lv8 約 6500、進化後 約 20000。wbench.js の計測とほぼ同じ桁）
@@ -900,7 +900,7 @@ export class Game {
     // 一対一のボスの初回は、来る場面（duel.js）が名前・曲・HP バーを出す
     if (duel && this.duel.cine) return;
     this.hooks.bossBar(e);
-    this.hooks.banner(ENEMIES[ev.enemy].name, 'boss', `${lap + 1} 周目 ・ ${(this.rushKills % n) + 1} / ${n}`);
+    this.hooks.banner(ENEMIES[ev.enemy].name, 'boss', `${lap + 1} 周目${n > 1 ? ` ・ ${(this.rushKills % n) + 1} / ${n}` : ''}`);
     // keepBgm のステージ（アザトース）は、目覚めの曲のまま次の周に入らないよう、ボスが出るたびにステージの曲へ戻す
     audio.playBgm(hs.keepBgm ? hs.bgm : this.bossBgm(ev.enemy, hs));
     this.fx.shake(12);
@@ -1065,10 +1065,12 @@ export class Game {
     this.player.hp = this.stats.maxHp;
     this.modalQueue.push({ type: 'rushWarp', n: from + 1, from, ...got });
   }
+  // 1 体が何体ぶんか：1 体で 1 周の章（第5章〜）も、ほかのステージの 1 周（3 体）と同じだけ宝箱で育ち、始めの割引（RUSH_WARM）も同じ周で終わるように
+  get rushUnit() { return this.rushOrder.length > 1 ? 1 : 3; }
   // BOSS モードの k 体目の宝箱の追加の枠（2 倍の周では k-1）。1 周の強化が 2 倍より大きい最終ボス連戦は、
   // 強さの伸びに合わせて「2 倍の周なら何体目ぶんか」（r = log2(倍率) 倍）の宝箱をまとめて 1 つにする
   rushChestPlus(k) {
-    const r = Math.log2(rushStep(this.stage));
+    const r = Math.log2(rushStep(this.stage)) * this.rushUnit;
     const a = Math.floor(r * (k - 1) + 1e-9) + 1, b = Math.max(a, Math.floor(r * k + 1e-9));
     let plus = 0;
     for (let j = a; j <= b; j++) plus += j - 1;
@@ -2003,7 +2005,8 @@ export class Game {
       this.rushRough(e, false);
       if (this.rushKills % this.rushOrder.length === 0) {
         this.rushRough(e, true);
-        this.hooks.banner(`${this.rushKills / this.rushOrder.length} 周 達成`, 'victory');
+        // 1 体で 1 周の章（第5章〜）は、倒すたびに出てしまうので出さない
+        if (this.rushOrder.length > 1) this.hooks.banner(`${this.rushKills / this.rushOrder.length} 周 達成`, 'victory');
       }
     }
     this.lasers.length = 0;

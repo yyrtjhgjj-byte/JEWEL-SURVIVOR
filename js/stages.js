@@ -533,8 +533,6 @@ for (const st of FINALE_STAGES) STAGE_BY_ID[st.id] = st;
 export const stageTag = (st) => (st.finale ? 'FINALE' : `STAGE ${st.no}`);
 // BOSS モードで 1 周ごとに強くなる倍率（最終ボス連戦は周を短くするため 3 倍、ほかは 2 倍）
 export const rushStep = (st) => (st && st.finale ? 3 : 2);
-// BOSS モードで 1 周に戦うボスの並び。1 体しかいないステージ（第5章）は、同じボスと 3 回戦って 1 周
-export const rushList = (st) => { const b = st.events.filter((e) => e.type === 'boss'); return b.length === 1 ? [b[0], b[0], b[0]] : b; };
 // 敵が最初に登場する章（ステージの出現表・イベントから。ボスが呼ぶ眷属などはステージの kin。どこにも書いていない敵は第1章）
 export function enemyChapter(id) {
   for (const st of STAGES) {

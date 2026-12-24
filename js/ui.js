@@ -9,7 +9,7 @@ import { gemIcon, coinIcon, roughIcon, artifactIcon, enemyImg, setEnemyImg, fill
 import { mountLiveGem, liveId, GEM_LOOK } from './gem-gl.js';
 import { diagCrashes, diagLaunches, diagNotes, clearDiag, diagNote, diagNow } from './diag.js';
 import { ARTIFACTS, ARTIFACT_BY_ID, artifactUnlocked, unlockedArtifacts, artifactByAch, artNew, artSeen } from './artifacts.js';
-import { STAGES, STAGE_BY_ID, HEAT_MAX, heatMods, runPower, CHAPTERS, enemyChapter, FINALE_STAGES, stageTag, rushStep, rushList, gateOpen, gateText, philosOpen, chaosOpen as chaosDone } from './stages.js';
+import { STAGES, STAGE_BY_ID, HEAT_MAX, heatMods, runPower, CHAPTERS, enemyChapter, FINALE_STAGES, stageTag, rushStep, gateOpen, gateText, philosOpen, chaosOpen as chaosDone } from './stages.js';
 import { playUnlocks, hasUnlocks, unlocking } from './unlock.js';
 import { fmt, fmtTime, pick, todayStr, setHTML, imgUrl } from './util.js';
 import { ELEMENTS, elemOf, elementMul } from './elements.js';
@@ -750,7 +750,7 @@ export function showStageSelect() {
   };
   // BOSS モードの最高記録と、1 周のボスの数
   const rushBest = (id) => (id && (save.bossRush || {})[id]) || 0;
-  const rushPer = (id) => rushList(STAGE_BY_ID[id]).length;
+  const rushPer = (id) => STAGE_BY_ID[id].events.filter((e) => e.type === 'boss').length;
   // 武器・チャームを自由に選ぶ並び（BOSS モードとトレーニングで共通）。
   // pairs：選んだ武器の進化の相方のチャーム → その武器の宝石（枠を光らせ、右上に武器の印を出す）
   const pickHTML = (ids, list, max, k, pairs = {}) => ids.map((id) => {
@@ -2170,7 +2170,7 @@ export function hud(g) {
     // 周と、いま出ているボス（次のボスが出るまでは倒したボス）が 1 周の何体目か
     const n = g.rushOrder.length, c = g.rushCur ?? g.rushKills;
     // BOSS モードは LV を出さないので、オートコレクトの印はここに付ける
-    const lt = `${Math.floor(c / n) + 1} 周目 ・ ${(c % n) + 1} / ${n}${g.autoOn ? '<span class="autotag">AUTO</span>' : ''}`;
+    const lt = `${Math.floor(c / n) + 1} 周目${n > 1 ? ` ・ ${(c % n) + 1} / ${n}` : ''}${g.autoOn ? '<span class="autotag">AUTO</span>' : ''}`;
     if (H.rushlap.innerHTML !== lt) H.rushlap.innerHTML = lt;
   }
   if (g.kills !== lastKills) { H.kills.textContent = fmt(g.kills); lastKills = g.kills; }
