@@ -544,14 +544,21 @@ export const rushStep = (st) => (st && st.finale ? 3 : 2);
 // 攻撃力は HP よりゆるく伸ばす（同じ倍率だと、数周で必ず一撃になる）。HP が 2 倍の周で 1.2 倍、3 倍の周で約 1.3 倍
 export const RUSH_DMG = Math.log2(1.2);
 // 飛び級：ボスを楽に倒せるうちは先へ飛ぶ（育ちきっていると、ちょうどよい強さまで瞬殺が続くため）。
-// [倒すまでの秒数, HEAT の上限の伸び（最終ボス）, BOSS モードで飛ばす周（その周でいちばんかかったボス）]。秒数は攻撃が通る間だけ数える（game.js の openT）
-export const JUMP = [[2, 30, 4], [5, 15, 3], [10, 10, 2], [20, 5, 1]];
-const jumpRow = (t) => (typeof t === 'number' ? JUMP.find((r) => t <= r[0]) : null);
-export const heatJump = (t) => (jumpRow(t) || [0, 1])[1];
+// 秒数は攻撃が通る間だけ数える（game.js の openT）
+const jumpRow = (list, t) => (typeof t === 'number' ? list.find((r) => t <= r[0]) : null);
+// HEAT：[最終ボスを倒すまでの秒数, 選べる上限の伸び]。敵の HP は HEAT 1 段階ごとに同じ量だけ増えるので、高い HEAT ほど 1 段階が軽い。
+// なので HEAT 100 より上では、今の HEAT に比例して伸ばす（表の数が、そのまま今の HEAT の何 % か）
+export const HEAT_JUMP = [[1, 100], [2, 70], [5, 50], [10, 35], [20, 20], [30, 10], [45, 5]];
+export function heatJump(t, heat = 0) {
+  const r = jumpRow(HEAT_JUMP, t);
+  return r ? Math.round(r[1] * Math.max(1, heat / 100)) : 1;
+}
+// BOSS モード：[その周でいちばんかかったボスの秒数, 飛ばす周]
+export const RUSH_JUMP = [[2, 4], [5, 3], [10, 2], [20, 1]];
 // 飛ばす周は 2 倍の周で決めてあるので、1 周の強化がもっと大きい最終ボス連戦では、強さの伸びが同じくらいになる周の数にする
 export function rushJump(t, st) {
-  const r = jumpRow(t);
-  return r ? Math.max(1, Math.round((r[2] + 1) / Math.log2(rushStep(st)))) - 1 : 0;
+  const r = jumpRow(RUSH_JUMP, t);
+  return r ? Math.max(1, Math.round((r[1] + 1) / Math.log2(rushStep(st)))) - 1 : 0;
 }
 // 選べる HEAT の上限：クリアした HEAT の次まで。飛び級で開いた分があればそこまで（heatOpen）
 export const heatTop = (rec) => (rec && rec.cleared ? Math.min(HEAT_MAX, Math.max((rec.heat ?? 0) + 1, rec.heatOpen || 0)) : 0);
