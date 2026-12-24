@@ -161,6 +161,8 @@ export function trainDummyHp(n) {
 // （半径 13 以下は 1、16 で 0.72、20 で 0.5、24 で 0.37）。エリートはさらに 0.3 倍、ボスは 0.05
 const kbWeight = (d, elite) => (d.boss ? 0.05 : Math.min(1, Math.pow(13 / d.r, 1.6)) * (elite || d.ai === 'thief' ? 0.3 : 1));
 
+// フィーバーが始まったときの、四辺から差し込む光が引くまでの秒数
+const FEVER_GLOW = 1.1;
 const KILL_MILESTONES = [100, 250, 500, 1000, 1500, 2000, 3000, 4000, 5000, 7500, 10000];
 
 // 必要経験値。Lv15（2:00 ごろ）までの序盤はそのままに、そのあとの伸びを大きくしてある（1 レベルごとの増分が Lv15・30・60 を境に増える）
@@ -1864,9 +1866,8 @@ export class Game {
     this.fx.ring(e.x, e.y, e.r, e.r * 3, 0.5, '#ffe39a', 10);
     this.fx.burst(e.x, e.y, '#ffe39a', 30, 320, 0.7, 14);
     this.fx.shake(10);
-    this.hooks.banner('BREAK', 'victory', `${BREAK_TIME}秒間 被ダメージ×2`);
-    audio.crit();
-    audio.bigWin();
+    this.hooks.banner('BREAK', 'break', `${BREAK_TIME}秒間 被ダメージ×2`);
+    audio.bossBreak();
   }
 
   // 倒した敵が落とすコイン（ランとトレーニングで共通）。コハクで倒すと落としやすい
@@ -2125,7 +2126,7 @@ export class Game {
         else pk.vac = true;
       }
       this.hooks.banner('LODESTONE', 'item', 'すべてを引き寄せた');
-      audio.levelUp();
+      audio.magnet();
     }
     // 呪われた宝石：1 分ごとにエリート
     if (this.artSet.has('hope') && this.time >= this.hopeNext) {
@@ -2180,7 +2181,6 @@ export class Game {
     audio.fever();
     audio.tempoMul = FEVER_TEMPO;
     this.hooks.fever(true, this.feverDur);
-    this.fx.screenFlash(0.5, '#ffe6ff');
     this.fx.confetti(this.player.x, this.player.y, 50, 420);
   }
 
@@ -2368,7 +2368,7 @@ export class Game {
       case 'magnet':
         for (const q of this.pickups) if (q.kind === 'xp' || q.kind === 'coin') q.vac = true;
         this.hooks.banner('MAGNET', 'item', '全経験値を回収');
-        audio.levelUp();
+        audio.magnet();
         break;
       case 'rough': {
         const R = ROUGH[pk.value];
@@ -2384,7 +2384,7 @@ export class Game {
       case 'clock':
         this.timeStopT = 6;
         this.hooks.banner('TIME STOP', 'item', '6秒間 敵が停止');
-        audio.miracle();
+        audio.timeStop();
         break;
       case 'chest':
       case 'bigchest':
@@ -3329,7 +3329,30 @@ export class Game {
       ctx.strokeStyle = `hsl(${(this.clock * 360) % 360},100%,65%)`;
       ctx.strokeRect(bw / 2, bw / 2, CW - bw, CH - bw);
       ctx.globalAlpha = 1;
+      // 始まった瞬間：四辺から虹色の光が差し込んで引いていく（画面の中は白くしない。白い全画面の光は撃破と復活のもの）
+      const k = 1 - ((this.feverDur || 10) - this.feverT) / FEVER_GLOW;
+      if (k > 0) this.drawEdgeGlow(ctx, CW, CH, Math.min(1, k));
     }
+  }
+
+  drawEdgeGlow(ctx, CW, CH, k) {
+    const d = Math.min(CW, CH) * (0.1 + 0.24 * k), hue = this.clock * 360;
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = 0.85 * k;
+    const side = (i, x0, y0, x1, y1, x, y, w, h) => {
+      const g = ctx.createLinearGradient(x0, y0, x1, y1), h0 = (hue + i * 90) % 360;
+      g.addColorStop(0, `hsl(${h0},100%,60%)`);
+      g.addColorStop(0.35, `hsla(${h0},100%,55%,0.35)`);
+      g.addColorStop(1, `hsla(${h0},100%,50%,0)`);
+      ctx.fillStyle = g;
+      ctx.fillRect(x, y, w, h);
+    };
+    side(0, 0, 0, 0, d, 0, 0, CW, d);
+    side(1, CW, 0, CW - d, 0, CW - d, 0, d, CH);
+    side(2, 0, CH, 0, CH - d, 0, CH - d, CW, d);
+    side(3, 0, 0, d, 0, 0, 0, d, CH);
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
   }
 
   drawIndicators(ctx, camX, camY) {

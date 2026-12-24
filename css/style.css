@@ -541,6 +541,7 @@ button { font-family: inherit; cursor: pointer; color: inherit; }
   animation: bannerIn 0.31s cubic-bezier(.2,1.2,.4,1) backwards, prismMove 1.2s linear infinite;
 }
 .banner.fever { font-size: min(16vw, 72px); font-style: italic; }
+.banner.break { color: #ffab2e; text-shadow: 0 0 20px rgba(255,120,20,0.95), 0 0 3px rgba(0,0,0,0.9); font-size: min(10vw, 44px); font-style: italic; }
 .banner.milestone { color: #ffe39a; text-shadow: 0 0 18px rgba(255,197,61,0.9); font-size: min(6vw, 24px); }
 .banner.combo { color: #fff; text-shadow: 0 0 18px rgba(255,79,216,0.9); font-style: italic; }
 .banner.item { color: #bff6ff; text-shadow: 0 0 18px rgba(63,200,255,0.9); font-size: min(6vw, 24px); }

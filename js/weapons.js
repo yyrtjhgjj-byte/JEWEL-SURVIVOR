@@ -377,7 +377,7 @@ export const LOGIC = {
             g2.fx.burst(pr.tx, pr.ty, K('#ffd24a'), 4, 180, 0.4, 9);
             shatter(g2.fx, 'amber', pr.tx, pr.ty, -Math.PI / 2, 5, 230, 5, 2.4);
             g2.fx.ring(pr.tx, pr.ty, 6, R, 0.28, K('#ffe07a'), 5);
-            audio.coin();
+            audio.coinDrop();
             if (evo && hit && chance(0.025 * g2.stats.luck)) g2.jackpot(pr.tx, pr.ty);
           },
         });

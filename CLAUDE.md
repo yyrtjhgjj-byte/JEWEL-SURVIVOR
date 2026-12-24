@@ -130,7 +130,7 @@
 ## 6. リリース手順
 
 1. 作業ブランチはセッションで指定されたもの。main に取り込むときに origin/main から作り直すので、先に `git status` で未コミットの新規ファイルを確認する。
-2. sw.js の `CACHE` の版数を 1 つ上げる（現在 `jewel-survivor-v358`）。新しいファイルは `ASSETS`（ボスの絵は `BOSS_PICS`）にも足す。起動時に読む JS を足した・減らしたときは、`PRELOAD=1 node tools/test/files.js` で index.html の先読みの一覧を書き直す。
+2. sw.js の `CACHE` の版数を 1 つ上げる（現在 `jewel-survivor-v359`）。新しいファイルは `ASSETS`（ボスの絵は `BOSS_PICS`）にも足す。起動時に読む JS を足した・減らしたときは、`PRELOAD=1 node tools/test/files.js` で index.html の先読みの一覧を書き直す。
 3. `node --check` と、変えた箇所だけのテスト。`files.js`・`fonts.js`・`quality.js`（§7。合わせて 15 秒ほど）は毎回回す。
 4. 取り込み：
    ```sh

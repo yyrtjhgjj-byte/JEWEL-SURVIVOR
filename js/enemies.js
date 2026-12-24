@@ -1143,8 +1143,9 @@ export const AI = {
     if (enraged && !e.rbBoth) {
       e.rbBoth = true;
       g.ebullets.length = 0;
-      g.fx.screenFlash(0.5, '#fff2c0');
-      g.hooks.banner('CONIUNCTIO', 'boss', '日と月が結ばれた — 両方の頭が目覚める');
+      // 名前と光は、ステージの得する合体（CONIUNCTIO、金の光）と分ける。RES BINA はレビスの語源「二つのもの」
+      g.fx.screenFlash(0.5, '#7f8cff');
+      g.hooks.banner('RES BINA', 'boss', '両方の頭が目覚めた — 光の輪と三日月の波');
       audio.evolve();
     }
     const sun = enraged || e.rbMode === 0, moon = enraged || e.rbMode === 1;
@@ -1197,7 +1198,7 @@ export const AI = {
       e.pv2 = enraged ? 4.6 : 5.8;
       e.pvPat = (e.pvPat + 1) % 4;
       if (e.pvPat === 0) {
-        // 孔雀の尾：尾を広げ、目玉模様から自機の方へ扇状の光線（少しずつ開いていく）
+        // アルゴスの目：尾を広げ、目玉模様から自機の方へ扇状の光線（少しずつ開いていく）
         e.fanT = 2.6;
         const a0 = Math.atan2(p.y - e.y, p.x - e.x);
         const n = enraged ? 5 : 4;
@@ -1205,7 +1206,8 @@ export const AI = {
           const k = i - (n - 1) / 2;
           laser(g, e, a0 + k * 0.42, { tele: 1.0, dur: 1.4, w: 14, len: 640, color: RAINBOW[(i * 2) % 6], mul: 0.7, va: k * 0.05 });
         }
-        g.hooks.banner('CAUDA PAVONIS', 'warning', '尾を広げた — 目玉模様から光線');
+        // 得する色の輪（CAUDA PAVONIS）と名前を分ける。百の目を持つアルゴスの目が、孔雀の尾の模様になった
+        g.hooks.banner('OCULI ARGI', 'warning', '尾を広げた — 目玉模様から光線');
         audio.warning();
       } else if (e.pvPat === 1) {
         // 羽根の雨：自機の周りに羽根が刺さる

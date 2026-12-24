@@ -372,6 +372,44 @@ class AudioEngine {
       this.tone(mtof(88), 0.22, { type: 'square', vol: 0.05, when: 0.06 });
     });
   }
+  // コハクの金貨が地面に落ちた音（拾った音の coin と分ける）：低めの金属が短く鳴って、小さく跳ねる
+  coinDrop() {
+    if (!this.throttle('coinDrop', 50)) return;
+    const i = (Math.random() * 3) | 0;
+    this.sample(`coinDrop${i}`, 0.24, () => {
+      const f = [740, 830, 930][i];
+      this.noise(0.03, { vol: 0.07, freq: 3200, q: 0.8 });
+      this.tone(210, 0.05, { type: 'sine', vol: 0.06, slide: 110 });
+      for (const [at, v] of [[0, 1], [0.085, 0.45], [0.135, 0.22]]) {
+        this.tone(f, 0.08, { type: 'triangle', vol: 0.055 * v, when: at });
+        this.tone(f * 2.32, 0.06, { type: 'sine', vol: 0.045 * v, when: at });
+        this.tone(f * 4.25, 0.03, { type: 'sine', vol: 0.02 * v, when: at });
+      }
+    });
+  }
+  // マグネット・ロードストーン：低い所から吸い上げる音と、吸い寄せられた粒が当たる音
+  magnet() {
+    this.sample('magnet', 0.85, () => {
+      this.noise(0.6, { vol: 0.2, freq: 260, slide: 5200, q: 2.4 });
+      this.tone(95, 0.55, { type: 'sine', vol: 0.2, slide: 520, attack: 0.12 });
+      this.tone(97, 0.55, { type: 'triangle', vol: 0.07, slide: 1040, attack: 0.12 });
+      for (let i = 0; i < 6; i++) this.tone(1500 + (i * 370) % 900, 0.05, { type: 'triangle', vol: 0.05, when: 0.42 + i * 0.045 });
+    });
+  }
+  // タイムストップ：時計の刻みが 3 回、だんだん遅く低くなって止まる
+  timeStop() {
+    this.sample('timeStop', 1.25, () => {
+      [[0, 2600, 0.2], [0.13, 2050, 0.2], [0.31, 1500, 0.18]].forEach(([at, f, v]) => {
+        this.noise(0.03, { vol: v * 1.4, freq: f * 1.6, q: 3, when: at });
+        this.tone(f, 0.05, { type: 'square', vol: 0.07, when: at });
+      });
+      this.tone(720, 0.5, { type: 'triangle', vol: 0.11, slide: 60, when: 0.42 });
+      this.noise(0.45, { vol: 0.1, freq: 3600, slide: 160, q: 1.4, when: 0.42 });
+      this.tone(64, 0.32, { type: 'sine', vol: 0.26, slide: 40, when: 0.86 });
+      this.tone(230, 0.2, { type: 'triangle', vol: 0.16, slide: 120, when: 0.86 });
+      this.noise(0.05, { vol: 0.14, freq: 700, q: 1, when: 0.86 });
+    });
+  }
   heal() {
     this.sample('heal', 0.4, () => [72, 76, 79, 84].forEach((n, i) => this.tone(mtof(n), 0.18, { type: 'sine', vol: 0.08, when: i * 0.05 })));
   }
@@ -516,6 +554,19 @@ class AudioEngine {
     this.sample('bossDie', 1.55, () => {
       for (let i = 0; i < 6; i++) this.noise(0.5, { vol: 0.2, freq: 800 - i * 100, q: 0.5, type: 'lowpass', when: i * 0.12 });
       this.tone(60, 1.5, { type: 'sine', vol: 0.3, slide: 25 });
+    });
+  }
+  // ブレイク：硬い殻が割れて崩れ落ちる（撃破の bigWin と分けるので、和音は鳴らさない）
+  bossBreak() {
+    this.sample('bossBreak', 1.0, () => {
+      this.noise(0.05, { vol: 0.42, freq: 5200, q: 0.7 });
+      this.noise(0.4, { vol: 0.28, freq: 1800, slide: 110, q: 0.6, type: 'lowpass' });
+      this.tone(150, 0.45, { type: 'sine', vol: 0.32, slide: 38 });
+      this.tone(620, 0.3, { type: 'sawtooth', vol: 0.05, slide: 90 });
+      [3900, 2950, 3400, 2500, 2850, 2050, 2300, 1650].forEach((f, i) => {
+        this.noise(0.04, { vol: 0.13 - i * 0.012, freq: f * 1.5, q: 5, when: 0.09 + i * 0.065 });
+        this.tone(f, 0.07, { type: 'triangle', vol: 0.05 - i * 0.004, when: 0.09 + i * 0.065 });
+      });
     });
   }
   gameOver() {
