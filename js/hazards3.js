@@ -125,7 +125,7 @@ const YUSHU = {
   avoid(h, p) {
     return beamAway(p, h.s.blades);
   },
-  ground(h, ctx) {
+  warn(h, ctx) {
     for (const b of h.s.blades) if (!b.fired) drawBeamWarn(ctx, { ...b, color: '#e8f4ff' });
   },
   objects(h, ctx) {

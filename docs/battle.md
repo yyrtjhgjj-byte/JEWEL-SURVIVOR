@@ -81,7 +81,7 @@
 ### バランスの考え方
 計測は CLAUDE.md §7 の `stage-curve.js`（ステージの並び・腕前別）、`boss-time.js`（ボス戦の秒数）、`rush-time.js`（BOSS モードの連戦の秒数）、`sim.js`（ラン計測）、`wbench.js`（武器潜在火力）。
 - 敵の強さは `stages.js` の `RUN` の表 1 枚で決める（`[雑魚 HP, 攻撃力, [ボスの HP], [BOSS モードのボスの HP]]`、ボスは千単位で出る順 → `st.run`）。ステージ・ボスの強さを変えるときはここだけを触る。`Game.run` は通常のランと CHAOS の値（BOSS モード・トレーニングでは null）。`st.dmg` は BOSS モードの攻撃力、`st.hp` と `data.js` のボスの `hp` はトレーニングの的（`trainDummyHp`）とボスが呼ぶ仲間の比に使う。
-- ギミックは主張させる（ユーザーの希望。控えめだと単調になる）。移動を変える地形＋旗予告の全体イベントの 2 段構えで、危険（自機も雑魚も巻き込む、必ず円か線で予告）と恩恵を両方置く。部品（`hazards2.js` 等の kind オブジェクト）は `init`・`terrain`・`update`・`ground`/`objects`/`overlay`/`screen`・補正（`speedMul`・`xpMul`・`dmgMul`・`fireMul`・`spawnMul`）・壁（`collide`・`blocks`・`rayCut`）・`onKill`・自動回避 `avoid`。
+- ギミックは主張させる（ユーザーの希望。控えめだと単調になる）。移動を変える地形＋旗予告の全体イベントの 2 段構えで、危険（自機も雑魚も巻き込む、必ず円か線で予告）と恩恵を両方置く。部品（`hazards2.js` 等の kind オブジェクト）は `init`・`terrain`・`update`・`ground`/`objects`/`warn`（予告。攻撃の上・敵の下）/`overlay`/`screen`・補正（`speedMul`・`xpMul`・`dmgMul`・`fireMul`・`spawnMul`）・壁（`collide`・`blocks`・`rayCut`）・`onKill`・自動回避 `avoid`。
 - 目標（ふつうの育ち＝`tools/test/stage-growth.mjs` で測った秒数）：中ボス 2:00 は 19〜26 秒、4:00 は 24〜34 秒、最終ボスは STAGE 2 の 55 秒から STAGE 22 の 105 秒へ。STAGE 1 は工房ゼロで 14・20・45 秒。BOSS モードの 1 周目は中ボス 13〜22・21〜31 秒、最終ボス 90〜140 秒（`rush-time.js`。3 周まで見る）、CHAOS は HEAT 0 で最終ボス 20〜80 秒（`CHAOS=1 stage-curve.js 1,11,22 1 pro 0 2`）。合わせ直すときは `NOGIM=1` の `boss-time.js` で測り、HP ×（目標 ÷ 実測）を 2〜3 回くり返す。
 - STAGE 1 は初めて遊ぶ人（工房ゼロ）がクリアできる強さを保つ（ユーザーの希望。`REAL=1 stage-curve.js 1 16 nov` で 4 割前後、`mid` で 8〜9 割。8 回では運のブレが大きい）。硬い敵の出る時刻は `WAVES_WASTES`。
 - 雑魚 HP：`hpScale`（時間の伸び × `run.hp` × ヒート）× `trashPower`（時刻ごとの基準 `refPower` の平方根 × `adapt`。大群・シーフは掛けない。エリートは `ELITE_HP` 倍、敵の壁は `WALL.hp` 倍）。敵の攻撃力は `run.dmg` × 時間の伸び（`spawnEnemy` の `progress`）、ボス戦中は雑魚を抑える（`BOSS_TRASH`）。

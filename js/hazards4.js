@@ -202,7 +202,9 @@ const CALC = {
       }
       ctx.globalAlpha = 1;
     }
-    for (const b of s.lines) if (!b.fired) drawBeamWarn(ctx, { ...b, color: '#ff8a3d' });
+  },
+  warn(h, ctx) {
+    for (const b of h.s.lines) if (!b.fired) drawBeamWarn(ctx, { ...b, color: '#ff8a3d' });
   },
   objects(h, ctx) {
     const p = h.g.player;
@@ -453,6 +455,8 @@ const SEPA = {
       }
       ctx.globalAlpha = 1;
     }
+  },
+  warn(h, ctx) {
     for (const b of h.s.blades) drawBeamWarn(ctx, { ...b, color: '#e8ecff' });
   },
   objects(h, ctx) {
@@ -844,6 +848,8 @@ const DIST = {
       ctx.arc(o.x, o.y, o.r * 0.45, 0, TAU);
       ctx.stroke();
     }
+  },
+  warn(h, ctx) {
     for (const o of h.s.drops) drawCircleWarn(ctx, o.x, o.y, o.r, Math.min(1, o.t / o.T), '#bfe8ff');
   },
   objects(h, ctx) {

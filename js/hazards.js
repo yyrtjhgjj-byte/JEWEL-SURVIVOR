@@ -308,6 +308,11 @@ export class Hazards {
     }
   }
 
+  // ギミックの予告（自機の攻撃の上・敵の下）
+  drawWarns(ctx) {
+    if (this.gm && this.gm.warn) this.gm.warn(this, ctx);
+  }
+
   // ---------------------------------------------------------- 画面全体（ワールド座標）
   drawOverlay(ctx) {
     const g = this.g, p = g.player;
