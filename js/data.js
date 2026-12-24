@@ -788,7 +788,8 @@ export const UPPER_SHOP = [
   { id: 'autoPick', name: 'オートコレクト', max: 1, cost: [20000], per: { autoPick: 1 }, t: 'LvUP・宝箱を自動取得（切替可）' },
   { id: 'chestAuto', name: '宝箱の自動回収', max: 1, cost: [300000], per: { chestAuto: 1 }, t: '盤面の宝箱を自動で引き寄せ' },
   // ここから下はラン外の強化（採掘・研磨工房）。効果は ui.js ／ atelier-ui.js で upperLv を見て切り替える
-  { id: 'mine100', name: '採掘の極意', max: 1, cost: [30000], per: {}, t: '採掘 100 連解放（秘石 5 確定）' },
+  // tl：レベルごとに中身が違う強化の、1 レベルずつの説明
+  { id: 'mine100', name: '採掘の極意', max: 2, cost: [30000, 300000], per: {}, t: '採掘 100 連解放（秘石 5 確定）', tl: ['採掘 100 連解放（秘石 5 確定）', '採掘 1000 連解放（秘石 50 確定）'] },
   { id: 'blackAuction', name: '裏オークション', max: 1, cost: [50000], per: {}, t: '高品質の裏オークション解放' },
 ];
 
@@ -979,9 +980,11 @@ export const ACH_GROUPS = [['撃破数', 'kill1'], ['レベル', 'lv10'], ['生�
 // ---------------------------------------------------------------------
 export const GACHA_COST = 300;
 export const GACHA10_COST = 2700;
-// 100 連（上位工房「採掘の極意」）：秘石（UR）が GACHA100_UR 個以上確定
+// 100 連・1000 連（上位工房「採掘の極意」の Lv1・Lv2）：秘石（UR）が GACHA100_UR・GACHA1000_UR 個以上確定
 export const GACHA100_COST = 27000;
 export const GACHA100_UR = 5;
+export const GACHA1000_COST = 270000;
+export const GACHA1000_UR = 50;
 // ガチャの中身は原石。引くたびにジェムダストが貯まり、交換所で使える
 export const GACHA_TABLE = [
   { rank: 'UR', p: 0.03, tier: 'mystic', n: 1, dust: 10 },
