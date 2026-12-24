@@ -12,11 +12,11 @@ import { raster } from './beast-shapes.js';
 const FN = { 0: 'opal', 1: 'moon', 2: 'labra', 3: 'turq', 4: 'amber', 5: 'rhodo', 6: 'jasper', 7: 'coral', 8: 'jade', 9: 'jade', 10: 'angel', 11: 'larim', 12: 'mala', 16: 'obsi' };
 // 石ごとの直し（省くと DEF の値）。exp 明るさ、d 色の濃さ（宝石のアイコンの何倍か）、pre 薄い所にも付ける色、fill 面が黒く沈まないように足すまわりの明るさ、
 // seg 縁の向きを区切る数（少ないほど大きな面）、band 段の境目（表 2 つ・裏 2 つ。縁からの距離）、kite 裏の面の長さと振る角度、
-// later 2 回目より後の反射で振る割合（大きいと面が細かく割れる）、sheen 表の照り返し、h 盛り上がり（不透明な石）
-const DEF = { d: 2, pre: 0.12, fill: 4, seg: 8, band: [0.05, 0.05, 0.15, 0.3], kite: [0.42, 0.5], later: 0, sheen: 0.3, h: 1.1 };
+// later 2 回目より後の反射で振る割合（大きいと面が細かく割れる）、sheen 表の照り返し、h 盛り上がり（不透明な石）、rim 縁に当てる光（黒い石が背景に沈まないように）
+const DEF = { d: 2, pre: 0.12, fill: 4, seg: 8, band: [0.05, 0.05, 0.15, 0.3], kite: [0.42, 0.5], later: 0, sheen: 0.3, h: 1.1, rim: [0, 0, 0] };
 const TUNE = {
   ruby: { exp: 1.6 }, sapphire: { exp: 1.7 }, garnet: { exp: 1.7, d: 1.3 }, peridot: { exp: 1.4 }, diamond: { exp: 0.95, fill: 7, kite: [0.35, 0.45] },
-  labradorite: { exp: 1.5 },
+  labradorite: { exp: 1.5 }, obsidian: { exp: 1.6, rim: [0.09, 0.08, 0.125] },
 };
 
 const N = 1024;
@@ -70,7 +70,7 @@ function shapeMap(id) {
 
 // ---------------------------------------------------------------- シェーダー（gem-gl.js の石の描き方に、形だけ差し替えて足す）
 const HEAD = `
-uniform sampler2D uSil; uniform float uH, uSeg, uPre; uniform vec4 uTile, uBand; uniform vec2 uKite; uniform float uLater;
+uniform sampler2D uSil; uniform float uH, uSeg, uPre; uniform vec3 uRim; uniform vec4 uTile, uBand; uniform vec2 uKite; uniform float uLater;
 #define A1 uBand.x
 #define A2 uBand.y
 #define B1 uBand.z
@@ -112,7 +112,7 @@ vec3 shade(vec2 uv, float j){
 }`;
 const POLISH = (fn) => `
 float hh(vec2 p){ return sil(p).y * uH; }
-vec3 shade(vec2 uv, float j){ float e = .004; vec3 n = normalize(vec3(hh(uv - vec2(e, 0)) - hh(uv + vec2(e, 0)), hh(uv - vec2(0, e)) - hh(uv + vec2(0, e)), 2. * e)); return ${fn}(vec3(uv, hh(uv)), n, vec3(0, 0, -1)); }`;
+vec3 shade(vec2 uv, float j){ float e = .004; vec3 n = normalize(vec3(hh(uv - vec2(e, 0)) - hh(uv + vec2(e, 0)), hh(uv - vec2(0, e)) - hh(uv + vec2(0, e)), 2. * e)); return ${fn}(vec3(uv, hh(uv)), n, vec3(0, 0, -1)) + uRim * pow(1. - n.z, 2.); }`;
 const MAIN = `
 void main(){
   vec3 acc = vec3(0); float cov = 0.;
@@ -173,6 +173,7 @@ export function bakeBeast(id, size, tune = {}) {
   // 楕円体の縁を前提にした効果が出ないように、大きな楕円体ということにする
   gl.uniform3f(U.uAbc, 3, 3, 3);
   gl.uniform1f(U.uH, o.h);
+  gl.uniform3f(U.uRim, ...o.rim);
   gl.uniform1f(U.uSeg, o.seg);
   gl.uniform1f(U.uPre, o.pre);
   gl.uniform4f(U.uBand, ...o.band);

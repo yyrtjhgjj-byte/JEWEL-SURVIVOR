@@ -3,13 +3,13 @@
 // =====================================================================
 import {
   ACH_GROUPS, PHILOS, charUnlockText, GEMS, WEAPONS, WEAPON_IDS, WEAPON_MAX, PASSIVES, PASSIVE_IDS, MAX_WEAPONS, MAX_CHARMS, CHARACTERS, CHAR_IDS, ENEMIES, SHOP, UPPER_SHOP, shopCost,
-  ACHIEVEMENTS, GACHA_COST, GACHA10_COST, GACHA100_COST, GACHA100_UR, GACHA1000_COST, GACHA1000_UR, gachaPull, EXCHANGE, LIMIT_BREAK, charmLbText, charmLbMax,
+  ACHIEVEMENTS, GACHA_COST, GACHA10_COST, GACHA_BULK, gachaPull, EXCHANGE, LIMIT_BREAK, charmLbText, charmLbMax,
 } from './data.js';
 import { gemIcon, coinIcon, roughIcon, artifactIcon, enemyImg, setEnemyImg, fillEnemyIcons, shopIcon, pickaxeIcon, warmIcons } from './render.js';
 import { mountLiveGem, liveId, GEM_LOOK } from './gem-gl.js';
 import { diagCrashes, diagLaunches, diagNotes, clearDiag, diagNote, diagNow } from './diag.js';
 import { ARTIFACTS, ARTIFACT_BY_ID, artifactUnlocked, unlockedArtifacts, artifactByAch, artNew, artSeen } from './artifacts.js';
-import { STAGES, STAGE_BY_ID, HEAT_MAX, HEAT_FULL, heatTop, heatMods, runPower, CHAPTERS, enemyChapter, FINALE_STAGES, stageTag, rushStep, gateOpen, gateText, philosOpen, chaosOpen as chaosDone } from './stages.js';
+import { STAGES, STAGE_BY_ID, TUT_STAGE, HEAT_MAX, HEAT_FULL, heatTop, heatMods, runPower, CHAPTERS, enemyChapter, FINALE_STAGES, stageTag, rushStep, gateOpen, gateText, philosOpen, chaosOpen as chaosDone } from './stages.js';
 import { playUnlocks, hasUnlocks, unlocking } from './unlock.js';
 import { fmt, fmtTime, pick, todayStr, setHTML, imgUrl } from './util.js';
 import { ELEMENTS, elemOf, elementMul } from './elements.js';
@@ -960,7 +960,7 @@ export function showStageSelect() {
     $('#go', node).disabled = false;
     const rec = stageRec(sel);
     const arts = unlockedArtifacts();
-    if (!rec.cleared && !arts.length) { bar.style.display = 'none'; return; }
+    if ((!rec.cleared && !arts.length) || STAGE_BY_ID[sel].tut) { bar.style.display = 'none'; return; }
     bar.style.display = '';
     const maxHeat = heatTop(rec);
     // HEAT はステージごとに覚える（上限の低いステージを見ただけで、別のステージの選択が下がらないように）
@@ -1127,12 +1127,13 @@ export function showStageSelect() {
       fillEnemyIcons(list);
       return;
     }
-    for (const st of STAGES.filter((x) => x.chapter === ch)) {
+    // 第5章は、いちばん上にチュートリアル（章を開いてから）
+    for (const st of [...(ch === TUT_STAGE.chapter && stageUnlocked(TUT_STAGE) ? [TUT_STAGE] : []), ...STAGES.filter((x) => x.chapter === ch)]) {
       const open = stageUnlocked(st);
       const rec = stageRec(st.id);
       const card = el(`<button class="stage-card st-fold ${open ? '' : 'locked'} ${st.id === sel ? 'sel' : ''}" style="--sc:${st.pal.accent};--sg:${st.pal.glow}">
-        <div class="st-head"><span class="st-no">STAGE ${st.no}</span>${rec.cleared ? `<span class="st-clear">CLEAR${rec.heat ? ` ・ HEAT ${rec.heat}` : ''}</span>` : ''}</div>
-        <div class="st-name">${open ? st.name : '？？？'}${open ? `<span class="en">${st.en}</span>` : ''}</div>
+        <div class="st-head"><span class="st-no">${st.tut ? st.en : `STAGE ${st.no}`}</span>${rec.cleared ? `<span class="st-clear">CLEAR${rec.heat ? ` ・ HEAT ${rec.heat}` : ''}</span>` : ''}</div>
+        <div class="st-name">${open ? st.name : '？？？'}${open && !st.tut ? `<span class="en">${st.en}</span>` : ''}</div>
         <div class="st-desc">${open ? st.desc : '🔒 前のステージをクリアで解放'}</div>
         ${open ? `<div class="st-meta"><span>${st.hazardText}</span><span>${fmtTime(st.time)}</span>${bestText(rec) ? `<span>${bestText(rec)}</span>` : ''}</div>` : ''}
       </button>`);
@@ -1161,7 +1162,7 @@ export function showStageSelect() {
       return;
     }
     audio.select();
-    save.selectedStage = sel;
+    save.selectedStage = STAGE_BY_ID[sel].tut || sel;
     persist();
     const rec = stageRec(sel);
     app.startGame(save.selected, { stageId: sel, heat: Math.min((save.heatSels || {})[sel] ?? 0, heatTop(rec)), endless: !!rec.cleared && modeOn('endless') && modeFor(STAGE_BY_ID[sel], 'endless'), hyper: !!rec.cleared && modeOn('hyper'), hurry: !!rec.cleared && modeOn('hurry'), chaos: !!rec.cleared && chaosOpen() && !!save.chaos, artifact: save.artSel || null, artifact2: upperLv('art2') ? save.artSel2 : null });
@@ -1381,17 +1382,14 @@ export function showShop(upper = false) {
 const RANK_COLOR = { R: '#7fd0ff', SR: '#c78bff', SSR: '#ffd24a', UR: '#ffffff' };
 
 export function showGacha() {
+  // 掘る回数：下の行ほど深く掘る
+  const pulls = [{ n: 1, cost: GACHA_COST, t: '' }, { n: 10, cost: GACHA10_COST, t: '大原石以上 1 枠確定' }, ...GACHA_BULK.filter((b) => upperLv('mine100') >= b.lv).map((b) => ({ ...b, t: `秘石 ${b.ur} 個以上確定` }))];
   const node = el(`
     <div class="screen gacha-screen" data-nav="jewel">
       ${topbar('MINING', '採掘', undefined, 'mining')}
       <div class="altar" id="altar"><div class="ring"></div><div class="ring r2"></div><img class="core" src="${pickaxeIcon(160)}"></div>
       <div id="gres" class="center-col"></div>
-      <div class="rbtns" id="gbtns">
-        <button class="btn gold" id="g1">×1<span class="sub">${fmt(GACHA_COST)} コイン</span></button>
-        <button class="btn primary" id="g10">×10<span class="sub">${fmt(GACHA10_COST)} コイン・大原石以上1枠確定</span></button>
-        ${upperLv('mine100') ? `<button class="btn primary g100" id="g100">×100<span class="sub">${fmt(GACHA100_COST)} コイン・秘石${GACHA100_UR}個以上確定</span></button>` : ''}
-        ${upperLv('mine100') > 1 ? `<button class="btn primary g100" id="g1000">×1000<span class="sub">${fmt(GACHA1000_COST)} コイン・秘石${GACHA1000_UR}個以上確定</span></button>` : ''}
-      </div>
+      <div class="mine-rows" id="gbtns">${pulls.map((b) => `<button class="mrow" id="g${b.n}" data-n="${b.n}"><b>×${b.n}</b><span>${b.t}</span><em>${coinIco}${fmt(b.cost)}</em></button>`).join('')}</div>
       <button class="btn dust-btn" id="gex" ${gateOpen(save, 'exchange') ? '' : 'disabled'}>EXCHANGE<span class="sub">${gateOpen(save, 'exchange') ? '交換所' : gateText('exchange')} ／ ジェムダスト <b id="dustn">${fmt(save.dust || 0)}</b></span></button>
       <div class="odds">UR 3%：秘石 ／ SSR 10%：大原石 ／ SR 27%：原石 ／ R 60%：原石の欠片 ×2<br>掘るたびにジェムダスト（UR 10 ／ SSR 5 ／ SR 2 ／ R 1）が貯まり、交換所で秘石・大原石・指定原石と交換できます</div>
     </div>`);
@@ -1401,16 +1399,13 @@ export function showGacha() {
   const btns = $('#gbtns', node);
   const altar = $('#altar', node);
   const upd = () => {
-    $('#g1', node).disabled = save.coins < GACHA_COST;
-    $('#g10', node).disabled = save.coins < GACHA10_COST;
-    if ($('#g100', node)) $('#g100', node).disabled = save.coins < GACHA100_COST;
-    if ($('#g1000', node)) $('#g1000', node).disabled = save.coins < GACHA1000_COST;
+    for (const b of pulls) $(`#g${b.n}`, node).disabled = save.coins < b.cost;
     $('#dustn', node).textContent = fmt(save.dust || 0);
   };
   $('#gex', node).onclick = () => { audio.tap(); showExchange(upd); };
   upd();
   const run = async (n) => {
-    const cost = { 1: GACHA_COST, 10: GACHA10_COST, 100: GACHA100_COST, 1000: GACHA1000_COST }[n];
+    const cost = pulls.find((b) => b.n === n).cost;
     if (save.coins < cost) return;
     save.coins -= cost;
     save.stats.gacha += n;
@@ -1465,13 +1460,10 @@ export function showGacha() {
     getApp().checkMetaAchievements && getApp().checkMetaAchievements();
     refreshCoinPill();
   };
-  $('#g1', node).onclick = () => run(1);
-  $('#g10', node).onclick = () => run(10);
-  if ($('#g100', node)) $('#g100', node).onclick = () => run(100);
-  if ($('#g1000', node)) $('#g1000', node).onclick = () => run(1000);
+  for (const b of pulls) $(`#g${b.n}`, node).onclick = () => run(b.n);
 }
 
-// 100 連・1000 連の結果：レア度ごとに 1 つの山に重ねて、手に入った原石の数を数え上げる（低いレア度から順に）
+// 100 連からの結果：レア度ごとに 1 つの山に重ねて、手に入った原石の数を数え上げる（低いレア度から順に）
 async function gachaStacks(box, results) {
   const by = {};
   for (const r of results) {
@@ -2881,14 +2873,14 @@ export function pauseMenu(g, onResume, onQuit) {
         </div>
         ${elemSummary(g)}
         ${g.stats.overMight > 0.005 ? `<div class="hint">上限超過 → 攻撃力 +${Math.round(g.stats.overMight * 100)}%</div>` : ''}
-        <div class="hint">${fmtTime(g.time)} ／ ${fmt(g.kills)} KILLS${g.train ? '' : ` ／ ${fmt(g.coins)} COINS`}</div>
+        <div class="hint">${fmtTime(g.time)} ／ ${fmt(g.kills)} KILLS${g.free ? '' : ` ／ ${fmt(g.coins)} COINS`}</div>
       </div>
       <button class="btn big primary" id="resume">RESUME</button>
       <div class="rbtns" style="margin:0">
         ${g.train ? '<button class="btn" id="treset">数値リセット</button>' : ''}
         ${g.stats.autoPick > 0 && !g.train ? `<button class="btn" id="autosel">オートコレクト ${g.autoPick ? 'ON' : 'OFF'}</button>` : ''}
         <button class="btn" id="set">設定</button>
-        <button class="btn" id="quit">${g.train ? '装備を変える' : 'リタイア'}</button>
+        <button class="btn" id="quit">${g.train ? '装備を変える' : g.free ? 'やめる' : 'リタイア'}</button>
       </div>
     </div>`);
   screens().appendChild(node);
@@ -2905,8 +2897,8 @@ export function pauseMenu(g, onResume, onQuit) {
   let q = 0;
   $('#quit', node).onclick = (e) => {
     q++;
-    // トレーニングは失うものがないので、確認なしで設定の画面へ
-    if (q === 1 && !g.train) { e.target.textContent = 'もう一度で確定'; return; }
+    // 成績を残さないラン（トレーニングなど）は失うものがないので、確認しない
+    if (q === 1 && !g.free) { e.target.textContent = 'もう一度で確定'; return; }
     node.remove();
     onQuit();
   };

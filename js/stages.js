@@ -450,6 +450,14 @@ for (const st of STAGES) {
 
 export const STAGE_BY_ID = Object.fromEntries(STAGES.map((s) => [s.id, s]));
 
+// 第5章のチュートリアル（ステージ選択の第5章のいちばん上。STAGES には入れず、STAGE_BY_ID にだけ足す）。tut：もとのステージ。
+// もとと同じ場所で、雑魚も竜も出ず、残り時間が 0 になったら終わる。クリアも成績もなく、何も持ち帰らない（game.js の free）
+export const TUT_STAGE = {
+  ...STAGE_BY_ID.otoshi, id: 'otoshi_tut', tut: 'otoshi', name: 'チュートリアル', en: 'TUTORIAL',
+  desc: '雑魚も竜も出ない 3 分間。瓦礫と宝箱を試せる。', waves: [[0, [], 0, 0]], events: [{ t: 180, type: 'timeup' }], finalBoss: null, unlockChar: null, reward: 0,
+};
+STAGE_BY_ID[TUT_STAGE.id] = TUT_STAGE;
+
 // ヒートを入れた通常のランの敵の強さ（heatMods を掛ける前）。ヒートが高いほど、ほかのステージもいちばん強いステージの強さに近づける
 // （育ちきっていても、ヒートを上げればどのステージでも歯ごたえが出るように）。HEAT_PULL：HEAT_FULL で近づく割合（それより上のヒートでは増えない）
 const HEAT_PULL = 0.5;
@@ -493,10 +501,10 @@ export function openedBefore(s, reborn) {
 }
 
 // 賢者の石の精製（上位工房のいちばん下）：第4章をクリアすると現れる。クリアするまでは画面のどこにも出さないので、GATES（遊び方・リザルトに名前と条件が並ぶ）には入れない
-const PHILOS_NO = Math.max(...STAGES.filter((s) => s.chapter === 4).map((s) => s.no));
-export const philosOpen = (save) => !!(save.unlocked || {}).philos || clearedNo(save, PHILOS_NO);
-// CHAOS は全ステージをクリアすると選べる（一度開いたら、あとで章を足しても閉じない。save.chaosOpen）
-export const chaosOpen = (save) => save.chaosOpen || (save.chaosOpen = STAGES.every((s) => clearedNo(save, s.no)));
+const CH4_END = Math.max(...STAGES.filter((s) => s.chapter === 4).map((s) => s.no));
+export const philosOpen = (save) => !!(save.unlocked || {}).philos || clearedNo(save, CH4_END);
+// CHAOS は第4章をクリアすると選べる（ユーザーの指定。一度開いたら閉じない。save.chaosOpen）
+export const chaosOpen = (save) => save.chaosOpen || (save.chaosOpen = clearedNo(save, CH4_END));
 
 // 開いたときに、置き場所まで連れて行って見せるもの（js/unlock.js。見せるかどうかはユーザーが 1 つずつ決めた）。並びは見せる順。
 // GATES に無いもの：heat（最初のクリアの 1 回だけ）・chaos・philos

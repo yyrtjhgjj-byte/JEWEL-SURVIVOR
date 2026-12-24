@@ -1,5 +1,5 @@
 // オフラインでも あそべるように キャッシュする
-const CACHE = 'jewel-survivor-v389';
+const CACHE = 'jewel-survivor-v390';
 const ASSETS = [
   './', './index.html', './css/style.css', './manifest.webmanifest',
   './js/main.js', './js/game.js', './js/weapons.js', './js/philos.js', './js/red.js', './js/data.js', './js/render.js', './js/enemy-art.js', './js/enemy-art1.js', './js/enemy-art2.js', './js/enemy-art3.js', './js/enemy-art4.js', './js/enemy-old.js', './js/boss-art.js', './js/fx.js', './js/shot-art.js',
@@ -9,7 +9,7 @@ const ASSETS = [
   // 宝石のアイコン（js/gem-gl.js で書き出した画像）。宝石を足したらここにも足す
   ...['philos', 'philos_front', 'diamond', 'topaz', 'ruby', 'sapphire', 'garnet', 'alexandrite', 'redberyl', 'emerald', 'aquamarine', 'citrine', 'peridot', 'iolite', 'kyanite', 'tourmaline', 'titanite', 'milkyquartz', 'milkyquartz_raw', 'opal', 'moonstone', 'labradorite', 'turquoise', 'amber', 'rhodochrosite', 'jasper', 'coral', 'nephrite', 'prase', 'angelite', 'obsidian', 'coal', 'coal_raw', 'granite', 'granite_raw', 'pectolite', 'amethyst', 'malachite', 'lg_starindia', 'lg_delong', 'lg_kohinoor', 'lg_regent', 'lg_hope', 'lg_cullinan', 'lg_mughal', 'lg_sunrise', 'lg_pinkstar'].map((id) => `./img/gems/${id}.webp`),
   // 百獣の絵（tools/beast-art.js で書き出した画像）
-  ...['ruby', 'sapphire', 'garnet', 'labradorite', 'angelite', 'peridot', 'diamond', 'pectolite', 'rhodochrosite', 'coral'].map((id) => `./img/beasts/${id}.webp`),
+  ...['ruby', 'sapphire', 'garnet', 'labradorite', 'angelite', 'peridot', 'diamond', 'pectolite', 'rhodochrosite', 'coral', 'obsidian'].map((id) => `./img/beasts/${id}.webp`),
   // 戦利品の絵（tools/loot/ で書き出した画像）
   ...['crown', 'bubble', 'sack', 'gold'].map((id) => `./img/loot/${id}.webp`),
 ];

@@ -193,7 +193,8 @@ const hooks = {
   rushWarp: (g, m, done) => UI.rushWarp(g, m, done),
   rushCount: (n) => UI.rushCount(n),
   checkAchievements: (r, live) => checkAchievements(r, live),
-  gameOver: (res, cleared) => finishRun(res, cleared),
+  gameOver: (res, cleared) => (game.free ? leaveFree() : finishRun(res, cleared)),
+  freeEnd: () => leaveFree(),
 };
 
 let achDuringRun = [];
@@ -247,8 +248,8 @@ function startGame(charId, opt = {}) {
   game = new Game(canvas, {
     ...hooks,
     ...botHooks,
-    // トレーニングは実績も判定しない
-    checkAchievements: (r, live) => { if (!opt.train) achDuringRun.push(...checkAchievements(r, live)); },
+    // 成績を残さないラン（トレーニング・チュートリアル）は実績も判定しない
+    checkAchievements: (r, live) => { if (!opt.train && !stage.tut) achDuringRun.push(...checkAchievements(r, live)); },
   },{ charId, artifact: opt.artifact || null, artifact2: opt.artifact2 || null, endless: !opt.rush && !opt.train && !stage.count && !!opt.endless, hyper: !opt.train && !!opt.hyper, hurry: !opt.rush && !opt.train && !!opt.hurry, chaos: !opt.rush && !opt.train && !!opt.chaos, stageId: stage.id, heat: opt.rush || opt.train ? 0 : opt.heat || 0, rush: opt.rush || null, train: opt.train || null, bot: DEBUG.bot, god: DEBUG.god, startTime: opt.resume ? opt.resume.time : DEBUG.start, build: DEBUG.build, noRender: DEBUG.norender });
   achDuringRun = [];
   window.__game = game; // デバッグ用
@@ -270,6 +271,8 @@ function startGame(charId, opt = {}) {
   if (opt.resume) UI.banner('RESUME', 'start', opt.rush ? `BOSS ・ ${stageTag(stage)}` : stage.name);
   else if (opt.train) {
     UI.banner('TRAINING', 'start', opt.train.target === 'crowd' ? '群れ' : '木人');
+  } else if (stage.tut) {
+    UI.banner(stage.en, 'start', `${m}:00`);
   } else if (opt.rush) {
     // 最高記録の続きから始めるときは、まとめの画面（rushWarp）が開くのでバナーは出さない
     if (!game.rushFrom) UI.banner('BOSS RUSH', 'start', `${stage.finale ? `第${stage.finale}章の最終ボス` : `STAGE ${stage.no} のボス`} ${game.rushOrder.length} 体`);
@@ -376,7 +379,7 @@ function settleRun(res, cleared) {
 // 途中保存：ラン中の成績と状態を数秒ごとにセーブへ書いておく。アプリが落ちたり終了させられたりしても、
 // 次の起動時に「再開」か「精算」（リタイア扱い。最終ボス撃破後ならクリア扱い）を選べる
 function saveRunSnapshot() {
-  if (!game || DEBUG.bot || game.train || game.state === 'over') return;
+  if (!game || DEBUG.bot || game.free || game.state === 'over') return;
   const res = game.results();
   // 最終ボス撃破後は、ENDLESS で続けているときだけ再開できる（それ以外はクリア画面の直前なので精算する）
   if ((!game.cleared || game.endless) && game.state !== 'dying') res.resume = game.snapshot();
@@ -424,22 +427,22 @@ function toStageSelect(res) {
   UI.showStageSelect();
 }
 
+// 成績を残さないラン（トレーニング・第5章のチュートリアル）を終える：精算もリザルトもなく、ステージ選択（トレーニングは TRAINING タブ）へ戻る
+function leaveFree() {
+  const g = game;
+  g.state = 'over';
+  audio.tempoMul = 1;
+  audio.playBgm('title');
+  document.getElementById('movehint').classList.add('hidden');
+  save.stageTab = g.train ? 'train' : null;
+  if (!g.train) save.selectedStage = g.stage.tut;
+  endRun();
+  UI.showStageSelect();
+}
 // ポーズ
 // リタイア（最終ボス撃破後、クリア画面の前なら盤面のアイテムも回収する）
 function quitRun() {
-  // トレーニング：精算もリザルトもなく、ステージ選択の TRAINING タブへ戻る
-  if (game.train) {
-    game.state = 'over';
-    audio.playBgm('title');
-    game = null;
-    window.__game = null;
-    input.enabled = false;
-    UI.hudShow(false);
-    document.getElementById('movehint').classList.add('hidden');
-    save.stageTab = 'train';
-    UI.showStageSelect();
-    return;
-  }
+  if (game.free) { leaveFree(); return; }
   if (game.cleared && !game.endless) game.sweepPickups();
   game.state = 'over';
   audio.stopBgm();

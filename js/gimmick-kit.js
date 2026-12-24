@@ -89,3 +89,20 @@ export function* minions(g) {
 export function rimPoint(g, a, R = g.viewR + 60) {
   return { x: g.player.x + Math.cos(a) * R, y: g.player.y + Math.sin(a) * R };
 }
+
+// 金の宝箱（第5章）。真ん中が原点で、横 44・縦 34 ほど。盤面と、チュートリアルのカードの絵で使う
+export function paintGoldBox(x) {
+  const line = (w, c) => { x.lineWidth = w; x.strokeStyle = c; x.stroke(); };
+  const body = () => { x.beginPath(); x.moveTo(-21, -1); x.lineTo(21, -1); x.lineTo(19, 17); x.lineTo(-19, 17); x.closePath(); };
+  const lid = () => { x.beginPath(); x.moveTo(-22, 0); x.lineTo(-22, -7); x.lineTo(-15, -17); x.lineTo(15, -17); x.lineTo(22, -7); x.lineTo(22, 0); x.closePath(); };
+  x.lineJoin = 'round';
+  for (const f of [body, lid]) { f(); line(6, '#fff6d0'); }
+  for (const f of [body, lid]) { f(); line(3.4, '#2a1602'); }
+  const g1 = x.createLinearGradient(0, -1, 0, 17); g1.addColorStop(0, '#f6b52c'); g1.addColorStop(1, '#9c5c0c'); body(); x.fillStyle = g1; x.fill();
+  const g2 = x.createLinearGradient(-22, -17, 22, 0); g2.addColorStop(0, '#fff3b4'); g2.addColorStop(0.35, '#ffd24a'); g2.addColorStop(1, '#c57a12'); lid(); x.fillStyle = g2; x.fill();
+  x.fillStyle = 'rgba(255,255,255,0.4)'; x.beginPath(); x.moveTo(-15, -17); x.lineTo(15, -17); x.lineTo(17, -12); x.lineTo(-18, -12); x.closePath(); x.fill();
+  x.fillStyle = 'rgba(90,46,4,0.55)'; x.fillRect(-21, -2, 42, 3);
+  for (const q of [-15, 11]) { x.fillStyle = '#fff0a8'; x.fillRect(q, -16, 4, 32); x.fillStyle = 'rgba(110,58,6,0.6)'; x.fillRect(q + 4, -16, 1.2, 32); }
+  x.beginPath(); x.moveTo(0, -9); x.lineTo(8, -1); x.lineTo(0, 8); x.lineTo(-8, -1); x.closePath(); x.fillStyle = '#ff3b56'; x.fill(); line(2, '#fff0b0');
+  x.fillStyle = 'rgba(255,255,255,0.8)'; x.beginPath(); x.moveTo(0, -7); x.lineTo(-6, -1); x.lineTo(-1, -2); x.closePath(); x.fill();
+}

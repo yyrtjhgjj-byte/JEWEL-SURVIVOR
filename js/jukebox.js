@@ -21,6 +21,8 @@ const BOSS_BGM = {
   boss4: ['ボス戦', 'BOSS BATTLE', '#c8ccff'],
   opus: ['大いなる業', 'MAGNUM OPUS', '#ffd27a'],
 };
+// 章の最後のボスだけの曲：[ステージ, ボス＝曲, 名前に添える言葉, 英題, 色]
+const LAST_BGM = [['azathoth', 'azathoth', '目覚め', 'AWAKENING', '#ff5fd2'], ['coagulatio', 'ouroboros', '円環', 'HEN TO PAN', '#ffd24a']];
 // 旧曲のない曲（作り直したあとに足した曲）
 export const NEW_ONLY = new Set(['casino', 'boss2', 'final2', 'boss3', 'calcinatio', 'solutio', 'separatio', 'coniunctio', 'fermentatio', 'distillatio', 'coagulatio', 'boss4', 'opus', 'ouroboros']);
 // その章の中ボスに会ったか・ステージをどれかクリアしたか
@@ -43,20 +45,19 @@ export function trackList() {
     for (const st of STAGES.filter((s) => s.chapter === ch.no)) {
       const open = stageUnlocked(st);
       list.push({ id: st.bgm, name: st.name, en: st.en, no: st.no, color: st.pal.accent, open, lock: '🔒 前のステージをクリアで解放' });
-      if (st.id === 'azathoth') {
-        const cl = save.stages.azathoth && save.stages.azathoth.cleared;
-        list.push({ id: 'azathoth', name: `${ENEMIES.azathoth.name}（目覚め）`, en: 'AWAKENING', no: st.no, color: '#ff5fd2', open: open && (heard('azathoth') || cl) });
-      }
-      if (st.id === 'coagulatio') {
-        const cl = save.stages.coagulatio && save.stages.coagulatio.cleared;
-        list.push({ id: 'ouroboros', name: `${ENEMIES.ouroboros.name}（円環）`, en: 'HEN TO PAN', no: st.no, color: '#ffd24a', open: open && (heard('ouroboros') || cl) });
-      }
     }
     // 章のボス戦の曲。一度流れるか、中ボスは会うと・最終ボスはその章のステージをどれかクリアすると聴ける
     const sts = STAGES.filter((s) => s.chapter === ch.no);
     for (const [id, fin] of [[sts[0].bossBgm || 'boss', false], [sts[0].finalBgm || 'final', true]]) {
       const [name, en, color] = BOSS_BGM[id];
       list.push({ id, name, en, color, open: heard(id) || (fin ? chCleared(ch.no) : midSeen(ch.no) || chCleared(ch.no)), lock: '🔒 ゲーム中に流れると解放' });
+    }
+    // 章の最後のボスだけの曲は、章のボス戦の曲の後ろ（いちばん最後に戦う相手なので。ユーザーの指定）
+    for (const [sid, id, sub, en, color] of LAST_BGM) {
+      const st = sts.find((s) => s.id === sid);
+      if (!st) continue;
+      const cl = save.stages[sid] && save.stages[sid].cleared;
+      list.push({ id, name: `${ENEMIES[id].name}（${sub}）`, en, no: st.no, color, open: stageUnlocked(st) && !!(heard(id) || cl) });
     }
   }
   return list;

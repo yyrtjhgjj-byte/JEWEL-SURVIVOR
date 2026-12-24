@@ -1,6 +1,6 @@
 // =====================================================================
 //  お通しの竜（第5章の最初のステージ）のチュートリアル：ゲームを止めて、いま話しているものだけを照らして説明する。
-//  最後まで見たら、次からは出ない（save.seen.nestTut）
+//  最後まで見たら、次からは出ない（save.seen.nestTut）。第5章のチュートリアルのステージ（stage.tut）では毎回出て、見たことにはしない
 //  残り時間 → 瓦礫 →（掘る）→ 金の宝箱 →（開ける）→ 残り時間の使い方
 // =====================================================================
 import { TAU } from './util.js';
@@ -10,7 +10,7 @@ import { save } from './save.js';
 const Q = (s) => document.querySelector(s);
 // tut：0 残り時間と瓦礫 → 1 掘る → 2 開ける → 99 終わり
 export function tutStart(h) {
-  h.s.tut = save.seen.nestTut ? 99 : 0;
+  h.s.tut = save.seen.nestTut && !h.g.stage.tut ? 99 : 0;
 }
 // 世界の座標 → 画面の座標
 function toScreen(g, x, y, r) {
@@ -91,8 +91,8 @@ export function tutStep(h, dt) {
     if (s.opens > 0) { guide(''); s.aim = null; }
     if (!s.opens || s.reel || s.reels.length || s.skip > 0) return;
     s.tut = 99;
-    save.seen.nestTut = true;
-    tip(g, timerRect(), '開けるか、開けないか', '<p>瓦礫はあちこちにある。たくさん開けて早く竜を呼んでも、開けずに時間いっぱい育ててもいい。</p>', '始める');
+    if (!g.stage.tut) save.seen.nestTut = true;
+    tip(g, timerRect(), '開けるか、開けないか', '<p>瓦礫はあちこちにある。たくさん開けて早く竜を呼んでも、開けずに時間いっぱい育ててもいい。</p>' + (g.stage.tut ? '<p>ここでは雑魚も竜も出ない。残り時間が 0 になると終わる。</p>' : ''), '始める');
   }
 }
 // 次に向かう所の上で弾む矢印。画面の外なら縁に出す

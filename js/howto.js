@@ -3,13 +3,13 @@
 //  項目（topic）は見出しごとの小さな塊（part）でできていて、part には文・手順・一覧などを書く
 //  画面の ? は openHelp(項目の id, part の id) で開く（ui.js）
 // =====================================================================
-import { MAX_WEAPONS, MAX_CHARMS, WEAPON_MAX, GACHA_COST, GACHA10_COST, GACHA100_COST, GACHA100_UR, GACHA1000_COST, GACHA1000_UR, CHARM_LB_MAX, GEMS } from './data.js';
+import { MAX_WEAPONS, MAX_CHARMS, WEAPON_MAX, GACHA_COST, GACHA10_COST, GACHA_BULK, CHARM_LB_MAX, GEMS } from './data.js';
 import { ARTIFACT_MAX, ARTIFACTS } from './artifacts.js';
 import { ELEMENTS, GEM_ELEMENT } from './elements.js';
 import { gemIcon, roughIcon, shopIcon, pickaxeIcon, gavelIcon, enemyIcon, artifactIcon, itemSprite, xpSprite, coinIcon } from './render.js';
 import { hasRaw } from './gem-gl.js';
 import { ROUGH } from './atelier.js';
-import { beastIcon } from './beasts.js';
+import { beastIcon, BEAST_BULK } from './beasts.js';
 import { BREAK_TIME, RUSH_GAP, THIEF_LIFE } from './game.js';
 import { GATES, GATE_NAME, HEAT_MAX, JUMP } from './stages.js';
 
@@ -201,7 +201,7 @@ export function helpTopics() {
           [null, 'ENDLESS', 'クリア済みステージで選択可。最終ボス撃破後も継続（撃破時点でクリア記録）。'],
           [null, 'HYPER', 'クリア済みステージで選択可。全体高速化＋コイン増加。'],
           [null, 'HURRY', 'クリア済みステージで選択可。経過時間 2 倍速の短時間モード。'],
-          [null, 'CHAOS', '全ステージクリアで永続解放。全装備 Lv1 開始・レベルアップ 5 連選択・宝箱 5 倍・敵 HP/攻撃 5 倍、ボスの HP は 10 倍（別枠記録）。'],
+          [null, 'CHAOS', '第4章のクリアで永続解放。全装備 Lv1 開始・レベルアップ 5 連選択・宝箱 5 倍・敵 HP/攻撃 5 倍、ボスの HP は 10 倍（別枠記録）。'],
         ] },
         { id: 'jump', h: 'HEAT の飛び級', p: '最終ボスを早く倒すほど、選べる HEAT が先まで開きます（攻撃が通らない間は数えません）。', rows: JUMP.map(([t, h]) => [null, `${t} 秒以内`, `クリアした HEAT ＋${h} まで`]) },
       ],
@@ -235,7 +235,7 @@ export function helpTopics() {
       lead: 'コインで全ランに適用される永続強化を購入します。',
       parts: [
         { h: '強化と返金', p: '攻撃力・HP・クールダウン・リロール・リバイブなどを強化。「全額返金」で消費コインを全回収できます（工房と上位工房は別管理）。上位工房は最大強化後に ON／OFF 切替可。' },
-        { id: 'upper', h: '上位工房（MASTERWORKS）', p: `STAGE ${GATES.masterworks} をクリアすると解放。開始時レベルアップ・選択肢 +1・秘宝枠 +1・チャーム LB・オートコレクト・宝箱自動回収・採掘 100 連・1000 連（STAGE ${GATES.mine100}）・裏オークション（STAGE ${GATES.blackAuction}）などを解放します。` },
+        { id: 'upper', h: '上位工房（MASTERWORKS）', p: `STAGE ${GATES.masterworks} をクリアすると解放。開始時レベルアップ・選択肢 +1・秘宝枠 +1・チャーム LB・オートコレクト・宝箱自動回収・採掘 100 連〜10000 連（STAGE ${GATES.mine100}）・裏オークション（STAGE ${GATES.blackAuction}）などを解放します。` },
         { h: 'ダメージと上限超過', p: 'ラン外強化（キャラ・工房・コレクション・百獣）とラン内強化（チャーム・秘宝）は乗算。クールダウン（下限 0.35 倍）・範囲（上限 2 倍、実効 8 割）・軽減（60%）・会心率（100%）の超過分は攻撃力へ変換（範囲は超過分の 1/5）。画面外の敵へのダメージは半減。' },
       ],
     },
@@ -246,8 +246,7 @@ export function helpTopics() {
         { h: '採掘', rows: [
           [null, '1 回', `${GACHA_COST} コイン。`],
           [null, '10 回', `${GACHA10_COST} コイン。大原石以上 1 点確定。`],
-          [null, '100 回', `${GACHA100_COST.toLocaleString()} コイン。秘石 ${GACHA100_UR} 点確定、残りの回は通常の確率（上位工房で解放）。`],
-          [null, '1000 回', `${GACHA1000_COST.toLocaleString()} コイン。秘石 ${GACHA1000_UR} 点確定、残りの回は通常の確率（上位工房で解放）。`],
+          ...GACHA_BULK.map((b) => [null, `${b.n} 回`, `${b.cost.toLocaleString()} コイン。秘石 ${b.ur} 点確定、残りの回は通常の確率（上位工房で解放）。`]),
         ] },
         { id: 'exchange', h: '交換所', p: 'ジェムダストを秘石・大原石・指定原石へ、個数を選んでまとめて交換できます。指定原石は宝石を指定して交換でき、研磨画面の「指定原石」から手動研磨します。' },
       ],
@@ -282,7 +281,8 @@ export function helpTopics() {
       en: 'BEASTS', jp: '百獣', icon: () => beastIcon('sapphire'),
       lead: '同じ宝石を 10 個消費し、対応する宝石彫刻を召喚・強化します。',
       parts: [
-        { h: '召喚・強化とボーナス', p: '召喚と 10 個ごとの強化で固有永続ボーナスが上昇（上限なし）。さらに召喚済み 1 種につき与ダメージ +5%。使用してもコレクション練度は下がりません。' },
+        { h: '召喚・強化とボーナス', p: `召喚と 10 個ごとの強化で固有永続ボーナスが上昇（上限なし）。Lv ${BEAST_BULK} を超えると、持っている宝石の分をまとめて強化します。さらに召喚済み 1 種につき与ダメージ +5%。使用してもコレクション練度は下がりません。` },
+        { h: '移動速度の調節', p: 'パピヨンは、詳細のつまみで使う値を下げられます。' },
       ],
     },
     auction: {
