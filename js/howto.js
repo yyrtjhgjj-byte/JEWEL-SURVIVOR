@@ -11,14 +11,15 @@ import { hasRaw } from './gem-gl.js';
 import { ROUGH } from './atelier.js';
 import { beastIcon, BEAST_BULK } from './beasts.js';
 import { BREAK_TIME, RUSH_GAP, THIEF_LIFE } from './game.js';
-import { GATES, GATE_NAME, HEAT_MAX, HEAT_JUMP, RUSH_JUMP } from './stages.js';
+import { GATES, GATE_NAME, HEAT_MAX, HEAT_JUMP, RUSH_JUMP, hidden } from './stages.js';
+import { save } from './save.js';
 
 // レア度・品質の色の並び（良い順）。遊び方とレベルアップ画面で使う
 export const RARITY_ORDER = `<span class="rar-order"><b class="prism-text">虹</b> › <b style="color:#f0c252">金</b> › <b style="color:#c792ff">紫</b> › <b style="color:#7fd0ff">青</b> › <b style="color:#5be0a4">緑</b> › <b style="color:#e8e6f2">白</b></span>`;
 
 // 解放の順（stages.js の GATES）：同じステージで開くものは 1 行にまとめる。ステージのクリアでないものは文にする
 const gateRows = () => [...new Set(Object.values(GATES))].filter((g) => !g.t).map((no) => [null, `STAGE ${no}`, Object.keys(GATES).filter((id) => GATES[id] === no).map((id) => GATE_NAME[id]).join('・')]);
-const gateOthers = () => Object.keys(GATES).filter((id) => GATES[id].t).map((id) => `${GATE_NAME[id]}は${GATES[id].t}と開きます。`).join('');
+const gateOthers = () => Object.keys(GATES).filter((id) => GATES[id].t && !hidden(save, id)).map((id) => `${GATE_NAME[id]}は${GATES[id].t}と開きます。`).join('');
 
 // 属性ごとの効果と、その属性の宝石
 function elementList() {

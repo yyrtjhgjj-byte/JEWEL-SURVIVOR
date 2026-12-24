@@ -9,21 +9,21 @@ const say = (ok, name, v = '') => { if (!ok) bad++; console.log(`${ok ? 'ok' : '
 (async () => {
   const b = await chromium.launch();
   // no 番を初めてクリアしたリザルト。no が 0 ならホーム。crash：リザルトの前に落ちて、次の起動で精算されたところ
-  const open = async (no, size = [390, 844], crash) => {
+  const open = async (no, size = [390, 844], crash, beasts) => {
     const c = await b.newContext({ viewport: { width: size[0], height: size[1] } }), p = await c.newPage();
     p.setDefaultTimeout(15000);
     p.on('pageerror', (e) => say(false, 'エラー', e.message));
     await p.goto(BASE + '/');
     await p.waitForFunction(() => window.__save);
-    const id = await p.evaluate(async ([no, KEY]) => {
+    const id = await p.evaluate(async ([no, KEY, beasts]) => {
       const { STAGES, noteOpened } = await import('/js/stages.js'), { defaults } = await import('/js/save.js'), { todayStr } = await import('/js/util.js');
-      const s = { ...defaults(), login: { last: todayStr(), days: 1 }, migrated: JSON.parse(JSON.stringify(window.__save.migrated)), coins: 9000 };
+      const s = { ...defaults(), login: { last: todayStr(), days: 1 }, migrated: JSON.parse(JSON.stringify(window.__save.migrated)), coins: 9000, ...(beasts ? { beasts } : {}) };
       for (const st of STAGES.slice(0, Math.max(0, no - 1))) s.stages[st.id] = { cleared: true, best: 430, heat: 0 };
       noteOpened(s);
       window.__save = null;
       localStorage.setItem(KEY, JSON.stringify(s));
       return no ? STAGES[no - 1].id : '';
-    }, [no, KEY]);
+    }, [no, KEY, beasts]);
     if (!no) { await p.goto(BASE + '/?'); await p.waitForFunction(() => window.__save); return p; }
     await p.goto(`${BASE}/?auto=ruby&god&stage=${id}`);
     await p.waitForFunction(() => window.__game && window.__game.state === 'play');
@@ -59,8 +59,8 @@ const say = (ok, name, v = '') => { if (!ok) bad++; console.log(`${ok ? 'ok' : '
   const left = (p) => p.evaluate((k) => JSON.parse(localStorage.getItem(k)).unlockQ.join(' '), KEY);
   const none = async (p) => { await p.waitForTimeout(500); return p.evaluate(() => !document.querySelector('.ul')); };
   const PAIR = '採掘・交換所[採掘を開く・あとで]';
-  const flow = async (no, press, rs, want, at, size) => {
-    const p = await open(no, size); const got = [];
+  const flow = async (no, press, rs, want, at, size, beasts) => {
+    const p = await open(no, size, false, beasts); const got = [];
     await p.click(press);
     for (const [i, r] of rs.entries()) got.push(await step(p, r, `u${no}_${i}_${size ? size.join('x') : ''}`));
     const w = await where(p), q = await left(p);
@@ -83,6 +83,8 @@ const say = (ok, name, v = '') => { if (!ok) bad++; console.log(`${ok ? 'ok' : '
     // 第4章の最後：CHAOS と賢者の石の 2 つが続けて出る
     () => flow(22, '#home', ['next', 'go'], 'CHAOS[次へ] 賢者の石の精製[開く・あとで]', '上位工房のシート', SE),
     () => flow(22, '#stage', ['next', 'next'], 'CHAOS[次へ] 賢者の石の精製[開く・あとで]', 'ステージ選択', LOW),
+    // 最後のステージ：あとから足した百獣が現れる
+    () => flow(24, '#home', ['go'], '新しい百獣[開く・あとで]', '百獣', SE, { ruby: 1 }),
     // 見せないと決めたものだけのクリア
     ...[2, 7, 9, 10, 14, 23].map((no) => async () => { const p = await open(no); await p.click('#home'); say(await none(p) && !(await left(p)), `STAGE ${no}：出ない`); await p.context().close(); }),
     // リザルトで閉じても、次に開いたホームで出る。割れたあとはもう出ない

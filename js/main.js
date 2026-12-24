@@ -22,7 +22,7 @@ import { addRankExp, runExp, settleRank } from './rank.js';
 import { initDiag } from './diag.js';
 import { gemImage, hasRaw } from './gem-gl.js';
 import { LEGENDS } from './legends-data.js';
-import { BEAST_IDS, beastIcon } from './beasts.js';
+import { BEASTS, BEAST_IDS, beastIcon } from './beasts.js';
 import { lootList, lootImg } from './loot.js';
 
 const canvas = document.getElementById('game');
@@ -171,8 +171,10 @@ function checkAchievements(r, live) {
 // ランの外（研磨・落札）で開いた画面を知らせる。百獣は、次にハブかホームを開いたときに演出で見せる
 function toastOpened() {
   const got = noteOpened(save);
-  if (got.includes('beasts')) queueUnlocks(['beasts']);
-  for (const id of got) if (id !== 'beasts') UI.toast(GATE_NAME[id], '解放', 'UNLOCKED');
+  const pets = got.filter((id) => id === 'beasts' || id === 'beasts2');
+  // 一緒に開いたときは、百獣の演出 1 回だけ
+  if (pets.length) queueUnlocks(pets.includes('beasts') ? ['beasts'] : pets);
+  for (const id of got) if (!pets.includes(id)) UI.toast(GATE_NAME[id], '解放', 'UNLOCKED');
   if (got.length) persist();
 }
 
@@ -563,6 +565,12 @@ function migrateSave() {
     mig.opened = true;
     save.opened = openedBefore(save, !!pastLife());
     delete save.gates;
+    persist();
+  }
+  // あとから足した百獣を、全ステージのクリアで現れるようにした：もう召喚していた人・全部クリアしていた人は、演出なしで開いたままにする
+  if (!mig.beasts2) {
+    mig.beasts2 = true;
+    if (gateOpen(save, 'beasts2') || BEAST_IDS.some((id) => BEASTS[id].late && (save.beasts || {})[id] > 0)) save.opened.beasts2 = true;
     persist();
   }
   // CHAOS は全ステージのクリアで開き、一度開いたら閉じない（save.chaosOpen）。第4章を足す前に第3章までをすべて

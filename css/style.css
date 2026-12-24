@@ -880,8 +880,12 @@ button { font-family: inherit; cursor: pointer; color: inherit; }
 .heat-q > .btn.small { flex: 1 1 auto; max-width: 96px; margin: 0; min-width: 0; padding-left: 4px; padding-right: 4px; font-size: 12px; letter-spacing: 0; white-space: nowrap; }
 .heat-q.wide { display: grid; grid-template-columns: 1fr 1fr 1fr 1.25fr; }
 .heat-q.wide > .btn.small { max-width: none; }
+.heat-q.w5 { grid-template-columns: 1.12fr 1fr 0.88fr 0.78fr 1.5fr; gap: 5px; }
+.heat-q.w5 > .btn.small { font-size: 11px; padding-left: 1px; padding-right: 1px; }
 .heat-q .btn:disabled { opacity: 0.35; }
 .heat-val { display: inline-block; font-size: 26px; min-width: 30px; text-align: center; }
+/* 5 桁の HEAT（いちばん狭い 320 幅でも ＋ がはみ出さない大きさ） */
+@media (max-width: 350px) { .heat-ctl { gap: 5px; } .heat-ctl .heat-val { font-size: 19px; } }
 .heat-val.h1, .heat-val.h2 { color: #ffd23d; }
 .heat-val.h3, .heat-val.h4 { color: #ff8a3d; text-shadow: 0 0 10px #ff6a3d; }
 .heat-val.h5 { color: #ff2d55; text-shadow: 0 0 14px #ff2d55; }
@@ -1166,6 +1170,9 @@ button { font-family: inherit; cursor: pointer; color: inherit; }
 .rk-crystal .rkp-ring::after { background: radial-gradient(circle at 50% 30%, #2b3154, #0b0c16 74%); }
 .rk-crystal .rkp-num { text-shadow: 0 0 16px rgba(190,205,255,0.9); }
 .rkp-num.d3 { font-size: 54px; }
+.rkp-num.d4 { font-size: 42px; }
+.rkp-num.d5 { font-size: 34px; }
+.rkp-num.d6 { font-size: 28px; }
 /* 戦利品の棚 */
 .rkp-loot { width: 100%; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-top: 6px; }
 .rkp-lt { grid-column: 1 / -1; text-align: left; font: 500 12px var(--font-jp); color: rgba(255,255,255,0.7); }
@@ -1707,9 +1714,16 @@ button { font-family: inherit; cursor: pointer; color: inherit; }
 .bx-tog { flex: none; min-width: 48px; font: 700 11px var(--font-mono); padding: 5px 0; background: transparent; color: var(--muted); border: 1px solid var(--line2); }
 .bx-tog.on { background: #f3f5fa; color: #07080d; border-color: #f3f5fa; }
 .bx-wide { width: 100%; }
-.bx-wide .sub, .bx-row3 .sub, .bx-asks .sub { display: block; font: 500 10.5px var(--font-mono); opacity: 0.8; }
-.bx-row3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-.bx-row3 .btn { padding: 7px 2px; font: 700 12px var(--font-mono); }
+.bx-wide .sub, .bx-asks .sub { display: block; font: 500 10.5px var(--font-mono); opacity: 0.8; }
+/* 増資の額を選ぶシート */
+.bx-inv { display: grid; gap: 12px; }
+.bx-inv .bi-n { display: flex; align-items: baseline; justify-content: center; gap: 8px; white-space: nowrap; }
+.bx-inv .bi-n b { font: 700 27px var(--font-mono); color: #fff; }
+.bx-inv .bi-n span { font: 500 13px var(--font-jp); color: var(--muted); }
+.bx-inv input { width: 100%; height: 34px; margin: 0; accent-color: #5be0a4; }
+.bx-inv .qty-q { flex: none; }
+.bx-inv .qty-q .btn.on { background: #fff; color: #0b0c12; }
+.bx-inv .sht-kv { margin: 0; }
 .bx-ci { width: 12px; height: 12px; margin-right: 3px; vertical-align: -1px; }
 .bx-finds { display: flex; flex-direction: column; gap: 5px; }
 .bx-find {

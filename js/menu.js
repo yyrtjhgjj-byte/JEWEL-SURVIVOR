@@ -4,18 +4,18 @@
 //  data-nav の無い画面（ジュエル選択・研磨の本番・リザルトなど）ではメニューを隠す
 //  新しい要素はハブのカード（HUBS）に足す
 // =====================================================================
-import { SHOP, UPPER_SHOP, ACHIEVEMENTS, ENEMIES, shopCost, GACHA10_COST } from './data.js';
+import { SHOP, UPPER_SHOP, ENEMIES, shopCost, GACHA10_COST } from './data.js';
 import { gemIcon, roughIcon, shopIcon, pickaxeIcon, gavelIcon, enemyIcon, warmIcons } from './render.js';
 import { fmt, reuseImgs } from './util.js';
 import { audio } from './audio.js';
 import { save } from './save.js';
 import { ROUGH, totalRough, collectionCount, COLLECTION_IDS } from './atelier.js';
-import { BEAST_IDS, BEAST_COST, beastLevel, beastIcon, jewelStock } from './beasts.js';
+import { BEAST_COST, beastLevel, beastIcon, jewelStock } from './beasts.js';
 import { currentSession, startPrice } from './auction.js';
 import { rankState } from './rank.js';
 import { lootList } from './loot.js';
 import { diagCrashes } from './diag.js';
-import {
+import { achList,
   show, el, $, showTitle, showShop, showGacha, showZukan, showSettings, showRank, showExchange,
   coinPill, toast, rankStyle, rankColor, checkUpperShop, lastBackupText, homeGem, helpBtn, upperLv,
 } from './ui.js';
@@ -25,7 +25,7 @@ import { showBiz, bizBadge } from './biz-ui.js';
 import { showRebirth, rebirthCardText } from './rebirth.js';
 import { showSlot, slotState } from './slot.js';
 import { showLegends, legendCardText } from './legends.js';
-import { gateOpen, gateText, philosOpen } from './stages.js';
+import { gateOpen, gateText, beastIds, philosOpen } from './stages.js';
 import { playUnlocks } from './unlock.js';
 
 export const NAV = [
@@ -124,7 +124,7 @@ const HUB_BADGES = {
   }),
   jewel: () => {
     const rough = totalRough();
-    const beasts = gateOpen(save, 'beasts') ? BEAST_IDS.filter((id) => jewelStock(id) >= BEAST_COST).length : 0;
+    const beasts = gateOpen(save, 'beasts') ? beastIds(save).filter((id) => jewelStock(id) >= BEAST_COST).length : 0;
     return {
       polish: rough ? String(rough > 99 ? '99+' : rough) : '',
       auction: unseenAuction() ? 'NEW' : '',
@@ -147,14 +147,14 @@ const HUBS = {
     const rough = totalRough();
     const sess = currentSession(false);
     const lot = sess.lots[sess.cur];
-    const beasts = BEAST_IDS.filter((id) => beastLevel(id) > 0);
+    const pack = beastIds(save), beasts = pack.filter((id) => beastLevel(id) > 0);
     return [
       { id: 'polish', f: '原石 → 宝石・練度', en: 'POLISH', jp: '研磨', c: '#e0b8ff', wide: true, icon: img(roughIcon('mystic', ROUGH.mystic.color, 120)), s: `原石 ${rough} 個`, go: () => showAtelier('polish') },
       { id: 'mining', f: 'コイン → 原石・ジェムダスト', en: 'MINING', jp: '採掘', c: '#c9a36a', icon: img(pickaxeIcon(96)), s: `10 回 ${fmt(GACHA10_COST)} コイン`, go: showGacha },
       { id: 'exchange', f: 'ジェムダスト → 原石', en: 'EXCHANGE', jp: '交換所', c: '#ff9f1c', icon: glyph('✦'), s: `ジェムダスト ${fmt(save.dust || 0)}`, go: () => showExchange(() => showHub('jewel')) },
       { id: 'auction', f: 'コイン → 宝石・原石', en: 'AUCTION', jp: 'オークション', c: '#ffd24a', icon: img(gavelIcon(96)), s: lot ? `開催中 LOT ${sess.cur + 1} / ${sess.lots.length}` : 'この回は終了', go: () => showAtelier('auction') },
       { id: 'collection', f: '練度 → 永続ボーナス', en: 'COLLECTION', jp: 'コレクション', c: '#ff4d6d', icon: img(gemIcon('ruby', 96)), s: `${collectionCount()} / ${COLLECTION_IDS.length} 種`, go: () => showAtelier('collection') },
-      { id: 'beasts', f: '宝石 10 個 → 永続ボーナス', en: 'BEASTS', jp: '百獣', c: '#7fd0ff', icon: img(beastIcon(beasts[0] || 'sapphire', 96)), s: `召喚 ${beasts.length} / ${BEAST_IDS.length}`, go: () => showAtelier('beasts') },
+      { id: 'beasts', f: '宝石 10 個 → 永続ボーナス', en: 'BEASTS', jp: '百獣', c: '#7fd0ff', icon: img(beastIcon(beasts[0] || 'sapphire', 96)), s: `召喚 ${beasts.length} / ${pack.length}`, go: () => showAtelier('beasts') },
       { id: 'slot', f: 'コイン → コイン・ダスト・原石', en: 'JEWEL SLOT', jp: 'ジュエル・スロット', c: '#ff7ac8', icon: img(gemIcon('diamond', 96)), s: gateOpen(save, 'slot') ? `JACKPOT ${fmt(slotState().pool)}` : '', go: () => showSlot(() => showHub('jewel')) },
       { id: 'legends', f: 'コイン → 与ダメージ +5%', en: 'LEGENDS', jp: '伝説の宝石', c: '#ffd24a', icon: img(gemIcon('emerald', 96)), s: legendCardText(), go: () => showLegends(() => showHub('jewel')) },
     ];
@@ -162,12 +162,12 @@ const HUBS = {
   archive: { en: 'ARCHIVE', jp: '記録', cards: () => {
     const enemies = Object.keys(ENEMIES).filter((id) => !ENEMIES[id].prop && !ENEMIES[id].segment && !ENEMIES[id].dummy);
     const seen = enemies.filter((id) => save.seen.enemies[id]).length;
-    const ach = ACHIEVEMENTS.filter((a) => save.achievements[a.id]).length;
+    const list = achList(), ach = list.filter((a) => save.achievements[a.id]).length;
     const r = rankState(), loot = lootList();
     const tracks = trackList().filter((t) => !t.sec);
     return [
       { id: 'library', en: 'LIBRARY', jp: '図鑑', c: '#7fd0ff', icon: img(enemyIcon('slime', 13)), s: `敵 ${seen} / ${enemies.length}`, go: () => showZukan(save.tabs.zukan === 'trophy' ? 'gems' : save.tabs.zukan) },
-      { id: 'records', en: 'RECORDS', jp: '実績', c: '#ffd24a', icon: '<span class="hc-ic medal m-gold"></span>', s: `${ach} / ${ACHIEVEMENTS.length}`, go: () => showZukan('trophy') },
+      { id: 'records', en: 'RECORDS', jp: '実績', c: '#ffd24a', icon: '<span class="hc-ic medal m-gold"></span>', s: `${ach} / ${list.length}`, go: () => showZukan('trophy') },
       { id: 'rank', en: 'RANK', jp: 'ユーザーランク', c: rankColor(r.lv), icon: `<span class="hc-ic hc-rank rk-mat ${rankStyle(r.lv)}" style="--rk:${rankColor(r.lv)}"><b>${r.lv}</b></span>`, s: `戦利品 ${loot.filter((l) => l.got).length} / ${loot.length}`, go: showRank },
       { id: 'jukebox', en: 'JUKEBOX', jp: 'ジュークボックス', c: '#b45cff', icon: glyph('♪'), s: `${tracks.filter((t) => t.open).length} / ${tracks.length} 曲`, go: showJukebox },
     ];
