@@ -12,7 +12,7 @@ import { FORM2, harmless, drawOuroboros, drawDevour } from './ouroboros.js';
 import { SERPENT_WARM, warmSerpent } from './serpent.js';
 import { Hazards } from './hazards.js';
 import { collectionStats, eliteDrop, bossDrop, upgradeTier, ROUGH } from './atelier.js';
-import { beastStats } from './beasts.js';
+import { beastStats, hitCap } from './beasts.js';
 import { LEGEND_DMG, legendsDone } from './legends-data.js';
 import { ARTIFACT_BY_ID, ARTIFACT_MAX, unlockedArtifacts } from './artifacts.js';
 import { FX } from './fx.js';
@@ -26,7 +26,7 @@ import { drawShot, shotHit, drawFlamePetal, gemBlast } from './shot-art.js';
 import { BOSS_ART, BOSS_MATES } from './boss-art.js';
 import { spriteOf, putEnemy, bakedArt, drawPlayer, xpSprite, itemSprite, roughSprite, backgroundTile, starSprite, dotSprite, softSprite, gemSprite } from './render.js';
 import { audio, FEVER_TEMPO } from './audio.js';
-import { drawCircleWarn } from './gimmick-kit.js';
+import { drawCircleWarn, warnLine } from './gimmick-kit.js';
 import { beginDuel, resumeDuel, stepScene, stepArena, drawDuelFloor, drawDuelWall, drawScene, dragonAir, dragonWarn, duelAvoid } from './duel.js';
 import { diagNote, diagQuality } from './diag.js';
 import { save } from './save.js';
@@ -2264,6 +2264,8 @@ export class Game {
     if (this.won()) return; // 最終ボス撃破後、クリア画面までは被弾しない
     if (this.bot) { const k = o.src || 'other'; (this.dmgTaken = this.dmgTaken || {})[k] = (this.dmgTaken[k] || 0) + dmg; }
     dmg = Math.max(1, Math.round((dmg - this.stats.armor) * (1 - Math.min(0.6, this.stats.guard || 0)) / (1 + this.stats.ward) * earthGuard(this)));
+    // 百獣のエゾヒグマ：1 発の上限。溶岩などの床は 1 秒に 2 回ほど続くので、上限も 1/4
+    dmg = Math.min(dmg, Math.max(1, Math.floor(p.maxHp * hitCap(this.stats.hitCap) * (o.ignoreIT ? 0.25 : 1))));
     p.hp -= dmg;
     this.hurt += dmg;
     if (!o.ignoreIT) p.iT = 0.45;
@@ -3130,8 +3132,7 @@ export class Game {
 
     // 予告（ボスの円・ギミックの線と円）：自機の攻撃に埋もれないよう、攻撃の上・敵の下に描く
     for (const w of this.warns) {
-      const k = Math.min(1, w.t / w.T);
-      drawCircleWarn(ctx, w.x, w.y, w.r, k, w.color, 0.2 + 0.3 * k);
+      drawCircleWarn(ctx, w.x, w.y, w.r, Math.min(1, w.t / w.T), w.color);
     }
     this.hazards.drawWarns(ctx);
     if (this.duel && this.boss && this.boss.nd) dragonWarn(ctx, this.boss);
@@ -3158,14 +3159,11 @@ export class Game {
         ctx.globalCompositeOperation = 'source-over';
       }
       if (e.windup > 0) {
-        ctx.strokeStyle = 'rgba(255,60,100,0.55)';
-        ctx.lineWidth = e.boss ? 3 : 1.5;
-        ctx.setLineDash([8, 6]);
         ctx.beginPath();
         ctx.moveTo(e.x, e.y);
         ctx.lineTo(e.x + e.dvx * (e.boss ? 420 : 170), e.y + e.dvy * (e.boss ? 420 : 170));
-        ctx.stroke();
-        ctx.setLineDash([]);
+        warnLine(ctx, '#ff3c64', 1, e.boss ? 1 : 0.6);
+        ctx.globalAlpha = 1;
       }
       const kx = e.segment ? 1 : 1 + sq, ky = e.segment ? 1 : 1 - sq;
       // 斜めを向いたボスの絵（どれも左向き）は自機の方へ向ける（向きが変わるときは、紙を返すように素早く裏返す）
@@ -3207,11 +3205,10 @@ export class Game {
         ctx.stroke();
       }
       if (e.fuse !== undefined) {
-        ctx.strokeStyle = 'rgba(255,120,60,0.8)';
-        ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.arc(e.x, e.y, 70 * (1 - e.fuse / 0.85), 0, TAU);
-        ctx.stroke();
+        warnLine(ctx, '#ff783c', 1, 0.6);
+        ctx.globalAlpha = 1;
       }
       // 属性の状態異常：色の細い輪を 1 つだけ（画面がうるさくならないように）
       const st = e.burnT > 0 ? 'fire' : e.shockT > 0 ? 'thunder' : e.fearT > 0 ? 'dark' : e.wetT > 0 ? 'water' : e.parT > 0 ? 'grass' : e.blindT > 0 ? 'light' : e.chillT > 0 ? 'ice' : null;
@@ -3284,12 +3281,14 @@ export class Game {
       const bx = o.x + Math.cos(L.a) * len, by = o.y + Math.sin(L.a) * len;
       ctx.lineCap = 'round';
       if (L.tele > 0) {
-        ctx.globalAlpha = 0.5 + 0.4 * Math.sin(this.clock * 30);
+        // 光線が通る太さを薄く敷いて、真ん中に線を引く。始まる直前だけ点滅させる
+        ctx.beginPath(); ctx.moveTo(o.x, o.y); ctx.lineTo(bx, by);
+        ctx.lineCap = 'butt';
+        ctx.globalAlpha = 0.4;
         ctx.strokeStyle = L.color;
-        ctx.lineWidth = 2;
-        ctx.setLineDash([10, 8]);
-        ctx.beginPath(); ctx.moveTo(o.x, o.y); ctx.lineTo(bx, by); ctx.stroke();
-        ctx.setLineDash([]);
+        ctx.lineWidth = L.w * 1.4;
+        ctx.stroke();
+        warnLine(ctx, L.color, L.tele < 0.35 ? 0.75 + 0.25 * Math.sin(this.clock * 40) : 1, 0.8);
         ctx.globalAlpha = 1;
       } else {
         ctx.globalCompositeOperation = 'lighter';

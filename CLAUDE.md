@@ -96,7 +96,6 @@
 | sw.js | Service Worker（ネットワーク優先） |
 | tools/test/ | Playwright のテストと計測（§7） |
 | TODO-gems.md | 未実装の宝石の候補（ユーザーのリスト）と、元ネタのジュエルパワー |
-| TODO-beasts.md | 百獣の宿題（被ダメージの天井の案） |
 | TODO-legends.md | 伝説の宝石の下調べ（出典・換算・本物のカット。光線追跡で足すもの） |
 | ISSUES.md | 未解決の事案（原因がわからず、再発したら直すもの） |
 
@@ -134,7 +133,7 @@
 ## 6. リリース手順
 
 1. 作業ブランチはセッションで指定されたもの。main に取り込むときに origin/main から作り直すので、先に `git status` で未コミットの新規ファイルを確認する。
-2. sw.js の `CACHE` の版数を 1 つ上げる（現在 `jewel-survivor-v387`）。新しいファイルは `ASSETS`（ボスの絵は `BOSS_PICS`）にも足す。**そのあと毎回** `PRELOAD=1 node tools/test/files.js` を実行する（index.html の JS の URL に、同じ版の番号 `?v=` が付く。番号が変わらないと、iPhone はアプリを終了するまでメモリにある古い JS を使い続ける）。
+2. sw.js の `CACHE` の版数を 1 つ上げる（現在 `jewel-survivor-v388`）。新しいファイルは `ASSETS`（ボスの絵は `BOSS_PICS`）にも足す。**そのあと毎回** `PRELOAD=1 node tools/test/files.js` を実行する（index.html の JS の URL に、同じ版の番号 `?v=` が付く。番号が変わらないと、iPhone はアプリを終了するまでメモリにある古い JS を使い続ける）。
 3. `node --check` と、変えた箇所だけのテスト。`files.js`・`fonts.js`・`quality.js`（§7。合わせて 15 秒ほど）は毎回回す。
 4. 取り込み：
    ```sh
