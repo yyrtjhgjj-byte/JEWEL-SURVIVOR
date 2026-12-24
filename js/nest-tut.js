@@ -27,12 +27,18 @@ function tip(g, rect, title, body, btn, next, after) {
   guide('');
   g.input.x = g.input.y = 0;
   g.stillDrawn = false;
-  const W = innerWidth, H = innerHeight, below = rect.y + rect.h / 2 < H * 0.5;
+  const H = innerHeight;
   const node = document.createElement('div');
   node.className = 'nt screen';
   node.innerHTML = `<div class="nt-hole" style="left:${rect.x}px;top:${rect.y}px;width:${rect.w}px;height:${rect.h}px"></div>
-    <div class="nt-card" style="${below ? `top:${Math.min(H - 250, rect.y + rect.h + 22)}px` : `bottom:${Math.max(16, H - rect.y + 22)}px`}"><h2>${title}</h2>${body}<button class="btn primary">${btn}</button></div>`;
+    <div class="nt-card"><h2>${title}</h2>${body}<button class="btn primary">${btn}</button></div>`;
   Q('#screens').appendChild(node);
+  // 説明は、照らした所の上か下の空いている方へ置く。どちらにも足りなければ広い方へ寄せ、画面の外へは出さない（少し重なる）
+  const card = node.querySelector('.nt-card'), pb = Q('#pausebtn'), lo = 8 + (pb ? Math.max(0, pb.getBoundingClientRect().top - 24) : 0), hi = H - 16;
+  card.style.maxHeight = `${hi - lo}px`;
+  const ch = card.offsetHeight, up = rect.y - 22 - lo, dn = hi - (rect.y + rect.h + 22), want = rect.y + rect.h / 2 < H * 0.5;
+  const below = (want ? dn : up) >= ch ? want : (want ? up : dn) >= ch ? !want : dn > up;
+  card.style.top = `${Math.max(lo, Math.min(hi - ch, below ? rect.y + rect.h + 22 : rect.y - 22 - ch))}px`;
   const b = node.querySelector('button');
   b.style.pointerEvents = 'none';
   setTimeout(() => { b.style.pointerEvents = ''; }, 450);
@@ -59,11 +65,12 @@ export function tutStep(h, dt) {
   if (s.trioTip) {
     s.tutHold = s.boxes.length > 0;
     if (g.bot || g.noRender) { s.trioTip = s.tutHold = false; return; }
-    if (s.boxes.length < 3 || s.boxes.some((b) => b.t < 0.75)) return;
+    if (s.boxes.length < 3 || s.boxes.some((b) => b.t < 0.6)) return;
     s.trioTip = s.tutHold = false;
     save.seen.trioTip = true;
-    const xs = s.boxes.slice(-3), x = xs.reduce((a, b) => a + b.x, 0) / 3, y = xs.reduce((a, b) => a + b.y, 0) / 3;
-    tip(g, toScreen(g, x, y - 8, 40 + Math.max(...xs.map((b) => Math.hypot(b.x - x, b.y - y)))), '3 つの宝箱', '<p>開けるかどうかは、1 つずつ選べる。開けるたびに残り時間が飛ぶ。</p><p>同じ 3 つの中身が <b>2 つそろう</b>と、その中身を<b>もう 1 回</b>もらえる。<b>3 つそろう</b>と <b>JACKPOT</b>。</p>', '開ける');
+    // 3 つの箱と、上の秒数がちょうど入る枠
+    const at = s.boxes.slice(-3).map((b) => toScreen(g, b.x, b.y, 0)), z = g.zoom, x0 = Math.min(...at.map((q) => q.x)) - 38 * z, x1 = Math.max(...at.map((q) => q.x)) + 38 * z, y0 = Math.min(...at.map((q) => q.y)) - 54 * z, y1 = Math.max(...at.map((q) => q.y)) + 34 * z;
+    tip(g, { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }, '3 つの宝箱', '<p>開けるかどうかは、1 つずつ選べる。開けるたびに残り時間が飛ぶ。</p><p>同じ 3 つの中身が <b>2 つそろう</b>と、その中身を<b>もう 1 回</b>もらえる。<b>3 つそろう</b>と <b>JACKPOT</b>。</p>', '開ける');
     return;
   }
   if (s.tut > 3) return;
@@ -91,7 +98,7 @@ export function tutStep(h, dt) {
     s.aim = s.tutRub.done ? null : { x: s.tutRub.x, y: s.tutRub.y - 50 };
     const b = s.boxes[0];
     s.tutHold = !!b;
-    if (!b || b.t < 0.75) return;
+    if (!b || b.t < 0.6) return;
     s.tut = 2;
     s.tutHold = false;
     tip(g, toScreen(g, b.x, b.y - 8, 58), '金の宝箱', '<p>触れると開く。中身は<b>運しだい</b>で、全部のウェポンが進化することもある。</p><p>代わりに、箱の上の秒数だけ<b>残り時間が飛ぶ</b>。飛ぶ秒数は、開けるたびに増える。</p>', '次へ', null, '金の宝箱に触れる');

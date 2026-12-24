@@ -107,6 +107,8 @@ function moveBoxes(h, dt) {
       if (k >= 1) b.gone = true;
       continue;
     }
+    // 説明を出すまでは、歩いていても自機の下に落ちるように追う（離れると、説明の置き場所がなくなる）
+    if (s.tutHold && !b.land && b.ox !== undefined) { b.x1 = p.x + b.ox; b.y1 = p.y + b.oy; }
     const k = Math.max(0, Math.min(1, b.t / 0.5));
     b.x = b.x0 + (b.x1 - b.x0) * k;
     b.y = b.y0 + (b.y1 - b.y0) * k;
@@ -207,9 +209,10 @@ const NEST = {
         on.done = true;
         s.dug.add(rubKey(on));
         // 箱は、掘った人から離れる向きへ飛び出す（出た瞬間に開いてしまわないように。開けるかどうかは自分で決める）
-        const a = p.moving ? Math.atan2(p.dirY, p.dirX) : Math.atan2(on.y - p.y, on.x - p.x) || rand(TAU), trio = g.stage.trio, d = trio ? TRIO.d : 92, set = trio ? ++s.setNo : 0;
+        // 初めての説明を出すときは、説明が上に収まるように下へ
+        const a = s.trioTip || s.tut === 1 ? Math.PI / 2 : p.moving ? Math.atan2(p.dirY, p.dirX) : Math.atan2(on.y - p.y, on.x - p.x) || rand(TAU), trio = g.stage.trio, d = trio ? TRIO.d : 92, set = trio ? ++s.setNo : 0;
         if (trio) s.sets.set(set, { got: [], t: 0 });
-        for (let i = 0; i < (trio ? TRIO.n : 1); i++) { const q = a + (trio ? (i - 1) * TRIO.fan : 0); s.boxes.push({ x: on.x, y: on.y, x0: on.x, y0: on.y, x1: p.x + Math.cos(q) * d, y1: p.y + Math.sin(q) * d, t: -0.09 * i, set }); }
+        for (let i = 0; i < (trio ? TRIO.n : 1); i++) { const q = a + (trio ? (i - 1) * TRIO.fan : 0); s.boxes.push({ x: on.x, y: on.y, x0: on.x, y0: on.y, x1: p.x + Math.cos(q) * d, y1: p.y + Math.sin(q) * d, ox: Math.cos(q) * d, oy: Math.sin(q) * d, t: -0.09 * i, set }); }
         g.fx.burst(on.x, on.y, '#ffd24a', 26, 320, 0.7, 13);
         g.fx.ring(on.x, on.y, 10, 90, 0.4, '#ffc94a', 6);
         for (let i = 0; i < 14; i++) g.fx.add(on.x + rand(-20, 20), on.y, rand(-190, 190), rand(-300, -120), 0.8, rand(4, 9), pick(dust(g.stage.rubble, on.v)), 'conf', { g: 700, drag: 0.98 });
