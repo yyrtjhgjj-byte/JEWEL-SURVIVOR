@@ -368,7 +368,7 @@ export const STAGES = [
 // 第5章：竜。count：残り時間を数えるステージ（中ボスなし。0 になると一対一のボスが来る。時刻は秒そのもので、下の 0.7 倍はかけない）
 STAGES.push({
   id: 'otoshi', no: 23, chapter: 5, name: 'お通しの竜', en: 'COMPULSORY APPETIZER', count: true, time: 180,
-  desc: '3 分のカウントダウン。瓦礫から出る金の宝箱を開けるほど強くなり、竜が早く来る。',
+  desc: '竜討伐の勝手を知ろう。',
   hazard: 'nest', hazardText: '瓦礫・金の宝箱', hp: 4.8, dmg: 3, reward: 46000, bgm: 'boss4', bossBgm: 'boss4', finalBgm: 'ouroboros', tempBgm: true,
   pal: { bg: '#1c1209', grid: '255,190,90', mark: '255,214,130', dust: '255,226,170', glow: 'rgba(230,140,30,0.24)', accent: '#ffb33a' },
   tint: '#8a5626',
