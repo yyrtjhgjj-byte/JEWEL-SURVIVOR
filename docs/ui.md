@@ -47,7 +47,8 @@
 - 状態の記憶：ホーム宝石は全種袋引き（`save.homeBag`・`ui.js` の `homeGem`、下メニューのホームアイコン共通）。図鑑の前回タブ・敵章は `save.tabs`。リザルトの STAGE は `main.js` の `toStageSelect`（遊んだ章か BOSS タブ）。
 - 戻りスクロール復元：`‹` で戻ったとき離れた位置へ戻す（`ui.js` の `show` が `scrollMem`・`data-trail`・`screenKey` で管理。間にミニゲーム等を挟んでも復元）。`tools/test/scrollback.js` で確認。
 - 同画面の再描画：スクロール位置を保つ（`show` で作り直さず中身更新、宝石画面は `atelier-ui.js` の `reopen`）。更新は `util.js` の `setHTML`（`patch`）を使う（`innerHTML` は `img` 再生成で iPhone がチラつく。並びがずれると後ろが全再生成になるので、無いときも空要素を同位置に置く）。同画面の出し直しは入場アニメなし（`.screen.redraw`）。再生成は `tools/test/flicker.js` で検出。
-- 共通アイコン・風景：コイン報酬は `coinIcon`。ユーザーランクは `.rk-mat`＋`.rk-acrylic` / `.rk-glass` / `.rk-crystal`（チップ・詳細・称号で共通）。ステージカード背景は `scene-art.js`（`has-scene`・`--scene`、`ui.js` の `paintScenes` で段階描画）。カード選択時は作り直さず `markSel` で枠だけ付替（作り直すと風景がちらつく）。
+- 共通アイコン・風景：コイン報酬は `coinIcon`。ユーザーランクは `.rk-mat`＋`.rk-acrylic` / `.rk-glass` / `.rk-crystal`（ホームのチップ・詳細の板・ハブのアイコンで共通。級の名前は画面に出さず、節目は実績にしてある）。クリスタル級は最上位とひと目でわかるように、グラスより派手にしてよい（ユーザーの希望）。ただし宝石の写真のような立体の絵は使わず、ほかの級と同じ「画面の板」として CSS の線・面・光で作る（詳細の板の縁は `.rkp-bevel` の 8 枚の帯）。ステージカード背景は `scene-art.js`（`has-scene`・`--scene`、`ui.js` の `paintScenes` で段階描画）。カード選択時は作り直さず `markSel` で枠だけ付替（作り直すと風景がちらつく）。
+- 戦利品（`loot.js`・`ui.js` の `lootCard`・`img/loot/`）：章ごとに 1 つ、その章の最後のステージの最終ボスを倒すと手に入る。ランクの画面（`showRank`）の棚に並べ、押すとカードで名前・文・撃破数を見せる。まだのものは影と「STAGE n の最終ボスを倒す」だけ（名前・ボス名は出さない）。持っているかはクリアの記録から決めるので、セーブの項目はない。章を足したら `LOOT` に 1 つ足し、絵を `tools/loot/shader.js` の `OBJS` に描いて `tools/test/loot-bake.js` で書き出し、`sw.js` の一覧にも足す。絵は形（距離の関数）と材質を書いて光線追跡する（金属は `TENT` の明るい幕を強くすると白っぽく平板になるので、暗い帯を残す）。
 
 ## 宝石レンダリング・鑑賞・図鑑・実績
 

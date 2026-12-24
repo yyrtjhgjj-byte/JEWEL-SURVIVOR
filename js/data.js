@@ -962,6 +962,7 @@ export const ACHIEVEMENTS = [
   { id: 'bizDiv100k', m: 2, meta: true, name: 'シェアホルダー', t: '経営の配当で累計10万コインを受取', check: (r, s) => !!bizOf(s) && bizOf(s).divTotal >= 1e5 },
   // やり込み
   { id: 'allchars', m: 2, meta: true, name: 'オールスター', t: 'すべてのジュエルを解放する', check: (r, s) => CHAR_IDS.every((id) => s.unlocked[id]) },
+  { id: 'rank5', m: 0, meta: true, name: 'アクリル・ハート', t: 'ユーザーランク5到達', check: (r, s) => s.rank && s.rank.lv >= 5 },
   { id: 'rank20', m: 1, meta: true, name: 'グラス・ハート', t: 'ユーザーランク20到達', check: (r, s) => s.rank && s.rank.lv >= 20 },
   { id: 'rank50', m: 2, meta: true, name: 'クリスタル・ハート', t: 'ユーザーランク50到達', check: (r, s) => s.rank && s.rank.lv >= 50 },
   { id: 'runs100', m: 1, meta: true, name: 'ヘビー・プレイヤー', t: '100回プレイする', check: (r, s) => s.stats.runs >= 100 },

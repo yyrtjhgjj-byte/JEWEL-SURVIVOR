@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>戦利品の絵の書き出し</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@700&display=swap">
+<span style="font:700 20px 'Space Grotesk'">Au 999.9</span>
+<script type="module">
+// tools/test/loot-bake.js が呼ぶ。begin(名前, 高さ) → add(枚数) → finish() で画像。枚数は OBJS の spp（省くと 200）
+import { start, image } from './loot/bake.js';
+import { OBJS } from './loot/shader.js';
+window.ids = Object.keys(OBJS);
+let cur;
+window.begin = (id, s) => { cur = start(id, s || 640); return OBJS[id].spp || 200; };
+window.add = (k) => cur.add(k);
+window.finish = () => image(cur.read());
+document.fonts.load("700 20px 'Space Grotesk'").then(() => { window.ready = true; });
+</script>

@@ -11,9 +11,10 @@ import { diagCrashes, diagLaunches, diagNotes, clearDiag, diagNote, diagNow } fr
 import { ARTIFACTS, ARTIFACT_BY_ID, artifactUnlocked, unlockedArtifacts, artifactByAch, artNew, artSeen } from './artifacts.js';
 import { STAGES, STAGE_BY_ID, HEAT_MAX, heatMods, runPower, CHAPTERS, enemyChapter, FINALE_STAGES, stageTag, rushStep, gateOpen, gateText, philosOpen, chaosOpen as chaosDone } from './stages.js';
 import { playUnlocks, hasUnlocks, unlocking } from './unlock.js';
-import { fmt, fmtTime, pick, todayStr, setHTML } from './util.js';
+import { fmt, fmtTime, pick, todayStr, setHTML, imgUrl } from './util.js';
 import { ELEMENTS, elemOf, elementMul } from './elements.js';
-import { rankClass, rankNeed, rankCoinMul, rankState, RANK_CLASSES } from './rank.js';
+import { rankClass, rankNeed, rankCoinMul, rankState } from './rank.js';
+import { lootList, lootOf, lootImg } from './loot.js';
 import { RARITY_ORDER, HOWTO_LOOP, HELP_GROUPS, helpTopicHTML, helpIndexHTML, flowMapHTML } from './howto.js';
 import { audio } from './audio.js';
 import { save, persist, resetSave, exportSave, parseBackup, importSave } from './save.js';
@@ -293,7 +294,7 @@ function countUp(elm, target, dur, fmtFn, tick = true) {
 
 // ================================================================== タイトル
 // ------------------------------------------------------------------ ユーザーランク
-// 称号の素材ごとの見た目（rk-acrylic ／ rk-glass ／ rk-crystal）
+// ランクの素材ごとの見た目（rk-acrylic ／ rk-glass ／ rk-crystal）
 export const rankStyle = (lv) => `rk-${rankClass(lv).en.toLowerCase()}`;
 export const rankColor = (lv) => { const c = rankClass(lv).color; return c === 'prism' ? '#e6c8ff' : c; };
 function rankChip() {
@@ -302,31 +303,38 @@ function rankChip() {
 }
 export function showRank() {
   const r = rankState();
-  const cls = rankClass(r.lv);
-  const need = rankNeed(r.lv);
-  const pct = (m) => ((m - 1) * 100).toFixed(1);
-  const idx = RANK_CLASSES.indexOf(cls);
-  const next = RANK_CLASSES[idx + 1];
-  // 称号の段：アクリル・グラス・クリスタルを素材の板で並べ、今の称号に枠を付ける
-  let from = 1;
-  const ladder = RANK_CLASSES.map((c, i) => {
-    const range = c.max === Infinity ? `${from}〜` : `${from}〜${c.max}`;
-    from = c.max + 1;
-    return `<div class="rkp-step rk-mat rk-${c.en.toLowerCase()} ${i === idx ? 'now' : i > idx ? 'future' : ''}">${c.name}<small>RANK ${range}</small></div>`;
-  }).join('');
+  const need = rankNeed(r.lv), style = rankStyle(r.lv), loot = lootList();
   const ov = el(`<div class="screen dim at-over rank-over">
-    <div class="rank-plate rk-mat ${rankStyle(r.lv)}" style="--rk:${rankColor(r.lv)}">
+    <div class="rank-plate rk-mat ${style}" style="--rk:${rankColor(r.lv)}">
+      ${style === 'rk-crystal' ? `<div class="rkp-bevel">${'<i></i>'.repeat(8)}</div>` : ''}
       <div class="label">USER RANK</div>
-      <div class="rkp-ring" style="--p:${((r.xp / need) * 100).toFixed(1)}"><b class="rkp-num">${r.lv}</b></div>
-      <div class="rkp-cls">${cls.name}<span>${cls.en}</span></div>
-      <div class="rk-next">次のランクまで <b>${fmt(need - r.xp)}</b> EXP${next ? `<br>${next.name}まで あと <b>${cls.max + 1 - r.lv}</b> ランク` : ''}</div>
-      <div class="rkp-ladder">${ladder}</div>
-      <div class="rrow2"><span>獲得コイン</span><b>+${pct(rankCoinMul(r.lv))}%<span class="up">→ +${pct(rankCoinMul(r.lv + 1))}%</span></b></div>
+      <div class="rkp-ring" style="--p:${((r.xp / need) * 100).toFixed(1)}"><b class="rkp-num ${r.lv > 99 ? 'd3' : ''}">${r.lv}</b></div>
+      <div class="rk-next">次のランクまで <b>${fmt(need - r.xp)}</b> EXP</div>
+      <div class="rrow2"><span>獲得コイン</span><b>+${((rankCoinMul(r.lv) - 1) * 100).toFixed(1)}%</b></div>
+      <div class="rkp-loot"><div class="rkp-lt">戦利品</div>${loot.map((l) => `<button class="loot-slot ${l.got ? '' : 'off'}" data-id="${l.id}"><img src="${imgUrl(lootImg(l.id))}" alt=""></button>`).join('')}</div>
       <button class="btn" id="ok">閉じる</button>
     </div></div>`);
   $('#screens').appendChild(ov);
+  for (const b of ov.querySelectorAll('.loot-slot')) b.onclick = () => { audio.tap(); lootCard(loot.find((l) => l.id === b.dataset.id)); };
   $('#ok', ov).onclick = () => { audio.tap(); ov.remove(); };
   ov.onclick = (e) => { if (e.target === ov) ov.remove(); };
+}
+// 戦利品のカード（まだ取っていないものは、影と取り方だけ）
+function lootCard(l) {
+  const boss = l.stage.finalBoss;
+  const ov = el(`<div class="screen dim at-over loot-over">
+    <div class="loot-card ${l.got ? '' : 'off'}" style="--acc:${l.color}">
+      <img class="lc-art" src="${imgUrl(lootImg(l.id))}" alt="">
+      <div class="lc-ch">第${l.ch}章</div>
+      <div class="lc-name">${l.got ? l.name : '???'}</div>
+      <div class="lc-text">${l.got ? l.text.replace('。', '。<br>') : `STAGE ${l.stage.no} の最終ボスを倒す`}</div>
+      ${l.got ? `<div class="sht-kv"><span>${ENEMIES[boss].name}</span><b>撃破 ${fmt(save.kills[boss] || 0)}</b></div>` : ''}
+      <button class="btn">閉じる</button>
+    </div></div>`);
+  $('#screens').appendChild(ov);
+  const close = () => { audio.tap(); ov.remove(); };
+  $('.btn', ov).onclick = close;
+  ov.onclick = (e) => { if (e.target === ov) close(); };
 }
 
 // ------------------------------------------------------------------ 遊び方
@@ -2830,8 +2838,7 @@ async function rankAnim(box, ru) {
   }
   bar.style.width = (ru.to.xp / rankNeed(lv)) * 100 + '%';
   if (ru.to.lv > ru.from.lv) {
-    const cls = rankClass(ru.to.lv);
-    $('.rk-e', box).innerHTML = `RANK UP${rankClass(ru.from.lv) !== cls ? ` ／ ${cls.name}` : ''}`;
+    $('.rk-e', box).textContent = 'RANK UP';
   }
   await wait(400);
 }
@@ -2841,6 +2848,11 @@ function roughResultHTML(got) {
   return `<div class="rrough">${items.map((t) => `<span><img src="${roughIcon(t, ROUGH[t].color, 48)}">${ROUGH[t].short} ×${got[t]}</span>`).join('')}</div>`;
 }
 
+// 初クリアで手に入ったもの（項目の途中で折り返さないように、1 つずつの配列で返す）
+function firstGains(stageId, extra) {
+  const l = lootOf(stageId);
+  return [`初クリア報酬 ${fmt(STAGE_BY_ID[stageId].reward)} コイン`, l && `戦利品「${l.name}」`, extra.opened && `${extra.opened} 解放`, extra.unlocked && `${GEMS[extra.unlocked].jp} 解放`, extra.nextStage && `${extra.nextStage} 解放`].filter(Boolean);
+}
 export function results(res, cleared, extra) {
   audio.playBgm('result');
   const node = el(`
@@ -2850,7 +2862,7 @@ export function results(res, cleared, extra) {
         ${res.rush ? '<div class="big-title prism-text">BOSS RUSH</div>' : cleared ? '<div class="big-title prism-text">STAGE CLEAR</div>' : '<div class="big-title lose">GAME OVER</div>'}
         <div class="sub-title" style="margin-top:6px">${res.rush ? 'BOSS ・ ' : ''}${stageTag(STAGE_BY_ID[res.stageId])}　${STAGE_BY_ID[res.stageId].name}${res.heat ? `　HEAT ${res.heat}` : ''}${res.endless ? '　ENDLESS' : ''}${res.hyper ? '　HYPER' : ''}${res.hurry ? '　HURRY' : ''}${res.chaos ? '　CHAOS' : ''}</div>
         ${extra.chaosBest ? '<div class="hint" style="margin-top:6px;color:#ffe39a">CHAOS の最長記録を更新</div>' : ''}
-        ${extra.firstClear ? `<div class="hint" style="margin-top:6px;color:#ffe39a">初クリア報酬 ${fmt(STAGE_BY_ID[res.stageId].reward)} コイン${extra.opened ? ` ／ ${extra.opened} 解放` : ''}${extra.unlocked ? ` ／ ${GEMS[extra.unlocked].jp} 解放` : ''}${extra.nextStage ? ` ／ ${extra.nextStage} 解放` : ''}</div>` : ''}
+        ${extra.firstClear ? `<div class="hint" style="margin-top:6px;color:#ffe39a">${firstGains(res.stageId, extra).map((t, i, a) => `<span class="nw">${t}${i < a.length - 1 ? ' ／' : ''}</span>`).join(' ')}</div>` : ''}
       </div>
       <div class="panel" id="rows"></div>
       <div class="rcoins">${coinIco}<span id="rc">+0</span></div>

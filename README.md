@@ -100,6 +100,7 @@ js/mughal-art.js      ムガル・エメラルドの彫り（祈りの言葉と�
 js/gem-view.js        宝石の鑑賞モード（ドラッグで回す・拡大・明るさ・ファイア・きらめき）
 img/gems/             宝石のアイコン（js/gem-gl.js で書き出した画像）
 img/beasts/           百獣の彫刻の絵（tools/beast-art.js で書き出した画像）
+img/loot/             戦利品の絵（tools/loot/ で書き出した画像）
 js/fx.js              パーティクル・ダメージ表示・雷
 js/audio.js           WebAudio 効果音＋BGMシーケンサー
 js/ui.js              各画面（タイトル・レベルアップ・宝箱・ガチャ・図鑑・リザルト）
@@ -112,6 +113,7 @@ js/atelier.js         研磨工房のロジック（原石・品質・練度・�
 js/atelier-ui.js      研磨工房の画面（研磨ミニゲーム・コレクション）
 js/artifacts.js       秘宝の定義と解放条件
 js/artifact-art.js    秘宝の絵
+js/loot.js            戦利品（章ごとの記念品）の定義
 js/input.js           フローティング仮想スティック
 sw.js                 オフラインキャッシュ
 tools/icon.html       アイコン生成
