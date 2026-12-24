@@ -980,7 +980,7 @@ export const ACH_GROUPS = [['撃破数', 'kill1'], ['レベル', 'lv10'], ['生�
 // ---------------------------------------------------------------------
 export const GACHA_COST = 300;
 export const GACHA10_COST = 2700;
-// 100 連・1000 連（上位工房「採掘の極意」の Lv1・Lv2）：秘石（UR）が GACHA100_UR・GACHA1000_UR 個以上確定
+// 100 連・1000 連（上位工房「採掘の極意」の Lv1・Lv2）：秘石（UR）が GACHA100_UR・GACHA1000_UR 個確定し、残りの回はふつうに引く
 export const GACHA100_COST = 27000;
 export const GACHA100_UR = 5;
 export const GACHA1000_COST = 270000;
@@ -992,6 +992,22 @@ export const GACHA_TABLE = [
   { rank: 'SR', p: 0.27, tier: 'rough', n: 1, dust: 2 },
   { rank: 'R', p: 0.60, tier: 'shard', n: 2, dust: 1 },
 ];
+// n 回分を引く（GACHA_TABLE の行を返す）。
+// 10 連は、大原石（SSR）以上が 1 つも出ていなければ最後の 1 回で確定。100 連・1000 連は、確定の秘石を別枠で先に渡す
+// （ふつうに出た分も数に入れて足りない分だけ足すと、ほとんどの回が確定の数ちょうどになり、当たりが飲み込まれて見える）
+export function gachaPull(n) {
+  const at = (id) => GACHA_TABLE.findIndex((t) => t.rank === id), sure = { 100: GACHA100_UR, 1000: GACHA1000_UR }[n] || 0;
+  // GACHA_TABLE はレア度の高い順。from 行目までの中から引く
+  const roll = (from = GACHA_TABLE.length - 1) => {
+    const t = GACHA_TABLE.slice(0, from + 1);
+    let r = Math.random() * t.reduce((a, x) => a + x.p, 0);
+    for (const x of t) { r -= x.p; if (r <= 0) return x; }
+    return t[t.length - 1];
+  };
+  const out = [];
+  for (let i = 0; i < n; i++) out.push(i < sure ? GACHA_TABLE[at('UR')] : roll(n === 10 && i === 9 && !out.some((x) => GACHA_TABLE.indexOf(x) <= at('SSR')) ? at('SSR') : undefined));
+  return out;
+}
 export const EXCHANGE = {
   mystic: 40, // 秘石 1 個
   large: 15, // 大原石 1 個

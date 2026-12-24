@@ -244,8 +244,8 @@ export function helpTopics() {
         { h: '採掘', rows: [
           [null, '1 回', `${GACHA_COST} コイン。`],
           [null, '10 回', `${GACHA10_COST} コイン。大原石以上 1 点確定。`],
-          [null, '100 回', `${GACHA100_COST.toLocaleString()} コイン。秘石 ${GACHA100_UR} 点以上確定（上位工房で解放）。`],
-          [null, '1000 回', `${GACHA1000_COST.toLocaleString()} コイン。秘石 ${GACHA1000_UR} 点以上確定（上位工房で解放）。`],
+          [null, '100 回', `${GACHA100_COST.toLocaleString()} コイン。秘石 ${GACHA100_UR} 点確定、残りの回は通常の確率（上位工房で解放）。`],
+          [null, '1000 回', `${GACHA1000_COST.toLocaleString()} コイン。秘石 ${GACHA1000_UR} 点確定、残りの回は通常の確率（上位工房で解放）。`],
         ] },
         { id: 'exchange', h: '交換所', p: 'ジェムダストを秘石・大原石・指定原石へ交換できます。指定原石は宝石を指定して交換でき、研磨画面の「指定原石」から手動研磨します。' },
       ],
