@@ -58,7 +58,7 @@
 | js/philos.js / red.js | 賢者の石（3 秒ごとにほかのウェポンに変化する）の動き / 攻撃の絵を赤に読み替える |
 | js/data.js | 宝石・武器・チャーム・キャラ・敵・工房・上位工房・実績・採掘・リミットブレイクの定義 |
 | js/stages.js | ステージ定義、ヒート、TIME_SCALE |
-| js/enemies.js | 特殊な敵とボスの AI |
+| js/enemies.js | 特殊な敵とボスの AI、敵の壁 |
 | js/ouroboros.js / serpent.js | ウロボロスの動きと攻撃 / 蛇の体と頭の絵 |
 | js/hazards.js / hazards2.js / hazards3.js / hazards4.js / gimmick-kit.js | ステージのギミック。hazards.js は第1章、第2〜4章は hazards2〜4.js（kind ごとの部品。共通の道具は gimmick-kit.js） |
 | js/elements.js | 属性（効果の説明文 `ELEMENTS` もここ） |
@@ -131,7 +131,7 @@
 ## 6. リリース手順
 
 1. 作業ブランチはセッションで指定されたもの。main に取り込むときに origin/main から作り直すので、先に `git status` で未コミットの新規ファイルを確認する。
-2. sw.js の `CACHE` の版数を 1 つ上げる（現在 `jewel-survivor-v367`）。新しいファイルは `ASSETS`（ボスの絵は `BOSS_PICS`）にも足す。**そのあと毎回** `PRELOAD=1 node tools/test/files.js` を実行する（index.html の JS の URL に、同じ版の番号 `?v=` が付く。番号が変わらないと、iPhone はアプリを終了するまでメモリにある古い JS を使い続ける）。
+2. sw.js の `CACHE` の版数を 1 つ上げる（現在 `jewel-survivor-v368`）。新しいファイルは `ASSETS`（ボスの絵は `BOSS_PICS`）にも足す。**そのあと毎回** `PRELOAD=1 node tools/test/files.js` を実行する（index.html の JS の URL に、同じ版の番号 `?v=` が付く。番号が変わらないと、iPhone はアプリを終了するまでメモリにある古い JS を使い続ける）。
 3. `node --check` と、変えた箇所だけのテスト。`files.js`・`fonts.js`・`quality.js`（§7。合わせて 15 秒ほど）は毎回回す。
 4. 取り込み：
    ```sh

@@ -1423,4 +1423,57 @@ export function onEnemyKilled(g, e) {
   }
 }
 
+// ---------------------------------------------------------------- 敵の壁（WALL）
+// 硬い敵がすき間なく並んだ壁。画面の長い方の端から迫り、隊形を崩さずに画面を横切って消える。穴を開けて通り抜ける。
+// 壁の長さは画面の短い辺より広く、横へ動くと、画面の外で反対の端へ回す（回り込めない。空いた穴の位置は動かない）
+//   rows：列の数、gap：並ぶ間隔（体の大きさに対して）、over：画面の短い辺に対する長さ、speed：迫る速さ、
+//   back：押されたり凍ったりして遅れた敵が隊形へ戻る速さ、hp：HP の倍率、dmg：接触ダメージの倍率（穴を開けきれなくても、体当たりで抜けられるように）、
+//   T：これより長く逃げ続けると、壁が崩れてふつうに追ってくる（秒）
+const WALL = { rows: 2, gap: 0.94, over: 1.3, speed: 70, back: 260, hp: 1.5, dmg: 0.5, T: 20 };
+export function spawnWall(g, type) {
+  const p = g.player, r = ENEMIES[type].r, gap = r * 2 * WALL.gap;
+  const tall = g.viewH >= g.viewW, cols = Math.ceil((Math.min(g.viewW, g.viewH) * WALL.over) / gap);
+  // 縦か横へ動いているときは、その正面から
+  const go = tall ? p.dirY : p.dirX;
+  const dir = p.moving && Math.abs(go) > 0.4 ? -Math.sign(go) : chance(0.5) ? 1 : -1;
+  const half = Math.max(g.viewW, g.viewH) / 2;
+  const W = { tall, dir, r, half, L: cols * gap, at: tall ? p.x : p.y, s: dir * (tall ? p.y : p.x) - half - r - 6, back: (WALL.rows - 1) * gap * 0.9, t: 0, list: [] };
+  for (let row = 0; row < WALL.rows; row++) for (let i = 0; i < cols; i++) {
+    const side = (i + (row % 2) / 2) * gap - W.L / 2, off = (row * W.back) / (WALL.rows - 1);
+    const s = dir * (W.s - off), l = W.at + side;
+    const e = g.spawnEnemy(type, tall ? l : s, tall ? s : l);
+    e.hp = e.maxHp *= WALL.hp;
+    e.dmg *= WALL.dmg;
+    e.wall = W;
+    e.wallSide = side;
+    e.wallOff = off;
+    W.list.push(e);
+  }
+  g.walls.push(W);
+}
+// 壁ごとに進める。通り過ぎて画面の外へ出たら消す
+export function tickWalls(g, dt) {
+  if (!g.walls.length || g.timeStopT > 0) return;
+  const p = g.player;
+  for (const W of g.walls) {
+    const ps = W.dir * (W.tall ? p.y : p.x);
+    W.t += dt;
+    W.s = Math.max(W.s + WALL.speed * (g.hyper ? 1.65 : 1) * dt, ps - W.half - W.r - 6);
+    W.list = W.list.filter((e) => e.alive);
+    if (W.s - W.back > ps + W.half + W.r + 20) { for (const e of W.list) e.alive = false; W.list.length = 0; }
+    else if (W.t > WALL.T) { for (const e of W.list) { e.wall = null; e.dmg /= WALL.dmg; } W.list.length = 0; }
+  }
+  g.walls = g.walls.filter((W) => W.list.length);
+}
+// 壁の 1 体：隊形の自分の場所へ動く
+export function moveInWall(g, e, dt) {
+  const W = e.wall, p = g.player, d = W.at + e.wallSide - (W.tall ? p.x : p.y);
+  const jump = d > W.L / 2 ? -W.L : d < -W.L / 2 ? W.L : 0;
+  if (jump) { e.wallSide += jump; if (W.tall) e.x += jump; else e.y += jump; }
+  const l = W.at + e.wallSide, s = W.dir * (W.s - e.wallOff);
+  const dx = (W.tall ? l : s) - e.x, dy = (W.tall ? s : l) - e.y, n = Math.hypot(dx, dy) || 1, k = Math.min(1, (WALL.back * dt) / n);
+  e.x += dx * k;
+  e.y += dy * k;
+}
+
 export { warn };

@@ -7,7 +7,7 @@ import {
 } from './data.js';
 import { TAU, rand, randi, pick, chance, weightedPick, mix, ease } from './util.js';
 import { STAGES, STAGE_BY_ID, HEAT_MAX, heatMods, runPower, TIME_SCALE, rushStep } from './stages.js';
-import { AI, onEnemyKilled, thiefTick, spillEaten } from './enemies.js';
+import { AI, onEnemyKilled, thiefTick, spillEaten, spawnWall, tickWalls, moveInWall } from './enemies.js';
 import { FORM2, harmless, drawOuroboros, drawDevour } from './ouroboros.js';
 import { SERPENT_WARM, warmSerpent } from './serpent.js';
 import { Hazards } from './hazards.js';
@@ -241,6 +241,7 @@ export class Game {
     this.stageDmg = (this.run || this.stage).dmg * this.heatM.dmg;
     this.lasers = [];
     this.warns = [];
+    this.walls = []; // 敵の壁（enemies.js の spawnWall）
     // BOSS モード：雑魚は出さず、ステージのボス（中ボス・最終ボス）を順に出し続ける。1 周するたびに 2 倍。ギミックはなし
     this.rush = opts.rush || null;
     // トレーニング：選んだ装備で的（木人・群れ）を相手に火力などを測る。経験値・ドロップ・報酬・記録なし
@@ -317,6 +318,7 @@ export class Game {
     this.hudT = 0;
     this.achT = 0;
     this.cleared = false;
+    this.clearCoins = 0; // 最終ボスの宝箱の代わりに、リザルトで足すコイン
     this.nextEndlessBoss = Math.max(this.stageTime, this.time) + 180;
     this.nextEndlessEvent = Math.max(this.stageTime, this.time) + 45;
     this.rerolls = 0;
@@ -710,7 +712,7 @@ export class Game {
 
     if (this.train) this.trainDirector(dt);
     else if (this.rush) this.rushDirector(dt);
-    else this.director(dt);
+    else if (!this.won()) this.director(dt);
     this.hazards.update(dt);
 
     // ---- ぶき
@@ -797,7 +799,7 @@ export class Game {
         this.runEvent(pick([
           { type: 'swarm', enemy: pick(late), n: 80 }, { type: 'ring', enemy: pick(late), n: 50 },
           { type: 'elite', enemy: pick(late) }, { type: 'elite', enemy: 'knight' }, { type: 'ring', enemy: pick(late), n: 60 },
-          { type: 'wall', enemy: (this.stage.events.find((x) => x.type === 'swarm') || {}).enemy || 'bat', n: 70 }, { type: 'vortex', enemy: (this.stage.events.find((x) => x.type === 'swarm') || {}).enemy || 'bat', n: 80 }, { type: 'thief' },
+          { type: 'wall', enemy: this.stage.events.find((x) => x.type === 'wall').enemy }, { type: 'thief' },
         ]));
       }
       if (t >= this.nextEndlessBoss) {
@@ -1099,27 +1101,8 @@ export class Game {
       }
       this.sideBanner('SURROUNDED', 'swarm', '包囲された');
     } else if (ev.type === 'wall') {
-      // 横一列の壁になって画面を横切る大群
-      const a = rand(TAU), ux = Math.cos(a), uy = Math.sin(a);
-      const cx = p.x - ux * (this.viewR + 40), cy = p.y - uy * (this.viewR + 40);
-      const len = this.viewR * 2.2;
-      for (let i = 0; i < ev.n; i++) {
-        const k = (i / (ev.n - 1) - 0.5) * len;
-        const e = this.spawnEnemy(ev.enemy, cx - uy * k + rand(-6, 6), cy + ux * k + rand(-6, 6), { soft: true });
-        e.swarm = { vx: ux, vy: uy, t: 9 };
-      }
-      this.sideBanner('WALL', 'swarm', '大群の壁が迫る');
-      audio.whoosh();
-    } else if (ev.type === 'vortex') {
-      // 渦を巻きながら中心へ迫る大群（中心は出現時の自機の位置）
-      const R = this.viewR * 1.05;
-      for (let i = 0; i < ev.n; i++) {
-        const a = (i / ev.n) * TAU * 2; // 2 周ぶん
-        const r = R + (i / ev.n) * 80;
-        const e = this.spawnEnemy(ev.enemy, p.x + Math.cos(a) * r, p.y + Math.sin(a) * r, { soft: true });
-        e.vortex = { cx: p.x, cy: p.y, a, r, t: 11 };
-      }
-      this.sideBanner('VORTEX', 'swarm', '渦を巻く大群');
+      spawnWall(this, ev.enemy);
+      this.sideBanner('WALL', 'swarm', '敵の壁 — 穴を開けて通り抜けて');
       audio.whoosh();
     } else if (ev.type === 'thief') {
       const a = rand(TAU), d = this.viewR * 0.55;
@@ -1191,6 +1174,7 @@ export class Game {
     const farR = this.viewR + 220;
     const mv = this._mv || (this._mv = { mx: 0, my: 0, spd: 0 });
     let removed = 0;
+    tickWalls(this, dt);
     for (const e of this.enemies) {
       if (!e.alive) { removed++; continue; }
       // 時間停止はボス（胴体も）には効かない
@@ -1275,23 +1259,15 @@ export class Game {
         if (e.breakT > 0 && !stop) e.breakT -= dt;
         continue;
       }
-      if (!stop && e.frozenT <= 0) {
+      if (e.wall) {
+        if (!stop && e.frozenT <= 0) moveInWall(this, e, dt);
+      } else if (!stop && e.frozenT <= 0) {
         mv.spd = e.speed * (e.slowT > 0 ? e.slowMul : 1);
         mv.mx = dx / dist; mv.my = dy / dist;
         if (e.swarm && e.swarm.t > 0) {
           e.swarm.t -= dt;
           mv.mx = e.swarm.vx; mv.my = e.swarm.vy;
           mv.spd *= 1.6;
-        } else if (e.vortex && e.vortex.t > 0) {
-          // 渦：中心のまわりを回りながら半径を縮める
-          const v = e.vortex;
-          v.t -= dt;
-          v.a += (0.75 + 30 / Math.max(60, v.r)) * dt;
-          v.r = Math.max(0, v.r - 34 * dt);
-          if (v.r < 30) v.t = 0;
-          mv.mx = v.cx + Math.cos(v.a) * v.r - e.x;
-          mv.my = v.cy + Math.sin(v.a) * v.r - e.y;
-          mv.spd = Math.min(Math.hypot(mv.mx, mv.my) / dt, e.speed * 3);
         } else if (e.type === 'bat') {
           const w = Math.sin(this.clock * 5 + e.phase) * 0.6;
           const mx = mv.mx; mv.mx += -mv.my * w; mv.my += mx * w;
@@ -1321,7 +1297,7 @@ export class Game {
         if (tr.length > 120) tr.shift();
       }
       // おしあい（かるく）
-      if (((e.id + this.eid) % 2 === 0 || e.boss) && e.ai !== 'worm') {
+      if (((e.id + this.eid) % 2 === 0 || e.boss) && e.ai !== 'worm' && !e.wall) {
         this.grid.query(e.x, e.y, e.r * 2, Q);
         for (const o of Q) {
           if (o === e || !o.alive || o.prop || o.segment) continue;
@@ -1342,13 +1318,12 @@ export class Game {
         if (e.ai === 'wisp') { p.slowT = 1.6; p.slowMul = 0.6; }
       }
       // とおすぎたら まえに もってくる
-      if (dist > farR && !e.boss && e.ai !== 'thief') {
+      if (dist > farR && !e.boss && e.ai !== 'thief' && !e.wall) {
         const a = p.moving ? Math.atan2(p.dirY, p.dirX) + rand(-1, 1) : rand(TAU);
         const d = this.viewR + 30;
         e.x = p.x + Math.cos(a) * d;
         e.y = p.y + Math.sin(a) * d;
         e.swarm = null;
-        e.vortex = null;
       }
     }
     if (removed > 60) this.enemies = this.enemies.filter((e) => e.alive);
@@ -1949,9 +1924,13 @@ export class Game {
 
   bossDefeated(e) {
     this.bosses++;
+    // 最終ボス：ここでクリアが決まる（ENDLESS でもクリアは記録する。ランはそのまま続く）
+    const last = e.type === this.stage.finalBoss && !this.cleared && !this.rush;
+    if (last) this.cleared = true;
     (this.bossLog = this.bossLog || []).push(e.type + '@' + Math.round(this.time));
     // 別のボスがまだ生きていれば、そちらを表示対象にする
-    const other = this.enemies.find((o) => o.alive && o.boss && o !== e && !o.segment && !o.shareTo) || null;
+    // （最終ボスを倒したときは、ENDLESS でなければ残りの敵も消えるので、表示対象もない）
+    const other = this.won() ? null : this.enemies.find((o) => o.alive && o.boss && o !== e && !o.segment && !o.shareTo) || null;
     if (this.boss === e || !this.boss || !this.boss.alive) {
       this.boss = other;
       this.hooks.bossBar(other);
@@ -1977,6 +1956,9 @@ export class Game {
     if (this.rush) {
       this.modalQueue.push({ type: 'chest', big: true, plus: this.rushChestPlus(this.rushKills + 1) });
       audio.chestOpen();
+    } else if (this.won()) {
+      // ランが終わるので宝箱は出さず、中のコインだけリザルトで足す
+      this.clearCoins = this.chestCoins(true, this.chestCount(true));
     } else this.dropPickup('bigchest', e.x, e.y);
     if (e.artChest && this.arts.length < this.artMax && this.artifactChoices().length) this.modalQueue.push({ type: 'artifact' });
     if (!this.rush) this.dropPickup('rough', e.x, e.y, upgradeTier(bossDrop(e.type === this.stage.finalBoss, this.heat), this.stage.no, this.heat, this.stats.roughUp));
@@ -2001,11 +1983,17 @@ export class Game {
       if (i < 120) this.fx.burst(b.x, b.y, '#ffd6f5', 3, 90, 0.35, 6);
     }
     this.ebullets.length = 0;
-    if (e.type === this.stage.finalBoss && !this.cleared && !this.rush) {
-      this.cleared = true; // ENDLESS でもクリアは記録する（ランはそのまま続く）
+    if (last) {
       if (this.endless) {
         this.hooks.banner('STAGE CLEAR', 'victory', 'ENDLESS 続行');
         return;
+      }
+      // 残っている敵と予告も、その場で消す（倒した数・経験値・コインには入れない）
+      this.warns.length = 0;
+      for (const o of this.enemies) {
+        if (!o.alive || o.prop || o === e) continue;
+        o.alive = false;
+        if (this.inView(o, o.r)) this.fx.purify(o.x, o.y, '#ffd6f5');
       }
       setTimeout(() => {
         if (this.state === 'over') return;
@@ -2168,13 +2156,15 @@ export class Game {
     this.fx.ring(x, y, 4, 40, 0.35, '#ffe39a', 4);
   }
 
+  // 最終ボスを倒して、ランが終わるところか（ENDLESS は続くので当てはまらない）
+  won() { return this.cleared && !this.endless; }
   // ボスと戦っている間か
   fighting() {
     return this.enemies.some((e) => e.alive && e.boss);
   }
   // ボスに関わらない知らせ（ギミック・大群・アイテム・秘宝）。ボスと戦っている間は字を出さない（絵と音は出る）
   sideBanner(text, kind, sub) {
-    if (!this.fighting()) this.hooks.banner(text, kind, sub);
+    if (!this.fighting() && !this.won()) this.hooks.banner(text, kind, sub);
   }
   startFever() {
     this.feverDur = 10 + this.stats.feverUp; // 上位工房「フィーバー延長」
@@ -2214,7 +2204,7 @@ export class Game {
   hurtPlayer(dmg, o = {}) {
     const p = this.player;
     if ((p.iT > 0 && !o.ignoreIT) || p.reviveT > 0 || this.god || this.state !== 'play') return;
-    if (this.cleared && !this.endless) return; // 最終ボス撃破後、クリア画面までは被弾しない
+    if (this.won()) return; // 最終ボス撃破後、クリア画面までは被弾しない
     if (this.bot) { const k = o.src || 'other'; (this.dmgTaken = this.dmgTaken || {})[k] = (this.dmgTaken[k] || 0) + dmg; }
     dmg = Math.max(1, Math.round((dmg - this.stats.armor) * (1 - Math.min(0.6, this.stats.guard || 0)) * earthGuard(this)));
     p.hp -= dmg;
@@ -2797,7 +2787,7 @@ export class Game {
 
   results() {
     return {
-      time: this.time, kills: this.kills, level: this.level, coins: this.coins, damage: this.totalDmg,
+      time: this.time, kills: this.kills, level: this.level, coins: this.coins + this.clearCoins, damage: this.totalDmg,
       roughGot: { ...this.roughGot }, hyper: this.hyper, hurry: this.hurry, chaos: this.chaos, arts: [...this.arts], healed: this.healedTotal, moved: this.moved, maxCombo: this.maxCombo, fevers: this.fevers, evolved: this.evolvedCount, bosses: this.bosses,
       miracles: this.miracles, weaponCount: this.weapons.length, cleared: this.cleared, dmgBy: { ...this.dmgBy },
       weapons: this.weapons.map((w) => ({ id: w.id, level: w.level, evolved: w.evolved })),

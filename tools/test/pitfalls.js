@@ -12,8 +12,10 @@
 // 10. 画面の解放：新規・転生中・古いセーブで開いているもの（stages.js の GATES）。古いセーブで開いていたものが閉じないか、転生と合流のあと
 // 11. 胴の長いボス：1 発が何節にも重ねて当たらないか、連鎖が周りの敵へ広がるか、数字が当たった節に出るか、ブレイクの近さを当たった節で見るか
 // 12. 音：BGM の音源が例外で止まっても、作り直して鳴り続け、動作の記録に残るか
-// 14. 凍結と時間停止：ボスとその胴には効かず、雑魚には効くか
 // 13. コマ送り：画面の更新の時刻が丸められたり揺れたりして届いても、どのコマも同じだけ進み、時間もずれないか
+// 14. 凍結と時間停止：ボスとその胴には効かず、雑魚には効くか
+// 15. 敵の壁：横へ動いても端が見えず、空いた穴の位置が動かず、通り過ぎたら消えるか。逃げ続けたら崩れるか。時間停止で止まるか
+// 16. 最終ボスの撃破：残りの敵・弾・予告がその場で消え、新しく出ず、宝箱は出ずに中のコインだけ増えるか。ENDLESS では変わらないか
 const { chromium } = require('playwright');
 const BASE = process.env.BASE || 'http://localhost:8123';
 const KEY = 'jewel-survivor-save-v1', PAST = 'jewel-survivor-past-v1';
@@ -574,6 +576,71 @@ const freeze = () => {
   };
 
   // 音源を本当に止める：足し算できない値（BigInt）の効果音を混ぜると、AudioWorklet の process が例外で終わり、そのままでは二度と呼ばれない
+
+  // 敵の壁（WALL）。装備を外して、縦長と横長の画面で確かめる
+  const wall = async (w, h) => {
+    const p = await page('?auto=ruby&god&stage=wastes', freeze);
+    const r = await p.evaluate(([w, h]) => {
+      const g = window.__game, P = g.player, out = {}, tall = h > w, side = tall ? 'x' : 'y', long = tall ? 'y' : 'x';
+      g.viewW = w; g.viewH = h; g.viewR = Math.hypot(w, h) / 2;
+      g.director = () => {};
+      const step = (n, dx, dy, each) => { for (let i = 0; i < n; i++) { g.weapons = []; g.modalQueue.length = 0; g.state = 'play'; g.input.x = dx; g.input.y = dy; g.update(1 / 60); if (each) each(); } };
+      const go = () => { g.enemies.length = 0; g.walls.length = 0; P.x = P.y = 0; P.moving = false; g.runEvent({ type: 'wall', enemy: 'golem' }); return g.walls[0]; };
+      // 横へ全力で動きながら、画面に入っている 1 列目のすき間を見る。2 体倒した穴は動かない
+      let W = go(), gap = 0;
+      const short = Math.min(w, h), hole = W.list.filter((e) => e.wallOff === 0).sort((a, b) => Math.abs(a[side]) - Math.abs(b[side]))[0], hx = hole[side];
+      const len = W.L, all = [...W.list], at0 = all.map((e) => e[side]);
+      step(300, tall ? 1 : 0, tall ? 0 : 1, () => {
+        const xs = all.filter((e) => e.alive && e.wallOff === 0 && Math.abs(e[side] - P[side]) < short / 2 + 24).map((e) => e[side]).sort((a, b) => a - b);
+        for (let i = 1; i < xs.length; i++) gap = Math.max(gap, xs[i] - xs[i - 1]);
+        gap = Math.max(gap, xs[0] - (P[side] - short / 2), P[side] + short / 2 - xs[xs.length - 1]);
+      });
+      out.すき間 = Math.round(gap);
+      out.場所のずれ = +Math.max(...all.map((e, i) => { const d = Math.abs(e[side] - at0[i]) % len; return Math.min(d, len - d); })).toFixed(2);
+      out.横の動き = Math.round(P[side]);
+      // 時間停止で止まる
+      const s0 = W.s; g.timeStopT = 1; step(50, 0, 0); out.時間停止の動き = +(W.s - s0).toFixed(1);
+      // 止まっていれば横切って消える
+      W = go(); let n = 0; while (g.walls.length && n < 3000) { step(1, 0, 0); n++; }
+      out.消えるまで = +(n / 60).toFixed(1); out.残り = g.enemies.filter((e) => e.alive && !e.prop).length;
+      // 逃げ続けると崩れて、ふつうの敵に戻る
+      W = go(); const d = W.dir, dmg = W.list[0].dmg, list = [...W.list]; n = 0;
+      while (g.walls.length && n < 3000) { step(1, tall ? 0 : d, tall ? d : 0); n++; }
+      out.逃げ続けて = +(n / 60).toFixed(1); out.崩れた = list.filter((e) => e.alive && !e.wall && Math.abs(e.dmg / dmg - 2) < 0.01).length + '/' + list.length;
+      return out;
+    }, [w, h]);
+    const [a, b2] = r.崩れた.split('/');
+    say(r.すき間 <= 48 && r.場所のずれ < 1 && r.横の動き > 500 && Math.abs(r.時間停止の動き) < 0.1 && r.消えるまで < 20 && r.残り === 0 && r.逃げ続けて > 15 && r.逃げ続けて < 30 && a === b2, `敵の壁（${w}x${h}）`, r);
+    await p.context().close();
+  };
+
+  const finalKill = async (endless) => {
+    const p = await page('?auto=ruby&god&stage=wastes' + (endless ? '&endless' : ''), freeze);
+    const r = await p.evaluate(() => {
+      const g = window.__game, P = g.player, live = () => g.enemies.filter((e) => e.alive && !e.prop).length;
+      const step = (n) => { let m = 0; for (let i = 0; i < n; i++) { g.modalQueue.length = 0; g.state = 'play'; P.x = 9000; g.update(1 / 60); m = Math.max(m, live()); } return m; };
+      g.time = g.clock = g.stageTime; g.eventIdx = g.stage.events.length;
+      g.runEvent({ type: 'boss', enemy: 'boss2' });
+      g.runEvent({ type: 'boss', enemy: g.stage.finalBoss });
+      const b = g.enemies.find((e) => e.type === g.stage.finalBoss);
+      g.runEvent({ type: 'wall', enemy: 'golem' });
+      for (let i = 0; i < 40; i++) g.spawnEnemy('slime', i * 9, 90);
+      g.ebullets.push({ x: 50, y: 50, vx: 0, vy: 0, r: 8, dmg: 1, life: 9 });
+      g.warns.push({ x: 0, y: 0, r: 30, t: 0, T: 9, color: '#fff', fn() {}, owner: null });
+      const bars = [], bar = g.hooks.bossBar; g.hooks.bossBar = (e) => { bars.push(e ? e.type : null); bar(e); };
+      const before = live();
+      g.damage(b, 1e12, { fixed: true });
+      const out = { 前: before, 直後: live(), 弾: g.ebullets.length, 予告: g.warns.length, 宝箱: g.pickups.filter((x) => x.kind === 'bigchest').length, ボスの表示: bars.at(-1) };
+      out.しばらく後 = step(150);
+      out.リザルトだけのコイン = g.results().coins - g.coins;
+      return out;
+    });
+    const ok = endless ? r.直後 > 40 && r.宝箱 === 1 && r.ボスの表示 === 'boss2' && r.リザルトだけのコイン === 0 : r.直後 === 0 && r.しばらく後 === 0 && r.予告 === 0 && r.宝箱 === 0 && r.ボスの表示 === null && r.リザルトだけのコイン >= 450;
+    say(ok && r.前 > 60 && r.弾 === 0, '最終ボスの撃破' + (endless ? '（ENDLESS）' : ''), r);
+    await p.context().close();
+  };
+
+  // 音源を本当に止める：足し算できない値（BigInt）の効果音を混ぜると、AudioWorklet の process が例外で終わり、そのままでは二度と呼ばれない
   // 凍結と時間停止は、ボスとその胴には効かない（胴は凍結の残り時間が減らないので、1 度凍ると戻らなかった）。雑魚には効く
   const immune = async (stage, boss) => {
     const p = await page(`?auto=aquamarine&god&stage=${stage}&build=aquamarine,sapphire:evo`, freeze);
@@ -628,7 +695,7 @@ const freeze = () => {
   const jobs = [
     ...['sapphire', 'opal', 'moonstone'].map((id) => () => hurry(id)),
     () => overlap('wastes', 'ruby,sapphire,garnet,opal'), () => overlap('rlyeh', 'diamond,kyanite,aquamarine,amethyst:evo'), () => overlap('coagulatio', 'emerald,alexandrite,tourmaline,pectolite:evo'),
-    limitBreak, stick, doubleTap, saves, training, biz, gates, notices, () => longBody('magma', 'worm'), () => longBody('coagulatio', 'ouroboros'), () => immune('magma', 'worm'), () => immune('coagulatio', 'ouroboros'), () => immune('void'), soundStop,
+    limitBreak, stick, doubleTap, saves, training, biz, gates, notices, () => longBody('magma', 'worm'), () => longBody('coagulatio', 'ouroboros'), () => immune('magma', 'worm'), () => immune('coagulatio', 'ouroboros'), () => immune('void'), () => wall(370, 801), () => wall(801, 500), () => finalKill(false), () => finalKill(true), soundStop,
     () => pace('60 回', 60, false, 0, /^1+$/), () => pace('60 回・丸めと揺れ', 60, true, 2, /^1+$/), () => pace('30 回・丸めと揺れ', 30, true, 2, /^2+$/), () => pace('120 回', 120, false, 0, /^0?(10)+1?$/),
     () => pace('低負荷・60 回・丸めと揺れ', 60, true, 2, /^0?(20)+2?$/, true), () => pace('低負荷・30 回・丸めと揺れ', 30, true, 2, /^2+$/, true),
   ];
