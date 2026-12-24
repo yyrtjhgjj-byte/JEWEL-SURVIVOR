@@ -85,9 +85,9 @@ export const GEM_LOOK = {
   lg_mughal: { mode: 'slab', ri: 1.58, tilt0: 10, exp: 0.86 },
   lg_sunrise: T('lgSunrise', 1.77, 0.018, [0.96, 0.04, 0.12], 1.3),
   lg_pinkstar: T('lgPink', 2.42, 0.044, [1.0, 0.5, 0.69], 0.95, { exp: 0.66, fire: 0.6, env: 'diamond', fill: 4 }),
-  // 賢者の石：正八面体を真正面から見る（tilt0：手前へ傾ける角度。stand：揺れるとき、立ったまま縦の軸まわりに向きを変える）
+  // 賢者の石：正八面体を立てて置く（tilt0：手前へ傾ける角度。stand：揺れるとき、立ったまま縦の軸まわりに向きを変える。face：もとの向き［横・縦の度］。真正面だと証明写真のように見える）
   // 屈折率を低め・分散を強めにして、正面から見ても中の面が見え、縁に虹色が出るようにする（ユーザーが試作で選んだ見た目）
-  philos: T('octa', 1.55, 0.05, [0.96, 0.1, 0.15], 1.0075, { exp: 0.715, fire: 2.4, env: 'philos', sheen: 0.25, tilt0: 0, stand: true }),
+  philos: T('octa', 1.55, 0.05, [0.96, 0.1, 0.15], 1.0075, { exp: 0.715, fire: 2.4, env: 'philos', sheen: 0.25, tilt0: 0, stand: true, face: [-16, 10] }),
   obsidian: C('cabOval', 16, 1.49),
   coal: { mode: 'jet', cut: 'checker', kind: 0, ri: 1.66, spin0: 90, tilt0: 14 },
   coal_raw: { mode: 'facet', cut: 'lump', kind: 0, ri: 1.9 },
@@ -1649,7 +1649,8 @@ function createRenderer(canvas, id) {
     gl.uniform2f(uni.uRes, W, H);
     gl.uniform1f(uni.uSpan, o && o.zoom ? SPAN / o.zoom : SPAN);
     gl.uniform1f(uni.uExp, clear ? exp : exp / 1.2);
-    gl.uniformMatrix3fv(uni.uR, false, o ? viewMat(o.yaw || 0, o.pitch || 0, rotMat(tilt, spin)) : rotMat(tilt, spin));
+    const [fy, fp] = g.face || [0, 0];
+    gl.uniformMatrix3fv(uni.uR, false, o || g.face ? viewMat(fy + (o && o.yaw || 0), fp + (o && o.pitch || 0), rotMat(tilt, spin)) : rotMat(tilt, spin));
     gl.uniform1i(uni.uSS, ss);
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT);

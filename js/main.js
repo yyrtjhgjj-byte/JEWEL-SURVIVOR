@@ -178,7 +178,6 @@ const hooks = {
   banner: (t, k, s) => UI.banner(t, k, s),
   bossBar: (e) => UI.bossBar(e),
   fever: (on, sec) => UI.feverUI(on, sec),
-  combo: (n) => UI.comboBanner(n),
   coinPop: () => UI.coinPop(),
   haptic: () => UI.haptic(),
   levelUp: (g, done) => UI.levelUp(g, done),
