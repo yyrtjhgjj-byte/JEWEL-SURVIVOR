@@ -2200,10 +2200,6 @@ export function feverUI(on, sec = 10) {
   H.hud.classList.toggle('fever', on);
   if (on) banner('FEVER', 'fever', `${sec}秒間 与ダメージ×1.5 ／ 経験値×2`);
 }
-export function comboBanner(n) {
-  banner(`${n} COMBO`, 'combo');
-  audio.milestone();
-}
 export function coinPop() { /* HUD の bump で表現 */ }
 
 // ------------------------------------------------------------------ バナー / トースト

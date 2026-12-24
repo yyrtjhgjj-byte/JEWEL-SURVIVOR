@@ -1920,20 +1920,13 @@ export class Game {
     this.combo++;
     this.comboT = 1.5;
     if (this.combo > this.maxCombo) this.maxCombo = this.combo;
-    if (this.combo === 50 || this.combo === 100 || this.combo === 200 || this.combo % 500 === 0) {
-      this.hooks.combo(this.combo);
-    }
     // BOSS モードにフィーバーはない
     if (this.feverT <= 0 && !this.rush && !this.train) {
       this.feverGauge += e.boss ? 60 : e.elite ? 15 : 1;
       if (this.feverGauge >= this.feverNeed) this.startFever();
     }
     if (this.milestoneIdx < KILL_MILESTONES.length && this.kills >= KILL_MILESTONES[this.milestoneIdx]) {
-      const m = KILL_MILESTONES[this.milestoneIdx++];
-      const bonus = Math.round(m / 10 * this.stats.greed);
-      this.coins += bonus;
-      this.hooks.banner(`${m} KILLS`, 'milestone', `ボーナス +${bonus} コイン`);
-      audio.milestone();
+      this.coins += Math.round(KILL_MILESTONES[this.milestoneIdx++] / 10 * this.stats.greed);
     }
   }
 
