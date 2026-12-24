@@ -9,7 +9,7 @@ import { gemIcon, coinIcon, roughIcon, artifactIcon, enemyImg, setEnemyImg, fill
 import { mountLiveGem, liveId, GEM_LOOK } from './gem-gl.js';
 import { diagCrashes, diagLaunches, diagNotes, clearDiag, diagNote, diagNow } from './diag.js';
 import { ARTIFACTS, ARTIFACT_BY_ID, artifactUnlocked, unlockedArtifacts, artifactByAch, artNew, artSeen } from './artifacts.js';
-import { STAGES, STAGE_BY_ID, HEAT_MAX, HEAT_FULL, heatMods, runPower, CHAPTERS, enemyChapter, FINALE_STAGES, stageTag, rushStep, gateOpen, gateText, philosOpen, chaosOpen as chaosDone } from './stages.js';
+import { STAGES, STAGE_BY_ID, HEAT_MAX, HEAT_FULL, heatTop, heatMods, runPower, CHAPTERS, enemyChapter, FINALE_STAGES, stageTag, rushStep, gateOpen, gateText, philosOpen, chaosOpen as chaosDone } from './stages.js';
 import { playUnlocks, hasUnlocks, unlocking } from './unlock.js';
 import { fmt, fmtTime, pick, todayStr, setHTML, imgUrl } from './util.js';
 import { ELEMENTS, elemOf, elementMul } from './elements.js';
@@ -961,7 +961,7 @@ export function showStageSelect() {
     const arts = unlockedArtifacts();
     if (!rec.cleared && !arts.length) { bar.style.display = 'none'; return; }
     bar.style.display = '';
-    const maxHeat = rec.cleared ? Math.min(HEAT_MAX, (rec.heat ?? 0) + 1) : 0;
+    const maxHeat = heatTop(rec);
     // HEAT はステージごとに覚える（上限の低いステージを見ただけで、別のステージの選択が下がらないように）
     const hs = save.heatSels || (save.heatSels = {});
     const h = Math.min(maxHeat, hs[sel] ?? 0);
@@ -992,7 +992,7 @@ export function showStageSelect() {
       <div class="sht-acts"><button class="btn" data-close>閉じる</button></div>`, (sh) => {
       const draw = () => {
         const rec = stageRec(sel);
-        const maxHeat = rec.cleared ? Math.min(HEAT_MAX, (rec.heat ?? 0) + 1) : 0;
+        const maxHeat = heatTop(rec);
         const hs = save.heatSels || (save.heatSels = {});
         const h = Math.min(maxHeat, hs[sel] ?? 0);
         const m = heatMods(h), base = STAGE_BY_ID[sel].run, rp = save.chaos ? base : runPower(STAGE_BY_ID[sel], h);
@@ -1001,7 +1001,7 @@ export function showStageSelect() {
         setHTML(body, `${artHTML()}
           <div class="toggle-row"><span>HEAT<small>${rec.cleared ? `敵HP ×${(m.hp * rp.hp / base.hp).toFixed(2)} ／ 敵攻撃 ×${(m.dmg * rp.dmg / base.dmg).toFixed(2)} ／ 獲得コイン ×${coinMul.toFixed(1)}` : 'このステージをクリアすると解放'}</small></span>
             <div class="heat-ctl"><button class="iconbtn" id="hm" ${h <= 0 ? 'disabled' : ''}>−</button><b class="heat-val h${Math.min(h, HEAT_FULL)}">${h}</b><button class="iconbtn" id="hp" ${h >= maxHeat ? 'disabled' : ''}>＋</button></div></div>
-          ${maxHeat >= 10 ? `<div class="heat-q"><button class="btn small" data-hq="-10" ${h <= 0 ? 'disabled' : ''}>−10</button><button class="btn small" data-hq="10" ${h >= maxHeat ? 'disabled' : ''}>＋10</button><button class="btn small" data-hq="99" ${h >= maxHeat ? 'disabled' : ''}>最大 ${maxHeat}</button></div>` : ''}
+          ${maxHeat >= 10 ? `<div class="heat-q">${[...(maxHeat >= 100 ? [-100] : []), -10, 10, ...(maxHeat >= 100 ? [100] : [])].map((v) => `<button class="btn small" data-hq="${v}" ${(v < 0 ? h <= 0 : h >= maxHeat) ? 'disabled' : ''}>${v < 0 ? '−' : '＋'}${Math.abs(v)}</button>`).join('')}<button class="btn small" data-hq="${HEAT_MAX}" ${h >= maxHeat ? 'disabled' : ''}>最大 ${maxHeat}</button></div>` : ''}
           ${MODES.filter(([k]) => rec.cleared && gateOpen(save, k) && modeFor(st, k)).map(([k, id, t]) => `<div class="toggle-row" style="margin-top:10px"><span>${k.toUpperCase()}<small>${t}</small></span><button class="switch ${save[k] ? 'on' : ''}" id="${id}"></button></div>`).join('')}
           ${rec.cleared && chaosOpen() ? `<div class="toggle-row" style="margin-top:10px"><span>CHAOS<small>全装備で開始<br>強化・宝箱・敵の強さ ×${CHAOS}${chaosNote(sel)}</small></span><button class="switch ${save.chaos ? 'on' : ''}" id="ch"></button></div>` : ''}`);
         const sync = () => { persist(); draw(); renderOpts(); };
@@ -1163,7 +1163,7 @@ export function showStageSelect() {
     save.selectedStage = sel;
     persist();
     const rec = stageRec(sel);
-    app.startGame(save.selected, { stageId: sel, heat: Math.min((save.heatSels || {})[sel] ?? 0, rec.cleared ? Math.min(HEAT_MAX, (rec.heat ?? 0) + 1) : 0), endless: !!rec.cleared && modeOn('endless') && modeFor(STAGE_BY_ID[sel], 'endless'), hyper: !!rec.cleared && modeOn('hyper'), hurry: !!rec.cleared && modeOn('hurry'), chaos: !!rec.cleared && chaosOpen() && !!save.chaos, artifact: save.artSel || null, artifact2: upperLv('art2') ? save.artSel2 : null });
+    app.startGame(save.selected, { stageId: sel, heat: Math.min((save.heatSels || {})[sel] ?? 0, heatTop(rec)), endless: !!rec.cleared && modeOn('endless') && modeFor(STAGE_BY_ID[sel], 'endless'), hyper: !!rec.cleared && modeOn('hyper'), hurry: !!rec.cleared && modeOn('hurry'), chaos: !!rec.cleared && chaosOpen() && !!save.chaos, artifact: save.artSel || null, artifact2: upperLv('art2') ? save.artSel2 : null });
   };
 }
 
@@ -2796,14 +2796,15 @@ export function chest(g, big, done, plus = 0) {
   })();
 }
 
-// BOSS モードを最高記録の続きから始めるとき：まとめて開けた BOSS TREASURE の結果を 1 画面で見せる
+// BOSS モードを最高記録の続きから始めるときと、飛び級したとき（m.lap：飛ばした周）：まとめて開けた BOSS TREASURE の結果を 1 画面で見せる
 export function rushWarp(g, m, done) {
   haptic();
   const sum = [m.evo ? `進化 ${m.evo}` : '', m.up ? `レベルアップ ${m.up}` : '', m.lb ? `リミットブレイク ${m.lb}` : ''].filter(Boolean).join(' ・ ');
+  const per = g.rushOrder.length;
   let i = 0;
   const node = el(`
     <div class="screen dim chest-screen warp-screen">
-      <div class="chest-msg"><div class="big-title prism-text" style="font-size:min(10vw,44px)">BOSS TREASURE</div><div class="warp-n">×${m.n}</div></div>
+      <div class="chest-msg"><div class="big-title prism-text" style="font-size:min(10vw,44px)">${m.lap ? 'LAP SKIP' : 'BOSS TREASURE'}</div><div class="warp-n">${m.lap ? `+${m.lap} 周` : `×${m.n}`}</div></div>
       <div class="panel warp-panel">
         <div class="pause-build">
           ${g.weapons.map((w) => `<div class="slotico ${evoMark(g, w)}" style="--i:${i++}"><img src="${gemIcon(WEAPONS[w.id].gem, 64)}"><b>${w.evolved ? '★' : w.level}${w.lbN ? `<i>+${w.lbN}</i>` : ''}</b></div>`).join('')}
@@ -2811,9 +2812,10 @@ export function rushWarp(g, m, done) {
         <div class="pause-build">
           ${g.passives.map((p) => `<div class="slotico" style="--i:${i++}"><img src="${gemIcon(PASSIVES[p.id].gem, 64)}"><b>${p.level}${p.lbN ? `<i>+${p.lbN}</i>` : ''}</b></div>`).join('')}
         </div>
+        ${m.lap ? `<div class="hint">BOSS TREASURE ×${m.n}</div>` : ''}
         ${sum ? `<div class="hint">${sum}</div>` : ''}
       </div>
-      <div class="sub-title">${m.from + 1} 体目から</div>
+      <div class="sub-title">${m.lap ? `${m.from / per + 1} 周目から` : `${m.from + 1} 体目から`}</div>
       <button class="btn big primary" id="ok">OK</button>
     </div>`);
   screens().appendChild(node);
@@ -2981,6 +2983,7 @@ export function results(res, cleared, extra) {
         ${res.rush ? '<div class="big-title prism-text">BOSS RUSH</div>' : cleared ? '<div class="big-title prism-text">STAGE CLEAR</div>' : '<div class="big-title lose">GAME OVER</div>'}
         <div class="sub-title" style="margin-top:6px">${res.rush ? 'BOSS ・ ' : ''}${stageTag(STAGE_BY_ID[res.stageId])}　${STAGE_BY_ID[res.stageId].name}${res.heat ? `　HEAT ${res.heat}` : ''}${res.endless ? '　ENDLESS' : ''}${res.hyper ? '　HYPER' : ''}${res.hurry ? '　HURRY' : ''}${res.chaos ? '　CHAOS' : ''}</div>
         ${extra.chaosBest ? `<div class="hint" style="margin-top:6px;color:#ffe39a">CHAOS の${STAGE_BY_ID[res.stageId].count ? '最速' : '最長'}記録を更新</div>` : ''}
+        ${extra.heatOpen ? `<div class="hint" style="margin-top:6px;color:#ffe39a">HEAT ${extra.heatOpen} まで解放（最終ボス ${res.finalT.toFixed(1)} 秒）</div>` : ''}
         ${extra.firstClear ? `<div class="hint" style="margin-top:6px;color:#ffe39a">${firstGains(res.stageId, extra).map((t, i, a) => `<span class="nw">${t}${i < a.length - 1 ? ' ／' : ''}</span>`).join(' ')}</div>` : ''}
       </div>
       <div class="panel" id="rows"></div>
@@ -3012,6 +3015,7 @@ export function results(res, cleared, extra) {
     // BOSS モードは倒したボスの数（周回数）を先頭に。レベルは上がらないので出さない
     ...(res.rush ? [['倒したボス', `${res.rush.kills} 体（${res.rush.laps} 周）`, extra.rushBest]] : []),
     ...(res.rush && res.rush.from ? [['開始', `${res.rush.from + 1} 体目から`]] : []),
+    ...(res.rush && res.rush.skip ? [['飛び級', `${res.rush.skip} 周`]] : []),
     [STAGE_BY_ID[res.stageId].count && cleared ? 'クリアタイム' : '生存時間', fmtTime(res.time), extra.newBest.time],
     ...(res.boxes !== undefined ? [['金の宝箱', `${res.boxes} 個`, false]] : []),
     ['撃破数', fmt(res.kills), extra.newBest.kills],

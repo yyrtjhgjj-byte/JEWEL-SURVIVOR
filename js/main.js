@@ -11,7 +11,7 @@ import { isBiz2, fromOld, runBoost } from './biz.js';
 import { checkPast } from './rebirth.js';
 import { ACHIEVEMENTS, CHAR_IDS, GEMS, ENEMIES, SHOP, UPPER_SHOP, shopCost, refundCut } from './data.js';
 import { openByGem } from './atelier.js';
-import { STAGES, STAGE_BY_ID, stageTag, GATES, GATE_NAME, gateOpen, noteOpened, openedBefore, showable } from './stages.js';
+import { STAGES, STAGE_BY_ID, stageTag, GATES, GATE_NAME, gateOpen, noteOpened, openedBefore, showable, HEAT_MAX, heatTop, heatJump } from './stages.js';
 import { starSprite, clearEnemySprites, warmEnemySprites, readyBossArt, playerArt } from './render.js';
 import { dropBossArt } from './boss-art.js';
 import { near30, preloadImages } from './util.js';
@@ -327,7 +327,7 @@ function settleRun(res, cleared) {
   }
   const rec = res.rush || res.chaos ? { cleared: true } : save.stages[stage.id] || (save.stages[stage.id] = {});
   const firstClear = cleared && !rec.cleared;
-  let unlocked = null, nextStage = null;
+  let unlocked = null, nextStage = null, heatOpen = 0;
   const shut = Object.keys(GATES).filter((id) => !gateOpen(save, id));
   const had = showable(save);
   if (cleared) {
@@ -338,6 +338,9 @@ function settleRun(res, cleared) {
       if (nx) nextStage = nx.name;
     }
     rec.heat = Math.max(rec.heat ?? 0, res.heat || 0);
+    // 飛び級：最終ボスを早く倒すほど、選べる HEAT の上限が先まで開く
+    const top = heatTop(rec), to = Math.min(HEAT_MAX, (res.heat || 0) + heatJump(res.finalT));
+    if (!res.chaos && to > top) { rec.heatOpen = to; heatOpen = to; }
   }
   const hadFast = !!rec.fast, fastBest = noteBest(rec, stage, res, cleared) && hadFast;
   // ヒート・HYPER の倍率はラン中のコインに掛け済み（game.js の computeStats）
@@ -367,7 +370,7 @@ function settleRun(res, cleared) {
   const rankUp = DEBUG.bot ? null : addRankExp(runExp(res, cleared)); // ユーザーランクの経験値
   const newAch = checkAchievements(res, false);
   persist();
-  return { coinsEarned, newBest, newAch, firstClear, unlocked, opened, nextStage, rankUp, rushBest, chaosBest };
+  return { coinsEarned, newBest, newAch, firstClear, unlocked, opened, nextStage, rankUp, rushBest, chaosBest, heatOpen };
 }
 
 // 途中保存：ラン中の成績と状態を数秒ごとにセーブへ書いておく。アプリが落ちたり終了させられたりしても、

@@ -11,7 +11,7 @@ import { hasRaw } from './gem-gl.js';
 import { ROUGH } from './atelier.js';
 import { beastIcon } from './beasts.js';
 import { BREAK_TIME, RUSH_GAP, THIEF_LIFE } from './game.js';
-import { GATES, GATE_NAME } from './stages.js';
+import { GATES, GATE_NAME, HEAT_MAX, JUMP } from './stages.js';
 
 // レア度・品質の色の並び（良い順）。遊び方とレベルアップ画面で使う
 export const RARITY_ORDER = `<span class="rar-order"><b class="prism-text">虹</b> › <b style="color:#f0c252">金</b> › <b style="color:#c792ff">紫</b> › <b style="color:#7fd0ff">青</b> › <b style="color:#5be0a4">緑</b> › <b style="color:#e8e6f2">白</b></span>`;
@@ -197,12 +197,13 @@ export function helpTopics() {
         { h: 'ギミック', p: '常設地形と予告付きの大型イベントで構成されます。危険ギミックは円・線で予告され、敵味方双方に影響します。' },
         { id: 'count', h: '第5章：カウントダウン', p: '時計が残り時間になります。瓦礫の上に約 2 秒とどまると金の宝箱が出現。開けると強化・進化などをランダムで獲得し、代わりに残り時間が減ります（開けるたびに増加）。0 になるとボスとの一対一（雑魚なし・画面内の囲いの中）。ENDLESS は選べません。' },
         { h: 'モード', rows: [
-          [null, 'HEAT', '難易度 0〜99（ステージ別保存）。上げるほど敵強化＋コイン増加。'],
+          [null, 'HEAT', `難易度 0〜${HEAT_MAX}（ステージ別保存）。上げるほど敵強化＋コイン増加。クリアすると次の HEAT を選べます。`],
           [null, 'ENDLESS', 'クリア済みステージで選択可。最終ボス撃破後も継続（撃破時点でクリア記録）。'],
           [null, 'HYPER', 'クリア済みステージで選択可。全体高速化＋コイン増加。'],
           [null, 'HURRY', 'クリア済みステージで選択可。経過時間 2 倍速の短時間モード。'],
           [null, 'CHAOS', '全ステージクリアで永続解放。全装備 Lv1 開始・レベルアップ 5 連選択・宝箱 5 倍・敵 HP/攻撃 5 倍、ボスの HP は 10 倍（別枠記録）。'],
         ] },
+        { id: 'jump', h: 'HEAT の飛び級', p: '最終ボスを早く倒すほど、選べる HEAT が先まで開きます（攻撃が通らない間は数えません）。', rows: JUMP.map(([t, h]) => [null, `${t} 秒以内`, `クリアした HEAT ＋${h} まで`]) },
       ],
     },
     bossrush: {
@@ -213,6 +214,7 @@ export function helpTopics() {
           note: '進化相方のチャームは枠色がウェポン色になり、右上に印が付きます。' },
         { h: '強化', p: '開始時と撃破ごとに BOSS TREASURE を獲得。撃破数に応じて宝箱枠が増加し、オートコレクト ON ならその場で開封されます。' },
         { h: '周回と最終ボス連戦', p: `撃破 ${RUSH_GAP} 秒後に次ボス出現。装備が育つまでの数体は HP が控えめ。1 周ごとに強さ ×2（章クリア解放の最終ボス連戦は ×3、後のボスほど HP が多い）。` },
+        { id: 'skip', h: '飛び級', p: 'その周のボスを全員早く倒すと、先の周へ飛びます。いちばん時間のかかったボスの秒数で決まり、飛ばした周の BOSS TREASURE はまとめて開きます（コインと原石はなし）。最終ボス連戦は飛ぶ周が少なめです。', rows: JUMP.map(([t, , l]) => [null, `${t} 秒以内`, `${l} 周飛ばす`]) },
         { h: '報酬・CHECKPOINT', p: 'リザルトで原石を一括獲得。CHECKPOINT ON で最高記録の次ボスから開始（そこまでの宝箱は一括適用、飛ばした分の報酬なし）。' },
       ],
     },

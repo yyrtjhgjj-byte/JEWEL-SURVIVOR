@@ -3,7 +3,7 @@
 // 前の版は git worktree add --detach <フォルダ> origin/main で取り出し、そこで http-server -p 8125 を動かしておく。
 //   node tools/test/same.js "名前=stage=void&t=500&chaos&build=all:evo|…"   # 場面を選んで
 //   node tools/test/same.js 0/4                                             # 一式（4 つに分けたうちの 1 つめ。1/4・2/4・3/4 と並べて回す。全部で 3〜4 分）
-// SET=stage,end,weapon,mode で一式の種類（ステージの始め・終わり・ウェポン・モード）、N で進めるコマの数、IMG で何コマおきに画素を比べるか
+// SET=stage,end,weapon,mode で一式の種類（ステージの始め・終わり・ウェポン・モード）、N で進めるコマの数、IMG で何コマおきに画素を比べるか、SKIP=名前,名前 で比べない項目（今の版で足した項目など）
 const { chromium } = require('playwright');
 
 const OLD = process.env.OLD || 'http://localhost:8125', NEW = process.env.BASE || 'http://localhost:8123';
@@ -45,7 +45,7 @@ const prepare = async () => {
 };
 
 // from コマ目から n コマ進め、15 コマおきにランの中身、IMG コマおきに画素を、それぞれ 1 つの数にまとめて返す。crowd なら周りに敵を集める
-const drive = ([from, n, IMG, crowd]) => {
+const drive = ([from, n, IMG, crowd, skip]) => {
   const g = window.__game, FNV = 0x01000193, out = [], bits = new DataView(new ArrayBuffer(8));
   class Sum {
     h = 0x811c9dc5;
@@ -60,7 +60,7 @@ const drive = ([from, n, IMG, crowd]) => {
     }
     obj(o, depth) {
       if (Array.isArray(o)) { this.num(o.length); for (const v of o) this.any(v, depth); return; }
-      for (const k of Object.keys(o).filter((x) => x[0] !== '_').sort()) if (o[k] !== undefined && typeof o[k] !== 'function') { this.str(k); this.any(o[k], depth); }
+      for (const k of Object.keys(o).filter((x) => x[0] !== '_' && !skip.includes(x)).sort()) if (o[k] !== undefined && typeof o[k] !== 'function') { this.str(k); this.any(o[k], depth); }
     }
   }
   const sum = (f) => { const S = new Sum(); f(S); return S.h >>> 0; };
@@ -71,7 +71,7 @@ const drive = ([from, n, IMG, crowd]) => {
       粒: [g.fx.parts, 0], 数字: [g.fx.texts, 0], 輪: [g.fx.rings, 0], 稲妻: [g.fx.bolts, 2], 自機: [[g.player], 0], ギミック: [[g.hazards], 1],
     };
     for (const k in lists) r[k] = sum((S) => S.obj(lists[k][0], lists[k][1] + 1));
-    r.ラン = sum((S) => { for (const k of Object.keys(g).sort()) if (k[0] !== '_' && ['number', 'string', 'boolean'].includes(typeof g[k])) { S.str(k); S.any(g[k], 0); } });
+    r.ラン = sum((S) => { for (const k of Object.keys(g).sort()) if (k[0] !== '_' && !skip.includes(k) && ['number', 'string', 'boolean'].includes(typeof g[k])) { S.str(k); S.any(g[k], 0); } });
     r.乱数の回数 = window.__rn;
     r.音 = window.__snd;
     r.数 = `敵 ${g.enemies.length} 弾 ${g.projs.length} 粒 ${g.fx.parts.length}`;
@@ -142,7 +142,7 @@ const allScenes = async (b) => {
     }));
     let diff = '', last = '';
     for (let i = 0; i < N && !diff; i += 300) {
-      const [A, B] = await Promise.all(pages.map((p) => p.evaluate(drive, [i, Math.min(300, N - i), IMG, /(^|&)t=/.test(q)])));
+      const [A, B] = await Promise.all(pages.map((p) => p.evaluate(drive, [i, Math.min(300, N - i), IMG, /(^|&)t=/.test(q), (process.env.SKIP || '').split(',')])));
       last = B.last;
       if (A.out.length !== B.out.length) diff = '終わるコマが違う';
       for (let j = 0; j < A.out.length && !diff; j++) {
