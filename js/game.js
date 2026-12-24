@@ -653,7 +653,8 @@ export class Game {
   }
 
   update(dt) {
-    this.time += dt * (this.hurry ? 2 : 1);
+    // 最終ボスを倒したら画面の時計を止める（倒した時刻が生存時間になる）
+    if (!this.won()) this.time += dt * (this.hurry ? 2 : 1);
     this.clock += dt;
     const p = this.player;
     // スローモーション
@@ -1900,7 +1901,7 @@ export class Game {
     this.comboT = 1.5;
     if (this.combo > this.maxCombo) this.maxCombo = this.combo;
     // BOSS モードにフィーバーはない
-    if (this.feverT <= 0 && !this.rush && !this.train) {
+    if (this.feverT <= 0 && !this.rush && !this.train && !this.won()) {
       this.feverGauge += e.boss ? 60 : e.elite ? 15 : 1;
       if (this.feverGauge >= this.feverNeed) this.startFever();
     }
@@ -1957,8 +1958,10 @@ export class Game {
       this.modalQueue.push({ type: 'chest', big: true, plus: this.rushChestPlus(this.rushKills + 1) });
       audio.chestOpen();
     } else if (this.won()) {
-      // ランが終わるので宝箱は出さず、中のコインだけリザルトで足す
+      // ランが終わるので宝箱は出さず、中のコインだけリザルトで足す。順番を待っていた画面も、宝箱のコインだけ入れて閉じる
       this.clearCoins = this.chestCoins(true, this.chestCount(true));
+      for (const m of this.modalQueue) if (m.type === 'chest') this.clearCoins += this.chestCoins(m.big, this.chestCount(m.big));
+      this.modalQueue.length = this.pendingLevels = 0;
     } else this.dropPickup('bigchest', e.x, e.y);
     if (e.artChest && this.arts.length < this.artMax && this.artifactChoices().length) this.modalQueue.push({ type: 'artifact' });
     if (!this.rush) this.dropPickup('rough', e.x, e.y, upgradeTier(bossDrop(e.type === this.stage.finalBoss, this.heat), this.stage.no, this.heat, this.stats.roughUp));
@@ -2382,6 +2385,7 @@ export class Game {
         break;
       case 'chest':
       case 'bigchest':
+        if (this.won()) { const big = pk.kind === 'bigchest'; this.clearCoins += this.chestCoins(big, this.chestCount(big)); break; }
         this.modalQueue.push({ type: 'chest', big: pk.kind === 'bigchest' });
         audio.chestOpen();
         break;
@@ -2399,6 +2403,7 @@ export class Game {
       this.xp -= this.xpNext;
       this.level++;
       this.xpNext = xpFor(this.level);
+      if (this.won()) continue; // ランが終わるので、レベルの数字だけ上げて選ぶ画面は出さない
       this.pendingLevels++;
       // CHAOS はレベルアップ 1 回で CHAOS 回選ぶ（pick 回目。演出は 1 回目だけ）
       if (this.chaos) for (let k = 1; k <= CHAOS; k++) this.modalQueue.push({ type: 'level', pick: k });
