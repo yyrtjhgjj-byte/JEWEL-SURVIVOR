@@ -34,15 +34,38 @@ export const SLOT_FEVER = { stars: 3, spins: 8, mul: 2 };
 export const DUST_VALUE = 60;
 export const ROUGH_VALUE = { shard: 60, rough: 300, large: 900, mystic: 2400 };
 
-const TOTAL_W = SLOT_SYMS.reduce((a, s) => a + s.w, 0);
-function pickSym(rng) {
-  let r = rng() * TOTAL_W;
-  for (const s of SLOT_SYMS) { r -= s.w; if (r < 0) return s.id; }
+// 不正モード：先に料金を払うと、JP が出るまで JP の出やすさが w になる。料金は JP でもらえる分の値打ちの fee 倍
+// （ほかの当たりが続いても、収支がプラスにならない額。ユーザーの指定。変えたら tools/test/slot-sim.js の RIG=1 で確かめる）
+export const SLOT_RIG = { w: 35, fee: 2 };
+
+const REST_W = SLOT_SYMS.reduce((a, s) => a + (s.id === 'jp' ? 0 : s.w), 0);
+function pickSym(rng, jpW) {
+  let r = rng() * (REST_W + jpW);
+  for (const s of SLOT_SYMS) { r -= s.id === 'jp' ? jpW : s.w; if (r < 0) return s.id; }
   return SLOT_SYMS[0].id;
 }
-// 3×3 の盤面（grid[行][列]）
-export function rollGrid(rng = Math.random) {
-  return [0, 1, 2].map(() => [0, 1, 2].map(() => pickSym(rng)));
+// 3×3 の盤面（grid[行][列]）。jpW は JP の出やすさ
+export function rollGrid(rng = Math.random, jpW = SYM.jp.w) {
+  return [0, 1, 2].map(() => [0, 1, 2].map(() => pickSym(rng, jpW)));
+}
+// JP が 1 列でもそろうのは何回に 1 回か（9 マスの並び 512 通りを数え上げる）
+export function jpOdds(jpW) {
+  const q = jpW / (REST_W + jpW);
+  let p = 0;
+  for (let m = 0; m < 512; m++) {
+    const on = ([r, c]) => (m >> (r * 3 + c)) & 1;
+    if (!SLOT_LINES.some((l) => l.every(on))) continue;
+    let k = 0;
+    for (let i = 0; i < 9; i++) k += (m >> i) & 1;
+    p += q ** k * (1 - q) ** (9 - k);
+  }
+  return Math.round(1 / p);
+}
+// ジャックポットでもらえるコインと秘石、不正モードの料金
+export const jpPrize = (pool, bet) => ({ coins: Math.floor((pool * bet) / SLOT_BETS[SLOT_BETS.length - 1]), mystic: Math.round(bet * SLOT_JP.mystic) });
+export function rigFee(pool, bet) {
+  const p = jpPrize(pool, bet);
+  return Math.ceil(SLOT_RIG.fee * (p.coins + p.mystic * ROUGH_VALUE.mystic));
 }
 
 // 払い戻しを数える。mul はフィーバーの倍率。jp はジャックポットで払う額（積み立てから引くのは呼ぶ側）
@@ -55,8 +78,9 @@ export function judge(grid, bet, pool, mul = 1) {
     const s = SYM[id];
     if (id === 'jp') {
       if (!res.jp) {
-        res.jp = Math.floor((pool * bet) / SLOT_BETS[SLOT_BETS.length - 1]);
-        res.rough.mystic = (res.rough.mystic || 0) + Math.round(bet * SLOT_JP.mystic);
+        const p = jpPrize(pool, bet);
+        res.jp = p.coins;
+        res.rough.mystic = (res.rough.mystic || 0) + p.mystic;
       }
       res.lines.push({ i, id });
       continue;

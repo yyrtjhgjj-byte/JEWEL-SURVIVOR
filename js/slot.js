@@ -2,20 +2,23 @@
 //  ジュエル・スロット（コインを賭けて回す。抽選と払い戻しの計算は slot-core.js）
 //  回した時点で結果を決めてセーブに書き、絵はあとから見せる（途中でアプリを閉じても結果は変わらない）
 // =====================================================================
-import { SLOT_BETS, SLOT_SYMS, SLOT_LINES, SLOT_JP, SLOT_FEVER, DUST_VALUE, ROUGH_VALUE, rollGrid, judge } from './slot-core.js';
+import { SLOT_BETS, SLOT_SYMS, SLOT_LINES, SLOT_JP, SLOT_FEVER, DUST_VALUE, ROUGH_VALUE, SLOT_RIG, SYM, rollGrid, judge, jpOdds, jpPrize, rigFee } from './slot-core.js';
 import { save, persist, pastLife } from './save.js';
 import { gemIcon, roughIcon, coinIcon } from './render.js';
 import { ROUGH } from './atelier.js';
 import { fmt, rand, randi, setHTML } from './util.js';
 import { audio, FEVER_TEMPO } from './audio.js';
-import { show, el, $, topbar, coinPill, refreshCoinPill, haptic, getApp, wait, countUp, firstHint } from './ui.js';
+import { show, el, $, topbar, coinPill, refreshCoinPill, haptic, getApp, wait, countUp, firstHint, openSheet } from './ui.js';
 
 export function slotState() {
   // 転生したあとは、JACKPOT の積立だけ前世から続ける
   if (!save.slot || typeof save.slot !== 'object') save.slot = { pool: ((pastLife() || {}).slot || {}).pool };
   const st = save.slot;
   if (!(st.pool >= SLOT_JP.seed)) st.pool = SLOT_JP.seed;
-  for (const k of ['spins', 'bet', 'best', 'jp', 'free', 'freeBet']) if (typeof st[k] !== 'number') st[k] = 0;
+  // rig：不正モードの賭け金（0 なら不正モードではない）
+  for (const k of ['spins', 'bet', 'best', 'jp', 'free', 'freeBet', 'rig']) if (typeof st[k] !== 'number') st[k] = 0;
+  if (!SLOT_BETS.includes(st.rig)) st.rig = 0;
+  if (st.rig) st.bet = SLOT_BETS.indexOf(st.rig);
   return st;
 }
 
@@ -114,6 +117,7 @@ function lineReward(id, bet, mul) {
   return `${ROUGH_NAME(p.rough)} ×${fmt(Math.round((bet * p.v * mul) / ROUGH_VALUE[p.rough]))}`;
 }
 
+const betName = (b) => (b >= 1e6 ? `${b / 1e6}M` : `${b / 1e3}K`);
 export function showSlot(back) {
   const st = slotState();
   const tabs = (side, at) => `<div class="sl-tabs ${side}">${at.map((y, i) => `<i data-l="${i}" style="top:${y}%;--lc:${LINE_COL[i]}">${i + 1}</i>`).join('')}</div>`;
@@ -137,7 +141,7 @@ export function showSlot(back) {
       <div class="sl-tray"><div class="sl-res" id="slres"></div></div>
       </div>
       <div class="dock sl-dock">
-        <div class="sl-bets" id="slbets">${SLOT_BETS.map((b, i) => `<button class="btn small sl-bet" data-i="${i}">${b >= 1e6 ? `${b / 1e6}M` : `${b / 1e3}K`}</button>`).join('')}</div>
+        <div class="sl-bets" id="slbets">${SLOT_BETS.map((b, i) => `<button class="btn small sl-bet" data-i="${i}">${betName(b)}</button>`).join('')}<button class="btn small sl-rig" id="slrig">不正</button></div>
         <div class="sl-go"><button class="btn small sl-ten" id="slten">10 回</button><button class="btn big primary" id="slgo">SPIN</button></div>
       </div>
       <div class="panel sl-pay"><div class="sl-ph">配当表（3 つ揃い：横 3・斜め 2 ライン）</div><div id="slpay"></div>
@@ -157,7 +161,7 @@ export function showSlot(back) {
     node.querySelectorAll('.sl-bet').forEach((b) => {
       const i = +b.dataset.i;
       b.classList.toggle('on', i === st.bet);
-      b.disabled = busy || st.free > 0 || save.coins < SLOT_BETS[i];
+      b.disabled = busy || st.free > 0 || st.rig > 0 || save.coins < SLOT_BETS[i];
     });
     const go = $('#slgo', node), ten = $('#slten', node);
     if (st.free > 0) {
@@ -165,10 +169,14 @@ export function showSlot(back) {
       go.disabled = busy;
       ten.disabled = true;
     } else {
-      go.textContent = 'SPIN';
+      go.innerHTML = st.rig ? `SPIN<small>不正中 JP 1/${jpOdds(SLOT_RIG.w)}</small>` : 'SPIN';
       go.disabled = busy || save.coins < betOf();
       ten.disabled = busy || save.coins < betOf();
     }
+    // フィーバーの残りがある間は始められない（高い賭け金の無料回転に、安い料金で効いてしまう）
+    $('#slrig', node).disabled = busy || (!st.rig && st.free > 0);
+    $('#slrig', node).classList.toggle('on', st.rig > 0);
+    $('.sl-cab', node).classList.toggle('rig', st.rig > 0);
     $('#slm', node).classList.toggle('fever', st.free > 0);
     // フィーバーの間は曲を速く（ゲームのフィーバーと同じ速さ）
     audio.tempoMul = st.free > 0 ? FEVER_TEMPO : 1;
@@ -183,6 +191,34 @@ export function showSlot(back) {
     persist();
     sync();
   }));
+
+  // 不正モードのシート：料金を払って始める。始めたあとは、やめるだけ
+  $('#slrig', node).onclick = () => {
+    if (busy) return;
+    audio.tap();
+    const bet = betOf(), on = st.rig > 0, fee = rigFee(st.pool, bet), prize = jpPrize(st.pool, bet);
+    const row = (a, b) => `<div class="sht-kv"><span>${a}</span><b>${b}</b></div>`;
+    openSheet(`<div class="sht-head"><div class="sht-t"><b>不正モード</b><div class="sht-sub">賭け金 ${betName(bet)}</div></div></div>
+      <div class="sht-body">
+        ${row('JP の確率', `1/${fmt(jpOdds(SYM.jp.w))} → <em class="sl-rigp">1/${jpOdds(SLOT_RIG.w)}</em>`)}
+        ${row('JP の払い戻し', `${fmt(prize.coins)} コイン<br>秘石 ×${fmt(prize.mystic)}`)}
+        ${row('期間', 'JP が出るまで')}
+        <div class="sht-note">${on ? 'やめても料金は戻りません。' : '期間中は賭け金を変えられません。'}</div></div>
+      <div class="sht-acts"><button class="btn big ${on ? '' : 'primary'}" data-sact ${!on && save.coins < fee + bet ? 'disabled' : ''}>${on ? 'やめる' : `不正する<span class="sub">${coinTag()}${fmt(fee)}</span>`}</button><button class="btn" data-close>閉じる</button></div>`, (sh, close) => {
+      $('[data-sact]', sh).onclick = () => {
+        // 始めるときも、やめるときも 1 回だけ（閉じる動きの間の 2 回目は受けない）
+        if (on !== (st.rig > 0) || (!on && save.coins < fee + bet)) return;
+        if (on) st.rig = 0;
+        else { save.coins -= fee; st.rig = bet; }
+        persist();
+        refreshCoinPill();
+        on ? audio.tap() : audio.slotReach();
+        haptic();
+        sync();
+        close();
+      };
+    });
+  };
 
   // 前の当たりの表示を消す
   const clearWin = () => {
@@ -204,13 +240,15 @@ export function showSlot(back) {
     const lv = $('#sllever', node);
     if (lv) { lv.classList.remove('pull'); void lv.offsetWidth; lv.classList.add('pull'); }
     st.spins++;
-    const grid = rollGrid();
+    // 不正モード：払った賭け金の回（とそのフィーバー）だけ JP が出やすい
+    const rig = st.rig > 0 && bet === st.rig;
+    const grid = rollGrid(Math.random, rig ? SLOT_RIG.w : undefined);
     const res = judge(grid, bet, st.pool, free ? SLOT_FEVER.mul : 1);
     // 結果は先にセーブへ
     save.coins += res.coins + res.jp;
     save.dust = (save.dust || 0) + res.dust;
     for (const [t, n] of Object.entries(res.rough)) save.rough[t] = (save.rough[t] || 0) + n;
-    if (res.jp) { st.pool = Math.max(SLOT_JP.seed, st.pool - res.jp); st.jp++; }
+    if (res.jp) { st.pool = Math.max(SLOT_JP.seed, st.pool - res.jp); st.jp++; if (rig) st.rig = 0; }
     if (res.fever) { st.free += SLOT_FEVER.spins; st.freeBet = bet; }
     st.best = Math.max(st.best, res.value);
     persist();
