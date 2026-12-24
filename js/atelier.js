@@ -5,6 +5,7 @@
 // =====================================================================
 import { GEMS, CHARACTERS } from './data.js';
 import { save } from './save.js';
+import { endureCd } from './beasts.js';
 import { chance, weightedPick } from './util.js';
 
 // 原石の等級
@@ -53,6 +54,9 @@ const STAT_LABEL = {
   hpMul: ['最大HP', '%'], healUp: ['回復量', '%'], dmgUp: ['与ダメージ', '%'], amount: ['弾数', ''], armor: ['アーマー', ''],
 };
 export function statText(k, v) {
+  // 百獣の守り：割り算の軽減は減る割合で、耐える力は間隔で出す
+  if (k === 'ward') return `被ダメージ軽減 ${(v / (1 + v) * 100).toFixed(1)}%`;
+  if (k === 'endure') return `致命傷を耐える ${+endureCd(v).toFixed(1)}秒ごと`;
   const [label, unit] = STAT_LABEL[k] || [k, ''];
   const pct = unit === '%';
   const n = pct ? Math.abs(v) * 100 : Math.abs(v);

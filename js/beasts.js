@@ -6,7 +6,7 @@ export const BEAST_COST = 10;
 
 // base：召喚したときの効果（クリティカル率 +10% と同じくらいの価値）、step：強化 1 回ごとに伸びる量（base の 1/10）
 // shape：100×100 の座標で、台座（y 86〜）の上に立つ横向きの形。['e', 中心x, 中心y, 半径x, 半径y, 傾き°] ／ ['p', x1, y1, x2, y2, …]
-// 絵はこの形を厚みのある立体にして書き出す（tools/beast-art.js）。形を変えたら書き出し直す
+// 絵はこの形を厚みのある立体にして書き出す（tools/beast-art.js）。形を変えたら書き出し直す。shape がまだ無い動物は、宝石の絵を代わりに出す
 export const BEASTS = {
   ruby: {
     name: 'ニホンウサギ', stat: 'might', base: 0.15, step: 0.015,
@@ -107,8 +107,17 @@ export const BEASTS = {
       ['p', 25, 71, 14, 58, 12, 48, 16, 47, 19, 57, 29, 68],
     ],
   },
+  // 守り：火力は百獣でどこまでも伸びるので、守りも上限なしで伸びるようにする。
+  // ward：受けるダメージを 1 + ward で割る（いくら育っても 0 にはならない）。endure：倒れるはずの 1 発を HP 1 で耐える（ENDURE_CD ÷ endure 秒に 1 回）
+  pectolite: { name: 'ホッキョクギツネ', stat: 'ward', base: 0.25, step: 0.025 },
+  rhodochrosite: { name: 'エゾヒグマ', stat: 'endure', base: 1, step: 0.03 },
+  coral: { name: 'レッドタビー', stat: 'greed', base: 0.2, step: 0.02 },
 };
 export const BEAST_IDS = Object.keys(BEASTS);
+// 彫刻の絵がある動物
+export const BEAST_ART = BEAST_IDS.filter((id) => BEASTS[id].shape);
+const ENDURE_CD = 90;
+export const endureCd = (v) => ENDURE_CD / v;
 
 // 宝石の所持数（研磨・落札で +1、召喚・強化で使う）
 export function jewelStock(id) {
@@ -151,5 +160,5 @@ export function beastStats() {
 // ---------------------------------------------------------------- 彫刻の絵
 // 型（shape）を立体にふくらませた宝石の置物を、光線追跡で書き出した画像（tools/beast-art.js・tools/test/gem-bake.js）
 export function beastIcon(id) {
-  return imgUrl(`img/beasts/${id}.webp`);
+  return imgUrl(BEASTS[id].shape ? `img/beasts/${id}.webp` : `img/gems/${id}.webp`);
 }

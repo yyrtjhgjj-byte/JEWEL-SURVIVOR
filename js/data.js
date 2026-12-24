@@ -533,7 +533,7 @@ export const MAX_CHARMS = 6;
 
 export const BASE_STATS = {
   maxHp: 100, might: 1, armor: 0, regen: 0, cooldown: 1, area: 1, speed: 1, duration: 1,
-  amount: 0, moveSpeed: 1, magnet: 1, luck: 1, growth: 1, greed: 1, coinDrop: 0, crit: 0.05, critDmg: 0, revive: 0, startLv: 0, choice: 0, art2: 0, charmLb: 0, chestPlus: 0, bossChest: 0, heatCoin: 0, roughUp: 0, feverUp: 0, breakUp: 0, lbUp: 0, hpMul: 0, healUp: 0, dmgUp: 0, reroll: 2, skip: 1, banish: 1, guard: 0, autoPick: 0, chestAuto: 0,
+  amount: 0, moveSpeed: 1, magnet: 1, luck: 1, growth: 1, greed: 1, coinDrop: 0, crit: 0.05, critDmg: 0, revive: 0, startLv: 0, choice: 0, art2: 0, charmLb: 0, chestPlus: 0, bossChest: 0, heatCoin: 0, roughUp: 0, feverUp: 0, breakUp: 0, lbUp: 0, hpMul: 0, ward: 0, endure: 0, healUp: 0, dmgUp: 0, reroll: 2, skip: 1, banish: 1, guard: 0, autoPick: 0, chestAuto: 0,
 };
 
 // ---------------------------------------------------------------------
@@ -934,6 +934,9 @@ export const ACHIEVEMENTS = [
   { id: 'beast_angelite', m: 1, meta: true, name: '『エンジェラ』', t: '百獣のアルパカを召喚する', check: (r, s) => ((s.beasts || {}).angelite || 0) >= 1 },
   { id: 'beast_peridot', m: 1, meta: true, name: '『ペリドット』', t: '百獣のパピヨンを召喚する', check: (r, s) => ((s.beasts || {}).peridot || 0) >= 1 },
   { id: 'beast_diamond', m: 1, meta: true, name: '『ダイアナ』', t: '百獣のマンチカンを召喚する', check: (r, s) => ((s.beasts || {}).diamond || 0) >= 1 },
+  { id: 'beast_pectolite', m: 1, meta: true, name: '『ラリマー』', t: '百獣のホッキョクギツネを召喚する', check: (r, s) => ((s.beasts || {}).pectolite || 0) >= 1 },
+  { id: 'beast_rhodochrosite', m: 1, meta: true, name: '『ローサ』', t: '百獣のエゾヒグマを召喚する', check: (r, s) => ((s.beasts || {}).rhodochrosite || 0) >= 1 },
+  { id: 'beast_coral', m: 1, meta: true, name: '『サンゴ』', t: '百獣のレッドタビーを召喚する', check: (r, s) => ((s.beasts || {}).coral || 0) >= 1 },
   { id: 'beast7', m: 2, meta: true, name: 'アニマル・キングダム', t: '百獣を7種類召喚する', check: (r, s) => Object.keys(s.beasts || {}).length >= 7 },
   { id: 'beast10', m: 2, meta: true, name: 'ビースト・ロード', t: 'いずれかの百獣を Lv10 にする', check: (r, s) => Object.values(s.beasts || {}).some((v) => v >= 10) },
   // オークション

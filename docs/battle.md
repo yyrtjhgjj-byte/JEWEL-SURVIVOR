@@ -37,7 +37,7 @@
 
 ### BOSS モード（コード上は rush）
 
-- 解放は `stages.js` の `GATES`（`boss`。章タブは解放章＋次章 🔒 まで、折り畳みは `save.tabs.rushOpen`）。クリア済みステージのボス（中ボス→最終ボス）と連戦、1 周ごとに HP・攻撃力 2 倍（最終ボス連戦は 3 倍、`rushMul`、召喚雑魚にも適用）。HP は `RUN` の 4 列目（`st.run.rush`）、攻撃力は `st.dmg`。Lv1 の装備が宝箱で育つまでの数体は `RUSH_WARM`（倒した数ごと）で割り引き、最終ボス連戦は後のボスほど増やす（`stages.js` の `FINALE_RAMP`）。CHECKPOINT で途中から始めるときは倒した数を引き継ぐので割引が付かない。
+- 解放は `stages.js` の `GATES`（`boss`。章タブは解放章＋次章 🔒 まで、折り畳みは `save.tabs.rushOpen`）。クリア済みステージのボス（中ボス→最終ボス）と連戦、1 周ごとに HP 2 倍（最終ボス連戦は 3 倍、`rushMul`）・攻撃力はその `RUSH_DMG` 乗で 1.2 倍（HP と同じ倍率だと数周で必ず一撃になる）。召喚雑魚にも適用。HP は `RUN` の 4 列目（`st.run.rush`）、攻撃力は `st.dmg`。Lv1 の装備が宝箱で育つまでの数体は `RUSH_WARM`（倒した数ごと）で割り引き、最終ボス連戦は後のボスほど増やす（`stages.js` の `FINALE_RAMP`）。CHECKPOINT で途中から始めるときは倒した数を引き継ぐので割引が付かない。
 - 飛び級（`stages.js` の `JUMP`。育ちきっていると瞬殺が続くため。ユーザーの案）：ボスを倒すまでの秒数で、HEAT は次に選べる上限（最終ボス、`heatJump`）、BOSS モードは飛ばす周（その周でいちばんかかったボス、`rushJump`・`rushLeap`）が決まる。秒数 `openT` は、最初に当たってから攻撃が通る間だけ（無敵の間は数えない）。1 周の強化が 3 倍の最終ボス連戦は、強さの伸びが揃う周の数に直す。飛ばしたボスの BOSS TREASURE はまとめて開け（`rushTreasure`、画面は `rushWarp` を共用）、コインと原石は渡さない。記録 `rushDone` は実際に倒した所までで、位置 `rushKills` とは別。曲線は 1 周 2 倍のまま（なだらかにすると瞬殺の期間がかえって延びる）。
 - 装備・HUD：武器 4・チャーム 6 を Lv1 から自由編成（`save.rushLoadout`）。選択武器の進化相方チャームは薄い武器色枠＋右上印（`ui.js` の `pickHTML`・`pairsOf`、トレーニング共通）。雑魚・経験値・フィーバー・ギミックなし（`#hud.rush` で隠す）。
 - BOSS TREASURE：開始時 1 個（`rushBegin`）＋撃破ごと 1 個、k 体目は枠 `+k−1`（`rushChestPlus`→`plus`、`rollChest` 第 2 引数、追加枠にコインなし）。最終ボス連戦（3 倍周）は `log2(3)` 倍換算でまとめて 1 個（CHECKPOINT の `rushWarp` 共通）。撃破時のコインは 0.6 秒後に全距離から自機へ飛来（`updatePickups` の `rushPull`）。撃破演出（`slowT`）後に即開く（`modalQueue` で途中保存対応）。6 枠以上は同石まとめ表示（`chestTiles`・`.chest-screen.many`）、演出短縮（`fast`、全宝箱とも途中タップでスキップ可）。左上（KILL・COIN 下）に周・体目表示（`#rushlap`、`rushCur`）。
