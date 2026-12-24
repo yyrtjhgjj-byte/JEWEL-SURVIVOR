@@ -6,7 +6,7 @@ import {
   charmLbMax, charmLbPer,
 } from './data.js';
 import { TAU, rand, randi, pick, chance, weightedPick, mix, ease } from './util.js';
-import { STAGES, STAGE_BY_ID, HEAT_FULL, heatMods, runPower, TIME_SCALE, rushStep } from './stages.js';
+import { STAGES, STAGE_BY_ID, HEAT_FULL, heatMods, runPower, TIME_SCALE, rushStep, rushJump } from './stages.js';
 import { AI, onEnemyKilled, thiefTick, spillEaten, spawnWall, tickWalls, moveInWall } from './enemies.js';
 import { FORM2, harmless, drawOuroboros, drawDevour } from './ouroboros.js';
 import { SERPENT_WARM, warmSerpent } from './serpent.js';
@@ -253,6 +253,10 @@ export class Game {
     this.rushKills = 0;
     // 最高記録の続きから始めたときの開始位置（それまでに倒した数。rushWarp）
     this.rushFrom = 0;
+    // 実際に倒した所（記録になる。飛び級した先は、そこのボスを倒すまで数えない）・飛ばした周・この周でいちばんかかったボスの秒数
+    this.rushDone = this.rushSkip = this.rushSlow = 0;
+    // 最終ボスを倒すまでの秒数（攻撃が通る間だけ。HEAT の飛び級に使う）
+    this.finalT = null;
     this.rushNextT = 3;
     this.rushOrder = this.stage.events.filter((e) => e.type === 'boss').map((e) => ({ enemy: e.enemy, mul: e.mul || 1, t: e.t, home: e.home }));
     // 最終ボス連戦：いま戦っているボスのもとのステージ（ボスが呼ぶ雑魚の強さにも使う）
@@ -1050,10 +1054,27 @@ export class Game {
   }
   rushWarp(from) {
     if (!this.rush || !(from > 0)) return;
+    // 開始時の 1 つと、倒した from 体ぶん（k 体目は +k-1）
+    const got = this.rushTreasure(0, from);
+    this.rushKills = this.rushFrom = this.rushDone = from;
+    this.player.hp = this.stats.maxHp;
+    this.modalQueue.push({ type: 'rushWarp', n: from + 1, from, ...got });
+  }
+  // 飛び級：1 周をすぐ倒し終えたら、何周か飛ばす。飛ばしたボスの BOSS TREASURE はまとめて開ける（コインと原石はなし）
+  rushLeap() {
+    const lap = rushJump(this.rushSlow, this.stage), n = lap * this.rushOrder.length;
+    this.rushSlow = 0;
+    if (!lap) return;
+    const got = this.rushTreasure(this.rushKills + 1, this.rushKills + n);
+    this.rushKills += n;
+    this.rushSkip += lap;
+    this.modalQueue.push({ type: 'rushWarp', n, from: this.rushKills, lap, ...got });
+  }
+  // a〜b 体目の BOSS TREASURE をまとめて開けて、中身の数を返す（0 は開始時の 1 つ。中のコインはなし）
+  rushTreasure(a, b) {
     const coins = this.coins;
     const got = { evo: 0, up: 0, lb: 0 };
-    // 開始時の 1 つと、倒した from 体ぶん（k 体目は +k-1）
-    for (let i = 0; i <= from; i++) {
+    for (let i = a; i <= b; i++) {
       for (const c of this.rollChest(true, i ? this.rushChestPlus(i) : 0).items) {
         if (c.type === 'evo') got.evo++;
         else if (c.type === 'lb' || c.type === 'plb') got.lb++;
@@ -1061,9 +1082,7 @@ export class Game {
       }
     }
     this.coins = coins;
-    this.rushKills = this.rushFrom = from;
-    this.player.hp = this.stats.maxHp;
-    this.modalQueue.push({ type: 'rushWarp', n: from + 1, from, ...got });
+    return got;
   }
   // 1 体が何体ぶんか：1 体で 1 周の章（第5章〜）も、ほかのステージの 1 周（3 体）と同じだけ宝箱で育ち、始めの割引（RUSH_WARM）も同じ周で終わるように
   get rushUnit() { return this.rushOrder.length > 1 ? 1 : 3; }
@@ -1210,6 +1229,8 @@ export class Game {
       // 時間停止はボス（胴体も）には効かない
       const stop = halt && !e.boss && !e.segment;
       e.flash -= dt;
+      // ボスを倒すまでの秒数：最初に当たってから、攻撃が通る間だけ数える
+      if (e.hitOn && !(e.invulnT > 0)) e.openT += dt;
       if (e.breakLock > 0 && !stop && !(e.breakT > 0)) e.breakLock -= dt;
       if (stop && e.invulnT > 0) e.invulnT -= dt; // 時間停止中も無敵時間は進める
       if (e.prop) {
@@ -1764,6 +1785,7 @@ export class Game {
     dmg = Math.max(1, Math.round(dmg));
     const hp0 = e.hp;
     let dealt = Math.min(dmg, hp0);
+    if (e.boss && !e.hitOn) { e.hitOn = true; e.openT = e.openT || 0; }
     e.hp -= dmg;
     // トレーニングの HP 無限の木人：HP は減らさず、与えたダメージは全部数える（ブレイクは最大 HP の割合でたまる）
     if (e.infHp) { dealt = dmg; e.hp = e.maxHp; }
@@ -1956,7 +1978,7 @@ export class Game {
     this.bosses++;
     // 最終ボス：ここでクリアが決まる（ENDLESS でもクリアは記録する。ランはそのまま続く）
     const last = e.type === this.stage.finalBoss && !this.cleared && !this.rush;
-    if (last) { this.cleared = true; this.wonAt = this.clock; }
+    if (last) { this.cleared = true; this.wonAt = this.clock; this.finalT = e.openT || 0; }
     (this.bossLog = this.bossLog || []).push(e.type + '@' + Math.round(this.time));
     // 別のボスがまだ生きていれば、そちらを表示対象にする
     // （最終ボスを倒したときは、ENDLESS でなければ残りの敵も消えるので、表示対象もない）
@@ -2000,13 +2022,15 @@ export class Game {
     if (this.state !== 'over' && !other && !this.rush) audio.playBgm(this.stage.bgm, true);
     // BOSS モード：撃破数を数えて、RUSH_GAP 秒後に次のボス（クリアにはしない）
     if (this.rush && !other) {
-      this.rushKills++;
+      this.rushDone = ++this.rushKills;
+      this.rushSlow = Math.max(this.rushSlow, e.openT || 0);
       this.rushNextT = RUSH_GAP;
       this.rushRough(e, false);
       if (this.rushKills % this.rushOrder.length === 0) {
         this.rushRough(e, true);
         // 1 体で 1 周の章（第5章〜）は、倒すたびに出てしまうので出さない
         if (this.rushOrder.length > 1) this.hooks.banner(`${this.rushKills / this.rushOrder.length} 周 達成`, 'victory');
+        this.rushLeap();
       }
     }
     this.lasers.length = 0;
@@ -2759,13 +2783,13 @@ export class Game {
       roughGot: { ...this.roughGot }, healedTotal: this.healedTotal, moved: this.moved, charmed: this.charmed || 0, milestoneIdx: this.milestoneIdx,
       hp: p.hp, modals: modals.map((m) => ({ type: m.type, big: !!m.big, ...(m.plus ? { plus: m.plus } : {}), ...(m.pick ? { pick: m.pick } : {}) })),
       nextEndlessBoss: this.nextEndlessBoss, nextEndlessEvent: this.nextEndlessEvent, lodestoneNext: this.lodestoneNext, hopeNext: this.hopeNext,
-      endlessBoss: this.endlessBoss || null, cleared: this.cleared, hurt: this.hurt, rushKills: this.rushKills, rushNextT: this.rushNextT, rushFrom: this.rushFrom,
-      bossList: this.enemies.filter((e) => e.alive && e.boss && e.ai !== 'piper' && !e.shareTo).map((e) => ({ type: e.type, hp: e.hp, maxHp: e.maxHp, artChest: !!e.artChest, breakNeed: e.breakNeed || 1, breakLock: e.breakLock || 0, woke: !!e.azWoke })),
+      endlessBoss: this.endlessBoss || null, cleared: this.cleared, hurt: this.hurt, rushKills: this.rushKills, rushNextT: this.rushNextT, rushFrom: this.rushFrom, rushDone: this.rushDone, rushSkip: this.rushSkip, rushSlow: this.rushSlow, finalT: this.finalT,
+      bossList: this.enemies.filter((e) => e.alive && e.boss && e.ai !== 'piper' && !e.shareTo).map((e) => ({ type: e.type, hp: e.hp, maxHp: e.maxHp, artChest: !!e.artChest, breakNeed: e.breakNeed || 1, breakLock: e.breakLock || 0, woke: !!e.azWoke, ...(e.hitOn ? { open: e.openT } : {}) })),
     };
   }
   restore(s) {
     const S = ['level', 'xp', 'kills', 'coins', 'totalDmg', 'maxCombo', 'feverGauge', 'feverNeed', 'fevers', 'evolvedCount', 'bosses', 'miracles', 'revBuff', 'rerolls', 'skips', 'banishes',
-      'healedTotal', 'moved', 'charmed', 'milestoneIdx', 'nextEndlessBoss', 'nextEndlessEvent', 'lodestoneNext', 'hopeNext', 'endlessBoss', 'hurt', 'rushKills', 'rushNextT', 'rushFrom', 'autoPick'];
+      'healedTotal', 'moved', 'charmed', 'milestoneIdx', 'nextEndlessBoss', 'nextEndlessEvent', 'lodestoneNext', 'hopeNext', 'endlessBoss', 'hurt', 'rushKills', 'rushNextT', 'rushFrom', 'rushDone', 'rushSkip', 'rushSlow', 'finalT', 'autoPick'];
     this.weapons = [];
     for (const x of s.weapons) {
       const w = this.addWeapon(x.id);
@@ -2775,6 +2799,7 @@ export class Game {
     this.passives = s.passives.map((x) => ({ id: x.id, level: x.level, ...(x.lbN ? { lbN: x.lbN } : {}) }));
     for (const id of s.arts) this.addArtifact(id, true);
     for (const k of S) if (s[k] !== undefined) this[k] = s[k];
+    if (s.rushDone === undefined) this.rushDone = this.rushKills;
     // カウントダウンのステージは、画面の時計と実際の秒数がずれている（生存時間は実際の秒数）
     if (this.stage.count && s.clock > 0) this.clock = s.clock;
     if (s.gm && this.hazards.gm && this.hazards.gm.load) this.hazards.gm.load(this.hazards, s.gm);
@@ -2797,7 +2822,7 @@ export class Game {
     for (const b of s.bossList || []) {
       const a = -Math.PI / 2 + rand(-0.5, 0.5);
       const e = this.spawnEnemy(b.type, p.x + Math.cos(a) * this.viewR * 0.8, p.y + Math.sin(a) * this.viewR * 0.8);
-      e.maxHp = b.maxHp; e.hp = b.hp; e.artChest = b.artChest; e.breakNeed = b.breakNeed; e.breakLock = b.breakLock || 0; e.atkT = 2; e.atk2 = 5;
+      e.maxHp = b.maxHp; e.hp = b.hp; e.artChest = b.artChest; e.breakNeed = b.breakNeed; e.breakLock = b.breakLock || 0; if (b.open >= 0) { e.hitOn = true; e.openT = b.open; } e.atkT = 2; e.atk2 = 5;
       // BOSS モード：攻撃力の時間の伸び（rushDirector と同じ）。周回の倍率は spawnEnemy で掛かる
       const rev = this.rush && this.rushOrder.find((o) => o.enemy === b.type);
       if (rev) e.dmg *= 1 + Math.min(rev.t / TIME_SCALE, 900) / 600;
@@ -2840,7 +2865,8 @@ export class Game {
       charId: this.charId, killsByType: { ...this.killsByType }, endless: this.endless,
       stageId: this.stage.id, heat: this.heat, charmed: this.charmed || 0, dmgTaken: this.dmgTaken, hurt: Math.round(this.hurt),
       // BOSS モード：倒したボスの数と周回数、選んだ武器とチャーム（RETRY と再開に使う）
-      rush: this.rush ? { kills: this.rushKills, from: this.rushFrom, laps: Math.floor(this.rushKills / this.rushOrder.length), per: this.rushOrder.length, w: this.rush.w || [], p: this.rush.p || [] } : null,
+      finalT: this.finalT,
+      rush: this.rush ? { kills: this.rushDone, from: this.rushFrom, skip: this.rushSkip, laps: Math.floor(this.rushDone / this.rushOrder.length), per: this.rushOrder.length, w: this.rush.w || [], p: this.rush.p || [] } : null,
     };
   }
 

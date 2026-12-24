@@ -533,6 +533,18 @@ for (const st of FINALE_STAGES) STAGE_BY_ID[st.id] = st;
 export const stageTag = (st) => (st.finale ? 'FINALE' : `STAGE ${st.no}`);
 // BOSS モードで 1 周ごとに強くなる倍率（最終ボス連戦は周を短くするため 3 倍、ほかは 2 倍）
 export const rushStep = (st) => (st && st.finale ? 3 : 2);
+// 飛び級：ボスを楽に倒せるうちは先へ飛ぶ（育ちきっていると、ちょうどよい強さまで瞬殺が続くため）。
+// [倒すまでの秒数, HEAT の上限の伸び（最終ボス）, BOSS モードで飛ばす周（その周でいちばんかかったボス）]。秒数は攻撃が通る間だけ数える（game.js の openT）
+export const JUMP = [[2, 30, 4], [5, 15, 3], [10, 10, 2], [20, 5, 1]];
+const jumpRow = (t) => (typeof t === 'number' ? JUMP.find((r) => t <= r[0]) : null);
+export const heatJump = (t) => (jumpRow(t) || [0, 1])[1];
+// 飛ばす周は 2 倍の周で決めてあるので、1 周の強化がもっと大きい最終ボス連戦では、強さの伸びが同じくらいになる周の数にする
+export function rushJump(t, st) {
+  const r = jumpRow(t);
+  return r ? Math.max(1, Math.round((r[2] + 1) / Math.log2(rushStep(st)))) - 1 : 0;
+}
+// 選べる HEAT の上限：クリアした HEAT の次まで。飛び級で開いた分があればそこまで（heatOpen）
+export const heatTop = (rec) => (rec && rec.cleared ? Math.min(HEAT_MAX, Math.max((rec.heat ?? 0) + 1, rec.heatOpen || 0)) : 0);
 // 敵が最初に登場する章（ステージの出現表・イベントから。ボスが呼ぶ眷属などはステージの kin。どこにも書いていない敵は第1章）
 export function enemyChapter(id) {
   for (const st of STAGES) {
@@ -543,7 +555,7 @@ export function enemyChapter(id) {
 
 // ヒート（難易度上昇）。レベルごとの補正。
 // HEAT_FULL より上は、HP・攻撃力・コインだけが伸びる（速さと湧く数まで伸ばすと、避けようがなくなり、重くもなる）
-export const HEAT_MAX = 99, HEAT_FULL = 20;
+export const HEAT_MAX = 999, HEAT_FULL = 20;
 export function heatMods(h) {
   const m = Math.min(h, HEAT_FULL);
   return {

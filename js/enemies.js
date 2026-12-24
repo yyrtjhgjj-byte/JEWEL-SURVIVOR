@@ -597,6 +597,9 @@ export const AI = {
         e.asleep = false;
         e.invulnT = 0;
         e.charging = true;
+        // 倒すまでの秒数は、奏者との戦いから続けて数える
+        e.hitOn = true;
+        e.openT = e.pipers[0].openT || 0;
         for (const o of e.pipers) o.alive = false;
         g.boss = e;
         g.hooks.bossBar(e);
