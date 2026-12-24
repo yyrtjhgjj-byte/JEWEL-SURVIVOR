@@ -3,11 +3,11 @@
 // =====================================================================
 import { save } from './save.js';
 
-// 称号：1〜19 アクリル、20〜49 グラス、50〜 クリスタル
+// 素材：ランクの画面・チップの見た目（1〜19 アクリル、20〜49 グラス、50〜 クリスタル）。節目は実績の rank5・rank20・rank50
 export const RANK_CLASSES = [
-  { max: 19, name: 'アクリル', en: 'ACRYLIC', color: '#d9dde6' },
-  { max: 49, name: 'グラス', en: 'GLASS', color: '#9fe8ff' },
-  { max: Infinity, name: 'クリスタル', en: 'CRYSTAL', color: 'prism' },
+  { max: 19, en: 'ACRYLIC', color: '#d9dde6' },
+  { max: 49, en: 'GLASS', color: '#9fe8ff' },
+  { max: Infinity, en: 'CRYSTAL', color: 'prism' },
 ];
 export const rankClass = (lv) => RANK_CLASSES.find((c) => lv <= c.max);
 

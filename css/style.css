@@ -1081,7 +1081,7 @@ button { font-family: inherit; cursor: pointer; color: inherit; }
 .art-screen.scroll .cards { flex: none; }
 
 /* ------------------------------------------------------------------ ユーザーランク */
-/* タイトル左上のランク：称号の素材（アクリル → グラス → クリスタル）で見た目を変える */
+/* タイトル左上のランク：ランクの素材（アクリル → グラス → クリスタル）で見た目を変える */
 .rank-chip { margin-right: auto; position: relative; overflow: hidden; isolation: isolate; display: flex; align-items: baseline; gap: 6px; height: 40px; padding: 0 13px 2px; border-radius: 11px; color: var(--rk); border: 1px solid var(--line2); background: var(--panel); }
 .rank-chip::before, .rank-chip::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; }
 .rank-chip::before { z-index: -1; }
@@ -1109,33 +1109,27 @@ button { font-family: inherit; cursor: pointer; color: inherit; }
 .rank-chip.rk-glass small { color: rgba(190,236,255,0.75); }
 .rank-chip.rk-glass b { text-shadow: 0 0 10px rgba(130,230,255,0.85); }
 .rank-chip.rk-glass > i { background: linear-gradient(90deg, #7fe6ff, #f0fdff); box-shadow: 0 0 8px #7fe6ff; }
-/* クリスタル：カットした面に虹色の光が散る */
+/* クリスタル：削った縁の帯に光と虹が集まり、面は暗く澄んだまま */
 .rk-mat.rk-crystal {
   color: #fff; border-color: transparent;
-  background: linear-gradient(rgba(16,10,30,0.78), rgba(16,10,30,0.78)) padding-box, var(--prism) border-box;
-  background-size: 100% 100%, 200% 100%;
-  animation: prismBorder 3s linear infinite;
-  box-shadow: inset 0 1px 0 rgba(255,255,255,0.75), 0 0 16px rgba(200,140,255,0.45), 0 3px 10px rgba(0,0,0,0.5);
+  background: radial-gradient(120% 90% at 50% 0%, rgba(150,170,255,0.16), transparent 60%), #07080f;
+  box-shadow: 0 0 16px rgba(190,170,255,0.4), 0 3px 10px rgba(0,0,0,0.5);
 }
 .rk-mat.rk-crystal::before {
-  background:
-    linear-gradient(140deg, rgba(255,255,255,0.3) 0 16%, transparent 16%),
-    linear-gradient(220deg, rgba(150,210,255,0.3) 0 24%, transparent 24%),
-    linear-gradient(40deg, rgba(255,150,220,0.28) 0 20%, transparent 20%),
-    linear-gradient(320deg, rgba(170,255,210,0.24) 0 28%, transparent 28%),
-    linear-gradient(165deg, transparent 44%, rgba(255,255,255,0.14) 44% 56%, transparent 56%),
-    conic-gradient(from 200deg at 62% 45%, rgba(255,100,170,0.3), rgba(100,180,255,0.32), rgba(150,255,170,0.24), rgba(255,215,100,0.28), rgba(190,110,255,0.3), rgba(255,100,170,0.3));
+  padding: 2px;
+  background: linear-gradient(100deg, #fff, #a6e6ff 24%, #fff 42%, #c4a2ff 62%, #ffa9d9 82%, #ffe1c2);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
 }
-.rk-mat.rk-crystal::after { z-index: 1; background: linear-gradient(105deg, transparent 40%, rgba(255,190,240,0.5) 46%, rgba(255,255,255,0.75) 50%, rgba(160,230,255,0.5) 54%, transparent 60%); transform: translateX(-130%); animation: rkGlint 3.6s ease-in-out infinite; }
-.rank-chip.rk-crystal small { color: rgba(240,230,255,0.8); }
-.rank-chip.rk-crystal b { background: var(--prism); background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: prismMove 3s linear infinite; filter: drop-shadow(0 0 5px rgba(255,255,255,0.55)); }
-.rank-chip.rk-crystal > i { background: var(--prism); box-shadow: 0 0 8px rgba(255,255,255,0.6); }
+.rk-mat.rk-crystal::after { z-index: 1; background: linear-gradient(105deg, transparent 40%, rgba(255,190,240,0.4) 46%, rgba(255,255,255,0.7) 50%, rgba(160,230,255,0.4) 54%, transparent 60%); transform: translateX(-130%); animation: rkGlint 5s ease-in-out infinite; }
+.rank-chip.rk-crystal small { color: rgba(236,236,255,0.8); }
+.rank-chip.rk-crystal b { color: #fff; text-shadow: 0 0 8px rgba(190,200,255,0.9); }
+.rank-chip.rk-crystal > i { background: linear-gradient(90deg, #8ff0ff, #c98bff, #ff8fc8, #ffe49a); }
 @keyframes rkGlint { 0%, 68% { transform: translateX(-130%); } 100% { transform: translateX(130%); } }
-/* 素材の板（ランクのチップ・詳細の板・称号の段）の土台 */
+/* 素材の板（ランクのチップ・詳細の板・ハブのアイコン）の土台 */
 .rk-mat { position: relative; overflow: hidden; isolation: isolate; }
 .rk-mat::before, .rk-mat::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; }
 .rk-mat::before { z-index: -1; }
-/* ユーザーランクの詳細：今の称号の素材でできた板 */
+/* ユーザーランクの詳細：今のランクの素材でできた板 */
 .rank-plate { width: min(340px, 90vw); border-radius: 22px; border: 1px solid var(--line2); padding: 18px 18px 16px; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
 .rank-plate > * { flex-shrink: 0; }
 .rank-plate .label { color: rgba(255,255,255,0.7); }
@@ -1145,21 +1139,44 @@ button { font-family: inherit; cursor: pointer; color: inherit; }
 .rkp-num { position: relative; z-index: 1; font-family: var(--font); font-weight: 700; font-size: 62px; line-height: 1; color: #fff; }
 .rk-acrylic .rkp-num { text-shadow: 0 2px 0 rgba(0,0,0,0.45), 0 0 14px rgba(255,255,255,0.4); }
 .rk-glass .rkp-num { color: #e8fbff; text-shadow: 0 0 16px rgba(130,230,255,0.95); }
-.rk-crystal .rkp-num { background: var(--prism); background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: prismMove 3s linear infinite; filter: drop-shadow(0 0 8px rgba(255,255,255,0.6)); }
-.rank-plate.rk-crystal { --ring: conic-gradient(#ff7ab8, #ffd86b, #7dffb0, #7fd0ff, #c78bff, #ff7ab8); }
-.rank-plate.rk-crystal .rkp-ring::before { background: conic-gradient(from 0deg, #ff7ab8, #ffd86b, #7dffb0, #7fd0ff, #c78bff calc(var(--p) * 1%), rgba(255,255,255,0.1) 0); }
-.rkp-cls { font-family: var(--font-jp); font-weight: 900; font-size: 22px; color: #fff; letter-spacing: 0.08em; }
-.rkp-cls span { display: block; font-family: var(--font); font-weight: 700; font-size: 11px; letter-spacing: 0.32em; color: rgba(255,255,255,0.6); margin-top: 2px; }
 .rank-plate .rk-next { text-align: center; color: rgba(255,255,255,0.72); line-height: 1.7; }
-.rank-plate.rk-crystal::before { opacity: 0.55; }
 .rank-plate .rrow2 span { color: rgba(255,255,255,0.7); }
-.rkp-ladder { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; width: 100%; margin: 6px 0 2px; }
-.rkp-step { border-radius: 10px; border: 1px solid var(--line2); padding: 7px 2px 6px; font-family: var(--font-jp); font-weight: 700; font-size: 12px; color: #fff; line-height: 1.3; }
-.rkp-step small { display: block; font-family: var(--font); font-size: 10px; letter-spacing: 0.06em; color: rgba(255,255,255,0.62); }
-.rkp-step.future { filter: brightness(0.45) saturate(0.6); }
-.rkp-step.now { outline: 2px solid rgba(255,255,255,0.85); outline-offset: 2px; }
 .rank-plate .rrow2 { width: 100%; }
 .rank-plate .btn { width: 100%; margin-top: 6px; }
+/* クリスタル級の板：角を落とし、縁を削った面（8 枚の帯）で囲む */
+.rank-plate.rk-crystal { --c: 24px; --w: 11px; --d: 6.4px; border: 0; padding: 26px 26px 26px; background: radial-gradient(80% 52% at 50% 27%, rgba(176,190,255,0.26), transparent 72%), linear-gradient(155deg, #232845, #0c0e19 48%, #1d1530); box-shadow: none; clip-path: polygon(var(--c) 0, calc(100% - var(--c)) 0, 100% var(--c), 100% calc(100% - var(--c)), calc(100% - var(--c)) 100%, var(--c) 100%, 0 calc(100% - var(--c)), 0 var(--c)); }
+.rank-plate.rk-crystal::before { display: none; }
+.rkp-bevel { position: absolute; inset: 0; z-index: -1; pointer-events: none; --e: calc(var(--c) + var(--w) - var(--d)); }
+.rkp-bevel i { position: absolute; inset: 0; }
+.rkp-bevel i:nth-child(1) { background: linear-gradient(90deg, #fff, #bfeeff 30%, #fff 46%, #cfc4ff 72%, #fff); clip-path: polygon(var(--c) 0, calc(100% - var(--c)) 0, calc(100% - var(--e)) var(--w), var(--e) var(--w)); }
+.rkp-bevel i:nth-child(2) { background: #ffd9f0; clip-path: polygon(calc(100% - var(--c)) 0, 100% var(--c), calc(100% - var(--w)) var(--e), calc(100% - var(--e)) var(--w)); }
+.rkp-bevel i:nth-child(3) { background: linear-gradient(180deg, #b79bff, #ffa9d9 34%, #ffe1c2 52%, #c4a2ff 74%, #6a5cc0); clip-path: polygon(100% var(--c), 100% calc(100% - var(--c)), calc(100% - var(--w)) calc(100% - var(--e)), calc(100% - var(--w)) var(--e)); }
+.rkp-bevel i:nth-child(4) { background: #6f58b8; clip-path: polygon(100% calc(100% - var(--c)), calc(100% - var(--c)) 100%, calc(100% - var(--e)) calc(100% - var(--w)), calc(100% - var(--w)) calc(100% - var(--e))); }
+.rkp-bevel i:nth-child(5) { background: linear-gradient(90deg, #5d7ccc, #8f8ae6 30%, #ffc4e4 55%, #8a76d6 78%, #5a4aa6); clip-path: polygon(calc(100% - var(--c)) 100%, var(--c) 100%, var(--e) calc(100% - var(--w)), calc(100% - var(--e)) calc(100% - var(--w))); }
+.rkp-bevel i:nth-child(6) { background: #9fc6ff; clip-path: polygon(var(--c) 100%, 0 calc(100% - var(--c)), var(--w) calc(100% - var(--e)), var(--e) calc(100% - var(--w))); }
+.rkp-bevel i:nth-child(7) { background: linear-gradient(180deg, #fff, #a6e6ff 26%, #f2fbff 48%, #8fb8ff 76%, #cfe4ff); clip-path: polygon(0 var(--c), 0 calc(100% - var(--c)), var(--w) calc(100% - var(--e)), var(--w) var(--e)); }
+.rkp-bevel i:nth-child(8) { background: #fff; clip-path: polygon(0 var(--c), var(--c) 0, var(--e) var(--w), var(--w) var(--e)); }
+.rank-plate.rk-crystal .rkp-ring::before { background: conic-gradient(#fff, #a6e6ff, #a9b0ff, #e0a8ff, #ffb0d8, #ffe3b0 calc(var(--p) * 1%), rgba(255,255,255,0.14) 0); filter: drop-shadow(0 0 5px rgba(200,210,255,0.8)); }
+.rk-crystal .rkp-ring::after { background: radial-gradient(circle at 50% 30%, #2b3154, #0b0c16 74%); }
+.rk-crystal .rkp-num { text-shadow: 0 0 16px rgba(190,205,255,0.9); }
+.rkp-num.d3 { font-size: 54px; }
+/* 戦利品の棚 */
+.rkp-loot { width: 100%; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-top: 6px; }
+.rkp-lt { grid-column: 1 / -1; text-align: left; font: 500 12px var(--font-jp); color: rgba(255,255,255,0.7); }
+.loot-slot { aspect-ratio: 1; padding: 3px; border: 1px solid rgba(255,255,255,0.16); background: rgba(0,0,0,0.34); display: grid; place-items: center; }
+.loot-slot:active { transform: scale(0.94); background: rgba(255,255,255,0.1); }
+.loot-slot img { width: 100%; height: 100%; object-fit: contain; }
+.loot-slot.off img, .loot-card.off .lc-art { filter: brightness(0) invert(1) opacity(0.13); }
+/* 戦利品のカード */
+.loot-over.screen.dim { z-index: 60; }
+.loot-card { width: min(320px, 86vw); display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 18px 18px; text-align: center; background: radial-gradient(90% 60% at 50% 30%, color-mix(in srgb, var(--acc) 20%, transparent), transparent 72%), #0d0f17; border: 1px solid var(--line2); border-top: 2px solid var(--acc); }
+.loot-card.off { background: #0d0f17; border-top-color: var(--line2); }
+.lc-art { width: min(240px, 64vw); aspect-ratio: 1; object-fit: contain; }
+.lc-ch { font: 500 12px var(--font-jp); color: var(--muted); }
+.lc-name { font: 700 21px var(--font-jp); color: #fff; }
+.lc-text { font: 400 13px/1.8 var(--font-jp); color: rgba(255,255,255,0.8); margin-bottom: 6px; }
+.loot-card .sht-kv, .loot-card .btn { width: 100%; }
+.loot-card .btn { margin-top: 6px; }
 .rank-card { width: min(340px, 90vw); display: flex; flex-direction: column; gap: 6px; }
 .rank-card > * { flex-shrink: 0; }
 .rk-head { display: flex; align-items: center; gap: 14px; margin: 2px 0 4px; }
@@ -2431,7 +2448,6 @@ html.lite .sl-marquee::before, html.lite .sl-marquee::after { animation: none; }
 .rank-chip.rk-acrylic b { text-shadow: none; }
 .rank-chip.rk-acrylic > i { background: var(--acc); box-shadow: none; }
 .rank-plate { border-radius: 0; border: 1px solid var(--line2); }
-.rkp-step { border-radius: 0; }
 
 .logo {
   margin-top: calc(54px + 1vh);

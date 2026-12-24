@@ -12,7 +12,8 @@ import { save } from './save.js';
 import { ROUGH, totalRough, collectionCount, COLLECTION_IDS } from './atelier.js';
 import { BEAST_IDS, BEAST_COST, beastLevel, beastIcon, jewelStock } from './beasts.js';
 import { currentSession, startPrice } from './auction.js';
-import { rankState, rankClass } from './rank.js';
+import { rankState } from './rank.js';
+import { lootList } from './loot.js';
 import { diagCrashes } from './diag.js';
 import {
   show, el, $, showTitle, showShop, showGacha, showZukan, showSettings, showRank, showExchange,
@@ -162,12 +163,12 @@ const HUBS = {
     const enemies = Object.keys(ENEMIES).filter((id) => !ENEMIES[id].prop && !ENEMIES[id].segment && !ENEMIES[id].dummy);
     const seen = enemies.filter((id) => save.seen.enemies[id]).length;
     const ach = ACHIEVEMENTS.filter((a) => save.achievements[a.id]).length;
-    const r = rankState();
+    const r = rankState(), loot = lootList();
     const tracks = trackList().filter((t) => !t.sec);
     return [
       { id: 'library', en: 'LIBRARY', jp: '図鑑', c: '#7fd0ff', icon: img(enemyIcon('slime', 13)), s: `敵 ${seen} / ${enemies.length}`, go: () => showZukan(save.tabs.zukan === 'trophy' ? 'gems' : save.tabs.zukan) },
       { id: 'records', en: 'RECORDS', jp: '実績', c: '#ffd24a', icon: '<span class="hc-ic medal m-gold"></span>', s: `${ach} / ${ACHIEVEMENTS.length}`, go: () => showZukan('trophy') },
-      { id: 'rank', en: 'RANK', jp: 'ユーザーランク', c: rankColor(r.lv), icon: `<span class="hc-ic hc-rank rk-mat ${rankStyle(r.lv)}" style="--rk:${rankColor(r.lv)}"><b>${r.lv}</b></span>`, s: rankClass(r.lv).name, go: showRank },
+      { id: 'rank', en: 'RANK', jp: 'ユーザーランク', c: rankColor(r.lv), icon: `<span class="hc-ic hc-rank rk-mat ${rankStyle(r.lv)}" style="--rk:${rankColor(r.lv)}"><b>${r.lv}</b></span>`, s: `戦利品 ${loot.filter((l) => l.got).length} / ${loot.length}`, go: showRank },
       { id: 'jukebox', en: 'JUKEBOX', jp: 'ジュークボックス', c: '#b45cff', icon: glyph('♪'), s: `${tracks.filter((t) => t.open).length} / ${tracks.length} 曲`, go: showJukebox },
     ];
   } },
