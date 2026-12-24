@@ -10,7 +10,7 @@ import { fmt, reuseImgs } from './util.js';
 import { audio } from './audio.js';
 import { save } from './save.js';
 import { ROUGH, totalRough, collectionCount, COLLECTION_IDS } from './atelier.js';
-import { BEAST_COST, beastLevel, beastIcon, jewelStock } from './beasts.js';
+import { beastSteps, beastLevel, beastIcon } from './beasts.js';
 import { currentSession, startPrice } from './auction.js';
 import { rankState } from './rank.js';
 import { lootList } from './loot.js';
@@ -124,7 +124,7 @@ const HUB_BADGES = {
   }),
   jewel: () => {
     const rough = totalRough();
-    const beasts = gateOpen(save, 'beasts') ? beastIds(save).filter((id) => jewelStock(id) >= BEAST_COST).length : 0;
+    const beasts = gateOpen(save, 'beasts') ? beastIds(save).filter((id) => beastSteps(id) > 0).length : 0;
     return {
       polish: rough ? String(rough > 99 ? '99+' : rough) : '',
       auction: unseenAuction() ? 'NEW' : '',
@@ -154,7 +154,7 @@ const HUBS = {
       { id: 'exchange', f: 'ジェムダスト → 原石', en: 'EXCHANGE', jp: '交換所', c: '#ff9f1c', icon: glyph('✦'), s: `ジェムダスト ${fmt(save.dust || 0)}`, go: () => showExchange(() => showHub('jewel')) },
       { id: 'auction', f: 'コイン → 宝石・原石', en: 'AUCTION', jp: 'オークション', c: '#ffd24a', icon: img(gavelIcon(96)), s: lot ? `開催中 LOT ${sess.cur + 1} / ${sess.lots.length}` : 'この回は終了', go: () => showAtelier('auction') },
       { id: 'collection', f: '練度 → 永続ボーナス', en: 'COLLECTION', jp: 'コレクション', c: '#ff4d6d', icon: img(gemIcon('ruby', 96)), s: `${collectionCount()} / ${COLLECTION_IDS.length} 種`, go: () => showAtelier('collection') },
-      { id: 'beasts', f: '宝石 10 個 → 永続ボーナス', en: 'BEASTS', jp: '百獣', c: '#7fd0ff', icon: img(beastIcon(beasts[0] || 'sapphire', 96)), s: `召喚 ${beasts.length} / ${pack.length}`, go: () => showAtelier('beasts') },
+      { id: 'beasts', f: '宝石 → 永続ボーナス', en: 'BEASTS', jp: '百獣', c: '#7fd0ff', icon: img(beastIcon(beasts[0] || 'sapphire', 96)), s: `召喚 ${beasts.length} / ${pack.length}`, go: () => showAtelier('beasts') },
       { id: 'slot', f: 'コイン → コイン・ダスト・原石', en: 'JEWEL SLOT', jp: 'ジュエル・スロット', c: '#ff7ac8', icon: img(gemIcon('diamond', 96)), s: gateOpen(save, 'slot') ? `JACKPOT ${fmt(slotState().pool)}` : '', go: () => showSlot(() => showHub('jewel')) },
       { id: 'legends', f: 'コイン → 与ダメージ +5%', en: 'LEGENDS', jp: '伝説の宝石', c: '#ffd24a', icon: img(gemIcon('emerald', 96)), s: legendCardText(), go: () => showLegends(() => showHub('jewel')) },
     ];

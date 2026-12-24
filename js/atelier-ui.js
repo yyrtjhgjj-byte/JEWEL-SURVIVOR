@@ -19,7 +19,7 @@ import { mountLiveGem, liveGemOk, hasRaw } from './gem-gl.js';
 import { openGemView, LOUPE, facePick, bindFace, syncFace } from './gem-view.js';
 import { currentSession, awardLot, rivalsOf, rivalMax, startPrice, settleWithoutYou, wantLabel } from './auction.js';
 import { beastIds } from './stages.js';
-import { BEASTS, BEAST_COST, BEAST_BULK, beastSteps, jewelStock, beastLevel, beastValue, beastUse, beastStats, raiseBeast, beastIcon } from './beasts.js';
+import { BEASTS, BEAST_BULK, beastSteps, beastPrice, jewelStock, beastLevel, beastValue, beastUse, beastStats, raiseBeast, beastIcon } from './beasts.js';
 
 const TAU = Math.PI * 2;
 
@@ -581,13 +581,13 @@ function renderBeasts(box) {
   const grid = el('<div class="beast-grid"></div>');
   for (const id of pack) {
     const lv = beastLevel(id);
-    const n = jewelStock(id);
-    const cell = el(`<button class="beast-cell ${lv ? '' : 'none'} ${n >= BEAST_COST ? 'ready' : ''}" style="--c:${gemColor(id)}">
+    const n = jewelStock(id), ready = beastSteps(id) > 0;
+    const cell = el(`<button class="beast-cell ${lv ? '' : 'none'} ${ready ? 'ready' : ''}" style="--c:${gemColor(id)}">
       <img src="${beastIcon(id, 96)}">
       <span class="bn">${BEASTS[id].name}</span>
       <span class="bl">${lv ? `Lv ${lv}` : '未召喚'}</span>
       <span class="bh"><img src="${gemIcon(id, 32)}">${n}</span>
-      ${n >= BEAST_COST ? `<b class="mn-badge">${lv ? '強化' : '召喚'}</b>` : ''}
+      ${ready ? `<b class="mn-badge">${lv ? '強化' : '召喚'}</b>` : ''}
     </button>`);
     cell.onclick = () => { audio.tap(); beastDetail(id); };
     grid.appendChild(cell);
@@ -611,8 +611,8 @@ function beastDetail(id) {
       <div class="rrow2"><span>効果</span><b>${lv ? statText(B.stat, beastUse(id)) : '—'}</b></div>
       ${B.set && lv ? `<label class="bd-set"><span>調節</span><input type="range" min="0" max="${units()}" step="1" id="bset"><small>最大 ${statText(B.stat, beastValue(id)).split(' ').pop()}</small></label>` : ''}
       <div class="rrow2"><span>${lv ? '強化後' : '召喚後'}</span><b>${bulk && k ? `<small class="bd-to">Lv ${lv + k}</small>` : ''}${statText(B.stat, beastValue(id, lv + (k || 1)))}</b></div>
-      <div class="rrow2"><span>${g.jp}の所持数</span><b>${n}</b></div>
-      <div class="pfoot"><button class="btn big primary" id="bup" ${k ? '' : 'disabled'}>${bulk ? '一括で強化' : lv ? '強化' : '召喚'}<span class="sub">${g.jp} ×${BEAST_COST * (k || 1)}</span></button>
+      <div class="rrow2"><span>${g.jp}の所持数</span><b>${fmt(n)}</b></div>
+      <div class="pfoot"><button class="btn big primary" id="bup" ${k ? '' : 'disabled'}>${bulk ? '一括で強化' : lv ? '強化' : '召喚'}<span class="sub">${g.jp} ×${fmt(beastPrice(id, k || 1))}</span></button>
       <button class="btn" id="ok">閉じる</button></div>`);
     const r = $('#bset', box);
     if (r) r.value = Math.round(beastUse(id) * 200);

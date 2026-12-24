@@ -7,7 +7,7 @@ import { save, defaults, replaceSave, pastLife, writePast, clearPast, persist } 
 import { openArts } from './artifacts.js';
 import { rankNeed } from './rank.js';
 import { refundCut } from './data.js';
-import { BEAST_COST } from './beasts.js';
+import { beastPaid, recountBeasts } from './beasts.js';
 import { STAGES, openedBefore } from './stages.js';
 import { fmt } from './util.js';
 import { isBiz2, refundLegend } from './biz.js';
@@ -63,13 +63,15 @@ export function mergeLives(P, N) {
   R.dust = num(P.dust) + num(N.dust);
   R.rough = addMap(P.rough, N.rough);
   R.pickRough = addMap(P.pickRough, N.pickRough);
+  // 前世が、百獣の値段を変える前のものなら数え直す
+  if (!(P.migrated || {}).beastCost) recountBeasts(R);
   const J = R.jewels || (R.jewels = {});
   R.beastSet = { ...P.beastSet, ...N.beastSet };
   const nb = N.beasts || {};
   for (const id of new Set([...Object.keys(N.jewels || {}), ...Object.keys(nb)])) {
     const a = J[id] || (J[id] = { n: 0, best: -1, ct: 0, have: 0 }), b = (N.jewels || {})[id] || {};
     a.n = num(a.n) + num(b.n);
-    a.have = num(a.have) + num(b.have) + num(nb[id]) * BEAST_COST;
+    a.have = num(a.have) + num(b.have) + num(beastPaid(N, id));
     if (typeof b.best === 'number') a.best = Math.max(typeof a.best === 'number' ? a.best : -1, b.best);
     a.ct = Math.max(num(a.ct), num(b.ct));
   }

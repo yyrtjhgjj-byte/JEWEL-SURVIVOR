@@ -406,6 +406,21 @@ const freeze = () => {
     is('あとの百獣（最後のステージの手前まで・サンゴ 10 個）', await late({ stages: done(last - 1), jewels: { coral: { n: 10, best: 1, ct: 1, have: 10 } } }), 'false 7');
     is('あとの百獣（全ステージ）', await late({ stages: done(last), jewels: { coral: { n: 10, best: 1, ct: 1, have: 10 } } }), 'true 11');
     is('あとの百獣（クリア前に召喚してあった）', await late({ stages: done(6), beasts: { coral: 2 } }), 'true 11');
+    // 百獣の値段：50 レベルごとに 2 倍。1 つずつでもまとめてでも、減る宝石の数は同じ。使った数は転生の合流で戻る
+    await see({ ...now6, beasts: {}, jewels: { ruby: { n: 1, best: 1, ct: 1, have: 545 } } });
+    is('百獣の値段（宝石 545 個）', await p.evaluate(async () => {
+      const B = await import('/js/beasts.js'), R = await import('/js/rebirth.js'), s = window.__save, up = [];
+      while (B.raiseBeast('ruby')) up.push(s.beasts.ruby);
+      const back = R.mergeLives({ migrated: { beastCost: true }, beasts: { ruby: 3 }, jewels: {} }, s);
+      return `Lv${s.beasts.ruby} 残り ${s.jewels.ruby.have} 押した回数 ${up.length} 合流 Lv${back.beasts.ruby} ${back.jewels.ruby.have}`;
+    }), 'Lv52 残り 5 押した回数 32 合流 Lv3 545');
+    // どのレベルも 10 個だったころの百獣は、使った宝石の数から 1 回だけ数え直す
+    const { beastCost, ...oldMig } = now6.migrated;
+    const recount = () => p.evaluate(() => { const s = window.__save; return ['ruby', 'garnet', 'coral'].map((id) => `Lv${s.beasts[id]}+${s.jewels[id].have}`).join(' '); });
+    await see({ ...now6, migrated: oldMig, beasts: { ruby: 395, garnet: 50, coral: 1 }, jewels: Object.fromEntries(['ruby', 'garnet', 'coral'].map((id) => [id, { n: 1, best: 1, ct: 1, have: 7 }])) });
+    is('百獣の数え直し', await recount(), 'Lv155+57 Lv50+7 Lv1+7');
+    await p.reload(); await p.waitForFunction(() => window.__save);
+    is('百獣の数え直し（開き直しても同じ）', await recount(), 'Lv155+57 Lv50+7 Lv1+7');
     // ジュエルの解放：宝石を持っていれば使える。覚醒に使ったジェムダストは 1 度だけ戻る。NEW は新しく使えるようになったものだけ
     const news = () => p.evaluate(async () => {
       (await import('/js/ui.js')).showCharSelect();

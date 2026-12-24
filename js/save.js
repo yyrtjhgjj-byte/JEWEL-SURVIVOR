@@ -45,6 +45,7 @@ export function defaults() {
     jewels: {}, // コレクション { gemId: { n: 研磨数, best: 最高品質, ct: 最大カラット, have: 所持数 } }
     beastSet: {}, // 百獣のうち、使う値を選べるものの値 { gemId: 値 }（選んでいなければ最大）
     beasts: {}, // 百獣 { gemId: レベル }（beasts.js）
+    beastPaid: {}, // 百獣に使った宝石の数 { gemId: 個 }（beasts.js の beastPaid）
     migrated: {}, // 一度だけ行う移行処理の済み印（main.js の migrateSave）
     tabs: { zukan: 'gems', zukanCh: 1 }, // 図鑑で最後に開いていたタブと敵の章
     biz: null, // 経営（biz.js の newBiz。最初に開いたときに作る）

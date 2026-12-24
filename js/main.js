@@ -22,7 +22,7 @@ import { addRankExp, runExp, settleRank } from './rank.js';
 import { initDiag } from './diag.js';
 import { gemImage, hasRaw } from './gem-gl.js';
 import { LEGENDS } from './legends-data.js';
-import { BEASTS, BEAST_IDS, beastIcon } from './beasts.js';
+import { BEASTS, BEAST_IDS, beastIcon, recountBeasts } from './beasts.js';
 import { lootList, lootImg } from './loot.js';
 
 const canvas = document.getElementById('game');
@@ -571,6 +571,12 @@ function migrateSave() {
   if (!mig.beasts2) {
     mig.beasts2 = true;
     if (gateOpen(save, 'beasts2') || BEAST_IDS.some((id) => BEASTS[id].late && (save.beasts || {})[id] > 0)) save.opened.beasts2 = true;
+    persist();
+  }
+  // 百獣の強化に要る宝石が、レベルが上がるほど増えるようにした：使った宝石の数から数え直す
+  if (!mig.beastCost) {
+    mig.beastCost = true;
+    recountBeasts(save);
     persist();
   }
   // CHAOS は全ステージのクリアで開き、一度開いたら閉じない（save.chaosOpen）。第4章を足す前に第3章までをすべて

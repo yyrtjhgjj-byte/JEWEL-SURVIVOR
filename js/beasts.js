@@ -1,8 +1,11 @@
-// 百獣：同じ宝石を 10 個使って動物の彫刻を召喚し、以降は 10 個ごとに強化する
+// 百獣：同じ宝石を使って動物の彫刻を召喚し、以降も同じ宝石で強化する
 import { save } from './save.js';
 import { imgUrl } from './util.js';
 
-export const BEAST_COST = 10;
+// 1 レベル上げるのに要る宝石の数：召喚は BEAST_COST、BEAST_STAGE レベルごとに 2 倍（ユーザーの指定）。強くなるほどコインも
+// 宝石も増えるので、足し算の値上げでは追い抜かれて止まらない
+export const BEAST_COST = 10, BEAST_STAGE = 50;
+export const beastCost = (lv) => BEAST_COST * 2 ** Math.floor(lv / BEAST_STAGE);
 
 // base：召喚したときの効果（クリティカル率 +10% と同じくらいの価値）、step：強化 1 回ごとに伸びる量（base の 1/10）
 // 絵（img/beasts/id.webp）は、tools/beast-shapes.js の輪郭に切り出した石を tools/beast-art.js で書き出したもの
@@ -20,7 +23,8 @@ export const BEASTS = {
   pectolite: { name: 'ホッキョクギツネ', stat: 'ward', base: 0.25, step: 0.025, late: true },
   // 即死だけを防ぐ：1 発で受けるダメージの上限（下の hitCap）。伸びは小さめ（ユーザーの指定）
   rhodochrosite: { name: 'エゾヒグマ', stat: 'hitCap', base: 1, step: 0.02, late: true },
-  coral: { name: 'レッドタビー', stat: 'greed', base: 0.2, step: 0.02, late: true },
+  // コインが増えるほど宝石も増えて、ほかの百獣まで一緒に伸びるので、伸びは半分
+  coral: { name: 'レッドタビー', stat: 'greed', base: 0.2, step: 0.01, late: true },
   // ブレイクは、ダウンのあとに必ず間が空く（game.js の BREAK_LOCK）ので、上限なしで伸ばしても壊れない
   obsidian: { name: 'メイクーン', stat: 'breakUp', base: 0.2, step: 0.02, late: true },
 };
@@ -51,14 +55,49 @@ export const canBeast = (s, late) => BEAST_IDS.some((id) => ((s.beasts || {})[id
 // 一度に上げるレベルの数：BEAST_BULK を超えたら、持っている宝石の分だけまとめて（ユーザーの指定）。足りなければ 0
 export const BEAST_BULK = 30;
 export function beastSteps(id) {
-  const n = Math.floor(jewelStock(id) / BEAST_COST);
-  return beastLevel(id) > BEAST_BULK ? n : Math.min(1, n);
+  const lv = beastLevel(id), max = lv > BEAST_BULK ? Infinity : 1;
+  let n = jewelStock(id), k = 0;
+  // 同じ値段の間（BEAST_STAGE レベルぶん）をまとめて数える
+  while (k < max) {
+    const c = beastCost(lv + k), room = Math.min(max - k, BEAST_STAGE - ((lv + k) % BEAST_STAGE)), m = Math.min(room, Math.floor(n / c));
+    k += m;
+    n -= m * c;
+    if (m < room) break;
+  }
+  return k;
+}
+// 今のレベルから k 上げるのに要る宝石の数
+export function beastPrice(id, k) {
+  let c = 0;
+  for (let i = 0; i < k; i++) c += beastCost(beastLevel(id) + i);
+  return c;
+}
+// これまでに使った宝石の数（転生の合流で戻す分）。記録（save.beastPaid）が無いのは、どのレベルも 10 個だったころの百獣
+export const beastPaid = (s, id) => {
+  const p = (s.beastPaid || {})[id];
+  return typeof p === 'number' ? p : ((s.beasts || {})[id] || 0) * BEAST_COST;
+};
+// どのレベルも 10 個だったころに育てた百獣を、使った宝石の数から今の値段で数え直す。余りは所持数に戻す（ユーザーの希望。
+// 1 つのセーブに 1 回だけ。main.js の migrateSave と rebirth.js の mergeLives から）
+export function recountBeasts(s) {
+  for (const id of Object.keys(s.beasts || {})) {
+    let left = beastPaid(s, id), lv = 0;
+    const paid = left;
+    while (left >= beastCost(lv)) left -= beastCost(lv++);
+    if (!lv) continue;
+    s.beasts[id] = lv;
+    (s.beastPaid || (s.beastPaid = {}))[id] = paid - left;
+    const J = s.jewels || (s.jewels = {}), r = J[id] || (J[id] = { n: 0, best: -1, ct: 0, have: 0 });
+    r.have = (r.have || 0) + left;
+  }
 }
 // 召喚（Lv0→1）と強化。宝石が足りなければ false
 export function raiseBeast(id) {
   const k = beastSteps(id);
   if (!k) return false;
-  save.jewels[id].have -= BEAST_COST * k;
+  const c = beastPrice(id, k);
+  (save.beastPaid || (save.beastPaid = {}))[id] = beastPaid(save, id) + c;
+  save.jewels[id].have -= c;
   save.beasts = save.beasts || {};
   save.beasts[id] = beastLevel(id) + k;
   return true;
