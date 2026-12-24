@@ -424,7 +424,6 @@ const SEPA = {
       b.fired = true;
       fireBeam(g, b, 18, 0.7, 0.02);
       s.walls.push({ x: b.x, y: b.y, a: b.a, len: b.len, t: 0, T: 8, side: new WeakMap() });
-      g.fx.screenFlash(0.12, '#e8ecff');
       audio.whoosh();
     }
     s.blades = s.blades.filter((b) => !b.fired);
@@ -528,7 +527,7 @@ const CONI = {
       }
       g.fx.ring(cx, cy, 10, g.viewR, 0.7, '#fff2c0', 12);
       g.fx.ring(cx, cy, 10, g.viewR * 0.8, 0.6, '#cfd8ff', 8);
-      g.fx.screenFlash(0.45, '#fff2c0');
+      g.fx.shock(cx, cy, '#fff2c0', g.viewR * 0.9);
       g.fx.shake(12);
       g.sideBanner('CONIUNCTIO', 'victory', '太陽と月が結ばれた');
       audio.bomb(true);

@@ -1205,6 +1205,15 @@ export function checkUpperShop() {
   }
 }
 // 賢者の石を精製した画面
+// 弾ける演出（採掘・進化・スロットの当たりなど）：at の要素（無ければ画面の真ん中あたり）から、菱形の枠と細い光の線が広がる。
+// 画面全体は光らせない（全画面の光はラン中の撃破と復活だけ。ユーザーの指定）
+export function burst(node, color = '#fff', at = null) {
+  const R = node.getBoundingClientRect(), r = at && at.getBoundingClientRect(), n = 16;
+  const x = r && r.width ? r.left + r.width / 2 - R.left : R.width / 2, y = r && r.width ? r.top + r.height / 2 - R.top + node.scrollTop : R.height * 0.42;
+  const b = el(`<div class="fxb" style="left:${x.toFixed(0)}px;top:${y.toFixed(0)}px;--fc:${color}"><i></i><i></i><i></i>${Array.from({ length: n }, (_, i) => `<b style="--a:${((i + 0.5) * 360) / n}deg;--l:${i % 2 ? 0.62 : 1}"></b>`).join('')}</div>`);
+  node.appendChild(b);
+  setTimeout(() => b.remove(), 900);
+}
 function stoneScene() {
   const G = GEMS[PHILOS.id];
   audio.evolve();
@@ -1216,9 +1225,9 @@ function stoneScene() {
       <div class="evo-name">${G.jp}</div>
       <div class="evo-desc">初期ウェポン石に追加</div>
       <div class="tap-hint" id="tap">TAP TO CONTINUE</div>
-      <div class="flash"></div>
     </div>`);
   screens().appendChild(node);
+  burst(node, gemColor(PHILOS.id), $('.evo-gem', node));
   setTimeout(() => audio.bigWin(), 700);
   guard(node, 1300);
   setTimeout(() => { const t = $('#tap', node); if (t) t.style.opacity = 1; }, 1300);
@@ -1434,9 +1443,7 @@ export function showGacha() {
     clearInterval(rainbow);
     altar.classList.remove('charge');
     altar.classList.add('burst');
-    const fl = el('<div class="flash"></div>');
-    node.appendChild(fl);
-    setTimeout(() => fl.remove(), 800);
+    burst(node, best.rank === 'UR' ? '#ffd24a' : RANK_COLOR[best.rank], altar);
     audio.capsule(rankNum(best.rank));
     haptic();
     await wait(300);
@@ -2625,9 +2632,9 @@ export function evolveScene(w, done) {
       <div class="evo-name">${def.evo.name}</div>
       <div class="evo-desc">${def.evo.desc}</div>
       <div class="tap-hint" id="tap">TAP TO CONTINUE</div>
-      <div class="flash"></div>
     </div>`);
   screens().appendChild(node);
+  burst(node, gemColor(def.gem), $('.evo-gem', node));
   setTimeout(() => audio.bigWin(), 700);
   guard(node, 1300);
   setTimeout(() => { const t = $('#tap', node); if (t) t.style.opacity = 1; }, 1300);

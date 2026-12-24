@@ -726,6 +726,7 @@ export const ENEMIES = {
   dummy_s: { name: '木人', hp: 1, speed: 0, dmg: 0, r: 13, xp: 0, dummy: true, ai: 'none', sprite: 'dummy', desc: '' },
   // 一対一のボス（duel.js）。HP は stages.js の RUN
   gehenna: { name: 'ゲヘナ・ドラゴン', hp: 560000, speed: 0, dmg: 23, r: 48, xp: 5000, boss: true, duel: true, ai: 'gehenna', color: '#8a1f1f', desc: '財宝の山に居座る炎の竜。その場に構えて火を吐き、囲いの中で一対一を挑んでくる。' },
+  zmey: { name: 'ズメイ', hp: 600000, speed: 0, dmg: 24, r: 48, xp: 5000, boss: true, duel: true, ai: 'zmey', color: '#1f7a5c', desc: '川に棲む三つ首の竜。とぐろを巻いたまま動かず、氷・雷・炎の首がそれぞれ違う弾を撃つ。首は体力が減るたびに落ち、残った首ほど激しくなる。' },
 };
 
 // ---------------------------------------------------------------------
@@ -844,6 +845,7 @@ export const ACHIEVEMENTS = [
   { id: 'clear21', m: 1, name: 'ボーン・イン・ア・フラスク', t: 'STAGE 21 の最終ボスを倒す', check: (r) => r.cleared && r.stageId === 'distillatio' },
   { id: 'clear22', m: 2, name: 'マグナム・オプス', t: 'STAGE 22 の最終ボスを倒す', check: (r) => r.cleared && r.stageId === 'coagulatio' },
   { id: 'clear23', m: 1, name: 'アミューズ・ブーシュ', t: 'STAGE 23 の最終ボスを倒す', check: (r) => r.cleared && r.stageId === 'otoshi' },
+  { id: 'clear24', m: 1, name: 'ボガティーリ', t: 'STAGE 24 の最終ボスを倒す', check: (r) => r.cleared && r.stageId === 'puchai' },
   { id: 'chapter1', m: 2, meta: true, name: 'ダスク・イクリプス', t: '第1章のステージをすべてクリア', check: (r, s) => ['wastes', 'cavern', 'magma', 'tundra', 'void'].every((id) => s.stages[id] && s.stages[id].cleared) },
   { id: 'chapter2', m: 2, meta: true, name: 'ツアー・コンプリート', t: '第2章のステージをすべてクリア', check: (r, s) => ['deep', 'rlyeh', 'lake', 'carcosa', 'space', 'azathoth'].every((id) => s.stages[id] && s.stages[id].cleared) },
   { id: 'chapter3', m: 2, meta: true, name: 'マンデート・オブ・ヘヴン', t: '第3章のステージをすべてクリア', check: (r, s) => ['yushu', 'uzan', 'sanki', 'chuou'].every((id) => s.stages[id] && s.stages[id].cleared) },

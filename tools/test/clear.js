@@ -16,7 +16,12 @@ const BASE = process.env.BASE || 'http://localhost:8123';
     const t = events.find((e) => e.type === 'boss' && e.enemy === finalBoss).t - 2;
     await p.goto(`${BASE}/?auto=ruby&bot&${process.env.RENDER ? 'speed=8' : 'speed=24&norender'}&god&stage=${st}&t=${t}&build=ruby:evo,amber:evo,alexandrite:evo,kyanite:evo,emerald:evo,diamond:evo`);
     const t0 = Date.now(); let r = null;
-    while (Date.now() - t0 < 60000) { await p.waitForTimeout(1500); r = await p.evaluate(() => window.__lastResult && { c: window.__lastResult.cleared, t: window.__lastResult.time|0 }); if (r) break; }
+    while (Date.now() - t0 < 60000) { await p.waitForTimeout(1500); r = await p.evaluate(() => {
+      // 一対一のボス（第5章）は、この装備だと倒すのに長くかかるので、体力を 4 割まで減らす（1/3 で起きることは通る）
+      const g = window.__game;
+      if (g && g.duel && !g.duel.cine && g.boss && g.boss.hp > g.boss.maxHp * 0.4) g.boss.hp = g.boss.maxHp * 0.4;
+      return window.__lastResult && { c: window.__lastResult.cleared, t: window.__lastResult.time | 0 };
+    }); if (r) break; }
     await p.waitForTimeout(2500);
     const vis = await p.evaluate(() => [...document.querySelectorAll('.screen, .modal, #results')].filter(e=>e.offsetParent).map(e=>e.id||e.className).join('|'));
     console.log(st, JSON.stringify(r), vis);

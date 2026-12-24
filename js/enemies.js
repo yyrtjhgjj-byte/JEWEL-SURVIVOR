@@ -605,7 +605,7 @@ export const AI = {
         g.hooks.bossBar(e);
         g.hooks.banner('AZATHOTH AWAKENS', 'boss', '盲目白痴の王が目覚めた');
         g.fx.shake(22);
-        g.fx.screenFlash(0.8, '#ff5fd2');
+        g.fx.shock(e.x, e.y, '#ff5fd2', g.viewR);
         g.fx.ring(e.x, e.y, 20, g.viewR, 0.9, '#ff5fd2', 14);
         audio.playBgm('azathoth');
         e.azT = 2; e.az2 = 3.5; e.azPat = 0;
@@ -843,7 +843,7 @@ export const AI = {
       e.breathT = 0;
       g.ebullets.length = 0;
       g.fx.shake(14);
-      g.fx.screenFlash(0.6, '#ff8a3d');
+      g.fx.shock(e.x, e.y, '#ff8a3d', g.viewR * 0.8);
       g.fx.ring(e.x, e.y, 20, g.viewR, 0.8, '#ffa040', 12);
       g.hooks.banner(`第${'一二三四五六'[holes - 1]}の竅`, 'boss', HOLE_TEXT[holes - 1]);
       audio.evolve();
@@ -1147,7 +1147,7 @@ export const AI = {
       e.rbBoth = true;
       g.ebullets.length = 0;
       // 名前と光は、ステージの得する合体（CONIUNCTIO、金の光）と分ける。RES BINA はレビスの語源「二つのもの」
-      g.fx.screenFlash(0.5, '#7f8cff');
+      g.fx.shock(e.x, e.y, '#7f8cff', g.viewR * 0.8);
       g.hooks.banner('RES BINA', 'boss', '両頭が目覚めた');
       audio.evolve();
     }
@@ -1308,7 +1308,7 @@ export const AI = {
         g.ebullets.length = 0;
         g.lasers.length = 0;
         g.fx.shake(14);
-        g.fx.screenFlash(0.7, '#e0a0ff');
+        g.fx.shock(e.x, e.y, '#e0a0ff', g.viewR * 0.8);
         g.fx.ring(e.x, e.y, 20, g.viewR, 0.8, '#e05cff', 14);
         g.hooks.banner(`PHASE ${ph}`, 'boss', ph === 3 ? '最終形態' : '形態変化');
         audio.evolve();

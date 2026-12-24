@@ -1,6 +1,7 @@
 // =====================================================================
 //  一対一（第5章のボス。data.js の ENEMIES に duel: true）：ボスが来る場面（ゲームを止めて、カメラを引く）、画面の大きさの囲い、竜の動き。
 //  状態は g.duel（囲い・場面・飾り）と e.nd（竜の動き）。カメラは g.cam（位置）と g.camK（引く倍率）
+//  竜ごとに違うところは DRAGON にまとめる（ゲヘナ・ドラゴンはこのファイル、ズメイは zmey.js）
 // =====================================================================
 import { TAU, rand, randi, pick, chance } from './util.js';
 import { ENEMIES } from './data.js';
@@ -11,6 +12,10 @@ import { hashRng, inBeam, drawBeamWarn, warnLine } from './gimmick-kit.js';
 
 // カメラを引く倍率と、囲いの内側の余白（画面の画素。上は HUD、下は iPhone の横線の分）
 const DUEL = { cam: 0.64, top: 84, bottom: 40, side: 9 };
+// 竜ごと：glow 体の光、floor 床の光（中・外）、wall 囲いの炎（外・芯・線）、mouth(e) 咆哮の口、decor 囲いの縁に積む絵、
+// begin(e, 段) 戦い始め・再開、fall(g, e, 段) 体力が 2/3・1/3 を切ったとき、stop(e) ブレイクで技をやめる、warn・over 描く（敵の下・囲いの上）、avoid 自動プレイ
+export const DRAGON = {};
+const kind = (g) => DRAGON[(g.duel.cine ? g.duel.cine.e : g.boss || {}).type] || DRAGON[g.duel.type] || DRAGON.gehenna;
 const Q = (s) => document.querySelector(s);
 const smooth = (k) => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); };
 const span = (t, a, b) => Math.max(0, Math.min(1, (t - a) / (b - a)));
@@ -84,20 +89,20 @@ function layout(g) {
   const p = g.player, vh = g.H / (g.zoom * DUEL.cam), to = { x: p.x, y: p.y - vh * 0.17 }, a = makeArena(g, to), w = a.x1 - a.x0, h = a.y1 - a.y0, decor = [];
   for (let i = 0; i < 38; i++) {
     const q = edge(a, (i / 38) * 2 * (w + h) + rand(-14, 14));
-    decor.push({ x: q[0] - q[2] * rand(-6, 20), y: q[1] - q[3] * rand(-6, 20), v: randi(0, 2), k: rand(0.8, 1.7), t: rand(0.35) });
+    decor.push({ x: q[0] - q[2] * rand(-6, 20), y: q[1] - q[3] * rand(-6, 20), v: randi(0, 2), k: rand(0.8, 1.7), t: rand(0.35), o: i % 3 === 1 });
   }
   return { arena: a, to, decor, wall: 0, gift: 0, cine: null };
 }
 // ボスを置く所：囲いの奥の真ん中
 const perch = (A) => ({ x: (A.x0 + A.x1) / 2, y: A.y0 + (A.y1 - A.y0) * 0.3 });
 // 戦っている間の姿勢（着地した所から）
-const stance = (e, cd) => { e.air = e.asleep = e.holdFace = false; e.invulnT = 0; e.nd = { mode: 'roam', t: 0, z: 0, cd, i: 0, fan: 1, x: e.x, y: e.y }; };
+const stance = (e, cd, lv = 0) => { e.air = e.asleep = e.holdFace = false; e.invulnT = 0; e.nd = { mode: 'roam', t: 0, z: 0, cd, i: 0, fan: 1, x: e.x, y: e.y }; if (DRAGON[e.type].begin) DRAGON[e.type].begin(e, lv); };
 
 // ボスが来る：雑魚を消し、場面を始める。囲いの中で次のボスが来るとき（BOSS モード）は、場面なしで空から降りてくる。spawn はボスを作る関数
 export function beginDuel(g, spawn) {
   if (g.duel) {
     const at = perch(g.duel.arena), e = spawn(at.x, at.y);
-    e.glow = '#ff8a3d';
+    e.glow = DRAGON[e.type].glow;
     e.faceTo = e.face = 1;
     e.nd = { mode: 'air', t: 0.7, z: 1, cd: 1, i: 0, fan: 1, x: at.x, y: at.y, goal: at };
     g.duel.gift = 0;
@@ -117,17 +122,18 @@ export function beginDuel(g, spawn) {
   p.moving = false;
   p.iT = 0;
   const land = perch(d.arena), e = spawn(land.x, land.y);
+  d.type = e.type;
   e.air = e.asleep = true;
   e.invulnT = 99;
   e.faceTo = e.face = 1;
-  e.glow = '#ff8a3d';
+  e.glow = DRAGON[e.type].glow;
   e.nd = { mode: 'cine', t: 0, z: 1, sc: 1 };
   g.cam = { x: p.x, y: p.y };
   d.cine = { t: 0, from: { x: p.x, y: p.y }, to: d.to, land, e, done: {}, tap: false, name: ENEMIES[e.type].name };
   g.hooks.duel('cine');
   audio.stopBgm();
   audio.bomb(true);
-  g.fx.screenFlash(0.5, '#ff9a3d');
+  g.fx.shock(p.x, p.y, '#ff9a3d', g.viewR * 0.8);
   g.fx.shake(14);
   const c = d.cine, tap = () => { if (seen && c.t > 0.7) c.tap = true; };
   c.off = () => window.removeEventListener('pointerdown', tap);
@@ -141,10 +147,11 @@ export function resumeDuel(g, e) {
   setCam(g, DUEL.cam);
   d.wall = 1;
   d.gift = left < 1 / 3 ? 2 : left < 2 / 3 ? 1 : 0;
+  d.type = e.type;
   e.x = at.x; e.y = at.y;
-  e.glow = '#ff8a3d';
+  e.glow = DRAGON[e.type].glow;
   e.faceTo = e.face = 1;
-  stance(e, 2.5);
+  stance(e, 2.5, d.gift);
   g.hooks.duel('fight');
 }
 // 縁の上の点（左上から時計まわりに d 進んだ所）と、外向き
@@ -191,7 +198,7 @@ export function stepScene(g, dt) {
   if (c.roar > 0) {
     g.fx.shake(7 * c.roar);
     c.ringT = (c.ringT || 0) - dt;
-    if (c.ringT <= 0) { c.ringT = 0.11; const [mx, my] = mouth(e); g.fx.ring(mx, my, 14, 460, 0.55, '#ffc98a', 7); }
+    if (c.ringT <= 0) { c.ringT = 0.11; const [mx, my] = kind(g).mouth(e); g.fx.ring(mx, my, 14, 460, 0.55, kind(g).wall[2], 7); }
   }
   if (t < 2.2) g.updatePickups(dt);
   if (h.gm && h.gm.duelStep) h.gm.duelStep(h, dt, t >= T.hit);
@@ -222,6 +229,7 @@ export function stepArena(g) {
   const e = g.boss;
   if (!e || !e.alive || !e.nd) return;
   // ブレイクしたら、していた技をやめてその場に倒れる
+  if (e.breakT > 0 && kind(g).stop) kind(g).stop(e);
   if (e.breakT > 0 && e.nd.mode !== 'roam') { const n = e.nd; n.mode = 'roam'; n.cd = 1.4; n.L = null; n.go = n.again = false; n.goal = null; n.hx = e.x; n.hy = e.y; e.holdFace = false; }
   const left = e.hp / e.maxHp, lv = left < 1 / 3 ? 2 : left < 2 / 3 ? 1 : 0;
   while (d.gift < lv) {
@@ -230,6 +238,7 @@ export function stepArena(g) {
     for (let i = 0; i < 16; i++) g.dropPickup('coin', e.x + rand(-40, 40), e.y + rand(-40, 40), randi(3, 7));
     g.fx.burst(e.x, e.y, '#ffd24a', 30, 380, 0.8, 13);
     audio.roar(0.8);
+    if (kind(g).fall) kind(g).fall(g, e, d.gift);
   }
 }
 
@@ -240,24 +249,25 @@ export function duelAvoid(g, p) {
   // 線と扇の予告から、横へ離れる
   const side = (x, y, q, half) => { const nx = -Math.sin(q), ny = Math.cos(q), d = (p.x - x) * nx + (p.y - y) * ny; if (Math.abs(d) < half) { const f = 0.3 * (d < 0 ? -1 : 1); v[0] += nx * f; v[1] += ny * f; } };
   if (n && (n.mode === 'fly' || n.mode === 'charge') && n.L) side(n.L.x, n.L.y, n.L.a, n.L.w / 2 + 40);
+  if (n && kind(g).avoid) kind(g).avoid(g, side, v);
   if (n && n.mode === 'breath' && n.mx !== undefined) side(n.mx, n.my, n.a, Math.hypot(p.x - n.mx, p.y - n.my) * 0.4 + 40);
   return v;
 }
 
 // ---------------------------------------------------------------- 描く
 export function drawDuelFloor(g, ctx) {
-  const d = g.duel, C = g.cam, c = d.cine, t = c ? c.t : 99;
+  const d = g.duel, C = g.cam, c = d.cine, t = c ? c.t : 99, K = kind(g);
   // 炎に照らされた床
   const k = c ? smooth(span(t, 0.4, 2)) : 1, R = Math.max(g.viewW, g.viewH) * 0.62;
   const gr = ctx.createRadialGradient(C.x, C.y, 0, C.x, C.y, R);
-  gr.addColorStop(0, `rgba(196,112,36,${0.34 * k})`);
-  gr.addColorStop(1, `rgba(120,44,10,${0.2 * k})`);
+  gr.addColorStop(0, `rgba(${K.floor[0]},${0.34 * k})`);
+  gr.addColorStop(1, `rgba(${K.floor[1]},${0.2 * k})`);
   ctx.fillStyle = gr;
   ctx.fillRect(C.x - g.viewW, C.y - g.viewH, g.viewW * 2, g.viewH * 2);
   if (t > T.hit) for (const o of d.decor) {
     const q = Math.min(1, (t - T.hit - o.t) / 0.25);
     if (q <= 0) continue;
-    const spr = heap(g.zoom * g.dpr, o.v), L = spr.half * o.k * (q < 1 ? 0.6 + 0.4 * q : 1);
+    const spr = o.o && K.decor ? K.decor(g.zoom * g.dpr, o.v) : heap(g.zoom * g.dpr, o.v), L = spr.half * (o.o && K.decor ? 0.72 : o.k) * (q < 1 ? 0.6 + 0.4 * q : 1);
     ctx.drawImage(spr, o.x - L, o.y - L - (q < 1 ? Math.sin(q * Math.PI) * 60 : 0), L * 2, L * 2);
   }
   if (c && c.fly > 0 && c.fly < 1) drawShadow(ctx, c.e.type, C.x + 30, C.y + (0.5 - c.fly) * (g.viewH + 1100), 860, -Math.PI / 2, 0.8);
@@ -278,7 +288,7 @@ export function drawDuelWall(g, ctx) {
   ctx.fillRect(a.x1, a.y0, L + W - a.x1, hh);
   const half = w + hh, mid = w / 2, n = Math.floor(half / (g.ultraMode ? 64 : 34));
   ctx.globalCompositeOperation = 'lighter';
-  const hot = softSprite('#ff5a1f'), core = softSprite('#ffc04a');
+  const K = kind(g), hot = softSprite(K.wall[0]), core = softSprite(K.wall[1]);
   for (const sgn of [-1, 1]) for (let i = 0; i <= n; i++) {
     const u = i / n;
     if (u > k) break;
@@ -301,15 +311,16 @@ export function drawDuelWall(g, ctx) {
       if (d >= k * half) break;
     }
   }
-  ctx.strokeStyle = '#ffdf9a';
+  ctx.strokeStyle = K.wall[2];
   ctx.lineWidth = 2.5;
   ctx.stroke();
+  if (K.over && g.boss && g.boss.nd) K.over(ctx, g, g.boss);
 }
 // 場面の間だけ：咆哮の線と、竜の名前、上下の黒い帯（画面の座標）
 export function drawScene(g, ctx, CW, CH, dpr) {
   const c = g.duel.cine, t = c.t;
   if (c.roar > 0) {
-    const [mx, my] = mouth(c.e), z = g.zoom * g.dpr * g.camK, x = (mx - g.cam.x) * z + CW / 2, y = (my - g.cam.y) * z + CH / 2, R = Math.hypot(CW, CH);
+    const [mx, my] = kind(g).mouth(c.e), z = g.zoom * g.dpr * g.camK, x = (mx - g.cam.x) * z + CW / 2, y = (my - g.cam.y) * z + CH / 2, R = Math.hypot(CW, CH);
     ctx.fillStyle = '#ffe6c0';
     for (let i = 0; i < 34; i++) {
       const a = (i / 34) * TAU + Math.sin(i * 7.1 + Math.floor(t * 24)) * 0.09, r0 = (90 + 60 * Math.sin(i * 3.7 + Math.floor(t * 24) * 1.7)) * dpr, w = 0.006 + 0.006 * Math.sin(i * 5.3);
@@ -332,7 +343,7 @@ export function drawScene(g, ctx, CW, CH, dpr) {
     ctx.globalAlpha = nk;
     ctx.fillStyle = 'rgba(0,0,0,0.62)';
     ctx.fillRect(0, y - size * 1.15, CW, size * 2.3);
-    ctx.fillStyle = '#ffb33a';
+    ctx.fillStyle = g.stage.pal.accent;
     const lw = CW * nk;
     ctx.fillRect((CW - lw) / 2, y - size * 1.15, lw, dpr);
     ctx.fillRect((CW - lw) / 2, y + size * 1.15 - dpr, lw, dpr);
@@ -354,7 +365,8 @@ const CHARGE_W = 116;
 const AIR_T = 1.7, UP = 0.35, FLY_W = 108, BREATH = 500, FAN = 0.36, SLAM = 116;
 // 口の位置（絵は左向き。faceTo が -1 なら右を向いている）
 const mouth = (e) => [e.x - 1.75 * e.r * (e.faceTo || 1), e.y - 0.95 * e.r];
-const turn = (a, b) => { let d = (a - b) % TAU; if (d > Math.PI) d -= TAU; if (d < -Math.PI) d += TAU; return d; };
+DRAGON.gehenna = { glow: '#ff8a3d', floor: ['196,112,36', '120,44,10'], wall: ['#ff5a1f', '#ffc04a', '#ffdf9a'], mouth };
+export const turn = (a, b) => { let d = (a - b) % TAU; if (d > Math.PI) d -= TAU; if (d < -Math.PI) d += TAU; return d; };
 const fire = (g, e, a, v, x = e.x, y = e.y) => g.ebullets.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: 12, dmg: e.dmg * 0.55, life: 6, color: '#ff8a3d' });
 const blaze = (g, x, y, r) => {
   g.fx.ring(x, y, 8, r, 0.3, '#ffb84a', 8);
@@ -509,7 +521,8 @@ function dragonGround(ctx, e) {
 // 竜の予告（攻撃の上・竜の下）。カメラを引いているので、線を太くする
 const WARN_W = 1.4;
 export function dragonWarn(ctx, e) {
-  const n = e.nd;
+  const n = e.nd, K = DRAGON[e.type];
+  if (K && K.warn) K.warn(ctx, e, WARN_W);
   if ((n.mode === 'fly' || n.mode === 'charge') && n.L && n.L.t < n.L.T) drawBeamWarn(ctx, n.L, WARN_W);
   if (n.mode === 'breath' && !(e.breakT > 0) && n.t < 0.85) {
     const k = n.t / 0.85, cone = (R) => { ctx.beginPath(); ctx.moveTo(n.mx, n.my); ctx.arc(n.mx, n.my, R, n.a - FAN, n.a + FAN); ctx.closePath(); };

@@ -265,7 +265,7 @@ export function compileSong(song, lib = {}) {
   const out = [];
   for (const { ch, ev } of chans) {
     for (const e of ev) if (e.g > T) e.g = T;
-    const base = { type: ch.type, pan: ch.pan || 0, gain: ch.gain === undefined ? 1 : ch.gain, rev: ch.rev || 0, poly: ch.poly || 8 };
+    const base = { type: ch.type, pan: ch.pan || 0, gain: ch.gain === undefined ? 1 : ch.gain, rev: ch.rev || 0, poly: ch.poly || 8, ...(ch.drive ? { drive: ch.drive } : {}) };
     out.push({ ...base, ev });
     // やまびこ：同じ音を遅らせて小さく鳴らす（ループの終わりをはみ出す分は、ループの頭へ回す）
     if (ch.echo) {
@@ -1143,6 +1143,30 @@ class PolyChannel {
     this.idx = 0;
     this.loopIdx = 0;
     this.tmp = new Float32Array(4096);
+    // ギターのアンプ（drive：歪みの強さ）。重ねた音をまとめて歪ませるので、5 度の和音が太くなる
+    this.drive = ch.drive || 0;
+    if (this.drive) {
+      this.amp = new Float32Array(4);
+      // 音が無いときの歪みの出口の値（ここから始めないと、最初の音で「ボッ」と鳴る）
+      this.amp[3] = 0.1106;
+      const pole = (hz) => 1 - Math.exp((-2 * Math.PI * hz) / sr);
+      this.ampA = [pole(140), pole(3800), pole(4800)];
+    }
+  }
+  // 低音を少し削ってから歪ませ（濁らないように）、箱の鳴りで高音を落とす
+  overdrive(x, m) {
+    const f = this.amp, [hp, l1, l2] = this.ampA, d = this.drive;
+    let a = f[0], b = f[1], c = f[2], e = f[3];
+    for (let i = 0; i < m; i++) {
+      a += (x[i] - a) * hp;
+      const y = (x[i] - a * 0.7) * d + 0.12, u = y < 0 ? -y : y, w = (y * (1 + 0.3 * u)) / (1 + u + 0.3 * u * u);
+      // 歪みで付いた直流を抜く
+      e += (w - e) * 0.002;
+      b += (w - e - b) * l1;
+      c += (b - c) * l2;
+      x[i] = c * 0.42;
+    }
+    f[0] = a; f[1] = b; f[2] = c; f[3] = e;
   }
   setLoop(loopTick) {
     let k = this.ev.findIndex((e) => e.t >= loopTick);
@@ -1211,6 +1235,7 @@ class PolyChannel {
       for (const v of this.voices) if (!v.done) v.render(tmp, s, e);
       s = e;
     }
+    if (this.drive) this.overdrive(tmp, m);
     const g = this.gain;
     const gl = g * this.gl;
     const gr = g * this.gr;
