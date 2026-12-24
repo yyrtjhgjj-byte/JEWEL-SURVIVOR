@@ -133,7 +133,7 @@
 ## 6. リリース手順
 
 1. 作業ブランチはセッションで指定されたもの。main に取り込むときに origin/main から作り直すので、先に `git status` で未コミットの新規ファイルを確認する。
-2. sw.js の `CACHE` の版数を 1 つ上げる（現在 `jewel-survivor-v381`）。新しいファイルは `ASSETS`（ボスの絵は `BOSS_PICS`）にも足す。**そのあと毎回** `PRELOAD=1 node tools/test/files.js` を実行する（index.html の JS の URL に、同じ版の番号 `?v=` が付く。番号が変わらないと、iPhone はアプリを終了するまでメモリにある古い JS を使い続ける）。
+2. sw.js の `CACHE` の版数を 1 つ上げる（現在 `jewel-survivor-v382`）。新しいファイルは `ASSETS`（ボスの絵は `BOSS_PICS`）にも足す。**そのあと毎回** `PRELOAD=1 node tools/test/files.js` を実行する（index.html の JS の URL に、同じ版の番号 `?v=` が付く。番号が変わらないと、iPhone はアプリを終了するまでメモリにある古い JS を使い続ける）。
 3. `node --check` と、変えた箇所だけのテスト。`files.js`・`fonts.js`・`quality.js`（§7。合わせて 15 秒ほど）は毎回回す。
 4. 取り込み：
    ```sh
@@ -143,7 +143,7 @@
    ```
    作業ブランチにコミット済みの変更があると、この手順で消える。先に `git diff origin/main` で差分を取っておき、作り直したあとに当て直す。
 5. GitHub MCP で PR を作り、squash マージ。main への push で pages.yml がデプロイする（20 秒〜2 分）。
-6. `actions_list` の `list_workflow_runs` で success を確認してから報告する。
+6. `actions_list` の `list_workflow_runs` で success を確認してから報告する。`No artifacts named "github-pages"` で失敗したら GitHub 側の遅れなので、失敗した実行のやり直しではなく（ファイルが 2 つになって必ず失敗する）、pages.yml を main で新しく起動する（`gh api -X POST repos/…/actions/workflows/pages.yml/dispatches -f ref=main`）。
 - PC（Antigravity などのローカル）で公開するときは、GitHub CLI で同じことをする：作業ブランチを push → `gh pr create --base main --fill` → `gh pr merge --squash --delete-branch` → `gh run list --branch main --limit 1` で success を確かめる。ローカルの写しは、マージのあと `git checkout main && git pull` で最新に戻す。
 
 - SW はネットワーク優先（画像の img/・icons/ だけは保存分を優先。版を上げるとインストールで取り直す。Google Fonts の書体は別の入れ物に置き、版を上げても残す）。ページ本体は少し待って返事がなければ保存分で開き、その直後は JS なども保存分を優先する（新旧のファイルが混ざると起動しないので、まとめて保存分にする）。
