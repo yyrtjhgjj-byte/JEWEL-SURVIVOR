@@ -1,6 +1,6 @@
 # UI・デザイン・描画・宝石レンダリングの手引き
 
-対象ファイル：`index.html`・`css/style.css`・`js/ui.js`・`js/menu.js`・`js/howto.js`・`js/util.js`（`setHTML`・`imgUrl`・`preloadImages`）・`js/render.js`・`js/*-art.js`・`js/gem-gl.js`・`js/mughal-art.js`・`js/gem-view.js`・`js/gem-spec.js`・`js/diag.js`（WebGL 記録）・`img/`
+対象ファイル：`index.html`・`css/style.css`・`js/ui.js`・`js/menu.js`・`js/unlock.js`・`js/howto.js`・`js/util.js`（`setHTML`・`imgUrl`・`preloadImages`）・`js/render.js`・`js/*-art.js`・`js/gem-gl.js`・`js/mughal-art.js`・`js/gem-view.js`・`js/gem-spec.js`・`js/diag.js`（WebGL 記録）・`img/`
 （常時守る文言・UI 4.0 の基本とデザインスキルの手順は `CLAUDE.md` §2、ぼかし `.screen.dim` と一時キャンバスは `CLAUDE.md` §5 を参照）
 
 ## 画面別の文言とレイアウト
@@ -43,6 +43,7 @@
 
 - 下メニュー（`menu.js`）：ホーム・強化・宝石・経営・記録・その他。ホームは START と HOW TO PLAY のみ、他は `HUBS` から開く（経営のみハブなしで直接地図）。新要素はハブにカード追加。`data-nav` 付き画面で `show()` がメニューを出し（`.has-nav` で下部確保）、無し画面（ジュエル選択・ステージ選択・研磨本番・競り・リザルト・ラン中）では隠す。重ね画面（`.screen.dim` など）はメニュー上に重なる。
 - 印（`menu.js` の `HUB_BADGES`）：数＝未研磨原石・召喚／強化できる百獣、NEW＝未閲覧（`seen`）のオークション回（今の品に参加できるコインがあるときだけ）、点＝買える強化・FEVER。下メニューは宝石のみ原石数、他は印があれば点（経営は `bizBadge`）。ジュエル選択のマスの NEW も同じ札（`.mn-badge`、左上）。
+- 解放の演出（`unlock.js`・`.ul`。ユーザーが試作から選んだ）：本物の画面（`PLACES` の `at`）を開き、目当ての所だけを照らして、上に掛かった錠前が落ちる → ひび 2 回 → 割れる →「名前」「解放」と続けて出す。字は目当ての所の上か下の広い方（狭ければ `.tight`）。白く光るのは錠前のまわりだけ（全画面の白い光は撃破と復活に使う）。重ねる箱は `#app` に置く（`show` が `#screens` を空にするため）。途中で押すと割れるところまで飛ぶ。確認は `tools/test/unlock.js`。
 - 状態の記憶：ホーム宝石は全種袋引き（`save.homeBag`・`ui.js` の `homeGem`、下メニューのホームアイコン共通）。図鑑の前回タブ・敵章は `save.tabs`。リザルトの STAGE は `main.js` の `toStageSelect`（遊んだ章か BOSS タブ）。
 - 戻りスクロール復元：`‹` で戻ったとき離れた位置へ戻す（`ui.js` の `show` が `scrollMem`・`data-trail`・`screenKey` で管理。間にミニゲーム等を挟んでも復元）。`tools/test/scrollback.js` で確認。
 - 同画面の再描画：スクロール位置を保つ（`show` で作り直さず中身更新、宝石画面は `atelier-ui.js` の `reopen`）。更新は `util.js` の `setHTML`（`patch`）を使う（`innerHTML` は `img` 再生成で iPhone がチラつく。並びがずれると後ろが全再生成になるので、無いときも空要素を同位置に置く）。同画面の出し直しは入場アニメなし（`.screen.redraw`）。再生成は `tools/test/flicker.js` で検出。

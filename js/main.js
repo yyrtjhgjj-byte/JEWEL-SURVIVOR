@@ -10,12 +10,13 @@ import { isBiz2, fromOld, runBoost } from './biz.js';
 import { checkPast } from './rebirth.js';
 import { ACHIEVEMENTS, CHAR_IDS, GEMS, ENEMIES, SHOP, UPPER_SHOP, shopCost, refundCut } from './data.js';
 import { openByGem } from './atelier.js';
-import { STAGES, STAGE_BY_ID, stageTag, rushStep, GATES, GATE_NAME, gateOpen, noteOpened, openedBefore } from './stages.js';
+import { STAGES, STAGE_BY_ID, stageTag, rushStep, GATES, GATE_NAME, gateOpen, noteOpened, openedBefore, showable } from './stages.js';
 import { starSprite, clearEnemySprites, warmEnemySprites, readyBossArt, playerArt } from './render.js';
 import { dropBossArt } from './boss-art.js';
 import { near30, preloadImages } from './util.js';
 import { paintMedals } from './medal-art.js';
 import * as UI from './ui.js';
+import { queueUnlocks, unlocking } from './unlock.js';
 import { addRankExp, runExp, settleRank } from './rank.js';
 import { initDiag } from './diag.js';
 import { gemImage, hasRaw } from './gem-gl.js';
@@ -165,10 +166,11 @@ function checkAchievements(r, live) {
   return got;
 }
 
-// ランの外（研磨・落札）で開いた画面を知らせる
+// ランの外（研磨・落札）で開いた画面を知らせる。百獣は、次にハブかホームを開いたときに演出で見せる
 function toastOpened() {
   const got = noteOpened(save);
-  for (const id of got) UI.toast(GATE_NAME[id], '解放', 'UNLOCKED');
+  if (got.includes('beasts')) queueUnlocks(['beasts']);
+  for (const id of got) if (id !== 'beasts') UI.toast(GATE_NAME[id], '解放', 'UNLOCKED');
   if (got.length) persist();
 }
 
@@ -312,6 +314,7 @@ function settleRun(res, cleared) {
   const firstClear = cleared && !rec.cleared;
   let unlocked = null, nextStage = null;
   const shut = Object.keys(GATES).filter((id) => !gateOpen(save, id));
+  const had = showable(save);
   if (cleared) {
     if (!rec.cleared) {
       rec.cleared = true;
@@ -344,6 +347,7 @@ function settleRun(res, cleared) {
   // このクリアで開いた画面の名前（リザルトに出す）
   noteOpened(save);
   const opened = shut.filter((id) => gateOpen(save, id)).map((id) => GATE_NAME[id]).join('・');
+  if (!DEBUG.bot) queueUnlocks(showable(save).filter((id) => !had.includes(id)));
   const rankUp = DEBUG.bot ? null : addRankExp(runExp(res, cleared)); // ユーザーランクの経験値
   const newAch = checkAchievements(res, false);
   persist();
@@ -368,6 +372,7 @@ function recoverPendingRun() {
   const settle = () => {
     const r = settleRun(res, !!res.cleared);
     if (r.coinsEarned > 0) setTimeout(() => UI.toast('中断したプレイの報酬を反映', `+${r.coinsEarned} コイン`, 'RECOVERED'), 600);
+    UI.pendingUnlocks();
   };
   if (res.resume && (!res.cleared || res.endless) && STAGE_BY_ID[res.stageId]) {
     UI.resumePrompt(res, () => {
@@ -380,21 +385,22 @@ function recoverPendingRun() {
 
 function toTitle() {
   if (reloadPending) { location.reload(); return; }
+  endRun();
+  UI.showTitle();
+}
+// 終わったランを片づける（リザルトから、ほかの画面へ移る前）
+function endRun() {
   game = null;
   window.__game = null;
   input.enabled = false;
   UI.hudShow(false);
-  UI.showTitle();
 }
 // リザルトからステージ選択へ（直前に遊んだステージの章、または BOSS タブを開く）
 function toStageSelect(res) {
   if (reloadPending) { location.reload(); return; }
   save.stageTab = res.rush ? 'boss' : null;
   if (!res.rush) save.selectedStage = res.stageId;
-  game = null;
-  window.__game = null;
-  input.enabled = false;
-  UI.hudShow(false);
+  endRun();
   audio.playBgm('title');
   UI.showStageSelect();
 }
@@ -571,7 +577,7 @@ function migrateSave() {
 checkPast(); // 転生・合流の途中で落ちていたら続きをする
 const refunds = migrateSave();
 
-UI.initUI({ startGame, prepStage, toTitle, toStageSelect, updateNow, migrateSave, checkMetaAchievements: () => { checkAchievements(null, true); toastOpened(); } });
+UI.initUI({ startGame, prepStage, endRun, toTitle, toStageSelect, updateNow, migrateSave, checkMetaAchievements: () => { checkAchievements(null, true); toastOpened(); } });
 // セーブから判定する実績は、起動したときにも見る（条件をあとから足した実績も、満たしていればここで取れる）
 if (!DEBUG.autostart) setTimeout(() => { if (checkAchievements(null, true).length) UI.refreshCoinPill(); }, 1500);
 
@@ -639,7 +645,7 @@ setTimeout(() => {
 // （再開の確認・研磨・オークションなどの途中で読み込み直すと、操作が失われる。特に再開の確認中は、
 // 押した直後に読み込み直しが重なるとランが失われていた）
 function safeToReload() {
-  if (game || save.pendingRun) return false;
+  if (game || save.pendingRun || unlocking()) return false;
   const s = document.getElementById('screens');
   return s.children.length === 1 && s.firstElementChild.classList.contains('title-screen');
 }

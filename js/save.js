@@ -48,6 +48,7 @@ export function defaults() {
     tabs: { zukan: 'gems', zukanCh: 1 }, // 図鑑で最後に開いていたタブと敵の章
     biz: null, // 経営（biz.js の newBiz。最初に開いたときに作る）
     opened: {}, // 開いた画面・モード（stages.js の GATES の id）。一度開いたら、条件をあとから変えても閉じない
+    unlockQ: [], // 開いたが、まだ演出で見せていないもの（unlock.js。stages.js の UNLOCK_SHOW の id）
     life: null, // 転生（rebirth.js）：{ id: この人生の印, n: 転生した回数 }
   };
 }

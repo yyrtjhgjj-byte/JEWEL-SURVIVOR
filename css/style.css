@@ -3376,5 +3376,33 @@ html.lite .sl-marquee::before, html.lite .sl-marquee::after { animation: none; }
 .auc-ham { margin-top: 10px; }
 .auc-ham > span { top: -16px; text-shadow: none; color: #ff8c9e; font-family: var(--font-mono); }
 
-
-
+/* ---------- 解放の演出（js/unlock.js） ---------- */
+.ul { position: absolute; inset: 0; z-index: 30; overflow: hidden; --dim: 0; color: var(--text); touch-action: none; }
+.ul canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.ul-hole { position: absolute; left: 0; top: 0; box-shadow: 0 0 0 1600px rgba(4, 5, 9, var(--dim)); border: 1px solid var(--acc); }
+/* 割れるまでは、目当ての所も鍵が掛かったように暗くしておく */
+.ul-hole::before { content: ''; position: absolute; inset: 0; background: rgba(5, 6, 10, 0.66); }
+.ul.open .ul-hole::before { opacity: 0; transition: opacity 0.12s; }
+.ul.open .ul-hole { background: color-mix(in srgb, var(--acc) 15%, transparent); box-shadow: 0 0 0 1600px rgba(4, 5, 9, var(--dim)), 0 0 26px 2px color-mix(in srgb, var(--acc) 55%, transparent); }
+/* 四隅のかぎ */
+.ul-hole i { position: absolute; inset: -4px; background: linear-gradient(var(--acc) 0 0) 0 0 / 14px 3px, linear-gradient(var(--acc) 0 0) 0 0 / 3px 14px, linear-gradient(var(--acc) 0 0) 100% 0 / 14px 3px, linear-gradient(var(--acc) 0 0) 100% 0 / 3px 14px, linear-gradient(var(--acc) 0 0) 0 100% / 14px 3px, linear-gradient(var(--acc) 0 0) 0 100% / 3px 14px, linear-gradient(var(--acc) 0 0) 100% 100% / 14px 3px, linear-gradient(var(--acc) 0 0) 100% 100% / 3px 14px; background-repeat: no-repeat; }
+.ul-txt { position: absolute; left: 0; right: 0; display: flex; flex-direction: column; align-items: center; gap: 9px; padding: 14px 18px; text-align: center; pointer-events: none; }
+.ul-name { max-width: 100%; font-family: var(--font-jp); font-weight: 700; font-size: min(15.5vw, 62px); line-height: 1.12; letter-spacing: 0.02em; color: #fff; opacity: 0; }
+.ul-name span { display: inline-block; white-space: nowrap; }
+.ul-stamp { font: normal 700 24px/1 var(--font-jp); letter-spacing: 0.34em; padding: 9px 12px 10px 20px; color: #07080c; background: var(--acc); clip-path: polygon(0 0, 100% 0, 100% calc(100% - 9px), calc(100% - 9px) 100%, 0 100%); opacity: 0; }
+.ul-f { margin: 3px 0 0; font-size: 14px; font-weight: 500; color: #d5dbea; opacity: 0; transition: opacity 0.18s; }
+.ul-btns { display: grid; gap: 8px; width: min(100%, 300px); margin-top: 8px; opacity: 0; transition: opacity 0.18s; }
+.ul-btns .btn { width: 100%; margin: 0; }
+.ul-txt.n .ul-name { opacity: 1; animation: ulSlam 0.15s cubic-bezier(0.5, 0, 0.9, 0.4); }
+.ul-txt.s .ul-stamp { opacity: 1; animation: ulSlam 0.1s cubic-bezier(0.5, 0, 0.9, 0.4); }
+.ul-txt.s .ul-f { opacity: 1; }
+.ul-txt.r { pointer-events: auto; }
+.ul-txt.r .ul-btns { opacity: 1; }
+/* 上下の空きが狭いとき */
+.ul-txt.tight { gap: 6px; padding-block: 4px; }
+.ul-txt.tight .ul-name span { font-size: min(1em, 42px); }
+.ul-txt.tight .ul-stamp { font-size: 18px; padding: 7px 9px 8px 15px; }
+.ul-txt.tight .ul-f { margin: 0; }
+.ul-txt.tight .ul-btns .btn { white-space: nowrap; padding-inline: 6px; font-size: 15px; letter-spacing: 0.1em; }
+.ul-txt.tight .ul-btns { margin-top: 2px; grid-auto-flow: column; grid-auto-columns: 1fr; width: min(100%, 340px); }
+@keyframes ulSlam { from { transform: scale(2.3); opacity: 0; } 40% { opacity: 1; } to { transform: scale(1); } }

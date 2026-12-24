@@ -441,9 +441,9 @@ export function runPower(st, heat) {
 
 // 画面・モード・上位工房の一部を少しずつ開く：何番のステージをクリアすると開くか（表の順に、遊び方とリザルトにも出る）。
 // ステージのクリアでないものは { t: 条件の文, ok: 開いているか }
-export const GATES = { mining: 1, train: 1, exchange: 2, boss: 2, auction: 3, hurry: 3, biz: 4, masterworks: 5, beasts: { t: '研磨を沢山行う', ok: canBeast }, hyper: 7, slot: 8, endless: 9, blackAuction: 10, legends: 12, mine100: 14 };
+export const GATES = { mining: 1, exchange: 1, train: 1, boss: 2, auction: 3, hurry: 3, biz: 4, masterworks: 5, beasts: { t: '研磨を沢山行う', ok: canBeast }, hyper: 7, slot: 8, endless: 9, blackAuction: 10, legends: 12, mine100: 14 };
 export const GATE_NAME = {
-  mining: '採掘', train: 'トレーニング', exchange: '交換所', boss: 'BOSS モード', auction: 'オークション', hurry: 'HURRY', biz: '経営', masterworks: '上位工房', beasts: '百獣',
+  mining: '採掘', exchange: '交換所', train: 'トレーニング', boss: 'BOSS モード', auction: 'オークション', hurry: 'HURRY', biz: '経営', masterworks: '上位工房', beasts: '百獣',
   hyper: 'HYPER', slot: 'ジュエル・スロット', endless: 'ENDLESS', blackAuction: '裏オークション', legends: '伝説の宝石', mine100: '採掘 100 連',
 };
 export const gateText = (id) => GATES[id].t || `STAGE ${GATES[id]} をクリアで解放`;
@@ -473,6 +473,14 @@ export function openedBefore(s, reborn) {
 // 賢者の石の精製（上位工房のいちばん下）：第4章をクリアすると現れる。クリアするまでは画面のどこにも出さないので、GATES（遊び方・リザルトに名前と条件が並ぶ）には入れない
 const PHILOS_NO = Math.max(...STAGES.filter((s) => s.chapter === 4).map((s) => s.no));
 export const philosOpen = (save) => !!(save.unlocked || {}).philos || clearedNo(save, PHILOS_NO);
+// CHAOS は全ステージをクリアすると選べる（一度開いたら、あとで章を足しても閉じない。save.chaosOpen）
+export const chaosOpen = (save) => save.chaosOpen || (save.chaosOpen = STAGES.every((s) => clearedNo(save, s.no)));
+
+// 開いたときに、置き場所まで連れて行って見せるもの（js/unlock.js。見せるかどうかはユーザーが 1 つずつ決めた）。並びは見せる順。
+// GATES に無いもの：heat（最初のクリアの 1 回だけ）・chaos・philos
+export const UNLOCK_SHOW = ['heat', 'endless', 'chaos', 'mining', 'exchange', 'auction', 'slot', 'legends', 'beasts', 'masterworks', 'philos', 'biz'];
+const SHOW_OK = { heat: (s) => STAGES.some((st) => clearedNo(s, st.no)), chaos: chaosOpen, philos: philosOpen };
+export const showable = (save) => UNLOCK_SHOW.filter((id) => (SHOW_OK[id] ? SHOW_OK[id](save) : gateOpen(save, id)));
 
 // 章（ステージ選択と敵図鑑のタブ）。ステージの chapter で分ける
 export const CHAPTERS = [...new Set(STAGES.map((s) => s.chapter))].map((no) => ({ no, name: `第${no}章`, en: `CHAPTER ${no}` }));
