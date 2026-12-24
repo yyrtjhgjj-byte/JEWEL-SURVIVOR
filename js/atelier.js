@@ -6,7 +6,7 @@
 import { GEMS, CHARACTERS } from './data.js';
 import { save } from './save.js';
 import { hitCap } from './beasts.js';
-import { chance, weightedPick } from './util.js';
+import { chance, weightedPick, drawCounts } from './util.js';
 
 // 原石の等級
 export const ROUGH = {
@@ -126,10 +126,11 @@ export function pickRoughs() {
     .filter((x) => ROUGH[x.tier] && GEMS[x.gem])
     .sort((a, b) => ROUGH_IDS.indexOf(b.tier) - ROUGH_IDS.indexOf(a.tier) || COLLECTION_IDS.indexOf(a.gem) - COLLECTION_IDS.indexOf(b.gem));
 }
+const CARAT_POW = 1.8;
 export function rollCarat(tier) {
   const [a, b] = ROUGH[tier].ct;
   // 大きいものほど出にくい
-  return +(a + (b - a) * Math.pow(Math.random(), 1.8)).toFixed(2);
+  return +(a + (b - a) * Math.pow(Math.random(), CARAT_POW)).toFixed(2);
 }
 
 // 宝石を手に入れたジュエルは、解放の条件を満たしていなくても使える。今回の宝石で開いたら true
@@ -168,9 +169,38 @@ export function applyPolish(tier, gemId, grade, ct, pick = false) {
   };
 }
 
-// 自動研磨：品質は C か B
+// 自動研磨をまとめて行う。宝石ごとに { gemId, count, best, isNew, opened, mUp } を返す（1 個ずつ記録を作ると、何十万個で止まる）
+export function polishMany(tier, count) {
+  // 中身を先に決めてある 1 個（nextGem）だけは、ふつうに磨く
+  const a = applyPolish(tier, nextGem(tier), autoGrade(), rollCarat(tier));
+  const by = { [a.gemId]: { gemId: a.gemId, count: 1, best: a.grade, isNew: a.isNew, opened: a.opened, mUp: a.mAfter > a.mBefore } };
+  const ks = drawCounts(count - 1, COLLECTION_IDS.map((id) => gemWeight(id, tier))), [lo, hi] = ROUGH[tier].ct;
+  COLLECTION_IDS.forEach((id, i) => {
+    const k = ks[i];
+    if (!k) return;
+    const rec = save.jewels[id] || (save.jewels[id] = { n: 0, best: -1, ct: 0 }), m = mastery(rec);
+    const g = by[id] || (by[id] = { gemId: id, count: 0, best: -1, isNew: rec.n === 0, opened: false, mUp: false });
+    // k 個のうちいちばん良い品質と、いちばん大きいカラット（一様な乱数 k 個の最大は、乱数の 1/k 乗と同じ分布）
+    const grade = chance(1 - (1 - AUTO_B) ** k) ? 1 : 0;
+    const ct = +(lo + (hi - lo) * Math.pow(Math.pow(Math.random(), 1 / k), CARAT_POW)).toFixed(2);
+    rec.n += k;
+    rec.have = (rec.have || 0) + k;
+    rec.best = Math.max(rec.best, grade);
+    rec.ct = Math.max(rec.ct, ct);
+    g.count += k;
+    g.best = Math.max(g.best, grade);
+    g.opened = openByGem(id) || g.opened;
+    g.mUp = g.mUp || mastery(rec) > m;
+  });
+  save.stats.polished += count - 1;
+  save.rough[tier] -= count - 1;
+  return COLLECTION_IDS.map((id) => by[id]).filter(Boolean);
+}
+
+// 自動研磨：品質は C か B（B の確率 AUTO_B）
+const AUTO_B = 0.6;
 export function autoGrade() {
-  return chance(0.6) ? 1 : 0;
+  return chance(AUTO_B) ? 1 : 0;
 }
 
 // ---------------------------------------------------------------- ラン中のドロップ

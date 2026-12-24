@@ -6,6 +6,7 @@ const bizOf = (s) => (s.biz && s.biz.v >= 100 ? s.biz : null);
 const bizStat = (s, k) => { const b = bizOf(s); return (b && b.stat && b.stat[k]) || 0; };
 import { STAGE_BY_ID } from './stages.js';
 import { LEGENDS, legendsDone } from './legends-data.js';
+import { drawCounts } from './util.js';
 
 export const GEMS = {
   // ---------- 武器になるジュエル ----------
@@ -790,7 +791,7 @@ export const UPPER_SHOP = [
   { id: 'chestAuto', name: '宝箱の自動回収', max: 1, cost: [300000], per: { chestAuto: 1 }, t: '盤面の宝箱を自動で引き寄せ' },
   // ここから下はラン外の強化（採掘・研磨工房）。効果は ui.js ／ atelier-ui.js で upperLv を見て切り替える
   // tl：レベルごとに中身が違う強化の、1 レベルずつの説明
-  { id: 'mine100', name: '採掘の極意', max: 3, cost: [30000, 300000, 3000000], per: {}, t: '採掘 100 連解放（秘石 5 確定）', tl: ['採掘 100 連解放（秘石 5 確定）', '採掘 1000 連解放（秘石 50 確定）', '採掘 10000 連解放（秘石 500 確定）'] },
+  { id: 'mine100', name: '採掘の極意', max: 5, cost: [30000, 300000, 3000000, 30000000, 300000000], per: {}, t: '採掘 100 連解放（秘石 5 確定）', tl: ['採掘 100 連解放（秘石 5 確定）', '採掘 1000 連解放（秘石 50 確定）', '採掘 10000 連解放（秘石 500 確定）', '採掘 10 万連解放', '採掘 100 万連解放'] },
   { id: 'blackAuction', name: '裏オークション', max: 1, cost: [50000], per: {}, t: '高品質の裏オークション解放' },
 ];
 
@@ -987,8 +988,8 @@ export const ACH_GROUPS = [['撃破数', 'kill1'], ['レベル', 'lv10'], ['生�
 export const GACHA_COST = 300;
 export const GACHA10_COST = 2700;
 // まとめて掘る回数と値段。lv：上位工房「採掘の極意」の要るレベル、ur：秘石（UR）の確定の数（残りの回はふつうに引く）。
-// 値段は、まとめるほど無料になる分の割合が増える：10 連 10%・100 連 15%・1000 連 20%・10000 連 25%
-export const GACHA_BULK = [{ n: 100, cost: 25500, lv: 1, ur: 5 }, { n: 1000, cost: 240000, lv: 2, ur: 50 }, { n: 10000, cost: 2250000, lv: 3, ur: 500 }];
+// 値段は、まとめるほど無料になる分の割合が増える：10 連 10%・100 連 15%・1000 連 20%・10000 連 25%・10 万連 30%・100 万連 35%
+export const GACHA_BULK = [{ n: 100, cost: 25500, lv: 1, ur: 5 }, { n: 1000, cost: 240000, lv: 2, ur: 50 }, { n: 10000, cost: 2250000, lv: 3, ur: 500 }, { n: 100000, cost: 21000000, lv: 4, ur: 5000 }, { n: 1000000, cost: 195000000, lv: 5, ur: 50000 }];
 // ガチャの中身は原石。引くたびにジェムダストが貯まり、交換所で使える
 export const GACHA_TABLE = [
   { rank: 'UR', p: 0.03, tier: 'mystic', n: 1, dust: 10 },
@@ -996,11 +997,9 @@ export const GACHA_TABLE = [
   { rank: 'SR', p: 0.27, tier: 'rough', n: 1, dust: 2 },
   { rank: 'R', p: 0.60, tier: 'shard', n: 2, dust: 1 },
 ];
-// n 回分を引く（GACHA_TABLE の行を返す）。
-// 10 連は、大原石（SSR）以上が 1 つも出ていなければ最後の 1 回で確定。100 連からは、確定の秘石を別枠で先に渡す
-// （ふつうに出た分も数に入れて足りない分だけ足すと、ほとんどの回が確定の数ちょうどになり、当たりが飲み込まれて見える）
+// 1 回・10 回を引く（GACHA_TABLE の行を返す）。10 連は、大原石（SSR）以上が 1 つも出ていなければ最後の 1 回で確定
 export function gachaPull(n) {
-  const at = (id) => GACHA_TABLE.findIndex((t) => t.rank === id), sure = (GACHA_BULK.find((b) => b.n === n) || { ur: 0 }).ur;
+  const at = (id) => GACHA_TABLE.findIndex((t) => t.rank === id);
   // GACHA_TABLE はレア度の高い順。from 行目までの中から引く
   const roll = (from = GACHA_TABLE.length - 1) => {
     const t = GACHA_TABLE.slice(0, from + 1);
@@ -1009,8 +1008,17 @@ export function gachaPull(n) {
     return t[t.length - 1];
   };
   const out = [];
-  for (let i = 0; i < n; i++) out.push(i < sure ? GACHA_TABLE[at('UR')] : roll(n === 10 && i === 9 && !out.some((x) => GACHA_TABLE.indexOf(x) <= at('SSR')) ? at('SSR') : undefined));
+  for (let i = 0; i < n; i++) out.push(roll(n === 10 && i === 9 && !out.some((x) => GACHA_TABLE.indexOf(x) <= at('SSR')) ? at('SSR') : undefined));
   return out;
+}
+// 100 連から：レア度ごとに、出た回数 count と、原石・ジェムダストの合計（n・dust）をまとめて返す（1 回ずつ並べると 100 万連で固まる）。
+// 確定の秘石は別枠で先に渡す（ふつうに出た分も数に入れて足りない分だけ足すと、ほとんどの回が確定の数ちょうどになり、当たりが飲み込まれて見える）
+export function gachaBulk(b) {
+  const ks = drawCounts(b.n - b.ur, GACHA_TABLE.map((t) => t.p));
+  return GACHA_TABLE.map((t, i) => {
+    const count = ks[i] + (t.rank === 'UR' ? b.ur : 0);
+    return { rank: t.rank, tier: t.tier, count, n: t.n * count, dust: t.dust * count };
+  }).filter((g) => g.count);
 }
 export const EXCHANGE = {
   mystic: 40, // 秘石 1 個
