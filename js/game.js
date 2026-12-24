@@ -26,6 +26,7 @@ import { drawShot, shotHit, drawFlamePetal, gemBlast } from './shot-art.js';
 import { BOSS_ART, BOSS_MATES } from './boss-art.js';
 import { spriteOf, putEnemy, bakedArt, drawPlayer, xpSprite, itemSprite, roughSprite, backgroundTile, starSprite, dotSprite, softSprite, gemSprite } from './render.js';
 import { audio, FEVER_TEMPO } from './audio.js';
+import { drawCircleWarn } from './gimmick-kit.js';
 import { diagNote, diagQuality } from './diag.js';
 import { save } from './save.js';
 
@@ -3008,23 +3009,6 @@ export class Game {
     this.fx.drawBelow(ctx);
     this.hazards.drawObjects(ctx);
 
-    // 予告円
-    for (const w of this.warns) {
-      const k = Math.min(1, w.t / w.T);
-      ctx.globalAlpha = 0.25 + 0.35 * k;
-      ctx.fillStyle = w.color;
-      ctx.beginPath();
-      ctx.arc(w.x, w.y, w.r * k, 0, TAU);
-      ctx.fill();
-      ctx.globalAlpha = 0.9;
-      ctx.strokeStyle = w.color;
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.arc(w.x, w.y, w.r, 0, TAU);
-      ctx.stroke();
-      ctx.globalAlpha = 1;
-    }
-
     // ぶき（うしろ）
     for (const w of this.drawn) if (w.id === 'aquamarine') LOGIC.aquamarine.draw(this, w, w.s, ctx);
 
@@ -3077,6 +3061,13 @@ export class Game {
     calm();
 
     this.fx.draw(ctx, this.clock);
+
+    // 予告（ボスの円・ギミックの線と円）：自機の攻撃に埋もれないよう、攻撃の上・敵の下に描く
+    for (const w of this.warns) {
+      const k = Math.min(1, w.t / w.T);
+      drawCircleWarn(ctx, w.x, w.y, w.r, k, w.color, 0.2 + 0.3 * k);
+    }
+    this.hazards.drawWarns(ctx);
 
     // 敵と自機は攻撃エフェクトより上に描く（エフェクトが重なっても見失わないように）
     // てき

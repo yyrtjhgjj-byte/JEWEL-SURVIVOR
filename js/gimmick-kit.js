@@ -27,6 +27,18 @@ export function inBeam(px, py, x, y, a, len, w, r = 0) {
   return nx * nx + ny * ny < (w / 2 + r) ** 2;
 }
 
+// 予告の線。明るい攻撃の上でも読めるように、暗い縁を敷いてから引く（形は先に作っておく）
+export function warnLine(ctx, color, alpha = 0.9) {
+  ctx.globalAlpha = alpha * 0.6;
+  ctx.strokeStyle = '#000';
+  ctx.lineWidth = 5;
+  ctx.stroke();
+  ctx.globalAlpha = alpha;
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 2;
+  ctx.stroke();
+}
+
 // 帯の予告（予告の間は細い線が太くなっていく）。s：{ x, y, a, len, w, t, T, color }
 export function drawBeamWarn(ctx, s) {
   const k = Math.min(1, s.t / s.T);
@@ -36,28 +48,24 @@ export function drawBeamWarn(ctx, s) {
   ctx.globalAlpha = 0.18 + 0.3 * k;
   ctx.fillStyle = s.color;
   ctx.fillRect(0, (-s.w / 2) * k, s.len, s.w * k);
-  ctx.globalAlpha = 0.85;
-  ctx.strokeStyle = s.color;
-  ctx.lineWidth = 2;
   ctx.setLineDash([10, 8]);
-  ctx.strokeRect(0, -s.w / 2, s.len, s.w);
+  ctx.beginPath();
+  ctx.rect(0, -s.w / 2, s.len, s.w);
+  warnLine(ctx, s.color);
   ctx.setLineDash([]);
   ctx.restore();
 }
 
-// 予告の円（地面に描く。k は 0〜1 の進み具合）
-export function drawCircleWarn(ctx, x, y, r, k, color) {
-  ctx.globalAlpha = 0.12 + 0.26 * k;
+// 予告の円（k は 0〜1 の進み具合。a：塗りの濃さ）
+export function drawCircleWarn(ctx, x, y, r, k, color, a = 0.12 + 0.26 * k) {
+  ctx.globalAlpha = a;
   ctx.fillStyle = color;
   ctx.beginPath();
   ctx.arc(x, y, r * k, 0, TAU);
   ctx.fill();
-  ctx.globalAlpha = 0.85;
-  ctx.strokeStyle = color;
-  ctx.lineWidth = 2;
   ctx.beginPath();
   ctx.arc(x, y, r, 0, TAU);
-  ctx.stroke();
+  warnLine(ctx, color);
   ctx.globalAlpha = 1;
 }
 

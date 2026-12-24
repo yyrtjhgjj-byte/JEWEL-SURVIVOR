@@ -98,7 +98,7 @@ function drawVortex(ctx, w, t, c) {
   ctx.globalAlpha = 1;
 }
 
-// 空から落ちてくる岩・星：r = { x, y, r, t, T, ... }。予告の円を地面に、落ちてくる物は objects で描く
+// 空から落ちてくる岩・星：r = { x, y, r, t, T, ... }。予告の円は warn、落ちてくる物は objects で描く
 function spawnRock(h, list, o) {
   const g = h.g, p = g.player;
   let x, y;
@@ -444,6 +444,9 @@ const RLYEH = {
       ctx.stroke();
       ctx.globalAlpha = 1;
     }
+  },
+  warn(h, ctx) {
+    const g = h.g, s = h.s;
     // 石柱の予告：地面のひび
     for (const c of s.cols) {
       if (c.t >= c.W || !g.inView(c, 40)) continue;
@@ -632,7 +635,9 @@ const LAKE = {
       }
       ctx.globalAlpha = 1;
     }
-    for (const sp of s.spikes) if (!sp.fired) drawBeamWarn(ctx, { ...sp, color: '#7fe0a0' });
+  },
+  warn(h, ctx) {
+    for (const sp of h.s.spikes) if (!sp.fired) drawBeamWarn(ctx, { ...sp, color: '#7fe0a0' });
   },
   objects(h, ctx) {
     // 突き出した棘の列（引っ込んでいく）
@@ -732,7 +737,6 @@ const CARCOSA = {
   },
   ground(h, ctx) {
     const g = h.g, s = h.s;
-    drawRockWarns(ctx, s.stars, '#b07aff');
     for (const sg of s.signs) {
       if (!g.inView(sg, 40)) continue;
       ctx.save();
@@ -755,6 +759,9 @@ const CARCOSA = {
       }
       ctx.restore();
     }
+  },
+  warn(h, ctx) {
+    drawRockWarns(ctx, h.s.stars, '#b07aff');
   },
   objects(h, ctx) {
     drawFalling(ctx, h.s.stars, h.t, '#1a0a2a', 'rgba(199,139,255,0.9)');
@@ -868,7 +875,7 @@ const SPACE = {
     if (h.s.mono) { const m = h.s.mono, d = Math.hypot(m.x - p.x, m.y - p.y) || 1; return [((m.x - p.x) / d) * 0.25, ((m.y - p.y) / d) * 0.25]; }
     return null;
   },
-  ground(h, ctx) {
+  warn(h, ctx) {
     drawRockWarns(ctx, h.s.rocks, '#ff9a3d');
   },
   objects(h, ctx) {
@@ -1007,6 +1014,8 @@ const CHAOS = {
   ground(h, ctx) {
     const ev = h.s.ev;
     if (ev && ev.id === 'well' && h.g.inView(ev.w, ev.w.R)) drawVortex(ctx, ev.w, h.t, { core: 'rgba(20,0,30,0.95)', mid: 'rgba(120,40,180,0.45)', arm: '#ff9ad2', rim: '#ffc8f0' });
+  },
+  warn(h, ctx) {
     drawRockWarns(ctx, h.s.rocks, '#e05cff');
   },
   objects(h, ctx) {
