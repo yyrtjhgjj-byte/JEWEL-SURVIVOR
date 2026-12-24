@@ -10,8 +10,8 @@ import { drawOrbs, shatter, drawAura, drawWave, drawSlash, drawRift, drawClovers
 
 // 弾の絵は shot（kind：形、id：色、half：見た目の半径）で指定し、shot-art.js の drawShot が描く。half は範囲が育ちすぎても大きくしすぎない（当たり判定の r とは別）
 
-// 賢者の石の威力の倍率。ふつうは 4 枠ぶん（PHILOS.dmg）、全ウェポンを持つ CHAOS では同じ割合で全ウェポンぶん
-export const stoneMul = (g) => PHILOS.dmg * (g.chaos || (g.train && g.train.chaos) ? WEAPON_IDS.length / MAX_WEAPONS : 1);
+// 賢者の石の威力の倍率（lv：石のレベル）。ふつうは 4 枠ぶんまで（PHILOS.dmg）、全ウェポンを持つ CHAOS では同じ割合で全ウェポンぶん
+export const stoneMul = (g, lv) => PHILOS.dmg[Math.min(lv, PHILOS.dmg.length) - 1] * (g.chaos || (g.train && g.train.chaos) ? WEAPON_IDS.length / MAX_WEAPONS : 1);
 
 // w.of：賢者の石が変化しているウェポン（philos.js の Form）。石の倍率を掛ける
 export function weaponStats(g, w) {
@@ -23,7 +23,7 @@ export function weaponStats(g, w) {
   }
   const P = g.stats;
   const lb = w.lb || {}; // リミットブレイク
-  const st = w.of ? { dmg: stoneMul(g), area: PHILOS.area, dur: PHILOS.dur } : { dmg: 1, area: 1, dur: 1 };
+  const st = w.of ? { dmg: stoneMul(g, w.level), area: PHILOS.area, dur: PHILOS.dur } : { dmg: 1, area: 1, dur: 1 };
   const out = {
     dmg: s.dmg * P.might * (def.dmgMul || 1) * (w.evolved ? def.evo.mul || 1 : 1 + (def.lowBoost || 0) * Math.max(0, 8 - w.level) / 7) * (1 + (lb.dmg || 0)) * st.dmg,
     cd: Math.max(CD_MIN, s.cd * P.cooldown * (1 - (lb.cd || 0))),
@@ -614,7 +614,7 @@ export const LOGIC = {
           if (d > r + e.r) continue;
           wv.hit.add(bodyOf(e));
           g.damage(e, s.dmg, { wid: 'aquamarine', kx: (e.x - p.x) / (d || 1), ky: (e.y - p.y) / (d || 1), kb: 160 * s.knock });
-          if (evo && !e.boss && e.ai !== 'thief') e.frozenT = 1.2;
+          if (evo && !bodyOf(e).boss && e.ai !== 'thief') e.frozenT = 1.2;
         }
         if (Math.random() < 0.6) {
           const a = rand(TAU);

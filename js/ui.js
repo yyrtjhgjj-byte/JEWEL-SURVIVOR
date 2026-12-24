@@ -6,9 +6,9 @@ import {
   ACHIEVEMENTS, GACHA_COST, GACHA10_COST, GACHA100_COST, GACHA100_UR, GACHA_TABLE, EXCHANGE, LIMIT_BREAK, charmLbText, charmLbMax,
 } from './data.js';
 import { gemIcon, coinIcon, roughIcon, artifactIcon, enemyImg, setEnemyImg, fillEnemyIcons, shopIcon, pickaxeIcon, warmIcons } from './render.js';
-import { mountLiveGem, GEM_LOOK } from './gem-gl.js';
+import { mountLiveGem, liveId, GEM_LOOK } from './gem-gl.js';
 import { diagCrashes, diagLaunches, diagNotes, clearDiag, diagNote, diagNow } from './diag.js';
-import { ARTIFACTS, ARTIFACT_BY_ID, artifactUnlocked, unlockedArtifacts, artifactByAch } from './artifacts.js';
+import { ARTIFACTS, ARTIFACT_BY_ID, artifactUnlocked, unlockedArtifacts, artifactByAch, artNew, artSeen } from './artifacts.js';
 import { STAGES, STAGE_BY_ID, HEAT_MAX, heatMods, runPower, CHAPTERS, enemyChapter, FINALE_STAGES, stageTag, rushStep, gateOpen, gateText, philosOpen, chaosOpen as chaosDone } from './stages.js';
 import { playUnlocks, hasUnlocks, unlocking } from './unlock.js';
 import { fmt, fmtTime, pick, todayStr, setHTML } from './util.js';
@@ -494,7 +494,7 @@ export function showTitle() {
       <div class="title-top">${rankChip()}<button class="t-upd" id="t-upd" ${updText ? 'disabled' : ''}>${UPD_ICON}<span>${updText || UPD_LABEL}</span></button>${coinPill()}</div>
       <div class="logo" aria-label="JEWEL SURVIVOR"><div class="l1">${chars('JEWEL')}</div><div class="l2">${chars('SURVIVOR')}</div></div>
       <div class="title-hero">
-        <div class="th-gem"><img src="${gemIcon(cid, 160)}" alt=""></div>
+        <div class="th-gem"><img src="${gemIcon(liveId(cid), 160)}" alt=""></div>
         <div class="word"><b>${g.jp}</b><small><span>${g.en}</span><i>${g.word}</i></small></div>
       </div>
       <div class="title-menu">
@@ -513,7 +513,7 @@ export function showTitle() {
   if (!unlocking() && !loginBonus()) pendingUnlocks();
   // 宝石をその場で描く（最初の 1 回はシェーダーの準備に少しかかるので、画面を出してから）
   $('.th-gem', node).style.setProperty('--dir', Math.random() < 0.5 ? 1 : -1);
-  setTimeout(() => mountLiveGem($('.title-hero img', node), cid), 80);
+  setTimeout(() => mountLiveGem($('.title-hero img', node), liveId(cid)), 80);
   // 次に開くジュエル選択の額
   warmIcons([showcaseFront, () => showcaseBack(gemColor(firstJewel()))]);
 }
@@ -563,6 +563,9 @@ function loginBonus() {
   return true;
 }
 
+// 新しく使えるようになった印（一度押すまで付ける）
+const NEW = '<b class="mn-badge">NEW</b>';
+
 // ================================================================== キャラ選択
 // ジュエル選択を開いたときに選んでいるジュエル
 const firstJewel = () => (save.unlocked[save.selected] ? save.selected : 'ruby');
@@ -571,7 +574,7 @@ export function showCharSelect() {
   const node = el(`
     <div class="screen">
       ${topbar('SELECT', 'ジュエル選択', undefined, 'jewels')}
-      <div class="panel" id="detail"></div>
+      <div class="char-top"><div class="panel" id="detail"></div></div>
       <div class="char-grid" id="grid"></div>
       <div class="dock">
         <button class="btn big primary" id="go">NEXT</button>
@@ -579,6 +582,9 @@ export function showCharSelect() {
     </div>`);
   show(node);
   $('#back', node).onclick = () => { audio.tap(); showTitle(); };
+  // 上のカードは、一覧を下へ送っても画面の上に残す。残っている間だけ、うしろを隠す地を敷く
+  const top = $('.char-top', node);
+  node.addEventListener('scroll', () => top.classList.toggle('stuck', node.scrollTop > top.previousElementSibling.offsetHeight), { passive: true });
   const grid = $('#grid', node);
   const renderDetail = () => {
     const c = CHARACTERS[sel];
@@ -590,7 +596,7 @@ export function showCharSelect() {
       <div class="char-detail">
         <div class="showcase ${unlocked ? '' : 'locked'}">
           <img class="sc-back" src="${showcaseBack(gemColor(sel), !unlocked)}" alt="">
-          <span class="sc-gw"><img class="sc-gem" src="${gemIcon(sel, 200)}" alt=""></span>
+          <span class="sc-gw"><img class="sc-gem" src="${gemIcon(liveId(sel), 200)}" alt=""></span>
           <img class="sc-front" src="${showcaseFront()}" alt="">
           <i class="sc-spark" style="left:39px;top:49px"></i><i class="sc-spark" style="left:72px;top:80px;animation-delay:.9s"></i><i class="sc-spark" style="left:80px;top:36px;animation-delay:1.7s"></i>
         </div>
@@ -606,7 +612,7 @@ export function showCharSelect() {
       <div class="lore">${unlocked ? g.lore : '🔒 解放条件：' + charUnlockText(sel)}</div>`);
     fitLine(node, '.char-detail .name', 14);
     $('#go', node).disabled = !unlocked;
-    if (unlocked) mountLiveGem($('.sc-gem', node), sel);
+    if (unlocked) mountLiveGem($('.sc-gem', node), liveId(sel));
   };
   // 賢者の石は、精製したら罫線の下に 1 つだけ置く（精製するまでは何も出さない）
   const extra = save.unlocked[PHILOS.id] ? [PHILOS.id] : [];
@@ -614,7 +620,7 @@ export function showCharSelect() {
     if (id === PHILOS.id) grid.appendChild(el('<i class="char-sep"></i>'));
     const cell = el(`<button class="char-cell ${id === PHILOS.id ? 'solo' : ''} ${save.unlocked[id] ? '' : 'locked'} ${id === sel ? 'sel' : ''}" style="--c:${gemColor(id)}">
       <img src="${gemIcon(id, 96)}">
-      ${save.unlocked[id] && !save.seen.chars[id] && !CHARACTERS[id].start ? '<b class="mn-badge">NEW</b>' : ''}</button>`);
+      ${save.unlocked[id] && !save.seen.chars[id] && !CHARACTERS[id].start ? NEW : ''}</button>`);
     cell.onclick = () => {
       // 新しく使えるようになった印は、一度押したら消す
       const nb = $('.mn-badge', cell);
@@ -718,7 +724,7 @@ export function showStageSelect() {
     const two = upperLv('art2') > 0;
     if (save.artSel2 && (!arts.includes(save.artSel2) || save.artSel2 === save.artSel)) save.artSel2 = null;
     const artB = two && save.artSel2 ? ARTIFACT_BY_ID[save.artSel2] : null;
-    return `<div class="toggle-row art-row" style="margin-bottom:10px"><span>ARTIFACT<small>${arts.length ? (artA ? `${artA.no}　${artA.name}` : '持ち込まない') : '実績を達成すると解放'}</small></span>
+    return `<div class="toggle-row art-row" style="margin-bottom:10px"><span>ARTIFACT${arts.some(artNew) ? NEW : ''}<small>${arts.length ? (artA ? `${artA.no}　${artA.name}` : '持ち込まない') : '実績を達成すると解放'}</small></span>
         <button class="btn small" id="artsel" ${arts.length ? '' : 'disabled'}>${artA ? '変更' : '選ぶ'}</button></div>
       ${two ? `<div class="toggle-row art-row" style="margin-bottom:10px"><span>ARTIFACT 2<small>${artB ? `${artB.no}　${artB.name}` : '持ち込まない'}</small></span>
         <button class="btn small" id="artsel2" ${arts.length > 1 ? '' : 'disabled'}>${artB ? '変更' : '選ぶ'}</button></div>` : ''}`;
@@ -1270,7 +1276,7 @@ export function showShop(upper = false) {
     if (!upper || !philosOpen(save)) return '';
     return `<div class="lrow stone-row" data-id="${PHILOS.id}" role="button" tabindex="0">
         <img class="lr-ico" src="${gemIcon(PHILOS.id, 72)}" alt="">
-        <div class="lr-mid"><div class="lr-line"><b class="lr-name">賢者の石の精製</b>${save.seen.philos ? '' : '<b class="mn-badge">NEW</b>'}</div>
+        <div class="lr-mid"><div class="lr-line"><b class="lr-name">賢者の石の精製</b>${save.seen.philos ? '' : NEW}</div>
           <div class="lr-line"><span class="lr-val">${stoneGot() ? GEMS[PHILOS.id].jp : '初期ウェポン石を精製'}</span></div></div>
         ${stoneGot() ? '<span class="lbtn max">精製済</span>' : `<button class="lbtn gold" ${save.coins < PHILOS.cost ? 'disabled' : ''}>${coinIco}${fmt(PHILOS.cost)}</button>`}</div>`;
   };
@@ -1671,11 +1677,13 @@ export function showZukan(tab = save.tabs.zukan, ch = save.tabs.zukanCh) {
       const ach = ACHIEVEMENTS.find((x) => x.id === a.ach);
       const row = el(`<div class="lrow zrow tap ${ok ? '' : 'unk'}">
         <span class="zr-art"><img src="${artifactIcon(a.id, 72)}" alt="" style="${ok ? '' : 'filter:grayscale(1) brightness(.4)'}"></span>
-        <div class="lr-mid"><div class="lr-line"><b class="lr-name">${ok ? a.name : '???'}</b><small class="lr-lv">${a.no}</small></div>
+        <div class="lr-mid"><div class="lr-line"><b class="lr-name">${ok ? a.name : '???'}</b><small class="lr-lv">${a.no}</small>${artNew(a.id) ? NEW : ''}</div>
           <div class="lr-line"><span class="lr-sub">${ok ? a.desc : `解放：${ach ? ach.t : '???'}`}</span></div></div>
         <span class="zr-go">›</span></div>`);
       row.onclick = () => {
         audio.tap();
+        const nb = $('.mn-badge', row);
+        if (nb) { nb.remove(); artSeen(a.id); }
         openSheet(`<div class="sht-head"><img class="sht-ico" src="${artifactIcon(a.id, 96)}" alt="" style="${ok ? '' : 'filter:grayscale(1) brightness(.4)'}"><div><div class="sht-name">${ok ? a.name : '???'}</div><div class="sht-sub">${a.no} ・ ${a.en}</div></div></div>
           <div class="sht-body">${ok ? `<div class="sht-note sht-text">${a.desc}</div>` : `<div class="sht-kv"><span>解放</span><b>${ach ? ach.t : '???'}</b></div>`}</div>
           <div class="sht-acts"><button class="btn" data-close>閉じる</button></div>`);
@@ -2320,10 +2328,10 @@ function pickArtifact(ids, cb, isStart) {
     const a = ARTIFACT_BY_ID[id];
     const card = el(`<button class="card r-SSR art-card">
       <img src="${artifactIcon(a.id, 96)}">
-      <div class="cbody"><div class="clv">${a.no} ・ ${a.en}</div><div class="cname">${a.name}</div><div class="cdesc">${a.desc}</div></div>
+      <div class="cbody"><div class="clv">${a.no} ・ ${a.en}</div><div class="cname">${a.name}${isStart && artNew(id) ? NEW : ''}</div><div class="cdesc">${a.desc}</div></div>
     </button>`);
     card.style.animationDelay = i * 0.08 + 's';
-    card.onclick = () => { audio.select(); haptic(); ov.remove(); cb(id); };
+    card.onclick = () => { audio.select(); haptic(); artSeen(id); ov.remove(); cb(id); };
     box.appendChild(card);
   });
   $('#anone', ov).onclick = () => { audio.tap(); ov.remove(); cb(null); };

@@ -16,7 +16,7 @@ export function defaults() {
     best: { time: 0, kills: 0, level: 0, damage: 0, coins: 0 },
     stats: { runs: 0, kills: 0, clears: 0, gacha: 0, polished: 0, polishSS: 0, runCoins: 0 }, // runCoins：ランで得たコインの累計（経営の配当の上限に使う）
     achievements: {},
-    seen: { weapons: {}, passives: {}, enemies: {}, evos: {}, chars: {} }, // chars：ジュエル選択で一度押したジュエル（解放してから押すまで NEW を付ける）
+    seen: { weapons: {}, passives: {}, enemies: {}, evos: {}, chars: {}, arts: {} }, // chars・arts：一度押したジュエルと秘宝（解放してから押すまで NEW を付ける）
     kills: {},
     settings: { bgm: 0.55, sfx: 0.8, haptic: true, dmgNum: true, shake: true, lite: false, ultra: false, raw: {} }, // raw：原石の姿で出す宝石（gem-gl.js の setRaw）、lite：低負荷モード、ultra：超低負荷モード（lite と両方 true）（main.js・game.js・gem-gl.js・CSS の html.lite）
     endless: false,

@@ -9,7 +9,7 @@ import { chance } from './util.js';
 export const ELEMENTS = {
   fire: { jp: '炎', color: '#ff7a45', st: '燃焼', d: '3 秒間、当てたダメージの 24% を追加で与える', vs: '燃焼中の敵へのダメージ +8%' },
   water: { jp: '水', color: '#4ab8ff', st: '濡れ', d: '3 秒間、移動速度 -25%（ボスは -10%）', vs: '濡れた敵から受ける接触ダメージ -15%' },
-  ice: { jp: '氷', color: '#bff0ff', st: '凍結', d: '1 秒間、動きを止める（ボスは 0.5 秒間、移動速度 -20%）', vs: '凍結中の敵へのクリティカル率 +10%' },
+  ice: { jp: '氷', color: '#bff0ff', st: '凍結', d: '1 秒間、動きを止める（ボスには効かない）', vs: '凍結中の敵へのクリティカル率 +10%' },
   grass: { jp: '草', color: '#74e07e', st: '寄生', d: '4 秒間、その敵に与えたダメージの一部で HP 回復（毎秒 1 まで）', vs: '寄生中の敵を倒すと HP +1' },
   thunder: { jp: '雷', color: '#ffe14a', st: '感電', d: '当てたダメージの 20% が近くの敵 1 体へ飛ぶ', vs: '感電中の敵なら、飛ぶ先が 2 体になる' },
   light: { jp: '光', color: '#fff3c4', st: '目くらまし', d: '3 秒間、攻撃の間隔が 30% 延びる（ボスは 15%）', vs: '目くらまし中の敵を倒すと経験値 +10%' },
@@ -74,8 +74,9 @@ export function procElement(g, e, wid, dealt) {
       e.wetT = 3 * m;
       e.wetSlow = Math.min(0.6, (e.boss ? 0.1 : 0.25) * m);
       break;
-    case 'ice': // 凍結：1 秒止まる（ボスは止めずに -20% の減速を 0.5 秒）
-      if (e.boss || e.ai === 'thief') { e.chillT = 0.5 * m; e.chill = Math.min(0.5, 0.2 * m); }
+    case 'ice': // 凍結：1 秒止まる（ボスには効かない。シーフは止めずに -20% の減速を 0.5 秒）
+      if (e.boss) return;
+      if (e.ai === 'thief') { e.chillT = 0.5 * m; e.chill = Math.min(0.5, 0.2 * m); }
       else e.frozenT = Math.max(e.frozenT, 1 * m);
       break;
     case 'grass': // 寄生：4 秒間、この敵に与えたダメージの一部で HP 回復（上限あり）

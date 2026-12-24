@@ -6,6 +6,7 @@ import { refreshLot } from './auction.js';
 import { Input } from './input.js';
 import { audio } from './audio.js';
 import { save, persist, loadIssue, onSaveFail, pastLife } from './save.js';
+import { openArts } from './artifacts.js';
 import { isBiz2, fromOld, runBoost } from './biz.js';
 import { checkPast } from './rebirth.js';
 import { ACHIEVEMENTS, CHAR_IDS, GEMS, ENEMIES, SHOP, UPPER_SHOP, shopCost, refundCut } from './data.js';
@@ -563,10 +564,15 @@ function migrateSave() {
     if (back) refunds.push(['覚醒の廃止に伴い返還', `+${back.toLocaleString()} ジェムダスト`, 'EXCHANGE']);
     persist();
   }
-  // ジュエル選択の NEW：印ができる前から使えたジュエルには付けない
+  // ジュエル選択と秘宝の NEW：印ができる前から使えたものには付けない
   if (!mig.charSeen) {
     mig.charSeen = true;
     save.seen.chars = { ...save.unlocked };
+    persist();
+  }
+  if (!mig.artSeen) {
+    mig.artSeen = true;
+    save.seen.arts = openArts(save);
     persist();
   }
   // 宝石を持っているジュエルは使えるようにする（研磨で解放できるようになる前に手に入れた分）
@@ -630,7 +636,7 @@ onSaveFail(() => setTimeout(() => UI.toast('セーブできません', '端末�
 const keptIcons = [];
 setTimeout(() => {
   paintMedals();
-  preloadImages([...[...Object.keys(GEMS), ...Object.keys(GEMS).filter(hasRaw).map((id) => `${id}_raw`), 'philos'].map((id) => `img/gems/${id}.webp`), ...LEGENDS.map((L) => `img/gems/lg_${L.id}.webp`), ...BEAST_IDS.map((id) => `img/beasts/${id}.webp`)]).then(() => {
+  preloadImages([...[...Object.keys(GEMS), ...Object.keys(GEMS).filter(hasRaw).map((id) => `${id}_raw`), 'philos', 'philos_front'].map((id) => `img/gems/${id}.webp`), ...LEGENDS.map((L) => `img/gems/lg_${L.id}.webp`), ...BEAST_IDS.map((id) => `img/beasts/${id}.webp`)]).then(() => {
     for (const u of [...Object.keys(GEMS).map((id) => gemImage(id)), ...BEAST_IDS.map((id) => beastIcon(id))]) {
       const im = new Image();
       im.src = u;

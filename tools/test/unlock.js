@@ -77,12 +77,13 @@ const say = (ok, name, v = '') => { if (!ok) bad++; console.log(`${ok ? 'ok' : '
     () => flow(4, '#home', ['go'], '経営[開く・あとで]', 'biz-screen', SE),
     () => flow(5, '#home', ['go'], '上位工房[開く・あとで]', '上位工房', LOW),
     () => flow(8, '#home', ['go'], 'ジュエル・スロット[開く・あとで]', 'ジュエル・スロット', LOW),
-    () => flow(9, '#stage', ['next'], 'ENDLESS[OK]', 'ステージ選択', SE),
+    () => flow(11, '#stage', ['next'], 'HURRY・HYPER・ENDLESS[OK]', 'ステージ選択', SE),
+    () => flow(11, '#home', ['next'], 'HURRY・HYPER・ENDLESS[OK]', 'ホーム', LOW),
     () => flow(12, '#home', ['go'], '伝説の宝石[開く・あとで]', '伝説の宝石', LOW),
     () => flow(22, '#home', ['next', 'go'], 'CHAOS[次へ] 賢者の石の精製[開く・あとで]', '上位工房のシート', SE),
     () => flow(22, '#stage', ['next', 'next'], 'CHAOS[次へ] 賢者の石の精製[開く・あとで]', 'ステージ選択', LOW),
     // 見せないと決めたものだけのクリア
-    ...[2, 6, 7, 10, 14].map((no) => async () => { const p = await open(no); await p.click('#home'); say(await none(p) && !(await left(p)), `STAGE ${no}：出ない`); await p.context().close(); }),
+    ...[2, 7, 9, 10, 14].map((no) => async () => { const p = await open(no); await p.click('#home'); say(await none(p) && !(await left(p)), `STAGE ${no}：出ない`); await p.context().close(); }),
     // リザルトで閉じても、次に開いたホームで出る。割れたあとはもう出ない
     async () => {
       const p = await open(4);

@@ -446,8 +446,8 @@ export const WEAPONS = {
 export const WEAPON_IDS = Object.keys(WEAPONS);
 // 賢者の石（ラピス・フィロソフォルム）：span 秒ごとにほかのウェポンに変化する（動きは philos.js）。
 // GEMS・WEAPONS・CHARACTERS には数え上げられない形で足す（Object.keys に出ないので、図鑑・コレクション・実績・候補・選択の一覧には載らず、id で引いたときだけ見つかる）。
-// 変化したウェポンに掛ける倍率：dmg 威力（4 枠ぶん。CHAOS は weapons.js の stoneMul）・area 攻撃範囲（上限 AREA_CAP の中で掛かる）・dur 持続
-export const PHILOS = { id: 'philos', span: 3, dmg: 4.5, area: 1.5, dur: 1.5, cost: 1000000 };
+// 変化したウェポンに掛ける倍率：dmg 威力（Lv1〜Lv4 以上。始めから 4 枠ぶんだと強すぎるので、4 枠が埋まっていくのに合わせて増やす。CHAOS は weapons.js の stoneMul）・area 攻撃範囲（上限 AREA_CAP の中で掛かる）・dur 持続
+export const PHILOS = { id: 'philos', span: 3, dmg: [1.1, 2.2, 3.3, 4.5], area: 1.5, dur: 1.5, cost: 1000000 };
 const hide = (o, v) => Object.defineProperty(o, PHILOS.id, { value: v, enumerable: false });
 hide(GEMS, { jp: 'ラピス・フィロソフォルム', en: 'LAPIS PHILOSOPHORUM', word: '完全', kana: 'かんぜん', color: '#c80a1e', light: '#ff9a8c', dark: '#3a0006', glow: '#ff2436', cut: 'round',
   lore: '完全なる賢者の石。黒・白・黄を経て至った赤の極致は、あらゆる宝石の姿を写しとる。' });
@@ -456,7 +456,7 @@ hide(WEAPONS, {
   desc: '3秒ごとに、ほかのウェポンのどれかに変化する',
   // 威力・間隔などは変化したウェポンのもの。ここの項目は、リミットブレイクの候補を選ぶのに使う（LIMIT_BREAK の need）
   base: { dmg: 100, cd: 1, amount: 1, speed: 1, area: 1, duration: 1 },
-  levels: [2, 3, 4, 5, 6, 7, 8].map((n) => ({ t: `Lv${n} のウェポンに変化する` })),
+  levels: [2, 3, 4, 5, 6, 7, 8].map((n) => ({ t: `Lv${n} のウェポンに変化する${PHILOS.dmg[n - 1] ? ` / 威力 ×${PHILOS.dmg[n - 1]}` : ''}` })),
   evo: { mul: 1, name: 'マグヌム・オプス', desc: '3秒ごとに、進化したウェポンのどれかに変化する' },
 });
 export const WEAPON_MAX = 8;

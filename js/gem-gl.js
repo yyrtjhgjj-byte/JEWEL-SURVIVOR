@@ -94,6 +94,8 @@ export const GEM_LOOK = {
   granite: { mode: 'tumble', cut: 'tablet', kind: 1, ri: 1.55, spin0: 90, tilt0: 14 },
   granite_raw: { mode: 'tumble', cut: 'tumble', kind: 0, ri: 1.55 },
 };
+// その場で描いて揺らすときの賢者の石（正面から始める。liveId）
+GEM_LOOK.philos_front = { ...GEM_LOOK.philos, face: null };
 // 画面の端から端までの広さ（宝石の半径が 1）。アイコンと、その場で描く宝石で同じにする
 const SPAN = 1.36;
 const GLINT = 0.6;
@@ -110,6 +112,8 @@ export const hasRaw = (id) => !!GEM_LOOK[`${id}_raw`];
 export const isRaw = (id) => hasRaw(id) && !!save.settings.raw[id];
 const faceId = (id) => (isRaw(id) ? `${id}_raw` : id);
 export const gemLook = (id) => GEM_LOOK[faceId(id)];
+// 揺らす宝石の id：正面から始めるもの（GEM_LOOK に「id_front」がある）はそれを返す。その場で描かない端末では、画像のまま見せるので元の id
+export const liveId = (id) => (GEM_LOOK[`${id}_front`] && liveGemOk(id) && !document.documentElement.classList.contains('lite') ? `${id}_front` : id);
 export function setRaw(id, on) {
   if (!hasRaw(id) || isRaw(id) === on) return;
   const was = gemImage(id);
@@ -1783,9 +1787,9 @@ function tick(now) {
     L.r.draw(W, v.rockT, v.rockS, ss, v.o, v.sec);
     if (still) L.last = 0;
   } else {
-    const t = (now - L.t0) / 1000;
-    // 出たときは画像と同じ真っ直ぐの向き（0）から揺れ始める。最初に揺れる向きは L.dir（mountLiveGem で決める）
+    // 出たときは画像と同じ真っ直ぐの向き（0）から揺れ始める（はじめの描画に時間がかかっても、進んだ向きから出ないように、描いた分だけ進める）。最初に揺れる向きは L.dir（mountLiveGem で決める）
     drew = { id: L.id, W, H: W, ss: 1, scale: L.scale, dt };
+    const t = L.t = L.shown ? L.t + Math.min(0.1, dt / 1000) : 0;
     const rt = 10 * Math.sin(t * 0.9) * L.dir[0], rs = 14 * Math.sin(t * 0.6) * L.dir[1];
     if (GEM_LOOK[L.id].stand) L.r.draw(W, 0, 0, 1, { yaw: rs * 1.6, pitch: rt * 0.8 });
     else L.r.draw(W, rt, rs, 1, null, t);
@@ -1841,7 +1845,7 @@ export function mountLiveGem(img, gem, ctl = null) {
       if (live && live.canvas === canvas) lostLive();
     });
     canvas.addEventListener('webglcontextrestored', () => { glNote('restored', `after=${Math.round(performance.now() - lostAt)}ms ${ctxInfo()}`); });
-    live = { canvas, r, img: null, id: null, ctl: null, raf: 0, last: 0, seen: 0, t0: 0, scale: 1, slow: 0, fast: 0, shown: false, dir: [1, 1] };
+    live = { canvas, r, img: null, id: null, ctl: null, raf: 0, last: 0, seen: 0, t: 0, scale: 1, slow: 0, fast: 0, shown: false, dir: [1, 1] };
   }
   // 同じ画像に付け直すときも、描けるまでは画像を出しておく（両方隠すと大きさが 0 になり、描き始められない）
   if (live.img) live.img.hidden = false;
@@ -1859,7 +1863,6 @@ export function mountLiveGem(img, gem, ctl = null) {
   live.ctl = ctl;
   live.shown = false;
   live.last = 0;
-  live.t0 = performance.now();
   live.dir = [Math.random() < 0.5 ? 1 : -1, Math.random() < 0.5 ? 1 : -1];
   // 描けなければ画像のまま（WebGL を失ったのなら、tick が気づいて作り直す）
   if (!live.r.load(id) && !live.r.gl.isContextLost()) { stopLive(); return; }

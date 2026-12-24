@@ -10,34 +10,38 @@ import { CHAOS } from './game.js';
 import { el, $, haptic, showTitle, showShop, showStageSelect } from './ui.js';
 import { showHub, NAV } from './menu.js';
 
-// cat：差し色にするカテゴリ（menu.js の NAV）／ at：その場所を開いて、目当ての要素を返す ／ f：できること（ハブのカードは、カードの文を使う）／ stay：開く先がない（その画面で切り替えるだけ）
-// pair：同じ画面で隣り合っていて、一緒に見せるもの
-const hub = (cat, o) => ({ cat, at: (id) => { showHub(cat); return $(`#h-${id}`); }, ...o });
+// cat：差し色にするカテゴリ（menu.js の NAV）／ at：その場所を開く ／ f：できること（ハブのカードは、カードの文を使う）／ stay：開く先がない（その画面で切り替えるだけ）
+// el：その場所を開いたあとの、目当ての要素 ／ with：同じ画面で隣り合っていて、一緒に見せるものの印
+const card = (id) => $(`#h-${id}`);
+const hub = (cat, o) => ({ cat, el: card, at: () => showHub(cat), ...o });
 // 各モードと HEAT の切り替えは、ステージ選択の「設定」のシートの中にある（クリア済みのステージでだけ出る）
 const option = (sel, o) => ({
   cat: 'power', stay: true, ...o,
+  el: () => $(`#stg-sht-body ${sel}`).closest('.toggle-row'),
   at: () => {
     const ok = (id) => (save.stages[id] || {}).cleared;
     if (!ok(save.selectedStage)) save.selectedStage = [...STAGES].reverse().find((s) => ok(s.id)).id;
     save.stageTab = null;
     showStageSelect();
     $('#stg-opt-btn').onclick();
-    return $(`#stg-sht-body ${sel}`).closest('.toggle-row');
   },
 });
+const MODE = { with: 'mode', f: 'クリア済みのステージで選べる' };
 const PLACES = {
   heat: option('#hp', { name: 'HEAT', f: '敵が強くなり、獲得コインが増える' }),
-  endless: option('#en', { f: '最終ボスを倒しても続けられる' }),
+  hurry: option('#hu', MODE),
+  hyper: option('#hy', MODE),
+  endless: option('#en', MODE),
   chaos: option('#ch', { name: 'CHAOS', f: `全装備で開始 ／ 強化・宝箱・敵の強さ ×${CHAOS}` }),
-  mining: hub('jewel', { pair: 'exchange' }),
-  exchange: hub('jewel'),
+  mining: hub('jewel', { with: 'mine' }),
+  exchange: hub('jewel', { with: 'mine' }),
   auction: hub('jewel'),
   slot: hub('jewel'),
   legends: hub('jewel'),
   beasts: hub('jewel'),
   masterworks: hub('power'),
-  philos: { cat: 'power', name: '賢者の石の精製', f: '上位工房に追加', at: (id) => { showShop(true); return $(`.lrow[data-id="${id}"]`); } },
-  biz: { cat: 'biz', f: '鉱山と店を広げて、留守の間も稼ぐ', at: () => { showTitle(); return $('#nav-biz'); } },
+  philos: { cat: 'power', name: '賢者の石の精製', f: '上位工房に追加', el: (id) => $(`.lrow[data-id="${id}"]`), at: () => showShop(true) },
+  biz: { cat: 'biz', f: '鉱山と店を広げて、留守の間も稼ぐ', el: () => $('#nav-biz'), at: () => showTitle() },
 };
 const nameOf = (id) => PLACES[id].name || GATE_NAME[id];
 
@@ -118,7 +122,7 @@ function lock(x, s, crack, acc) {
 
 // ---------------------------------------------------------------- 1 つを見せる
 const T = { frame: 0.32, drop: 0.7, hit: 0.84, c1: 1.2, c2: 1.5, burst: 1.86, stamp: 2.03, ready: 2.5 };
-// 1 つ（一緒に見せるものは 2 つ）を見せる。返すのは、「開く」なら押す要素、「次へ・あとで・OK」なら null
+// 1 つ（一緒に見せるものは、まとめて）を見せる。返すのは、「開く」なら押す要素、「次へ・あとで・OK」なら null
 function reveal(ids, last) {
   return new Promise((ok) => {
     const id = ids[0], P = PLACES[id], app = document.getElementById('app'), acc = NAV.find((n) => n.id === P.cat).c;
@@ -134,7 +138,8 @@ function reveal(ids, last) {
     const W = ov.clientWidth, H = ov.clientHeight, D = Math.min(2, window.devicePixelRatio || 1);
     cv.width = W * D; cv.height = H * D;
     // 置き場所を開く
-    const tgs = ids.map((x, i) => (i ? $(`#h-${x}`) : P.at(x))), tg = tgs[0];
+    P.at();
+    const tgs = ids.map((x) => PLACES[x].el(x)), tg = tgs[0];
     toView(tg);
     $('.ul-f', ov).innerHTML = P.f || tgs.map((e) => $('.hc-f', e).textContent).join('<br>');
     const nm = $('.ul-name span', ov);
@@ -294,8 +299,8 @@ async function run(list) {
   const sets = [];
   for (const id of UNLOCK_SHOW) {
     if (!list.includes(id) || sets.some((x) => x.includes(id))) continue;
-    const pair = PLACES[id].pair;
-    sets.push(pair && list.includes(pair) ? [id, pair] : [id]);
+    const k = PLACES[id].with;
+    sets.push(k ? list.filter((x) => PLACES[x].with === k) : [id]);
   }
   let go = null;
   for (let i = 0; i < sets.length; i++) {
