@@ -93,6 +93,7 @@ export function mergeLives(P, N) {
   R.chaosOpen = !!(P.chaosOpen || N.chaosOpen);
   R.upperShop = !!(P.upperShop || N.upperShop);
   R.opened = orMap((P.migrated || {}).opened ? P.opened : openedBefore(P), N.opened);
+  R.unlockQ = [...new Set([P.unlockQ, N.unlockQ].flatMap((q) => (Array.isArray(q) ? q : [])))];
   delete R.gates;
   R.slot = slotMap(P.slot, N.slot);
   R.rank = rankFromXp(rankXp(P.rank) + rankXp(N.rank));

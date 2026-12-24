@@ -372,8 +372,8 @@ const freeze = () => {
     const is = (name, got, want) => say(got === want, `画面の解放：${name}`, got === want ? got || 'なし' : { 今: got, 正: want });
     is('新しく始めた', await see(base), '');
     is('古いセーブ（全クリア）', await see(vet), all);
-    is('古いセーブ（1 だけクリア。全部開いていたころの人）', await see(old({ stats: { ...base.stats, runs: 9 }, stages: done(1), gates: false })), 'mining train exchange boss auction hurry biz beasts hyper endless');
-    is('古いセーブ（順に開くようになってから 3 まで）', await see(old({ stats: { ...base.stats, runs: 9 }, stages: done(3), gates: true })), 'mining train exchange boss auction hurry beasts hyper endless');
+    is('古いセーブ（1 だけクリア。全部開いていたころの人）', await see(old({ stats: { ...base.stats, runs: 9 }, stages: done(1), gates: false })), 'mining exchange train boss auction hurry biz beasts hyper endless');
+    is('古いセーブ（順に開くようになってから 3 まで）', await see(old({ stats: { ...base.stats, runs: 9 }, stages: done(3), gates: true })), 'mining exchange train boss auction hurry beasts hyper endless');
     is('転生したばかり（全部開いていたころ）', await see(old({ gates: false, biz, life: { id: 'n', n: 1 } }), { ...vet, biz: null, gates: false, folded: ['a'], next: 'n' }), 'biz');
     await see(vet);
     await p.evaluate(async () => { const R = await import('/js/rebirth.js'); if (!R.rebirth()) throw new Error('転生できない'); });
@@ -384,7 +384,7 @@ const freeze = () => {
     // 転生のあと STAGE 2 までクリア → 開き直しても同じ → 前世と合流
     const born = await p.evaluate(() => JSON.parse(JSON.stringify(window.__save)));
     const pastRaw = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), PAST);
-    is('転生のあと 2 までクリア', await see({ ...born, stages: done(2) }, pastRaw), 'mining train exchange boss biz');
+    is('転生のあと 2 までクリア', await see({ ...born, stages: done(2) }, pastRaw), 'mining exchange train boss biz');
     await p.evaluate(async () => { const R = await import('/js/rebirth.js'); if (!R.mergePast()) throw new Error('合流できない'); });
     is('前世と合流', await open(), all);
     const s1 = await slot();

@@ -5,7 +5,7 @@ const { chromium } = require('playwright');
 const { openPage, SCREENS } = require('./audit.js');
 const ONLY = process.argv[2] ? process.argv[2].split(',') : null;
 // 押さないもの：戻る・閉じる・下のメニュー・データを消す・転生・外へ出るもの
-const SKIP = /^(‹|✕|×|閉じる|RESET|リセット|転生する|書き出す|読み込む|コピー|START|DEPLOY|NEXT)$/;
+const SKIP = /^(今すぐ更新|‹|✕|×|閉じる|RESET|リセット|転生する|書き出す|読み込む|コピー|START|DEPLOY|NEXT)$/;
 
 // 押す前の様子：一番上の画面、その中の絵
 const SNAP = () => {

@@ -4,7 +4,7 @@ const { chromium } = require('playwright');
 const { openPage, SCREENS } = require('./audit.js');
 const ONLY = process.argv[2] ? process.argv[2].split(',') : null;
 const SEL = 'button, .lrow, .arow, .coll-cell, .beast-cell, .stage-card, .zitem.tap, .zrow, .zstage, .mon, .jb-row, .cat-lot, .lg-card, .hub-card';
-const SKIP = /^(‹|✕|×|閉じる|RESET|リセット|転生する|書き出す|読み込む|コピー|START|DEPLOY|NEXT|競りに参加|研磨|自動|×1|×10|×100)/;
+const SKIP = /^(今すぐ更新|‹|✕|×|閉じる|RESET|リセット|転生する|書き出す|読み込む|コピー|START|DEPLOY|NEXT|競りに参加|研磨|自動|×1|×10|×100)/;
 const top = () => [...document.querySelectorAll('#screens > .screen:not(.dim)')].pop();
 
 (async () => {

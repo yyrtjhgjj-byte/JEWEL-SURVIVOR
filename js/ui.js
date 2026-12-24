@@ -9,7 +9,8 @@ import { gemIcon, coinIcon, roughIcon, artifactIcon, enemyImg, setEnemyImg, fill
 import { mountLiveGem, GEM_LOOK } from './gem-gl.js';
 import { diagCrashes, diagLaunches, diagNotes, clearDiag, diagNote, diagNow } from './diag.js';
 import { ARTIFACTS, ARTIFACT_BY_ID, artifactUnlocked, unlockedArtifacts, artifactByAch } from './artifacts.js';
-import { STAGES, STAGE_BY_ID, HEAT_MAX, heatMods, runPower, CHAPTERS, enemyChapter, FINALE_STAGES, stageTag, rushStep, gateOpen, gateText, philosOpen } from './stages.js';
+import { STAGES, STAGE_BY_ID, HEAT_MAX, heatMods, runPower, CHAPTERS, enemyChapter, FINALE_STAGES, stageTag, rushStep, gateOpen, gateText, philosOpen, chaosOpen as chaosDone } from './stages.js';
+import { playUnlocks, hasUnlocks, unlocking } from './unlock.js';
 import { fmt, fmtTime, pick, todayStr, setHTML } from './util.js';
 import { ELEMENTS, elemOf, elementMul } from './elements.js';
 import { rankClass, rankNeed, rankCoinMul, rankState, RANK_CLASSES } from './rank.js';
@@ -509,7 +510,7 @@ export function showTitle() {
   tap('#t-rank', showRank);
   tap('#t-howto', showHowTo);
   tap('#t-upd', runUpdate);
-  if (!loginBonus()) philosNotice();
+  if (!unlocking() && !loginBonus()) pendingUnlocks();
   // 宝石をその場で描く（最初の 1 回はシェーダーの準備に少しかかるので、画面を出してから）
   $('.th-gem', node).style.setProperty('--dir', Math.random() < 0.5 ? 1 : -1);
   setTimeout(() => mountLiveGem($('.title-hero img', node), cid), 80);
@@ -517,12 +518,10 @@ export function showTitle() {
   warmIcons([showcaseFront, () => showcaseBack(gemColor(firstJewel()))]);
 }
 
-// 第4章をクリアしたあと、ホームに戻ったときに 1 回だけ知らせる
-function philosNotice() {
-  if (!philosOpen(save) || save.seen.philosNote) return;
-  save.seen.philosNote = true;
-  persist();
-  setTimeout(() => { notice('MASTERWORKS', '上位工房に「賢者の石の精製」が追加されました', 3200); audio.milestone(); }, 500);
+// まだ見せていない解放の演出があれば、ホームから見せる（リザルトで見る前にアプリを閉じたとき・中断したクリアを精算したとき）。
+// 少し待って、ホームの上に何も開いていなければ始める
+export function pendingUnlocks() {
+  if (hasUnlocks()) setTimeout(() => { if (screens().lastElementChild.classList.contains('title-screen') && !save.pendingRun) playUnlocks(showTitle); }, 600);
 }
 
 // ------------------------------------------------------------------ ログインボーナス
@@ -559,7 +558,7 @@ function loginBonus() {
     audio.unlock(); audio.chestOpen(); haptic(); node.remove();
     // 下のメニューの「宝石」の印（未研磨の原石数）を更新
     refreshNav();
-    philosNotice();
+    pendingUnlocks();
   };
   return true;
 }
@@ -643,8 +642,7 @@ export const upperLv = (id) => ((save.upgrades2Off || {})[id] ? 0 : (save.upgrad
 
 // ================================================================== ステージ選択
 function stageRec(id) { return save.stages[id] || {}; }
-// CHAOS は全ステージをクリアすると選べる（一度開いたら、あとで章を足しても閉じない。save.chaosOpen）
-const chaosOpen = () => save.chaosOpen || (save.chaosOpen = STAGES.every((s) => stageRec(s.id).cleared));
+const chaosOpen = () => chaosDone(save);
 // 出撃設定のモード（クリア済みのステージで選べる。開く順は stages.js の GATES）：セーブの名前・ボタンの id・説明
 const MODES = [['hurry', 'hu', 'ステージの時間が 2 倍速で進む'], ['hyper', 'hy', '自機・敵の移動速度 ×1.65、敵弾 ×1.2、獲得コイン ×1.5'], ['endless', 'en', '最終ボス撃破後も続行（敵が際限なく強化）']];
 const modeOn = (k) => gateOpen(save, k) && !!save[k];
@@ -2860,9 +2858,16 @@ export function results(res, cleared, extra) {
     </div>`);
   show(node);
   guard($('.rbtns', node), 1500);
-  $('#again', node).onclick = () => { audio.select(); app.startGame(res.charId, { stageId: res.stageId, heat: res.heat, endless: res.endless, hyper: res.hyper, hurry: res.hurry, chaos: res.chaos, rush: res.rush ? { w: res.rush.w, p: res.rush.p, from: save.rushFromBest ? (save.bossRush || {})[res.stageId] || 0 : 0 } : null, artifact: save.artSel || null, artifact2: upperLv('art2') ? save.artSel2 : null }); };
-  $('#stage', node).onclick = () => { audio.tap(); app.toStageSelect(res); };
-  $('#home', node).onclick = () => { audio.tap(); app.toTitle(); };
+  // 初めて開いた画面・モードがあれば、押した先へ行く前に見せる
+  const leave = (go) => {
+    if (!hasUnlocks()) { go(); return; }
+    app.endRun();
+    if (!res.rush) save.selectedStage = res.stageId;
+    playUnlocks(go);
+  };
+  $('#again', node).onclick = () => { audio.select(); leave(() => app.startGame(res.charId, { stageId: res.stageId, heat: res.heat, endless: res.endless, hyper: res.hyper, hurry: res.hurry, chaos: res.chaos, rush: res.rush ? { w: res.rush.w, p: res.rush.p, from: save.rushFromBest ? (save.bossRush || {})[res.stageId] || 0 : 0 } : null, artifact: save.artSel || null, artifact2: upperLv('art2') ? save.artSel2 : null })); };
+  $('#stage', node).onclick = () => { audio.tap(); leave(() => app.toStageSelect(res)); };
+  $('#home', node).onclick = () => { audio.tap(); leave(() => app.toTitle()); };
   const rowsEl = $('#rows', node);
   const rows = [
     // BOSS モードは倒したボスの数（周回数）を先頭に。レベルは上がらないので出さない

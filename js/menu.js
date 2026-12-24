@@ -25,6 +25,7 @@ import { showRebirth, rebirthCardText } from './rebirth.js';
 import { showSlot, slotState } from './slot.js';
 import { showLegends, legendCardText } from './legends.js';
 import { gateOpen, gateText, philosOpen } from './stages.js';
+import { playUnlocks } from './unlock.js';
 
 export const NAV = [
   { id: 'home', jp: 'ホーム', en: 'HOME', c: '#f6f4fb' },
@@ -185,6 +186,8 @@ const HUBS = {
 // ハブの ? で開くヘルプ（見出しごとの項目の一覧）
 const HUB_HELP = { power: '@power', jewel: '@jewel', archive: '@more', more: '@more' };
 export function showHub(cat) {
+  // ランの外（研磨・落札）で開いたものは、次にハブを開いたときに見せる
+  if (playUnlocks(() => showHub(cat))) return;
   const H = HUBS[cat];
   const cards = H.cards();
   // 鍵の有無と条件の文は stages.js の GATES から（カードの id と同じ名前）
