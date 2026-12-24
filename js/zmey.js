@@ -211,7 +211,7 @@ function fall(g, e, lv) {
   // 落ちたままだと敵弾と紛らわしいので、コインはすぐ自機へ集める
   for (const k of g.pickups) if (k.kind === 'coin') k.vac = true;
   g.ebullets.length = g.warns.length = 0;
-  g.fx.shock(x, y, H.hot, g.viewR * 0.75);
+  g.fx.screenFlash(0.45, H.hot);
   g.fx.ring(x, y, 12, 300, 0.55, H.hot, 12);
   g.fx.ring(x, y, 8, 170, 0.35, '#ffffff', 7);
   g.fx.burst(x, y, H.hot, 46, 560, 0.9, 15);

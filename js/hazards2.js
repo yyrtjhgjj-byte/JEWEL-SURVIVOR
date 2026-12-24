@@ -720,7 +720,7 @@ const CARCOSA = {
       }
       g.sideBanner('THE YELLOW SIGN', 'item', '雑魚が狂って逃げ惑う');
       g.fx.ring(sg.x, sg.y, 10, 340, 0.6, '#ffe14a', 8);
-      g.fx.shock(sg.x, sg.y, '#ffe14a', 340);
+      g.fx.screenFlash(0.2, '#ffe14a');
       audio.thunder();
     }
     s.signs = s.signs.filter((sg) => !sg.used);
@@ -823,7 +823,7 @@ const SPACE = {
         s.mono = null;
         s.monoT = rand(28, 34);
         g.sideBanner('EVOLUTION', 'victory', '攻撃力・攻撃速度アップ');
-        g.fx.shock(p.x, p.y, '#e8e0ff', 240);
+        g.fx.screenFlash(0.3, '#ffffff');
         g.fx.ring(p.x, p.y, 10, 220, 0.6, '#e8e0ff', 8);
         audio.evolve();
       } else if (m.t > m.T) { s.mono = null; s.monoT = 8; }
@@ -996,7 +996,7 @@ const CHAOS = {
     } else if (ev.id === 'flash' && !ev.done && ev.t >= ev.T - 0.2) {
       ev.done = true;
       for (const e of minions(g)) if (g.inView(e, 0)) g.damage(e, e.maxHp * 0.45);
-      g.fx.shock(g.player.x, g.player.y, '#ffc8f0', g.viewR);
+      g.fx.screenFlash(0.45, '#ffc8f0');
       g.fx.shake(8);
       audio.bomb(true);
     }

@@ -8,7 +8,7 @@ import { gemIcon, roughIcon, coinIcon } from './render.js';
 import { ROUGH } from './atelier.js';
 import { fmt, rand, randi, setHTML } from './util.js';
 import { audio, FEVER_TEMPO } from './audio.js';
-import { show, el, $, topbar, coinPill, refreshCoinPill, haptic, getApp, wait, countUp, firstHint, burst } from './ui.js';
+import { show, el, $, topbar, coinPill, refreshCoinPill, haptic, getApp, wait, countUp, firstHint } from './ui.js';
 
 export function slotState() {
   // 転生したあとは、JACKPOT の積立だけ前世から続ける
@@ -345,12 +345,11 @@ export function showSlot(back) {
       const main = coins ? null : items.shift();
       const head = main ? `${main.ico}<span class="sl-bn">${main.name} ×</span><b>0</b>` : `${coinTag()}<b>0</b>`;
       const rest = items.length ? `<div class="sl-bi">${items.map((it) => `<span>${it.ico}${it.name} ×${fmt(it.n)}</span>`).join('')}</div>` : '';
-      const ov = el(`<div class="sl-bigov ${kind}"><div class="sl-rays"></div>${rain}
+      const ov = el(`<div class="sl-bigov ${kind}"><div class="sl-flash"></div><div class="sl-rays"></div>${rain}
         <div class="sl-bt">${title}</div>
         <div class="sl-ba">${head}</div>${rest}
         <div class="sl-bx">×${(res.value / bet).toFixed(1)}</div></div>`);
       node.appendChild(ov);
-      burst(ov, kind === 'big' ? '#ffd23d' : '#ff7ac8', $('.sl-bt', ov));
       $('#slm', node).classList.add('shake');
       setTimeout(() => $('#slm', node).classList.remove('shake'), 600);
       if (kind === 'jp') audio.slotJackpot(); else audio.slotBig();
@@ -378,6 +377,7 @@ export function showSlot(back) {
         <div class="sl-beam"></div><div class="sl-beam b2"></div>
         <div class="sl-bulbs t"></div><div class="sl-bulbs b"></div><div class="sl-bulbs l"></div><div class="sl-bulbs r"></div>
         <div class="sl-rays"></div><div class="sl-fws"></div>${rain}
+        <div class="sl-flash"></div>
         <div class="sl-jt">${[...W].map((c, i) => `<span style="--i:${i}">${c}</span>`).join('')}</div>
         <div class="sl-ja"><img class="sl-ci" src="${coinIcon(64)}" alt=""><b>0</b></div>
         ${myst ? `<div class="sl-jm"><img class="sl-ci" src="${roughIcon('mystic', ROUGH.mystic.color, 56)}" alt="">秘石 ×${fmt(myst)}</div>` : ''}
@@ -409,7 +409,6 @@ export function showSlot(back) {
         stage = 2;
         amount.textContent = fmt(total);
         ov.classList.add('done');
-        burst(ov, '#ffd23d', $('.sl-ja', ov));
         slm.classList.add('shake');
         setTimeout(() => slm.classList.remove('shake'), 600);
         audio.jpFanfare();
@@ -421,7 +420,6 @@ export function showSlot(back) {
       later(1150, () => {
         if (closed) return;
         ov.classList.add('lit');
-        burst(ov, '#ff5f8f', $('.sl-jt', ov));
         slm.classList.add('shake');
         setTimeout(() => slm.classList.remove('shake'), 700);
         haptic();
@@ -454,9 +452,8 @@ export function showSlot(back) {
   // フィーバーに入る：画面いっぱいの文字
   function feverIn() {
     return new Promise((resolve) => {
-      const ov = el(`<div class="sl-bigov fever"><div class="sl-rays"></div><div class="sl-bt">FEVER</div><div class="sl-bx">${SLOT_FEVER.spins} 回ただ・払い戻し ×${SLOT_FEVER.mul}</div></div>`);
+      const ov = el(`<div class="sl-bigov fever"><div class="sl-flash"></div><div class="sl-rays"></div><div class="sl-bt">FEVER</div><div class="sl-bx">${SLOT_FEVER.spins} 回ただ・払い戻し ×${SLOT_FEVER.mul}</div></div>`);
       node.appendChild(ov);
-      burst(ov, '#4fe0ff', $('.sl-bt', ov));
       audio.fever();
       haptic();
       let done = false;

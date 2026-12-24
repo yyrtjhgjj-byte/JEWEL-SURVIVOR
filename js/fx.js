@@ -2,7 +2,7 @@
 //  エフェクト：パーティクル / ダメージすうじ / リング / カミナリ
 // =====================================================================
 import { TAU, rand, pick, RAINBOW, fmtShort } from './util.js';
-import { starSprite, dotSprite, softSprite } from './render.js';
+import { starSprite, dotSprite } from './render.js';
 import { drawPiece, isPiece } from './shot-art.js';
 import { save } from './save.js';
 
@@ -15,7 +15,6 @@ export class FX {
     this.texts = [];
     this.rings = [];
     this.bolts = [];
-    this.shocks = [];
     this.shakeMag = 0;
     this.shakeX = 0;
     this.shakeY = 0;
@@ -119,14 +118,6 @@ export class FX {
     this.shakeMag = Math.min(24, Math.max(this.shakeMag, mag));
   }
 
-  // 大きな出来事（形態変化・竜の登場・合体など）：起きた場所から、放射状の光と衝撃波が R まで広がる。画面は塗らない
-  shock(x, y, color, R = 300) {
-    if (this.shocks.length >= 4) this.shocks.shift();
-    const n = this.ultra ? 8 : this.lite ? 14 : 22, o = rand(TAU);
-    this.shocks.push({ x, y, color, R, life: 0.75, max: 0.75, rays: Array.from({ length: n }, (_, i) => ({ a: o + ((i + rand(-0.3, 0.3)) / n) * TAU, w: rand(0.012, 0.034), l: rand(0.24, 0.5), d: rand(0.72, 1.05) })) });
-  }
-
-  // 画面全体の光は、ボスの撃破と復活だけ（ユーザーの指定）。ほかの大きな出来事は shock
   screenFlash(a = 0.6, color = '#fff') {
     if (this.ultra) a *= 0.35;
     this.flash = Math.max(this.flash, a);
@@ -165,7 +156,6 @@ export class FX {
 
     this.rings = this.rings.filter((r) => (r.life -= dt) > 0);
     this.bolts = this.bolts.filter((b) => (b.life -= dt) > 0);
-    if (this.shocks.length) this.shocks = this.shocks.filter((s) => (s.life -= dt) > 0);
 
     if (this.shakeMag > 0.1) {
       this.shakeX = rand(-1, 1) * this.shakeMag;
@@ -202,7 +192,6 @@ export class FX {
     const { z, ex, ey } = this.view;
     const spin = (x, y, a) => { const c = Math.cos(a) * z, s = Math.sin(a) * z; ctx.setTransform(c, s, -s, c, x * z + ex, y * z + ey); };
     const back = () => ctx.setTransform(z, 0, 0, z, ex, ey);
-    if (this.shocks.length) this.drawShocks(ctx);
     // リング
     for (const r of this.rings) {
       const t = 1 - r.life / r.max;
@@ -288,41 +277,6 @@ export class FX {
     back();
     ctx.globalCompositeOperation = 'source-over';
     ctx.globalAlpha = 1;
-  }
-
-  drawShocks(ctx) {
-    ctx.globalCompositeOperation = 'lighter';
-    for (const s of this.shocks) {
-      if (!this.sees(s.x, s.y, s.R)) continue;
-      const t = 1 - s.life / s.max, e = 1 - (1 - t) ** 3, k = 1 - t, glow = s.R * (0.22 + 0.2 * e);
-      ctx.globalAlpha = 0.8 * k * k;
-      ctx.drawImage(softSprite(s.color), s.x - glow, s.y - glow, glow * 2, glow * 2);
-      // 先の尖った光の筋。外へ走りながら短くなる
-      for (const [col, wk, al] of [[s.color, 1, 0.75], ['#ffffff', 0.4, 0.9]]) {
-        ctx.globalAlpha = al * Math.min(1, k * 1.6);
-        ctx.fillStyle = col;
-        ctx.beginPath();
-        for (const r of s.rays) {
-          const r1 = s.R * r.d * (0.16 + 0.84 * e), r0 = Math.max(s.R * 0.05, r1 - s.R * r.l * (0.35 + 0.65 * k)), m = r0 + (r1 - r0) * 0.3, w = r.w * wk * s.R * (0.35 + 0.65 * k), c = Math.cos(r.a), q = Math.sin(r.a);
-          ctx.moveTo(s.x + c * r0, s.y + q * r0);
-          ctx.lineTo(s.x + c * m - q * w, s.y + q * m + c * w);
-          ctx.lineTo(s.x + c * r1, s.y + q * r1);
-          ctx.lineTo(s.x + c * m + q * w, s.y + q * m - c * w);
-          ctx.closePath();
-        }
-        ctx.fill();
-      }
-      // 衝撃波
-      ctx.globalAlpha = k;
-      ctx.strokeStyle = s.color;
-      ctx.lineWidth = 14 * k + 1;
-      ctx.beginPath(); ctx.arc(s.x, s.y, s.R * e, 0, TAU); ctx.stroke();
-      ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = 3 * k + 0.5;
-      ctx.stroke();
-    }
-    ctx.globalAlpha = 1;
-    ctx.globalCompositeOperation = 'source-over';
   }
 
   drawTexts(ctx, time) {
