@@ -461,6 +461,26 @@ function nextHomeGem() {
   save.homeBag = bag.length ? bag : homeDeck(homeGem);
   persist();
 }
+// ホームの「今すぐ更新」。途中の様子はボタンの文字で出す（ホームを開き直しても続きが出る）
+const UPD_LABEL = '今すぐ更新';
+const UPD_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3L20 9.4"/><path d="M20 4.4v5h-5"/></svg>';
+let updText = '';
+function setUpd(t) {
+  updText = t;
+  const b = $('#t-upd');
+  if (!b) return;
+  b.disabled = !!t;
+  $('span', b).textContent = t || UPD_LABEL;
+}
+async function runUpdate() {
+  if (updText) return;
+  setUpd('確認中…');
+  const r = await app.updateNow(() => setUpd('更新中…'));
+  // 新しい版が入ったら、main.js がこのあと読み込み直す
+  if (r === 'done') return;
+  setUpd(r === 'latest' ? '最新版です' : '更新できません');
+  setTimeout(() => setUpd(''), 2400);
+}
 export function showTitle() {
   audio.playBgm('title');
   nextHomeGem();
@@ -470,7 +490,7 @@ export function showTitle() {
   const chars = (s) => (titleIntro ? [...s].map((c, i) => `<span style="--i:${i}">${c}</span>`).join('') : s);
   const node = el(`
     <div class="screen title-screen ${titleIntro ? 'intro' : ''}" data-nav="home" style="--acc:${gemColor(cid)}">
-      <div class="title-top">${rankChip()}${coinPill()}</div>
+      <div class="title-top">${rankChip()}<button class="t-upd" id="t-upd" ${updText ? 'disabled' : ''}>${UPD_ICON}<span>${updText || UPD_LABEL}</span></button>${coinPill()}</div>
       <div class="logo" aria-label="JEWEL SURVIVOR"><div class="l1">${chars('JEWEL')}</div><div class="l2">${chars('SURVIVOR')}</div></div>
       <div class="title-hero">
         <div class="th-gem"><img src="${gemIcon(cid, 160)}" alt=""></div>
@@ -488,6 +508,7 @@ export function showTitle() {
   tap('#t-play', showCharSelect);
   tap('#t-rank', showRank);
   tap('#t-howto', showHowTo);
+  tap('#t-upd', runUpdate);
   if (!loginBonus()) philosNotice();
   // 宝石をその場で描く（最初の 1 回はシェーダーの準備に少しかかるので、画面を出してから）
   $('.th-gem', node).style.setProperty('--dir', Math.random() < 0.5 ? 1 : -1);

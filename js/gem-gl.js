@@ -405,6 +405,8 @@ vec3 trace(vec3 ro, vec3 rd, vec3 rr, float ior, out bool hit){
   vec3 outv = vec3(F * env(rw) * flagF(rw)) * uSheen;
   float k = 1. / ior, ct = sqrt(max(0., 1. - k * k * (1. - ci * ci)));
   vec3 v = k * rd + (k * ci - ct) * n; vec3 T = vec3(1. - F);
+  // 2 色の石：上の色（緑）の所から入った光は、下を通っても上の色のままにする（緑の側にピンクが映り込まないように）
+  float bx = p.x;
   for (int b = 0; b < 8; b++) {
     if (max(T.x, max(T.y, T.z)) < .004) break;
     float tm = 1e9; int ei = -1;
@@ -412,7 +414,7 @@ vec3 trace(vec3 ro, vec3 rd, vec3 rr, float ior, out bool hit){
     if (ei < 0) break;
     vec3 s = uSig;
     if (uPleoOn > 0.) { float w = abs(v.z); s = uSig * w + uPleo * (1. - w); }
-    if (uBiOn > 0.) { vec3 m = p + v * tm * .5; s = mix(uSig, uSig2, clamp((m.x - uBiAt) / .18 + .5, 0., 1.)); }
+    if (uBiOn > 0.) { vec3 m = p + v * tm * .5; s = mix(uSig, uSig2, clamp((max(m.x, bx) - uBiAt) / .18 + .5, 0., 1.)); }
     T *= exp(-s * tm); p += v * tm; n = uP[ei].xyz; ci = dot(n, v); F = fres(ci, 1. / ior);
     if (F < 1.) { k = ior; ct = sqrt(max(0., 1. - k * k * (1. - ci * ci))); outv += T * (1. - F) * env(uR * (k * v + (ct - k * ci) * n)); T *= F; }
     v -= 2. * ci * n; p -= n * 1e-5;
