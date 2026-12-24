@@ -192,7 +192,11 @@ function afterChange(acted) {
   renderGuide();
   renderDeck();
   renderPins();
-  if (acted) { persist(); refreshNav(); metaAch(); }
+  // メニューの赤い印は、時間だけで変わるとき（来客が来た・帰った など）も合わせる
+  const alert = B.bizAlerts(st, avgRun(), todayStr()).any;
+  if (acted || alert !== ui.alert) refreshNav();
+  ui.alert = alert;
+  if (acted) { persist(); metaAch(); }
   if (save.coins !== ui.coins) { ui.coins = save.coins; refreshCoinPill(); }
   newsCheck();
 }
@@ -412,8 +416,10 @@ function renderPins() {
   const st = ui.st, box = $('#bxpins', ui.node);
   if (!box) return;
   const pins = [];
-  if (st.finds.length) { const f = st.finds[0]; pins.push(`<button class="bx-pin" data-act="find" data-id="${f.id}">◆ 名石${st.finds.length > 1 ? ` ×${st.finds.length}` : ''}</button>`); }
-  if (st.vip) pins.push(`<button class="bx-pin vip" data-act="vip">♛ ${B.vipKind(st.vip).name}</button>`);
+  // call：メニューの赤い印の元になっているもの（未決定の名石・まだ開いていない来客）は、脈打って知らせる
+  const pin = (call, html) => pins.push(`<span class="bx-pw${call ? ' call' : ''}">${html}</span>`);
+  if (st.finds.length) { const f = st.finds[0]; pin(true, `<button class="bx-pin" data-act="find" data-id="${f.id}">◆ 名石${st.finds.length > 1 ? ` ×${st.finds.length}` : ''}</button>`); }
+  if (st.vip) pin(!st.vip.seen, `<button class="bx-pin vip" data-act="vip">♛ ${B.vipKind(st.vip).name}</button>`);
   setHTML(box, pins.join(''));
 }
 
@@ -698,7 +704,8 @@ function vipOdds(K, a) {
 function vipSheet() {
   const st = ui.st, v0 = st.vip;
   if (!v0) return;
-  v0.seen = true;
+  // 見たら印の動きと、メニューの赤い印をその場で止める
+  if (!v0.seen) { v0.seen = true; afterChange(true); }
   const K = B.vipKind(v0);
   let res = null;
   const render = () => {
