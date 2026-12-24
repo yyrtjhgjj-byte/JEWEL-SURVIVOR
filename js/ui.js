@@ -1495,6 +1495,56 @@ function gachaCardHTML(r, big) {
 }
 
 // ------------------------------------------------------------------ 交換所
+// 個数を選ぶ行：[−] n [＋] と、＋10・＋100・最大（最大まで上げたら最小に戻す）。max は選べる上限。変わるたびに on(n) を呼ぶ
+function qtyRow(max, on) {
+  let n = 1;
+  const box = el(`<div class="qty"><div class="qty-n"><button class="iconbtn" data-d="-1" aria-label="1 減らす">−</button><b></b><button class="iconbtn" data-d="1" aria-label="1 増やす">＋</button></div>
+    <div class="qty-q">${[10, 100].filter((v) => max >= v).map((v) => `<button class="btn small" data-d="${v}">＋${v}</button>`).join('')}<button class="btn small" data-m></button></div></div>`);
+  const set = (v) => {
+    n = Math.max(1, Math.min(max, v));
+    $('b', box).textContent = fmt(n);
+    $('[data-d="-1"]', box).disabled = n <= 1;
+    box.querySelectorAll('[data-d]').forEach((b) => { if (+b.dataset.d > 0) b.disabled = n >= max; });
+    $('[data-m]', box).textContent = n >= max && max > 1 ? '最小' : '最大';
+    $('[data-m]', box).disabled = max <= 1;
+    on(n);
+  };
+  box.addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b || b.disabled) return;
+    audio.tap();
+    // 1 個のときの ＋10・＋100 は、ちょうど 10・100 にする
+    if (b.dataset.m !== undefined) set(n >= max ? 1 : max);
+    else { const d = +b.dataset.d; set(d > 1 && n === 1 ? d : n + d); }
+  });
+  return { box, init: () => set(1), get n() { return n; } };
+}
+// 交換の個数を選ぶシート
+function exchangeSheet(t, done) {
+  const cost = EXCHANGE[t], max = Math.floor((save.dust || 0) / cost);
+  if (max < 1) return;
+  openSheet(`<div class="sht-head"><img class="sht-ico" src="${roughIcon(t, ROUGH[t].color, 96)}" alt=""><div><div class="sht-name">${ROUGH[t].name}</div><div class="sht-sub">所持 ${fmt(save.rough[t] || 0)}</div></div></div>
+    <div class="sht-body"><div id="xq"></div>
+      <div class="sht-kv"><span>使うジェムダスト</span><b id="xu"></b></div>
+      <div class="sht-kv"><span>残り</span><b id="xr"></b></div></div>
+    <div class="sht-acts"><button class="btn big primary" data-sact>交換</button><button class="btn" data-close>閉じる</button></div>`, (sh, close) => {
+    const q = qtyRow(max, (n) => { $('#xu', sh).textContent = fmt(cost * n); $('#xr', sh).textContent = fmt((save.dust || 0) - cost * n); });
+    $('#xq', sh).appendChild(q.box);
+    q.init();
+    let used = false;
+    $('[data-sact]', sh).onclick = () => {
+      if (used || (save.dust || 0) < cost * q.n) return;
+      used = true;
+      save.dust -= cost * q.n;
+      save.rough[t] = (save.rough[t] || 0) + q.n;
+      persist();
+      audio.levelUp();
+      haptic();
+      done();
+      close();
+    };
+  });
+}
 export function showExchange(onClose) {
   const ov = el(`<div class="screen dim at-over">
     <div class="panel exch">
@@ -1502,7 +1552,7 @@ export function showExchange(onClose) {
       <div id="xl"></div>
       <div class="pfoot"><button class="btn" id="xok">閉じる</button></div>
     </div></div>`);
-  // 交換できるもの（押したときの中身）。行は変わったところだけ書き換える
+  // 交換できるもの（押すと、個数か宝石を選ぶ画面を開く）。行は変わったところだけ書き換える
   const acts = {};
   const render = () => {
     $('#xd', ov).textContent = fmt(save.dust || 0);
@@ -1513,15 +1563,15 @@ export function showExchange(onClose) {
         <button class="btn small gold" data-x="${key}" ${dust >= cost ? '' : 'disabled'}>${cost}</button></div>`;
     };
     for (const t of ['mystic', 'large']) {
-      acts[t] = { cost: EXCHANGE[t], fn: () => { save.rough[t] = (save.rough[t] || 0) + 1; } };
-      row(t, roughIcon(t, ROUGH[t].color, 72), ROUGH[t].name, `所持 ${save.rough[t] || 0}`, EXCHANGE[t]);
+      acts[t] = { rough: t };
+      row(t, roughIcon(t, ROUGH[t].color, 72), ROUGH[t].name, `所持 ${fmt(save.rough[t] || 0)}`, EXCHANGE[t]);
     }
     // 選べる原石：押すと宝石を選ぶ画面を開き、選んでから交換する
     html += '<div class="exch-label">指定原石（宝石を指定して交換）</div>';
     for (const t of ROUGH_IDS.slice().reverse()) {
       const have = pickRoughs().filter((x) => x.tier === t).reduce((a, x) => a + x.n, 0);
       acts['p' + t] = { pick: t };
-      row('p' + t, roughIcon(t, ROUGH[t].color, 72), `指定${ROUGH[t].name}`, `所持 ${have}`, EXCHANGE.pick[t]);
+      row('p' + t, roughIcon(t, ROUGH[t].color, 72), `指定${ROUGH[t].name}`, `所持 ${fmt(have)}`, EXCHANGE.pick[t]);
     }
     setHTML($('#xl', ov), html);
   };
@@ -1529,14 +1579,9 @@ export function showExchange(onClose) {
     const b = e.target.closest('[data-x]');
     if (!b || b.disabled) return;
     const a = acts[b.dataset.x];
-    if (a.pick) { audio.tap(); pickRoughDialog(a.pick, render); return; }
-    if ((save.dust || 0) < a.cost) return;
-    save.dust -= a.cost;
-    a.fn();
-    persist();
-    audio.levelUp();
-    haptic();
-    render();
+    audio.tap();
+    if (a.pick) pickRoughDialog(a.pick, render);
+    else exchangeSheet(a.rough, render);
   });
   render();
   screens().appendChild(ov);
@@ -1546,7 +1591,8 @@ export function showExchange(onClose) {
 
 // 選べる原石の宝石を選ぶ画面（その宝石の最高品質も出す）。交換したら done で交換所を描き直す
 function pickRoughDialog(tier, done) {
-  const R = ROUGH[tier], cost = EXCHANGE.pick[tier];
+  const R = ROUGH[tier], cost = EXCHANGE.pick[tier], max = Math.floor((save.dust || 0) / cost);
+  if (max < 1) return;
   let sel = null;
   const ov = el(`<div class="screen dim at-over">
     <div class="panel exch pick-rough">
@@ -1556,26 +1602,29 @@ function pickRoughDialog(tier, done) {
         const g = j && j.n ? GRADES[j.best] : null;
         return `<button class="rp" data-id="${id}"><img src="${gemIcon(id, 72)}"><span>${GEMS[id].jp}</span>${g ? `<i class="pk-g ${g.id === 'SS' ? 'prism-text' : ''}" style="${g.id === 'SS' ? '' : `color:${g.color}`}">${g.id}</i>` : ''}</button>`;
       }).join('')}</div>
-      <div class="pk-btns"><button class="btn" id="pc">やめる</button><button class="btn gold" id="pg" disabled>交換 ${cost}</button></div>
+      <div class="pk-foot"><div id="pq"></div><div class="pk-btns"><button class="btn" id="pc">やめる</button><button class="btn gold" id="pg" disabled></button></div></div>
     </div></div>`);
+  const q = qtyRow(max, (n) => { $('#pg', ov).textContent = `交換 ${fmt(cost * n)}`; });
+  $('#pq', ov).appendChild(q.box);
+  q.init();
   ov.querySelectorAll('.rp').forEach((b) => (b.onclick = () => {
     audio.tap();
     sel = b.dataset.id;
     ov.querySelectorAll('.rp').forEach((x) => x.classList.toggle('on', x === b));
-    const go = $('#pg', ov);
-    go.disabled = (save.dust || 0) < cost;
+    $('#pg', ov).disabled = false;
   }));
   $('#pc', ov).onclick = () => { audio.tap(); ov.remove(); };
   $('#pg', ov).onclick = () => {
-    if (!sel || (save.dust || 0) < cost) return;
-    save.dust -= cost;
+    const n = q.n;
+    if (!sel || (save.dust || 0) < cost * n) return;
+    save.dust -= cost * n;
     const k = pickKey(sel, tier);
     save.pickRough = save.pickRough || {};
-    save.pickRough[k] = (save.pickRough[k] || 0) + 1;
+    save.pickRough[k] = (save.pickRough[k] || 0) + n;
     persist();
     audio.levelUp();
     haptic();
-    toast(`${GEMS[sel].jp}の${R.name}`, '「研磨」タブで磨けます', 'EXCHANGE');
+    toast(`${GEMS[sel].jp}の${R.name}${n > 1 ? ` ×${n}` : ''}`, '「研磨」タブで磨けます', 'EXCHANGE');
     ov.remove();
     done();
   };
