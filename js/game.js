@@ -27,6 +27,7 @@ import { BOSS_ART, BOSS_MATES } from './boss-art.js';
 import { spriteOf, putEnemy, bakedArt, drawPlayer, xpSprite, itemSprite, roughSprite, backgroundTile, starSprite, dotSprite, softSprite, gemSprite } from './render.js';
 import { audio, FEVER_TEMPO } from './audio.js';
 import { drawCircleWarn, warnLine } from './gimmick-kit.js';
+import './zmey.js';
 import { beginDuel, resumeDuel, stepScene, stepArena, drawDuelFloor, drawDuelWall, drawScene, dragonAir, dragonWarn, duelAvoid } from './duel.js';
 import { diagNote, diagQuality } from './diag.js';
 import { save } from './save.js';
@@ -1515,11 +1516,14 @@ export class Game {
     for (const b of this.ebullets) {
       if (b.mob && this.timeStopT > 0) continue;
       // その場で待ってから、自機へ飛ぶ弾（wait：待つ秒数、go：飛ぶ速さ）
+      // 置く弾（stop：置くまでの秒数）：置く所へ飛んで止まる。飛んでいる間は当たらない（描くときも、薄い粒と置く所の印だけ）
+      if (b.stop > 0 && (b.stop -= dt) <= 0) { b.vx = b.vy = 0; this.fx.ring(b.x, b.y, b.r * 0.6, b.r * 2.4, 0.22, b.color, 3); }
       if (b.wait > 0 && (b.wait -= dt) <= 0) { const a = Math.atan2(p.y - b.y, p.x - b.x); b.vx = Math.cos(a) * b.go; b.vy = Math.sin(a) * b.go; }
       const bm = this.hyper ? 1.2 : 1;
       b.x += b.vx * dt * bm;
       b.y += b.vy * dt * bm;
       b.life -= dt;
+      if (b.stop > 0) continue;
       const rr = b.r + p.r - 3;
       if ((b.x - p.x) ** 2 + (b.y - p.y) ** 2 < rr * rr) {
         this.hurtPlayer(b.dmg, { src: 'bullet' });
@@ -2117,7 +2121,7 @@ export class Game {
       if (!f.boom) {
         f.boom = true;
         this.fx.shake(28);
-        this.fx.screenFlash(0.8, '#ffd0c8');
+        this.fx.shock(p.x, p.y, '#ff8a90', Math.max(W, H));
         for (let i = 0; i < 4; i++) this.fx.ring(p.x, p.y, 20, Math.max(W, H) * (0.5 + i * 0.25), 0.7 + i * 0.25, i % 2 ? '#ffd24a' : '#ff4a5a', 10 - i * 2);
         this.fx.burst(p.x, p.y, '#ff4a5a', 50, 700, 1.4, 22);
         this.fx.burst(p.x, p.y, '#ffd24a', 40, 500, 1.2, 16);
@@ -2919,13 +2923,13 @@ export class Game {
     c.sort((a, b) => b.hp - a.hp);
     return c.slice(0, n);
   }
-  // ステージ st のランで使う敵の絵（render.js の warmEnemySprites で先に描く。出てくる順に、雑魚 → ライトクリスタル → ボス → 大きいエリート）
+  // ステージ st のランで使う敵の絵（render.js の warmEnemySprites で先に描く。出てくる順に、雑魚 → ライトクリスタル → ボスと連れ（ズメイの落ちる首のように、敵ではない絵だけの連れもある） → 大きいエリート）
   static warmList(st) {
     const mobs = [...new Set((st.waves || []).flatMap((w) => w[1]))].filter((id) => ENEMIES[id]);
     const mob = (id, k) => { const d = ENEMIES[id], spr = d.sprite || id; return [spr, Math.round(d.r * k), d.tint || (st.tint && !d.ai && !d.prop ? TINT(id, st.tint) : null), 2]; };
     const bosses = [...new Set(st.events.filter((e) => e.type === 'boss').map((e) => e.enemy))];
     const elites = [...new Set(st.events.filter((e) => e.type === 'elite').map((e) => e.enemy))].filter((id) => ENEMIES[id]);
-    return [...mobs.map((id) => mob(id, 1)), mob('crystal', 1), ...bosses.flatMap((id) => (id === 'ouroboros' ? Array.from({ length: SERPENT_WARM }, (_, i) => () => warmSerpent(i)) : [id, ...(BOSS_MATES[id] || [])].map((m) => [ENEMIES[m].sprite || m, ENEMIES[m].r, ENEMIES[m].tint || null]))), ...elites.map((id) => mob(id, 1.5))];
+    return [...mobs.map((id) => mob(id, 1)), mob('crystal', 1), ...bosses.flatMap((id) => (id === 'ouroboros' ? Array.from({ length: SERPENT_WARM }, (_, i) => () => warmSerpent(i)) : [id, ...(BOSS_MATES[id] || [])].map((m) => { const d = ENEMIES[m] || { r: ENEMIES[id].r }; return [d.sprite || m, d.r, d.tint || null]; }))), ...elites.map((id) => mob(id, 1.5))];
   }
   // 敵を描く順。節のつながったワームは、尾から頭へ描く（出てきた順だと、節が頭の口に重なる）
   drawOrder() {
@@ -3322,6 +3326,7 @@ export class Game {
     ctx.globalCompositeOperation = 'lighter';
     for (const b of this.ebullets) {
       if (!this.inView(b, 20)) continue;
+      if (b.stop > 0) { const q = b.r * 0.9; ctx.globalAlpha = 0.5; ctx.drawImage(dotSprite(b.color), b.x - q, b.y - q, q * 2, q * 2); ctx.globalAlpha = 1; continue; }
       const s = b.r * 2.2;
       ctx.drawImage(dotSprite(b.color || '#ff3ddc'), b.x - s, b.y - s, s * 2, s * 2);
     }
@@ -3329,7 +3334,17 @@ export class Game {
     // 敵弾は 黒の外縁 → 白の縁 → 色の芯 の順に重ねる（どんな背景・エフェクトの上でも見えるように）
     const vis = this._eb || (this._eb = []);
     vis.length = 0;
-    for (const b of this.ebullets) if (this.inView(b, 20)) vis.push(b);
+    for (const b of this.ebullets) if (this.inView(b, 20) && !(b.stop > 0)) vis.push(b);
+    for (const b of this.ebullets) {
+      // 置く所の印（破線の輪）と、飛び出す直前に縮む輪
+      const near = b.stop > 0 ? 0 : b.wait > 0 && b.wait < 0.4 ? b.wait / 0.4 : -1;
+      if (near < 0) continue;
+      ctx.strokeStyle = near ? '#ffffff' : b.color;
+      ctx.lineWidth = near ? 2.5 : 2;
+      if (!near) ctx.setLineDash([5, 5]);
+      ctx.beginPath(); ctx.arc(b.x + (b.stop > 0 ? b.vx * b.stop : 0), b.y + (b.stop > 0 ? b.vy * b.stop : 0), near ? b.r * (0.8 + 1.8 * near) : b.r, 0, TAU); ctx.stroke();
+      if (!near) ctx.setLineDash([]);
+    }
     const disc = (grow, color) => {
       ctx.fillStyle = color;
       ctx.beginPath();

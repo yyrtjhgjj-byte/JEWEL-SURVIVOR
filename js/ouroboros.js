@@ -235,7 +235,7 @@ function closeRing(g, e, o) {
   e.invulnT = 0;
   o.gild = 1;
   g.fx.shake(22);
-  g.fx.screenFlash(0.75, '#ffd98a');
+  g.fx.shock(e.x, e.y, '#ffd98a', g.viewR);
   g.fx.ring(r.cx, r.cy, o.R0, g.viewR * 1.1, 0.9, '#ffd24a', 14);
   banner(g, 'OUROBOROS', 'boss', '己の尾を咥える');
   audio.playBgm('ouroboros');
@@ -321,7 +321,7 @@ export function ouroborosAI(g, e, dt, dist, mv) {
       for (let i = 0; i < g.ebullets.length && i < 120; i++) g.fx.burst(g.ebullets[i].x, g.ebullets[i].y, '#ffe9a0', 2, 80, 0.35, 6);
       g.ebullets.length = 0;
       g.fx.shake(14);
-      g.fx.screenFlash(0.5, '#8affc0');
+      g.fx.shock(e.x, e.y, '#8affc0', g.viewR * 0.7);
       audio.evolve();
       startCoil(g, e, o, 0);
     } else {

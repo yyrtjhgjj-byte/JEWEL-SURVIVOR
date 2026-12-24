@@ -8,6 +8,7 @@ import { bakedArt, softSprite, starSprite } from './render.js';
 import { audio } from './audio.js';
 import { hashRng, paintGoldBox } from './gimmick-kit.js';
 import { heap, drawShadow, wing } from './duel.js';
+import { rubble, dust } from './rubble.js';
 import { tutStart, tutStep, tutDraw } from './nest-tut.js';
 
 const NEST_BOT = 4;
@@ -42,6 +43,23 @@ function spin(id) {
 }
 const canEvo = (g) => g.weapons.some((w) => !w.evolved);
 
+// 川の竜（stage.trio）：瓦礫 1 つから箱が 3 つ出る。同じ組の中身が 2 つそろうとその中身をもう 1 回、3 つそろうと JACKPOT。
+// s.sets は 組の番号 → { got 決まった中身の並び, left まだ開けていない数, hit そろった知らせ }
+const TRIO = { n: 3, fan: 0.78, d: 112, show: 2.6 };
+function settle(h, R) {
+  const g = h.g, s = h.s, S = R.set && s.sets.get(R.set);
+  if (!S) return [];
+  S.got.push(R.id);
+  S.t = 0;
+  const n = S.got.filter((q) => q === R.id).length;
+  if (n < 2) return [];
+  S.hit = { id: R.id, n, t: 0 };
+  audio.slotBig();
+  g.fx.shake(7);
+  if (n === 3) { audio.slotJackpot(); g.fx.confetti(g.player.x, g.player.y, 90, 520); return give(g, 'jack'); }
+  return give(g, R.id === 'evo' && !canEvo(g) ? 'up6' : R.id);
+}
+
 // 中身を渡す。返すのは、宝箱と同じ形の一覧（頭の上に出す）
 function give(g, id) {
   const p = g.player, items = [];
@@ -66,43 +84,6 @@ function give(g, id) {
   return items;
 }
 
-// 瓦礫：折れた柱と石のかけら（3 種類）。k は掘れた割合の段（0〜2）で、進むほど崩れて金が見える
-function rubble(z, v, k) {
-  return bakedArt(`nestrub${v}:${k}`, 70, z, (x) => {
-    const r = hashRng(v + 11, 7, 5);
-    x.fillStyle = 'rgba(0,0,0,0.45)';
-    x.beginPath(); x.ellipse(0, 12, 58, 26, 0, 0, TAU); x.fill();
-    // 下からのぞく金
-    const gold = (cx, cy, R) => { x.fillStyle = '#7a4a08'; x.beginPath(); x.ellipse(cx, cy + 1.5, R, R * 0.5, 0, 0, TAU); x.fill(); x.fillStyle = '#ffc94a'; x.beginPath(); x.ellipse(cx, cy, R, R * 0.5, 0, 0, TAU); x.fill(); x.fillStyle = '#fff0b0'; x.beginPath(); x.ellipse(cx - R * 0.2, cy - R * 0.1, R * 0.45, R * 0.18, 0, 0, TAU); x.fill(); };
-    for (let i = 0; i < 9 + k * 10; i++) { const a = r() * TAU, d = Math.sqrt(r()) * 44; gold(Math.cos(a) * d, 10 + Math.sin(a) * d * 0.42, 4 + r() * 3); }
-    // 石：上面・左・右の 3 面で塗る
-    const block = (cx, cy, w, h, d, a) => {
-      x.save(); x.translate(cx, cy); x.rotate(a);
-      const pts = [[-w, -h], [w, -h], [w, h], [-w, h]];
-      x.lineJoin = 'round';
-      x.fillStyle = '#3a332f'; x.strokeStyle = '#14100e'; x.lineWidth = 2;
-      x.beginPath(); x.moveTo(-w, h); x.lineTo(w, h); x.lineTo(w, h + d); x.lineTo(-w, h + d); x.closePath(); x.fill(); x.stroke();
-      const gr = x.createLinearGradient(-w, -h, w, h); gr.addColorStop(0, '#a4968a'); gr.addColorStop(1, '#655a52');
-      x.fillStyle = gr; x.beginPath(); pts.forEach(([a1, b1], i) => (i ? x.lineTo(a1, b1) : x.moveTo(a1, b1))); x.closePath(); x.fill(); x.stroke();
-      x.strokeStyle = 'rgba(255,240,220,0.35)'; x.lineWidth = 1; x.beginPath(); x.moveTo(-w + 1.5, h - 1.5); x.lineTo(-w + 1.5, -h + 1.5); x.lineTo(w - 1.5, -h + 1.5); x.stroke();
-      x.strokeStyle = 'rgba(20,14,12,0.55)'; x.beginPath(); x.moveTo(-w * 0.3, -h); x.lineTo(-w * 0.05, 0); x.lineTo(-w * 0.35, h); x.stroke();
-      x.restore();
-    };
-    const n = [9, 6, 3][k];
-    const list = [];
-    for (let i = 0; i < 9; i++) { const a = r() * TAU, d = 12 + r() * 34; list.push([Math.cos(a) * d, Math.sin(a) * d * 0.55 - 2, 8 + r() * 9, 6 + r() * 6, 5 + r() * 6, (r() - 0.5) * 0.9]); }
-    list.slice(0, n).sort((a, b) => a[1] - b[1]).forEach((b) => block(...b));
-    // 折れた柱（掘り切る前まで立っている）
-    if (k < 2) {
-      const cx = v === 1 ? -14 : v === 2 ? 16 : 0, h = 34 - k * 14, w = 13;
-      const gr = x.createLinearGradient(cx - w, 0, cx + w, 0); gr.addColorStop(0, '#5a5049'); gr.addColorStop(0.35, '#c2b3a4'); gr.addColorStop(1, '#4a413b');
-      x.fillStyle = gr; x.strokeStyle = '#14100e'; x.lineWidth = 2;
-      x.beginPath(); x.moveTo(cx - w, 4); x.lineTo(cx - w, -h + 6); x.lineTo(cx - w * 0.3, -h); x.lineTo(cx + w * 0.2, -h + 9); x.lineTo(cx + w, -h + 2); x.lineTo(cx + w, 4); x.ellipse(cx, 4, w, 5, 0, 0, Math.PI); x.closePath(); x.fill(); x.stroke();
-      x.strokeStyle = 'rgba(30,22,18,0.5)'; x.lineWidth = 1.4;
-      for (const q of [-0.5, 0, 0.5]) { x.beginPath(); x.moveTo(cx + w * q, 6); x.lineTo(cx + w * q, -h + 10); x.stroke(); }
-    }
-  });
-}
 // 金の宝箱と、うしろの光
 function goldBox(z) {
   return bakedArt('nestbox', 32, z, paintGoldBox);
@@ -126,7 +107,7 @@ function moveBoxes(h, dt) {
       if (k >= 1) b.gone = true;
       continue;
     }
-    const k = Math.min(1, b.t / 0.5);
+    const k = Math.max(0, Math.min(1, b.t / 0.5));
     b.x = b.x0 + (b.x1 - b.x0) * k;
     b.y = b.y0 + (b.y1 - b.y0) * k;
     b.z = Math.sin(k * Math.PI) * 62;
@@ -140,7 +121,7 @@ const NEST = {
   init(h) {
     // dug：掘り終えた瓦礫（途中保存から戻っても、もう一度掘れないように）
     // skip：これから飛ぶ秒数、opens：開けた数、boxes：盤面の金の宝箱、reel：中身を決めているところ、wait：0 になり、中身が決まるのを待っている
-    h.s = { skip: 0, rate: 0, opens: 0, boxes: [], reels: [], reel: null, dig: null, wait: false, fly: null, sec: 999, dug: new Set(), tut: 99, aim: null };
+    h.s = { skip: 0, rate: 0, opens: 0, boxes: [], reels: [], reel: null, dig: null, wait: false, fly: null, sec: 999, dug: new Set(), tut: 99, aim: null, sets: new Map(), setNo: 0 };
     tutStart(h);
   },
   terrain(h, r, ox, oy, c) {
@@ -159,7 +140,7 @@ const NEST = {
   // 途中保存：開けた数・掘った瓦礫・まだ開けていない箱（戻ったら自機のそばに置く）・まだ決まっていない中身
   save(h) {
     const s = h.s;
-    return { opens: s.opens, skip: s.skip, wait: s.wait, boxes: s.boxes.filter((b) => b.take === undefined).length, reels: [...(s.reel && !s.reel.done ? [s.reel.id] : []), ...s.reels.map((r) => r.id)], dug: [...s.dug] };
+    return { opens: s.opens, skip: s.skip, wait: s.wait, boxes: s.boxes.filter((b) => b.take === undefined).map((b) => b.set || 0), reels: [...(s.reel && !s.reel.done ? [s.reel] : []), ...s.reels].map((r) => [r.id, r.set || 0]), sets: [...s.sets].map(([k, S]) => [k, S.got]), dug: [...s.dug] };
   },
   load(h, v) {
     const s = h.s, p = h.g.player;
@@ -170,8 +151,12 @@ const NEST = {
     s.wait = !!v.wait;
     s.dug = new Set(v.dug || []);
     h.chunks.clear();
-    for (let i = 0; i < (v.boxes || 0); i++) { const a = -Math.PI / 2 + i * 0.9, x = p.x + Math.cos(a) * 92, y = p.y + Math.sin(a) * 92; s.boxes.push({ x, y, x0: x, y0: y, x1: x, y1: y, t: 0 }); }
-    for (const id of v.reels || []) if (ID[id]) s.reels.push(spin(id));
+    s.sets = new Map((v.sets || []).map(([k, got]) => [k, { got, t: 0 }]));
+    s.setNo = Math.max(0, ...s.sets.keys());
+    // v395 までの保存は、箱が数だけ・中身が id だけ
+    const boxes = Array.isArray(v.boxes) ? v.boxes : Array(v.boxes || 0).fill(0);
+    boxes.forEach((set, i) => { const a = -Math.PI / 2 + i * 0.9, d = 92 + Math.floor(i / 7) * 70, x = p.x + Math.cos(a) * d, y = p.y + Math.sin(a) * d; s.boxes.push({ x, y, x0: x, y0: y, x1: x, y1: y, t: 0, set }); });
+    for (const q of v.reels || []) { const [id, set] = Array.isArray(q) ? q : [q, 0]; if (ID[id]) s.reels.push({ ...spin(id), set }); }
   },
   // 画面の時計に足す分（箱を開けたとき）
   skip(h, dt) {
@@ -216,23 +201,25 @@ const NEST = {
       const k0 = Math.floor(on.dig * 7);
       on.dig += dt / NEST_SET.dig;
       const k1 = Math.floor(on.dig * 7);
-      if (Math.random() < dt * 26) g.fx.add(on.x + rand(-34, 34), on.y + rand(-14, 14), rand(-70, 70), rand(-190, -80), 0.6, rand(3, 6), pick(['#a4968a', '#655a52', '#ffd24a']), 'conf', { g: 520, drag: 0.97 });
+      if (Math.random() < dt * 26) g.fx.add(on.x + rand(-34, 34), on.y + rand(-14, 14), rand(-70, 70), rand(-190, -80), 0.6, rand(3, 6), pick([...dust(g.stage.rubble, on.v).slice(0, 2), '#ffd24a']), 'conf', { g: 520, drag: 0.97 });
       if (k1 > k0) { audio.clink(on.dig); g.fx.shake(1.6); }
       if (on.dig >= 1) {
         on.done = true;
         s.dug.add(rubKey(on));
         // 箱は、掘った人から離れる向きへ飛び出す（出た瞬間に開いてしまわないように。開けるかどうかは自分で決める）
-        const a = p.moving ? Math.atan2(p.dirY, p.dirX) : Math.atan2(on.y - p.y, on.x - p.x) || rand(TAU), d = 92;
-        s.boxes.push({ x: on.x, y: on.y, x0: on.x, y0: on.y, x1: p.x + Math.cos(a) * d, y1: p.y + Math.sin(a) * d, t: 0 });
+        const a = p.moving ? Math.atan2(p.dirY, p.dirX) : Math.atan2(on.y - p.y, on.x - p.x) || rand(TAU), trio = g.stage.trio, d = trio ? TRIO.d : 92, set = trio ? ++s.setNo : 0;
+        if (trio) s.sets.set(set, { got: [], t: 0 });
+        for (let i = 0; i < (trio ? TRIO.n : 1); i++) { const q = a + (trio ? (i - 1) * TRIO.fan : 0); s.boxes.push({ x: on.x, y: on.y, x0: on.x, y0: on.y, x1: p.x + Math.cos(q) * d, y1: p.y + Math.sin(q) * d, t: -0.09 * i, set }); }
         g.fx.burst(on.x, on.y, '#ffd24a', 26, 320, 0.7, 13);
         g.fx.ring(on.x, on.y, 10, 90, 0.4, '#ffc94a', 6);
-        for (let i = 0; i < 14; i++) g.fx.add(on.x + rand(-20, 20), on.y, rand(-190, 190), rand(-300, -120), 0.8, rand(4, 9), pick(['#a4968a', '#655a52', '#3a332f']), 'conf', { g: 700, drag: 0.98 });
+        for (let i = 0; i < 14; i++) g.fx.add(on.x + rand(-20, 20), on.y, rand(-190, 190), rand(-300, -120), 0.8, rand(4, 9), pick(dust(g.stage.rubble, on.v)), 'conf', { g: 700, drag: 0.98 });
         g.fx.shake(6);
         audio.chestOpen();
       }
     }
 
     moveBoxes(h, dt);
+    for (const S of s.sets.values()) { S.t += dt; if (S.hit) S.hit.t += dt; }
 
     // 中身を決める
     if (!s.reel && s.reels.length) s.reel = s.reels.shift();
@@ -250,6 +237,7 @@ const NEST = {
           if ((R.id === 'evo') && !canEvo(g)) R.id = 'up6';
           R.list[R.list.length - 1] = R.id;
           const L = ID[R.id], items = give(g, R.id);
+          items.push(...settle(h, R));
           if (items.length) g.hooks.lootLines(g, items);
           g.fx.burst(p.x, p.y - 60, L.c, 14 + L.k * 14, 240 + L.k * 70, 0.7, 11);
           if (L.k >= 1) g.fx.ring(p.x, p.y, 12, 90 + L.k * 45, 0.45, L.c, 6);
@@ -268,7 +256,7 @@ const NEST = {
     s.rate = Math.max(9, s.skip / NEST_SET.roll);
     s.opens++;
     const pool = LOOTS.filter((l) => l.id !== 'evo' || canEvo(g));
-    s.reels.push(spin(weightedPick(pool, (l) => l.w).id));
+    s.reels.push({ ...spin(weightedPick(pool, (l) => l.w).id), set: b.set || 0 });
     g.hooks.skipPop(Math.round(cost));
     g.fx.burst(b.x, b.y, '#ffe07a', 30, 360, 0.7, 13);
     for (let i = 0; i < 16; i++) g.fx.add(b.x, b.y - 8, rand(-160, 160), rand(-360, -160), 0.9, rand(5, 9), pick(['#ffd24a', '#fff0b0', '#f2a81e']), 'conf', { g: 640, drag: 0.98 });
@@ -302,7 +290,7 @@ const NEST = {
   },
   // 瓦礫と金貨の山は、自機の攻撃に埋もれないよう、攻撃の上・敵の下に描く
   warn(h, ctx) {
-    const g = h.g, p = g.player, s = h.s, z = g.zoom * g.dpr;
+    const g = h.g, p = g.player, s = h.s, z = g.zoom * g.dpr, kind = g.stage.rubble;
     if (g.duel) return;
     for (const o of h.inView(p.x, p.y, h._v || (h._v = []))) {
       if (o.kind === 'heap') {
@@ -321,7 +309,7 @@ const NEST = {
         ctx.beginPath(); ctx.arc(o.x, o.y, o.r, 0, TAU); ctx.stroke();
         ctx.setLineDash([]);
       }
-      const st = o.done ? 2 : o.dig > 0.66 ? 2 : o.dig > 0.33 ? 1 : 0, c = rubble(z, o.v, st);
+      const st = o.done ? 2 : o.dig > 0.66 ? 2 : o.dig > 0.33 ? 1 : 0, c = rubble(kind, z, o.v, st);
       const sh = s.dig === o ? Math.sin(h.t * 46) * 1.3 : 0;
       ctx.globalAlpha = live ? 1 : 0.5;
       ctx.drawImage(c, o.x - c.half + sh, o.y - c.half, c.half * 2, c.half * 2);
@@ -362,7 +350,8 @@ const NEST = {
   // 中身のリール（自機の頭の上。数字に隠れないように、いちばん上に描く）
   top(h, ctx) {
     const p = h.g.player, R = h.s.reel;
-    if (R) drawReel(ctx, R, p.x, p.y - 84, h.t);
+    if (h.g.stage.trio) drawTrio(h, ctx);
+    else if (R) drawReel(ctx, R, p.x, p.y - 84, h.t);
     tutDraw(h, ctx);
   },
 };
@@ -408,6 +397,44 @@ function drawReel(ctx, R, x, y, t) {
   ctx.stroke();
   ctx.restore();
   ctx.textBaseline = 'alphabetic';
+}
+
+// 3 つの窓：同じ組の中身を並べる。回っている窓・決まった窓・まだの窓。そろった窓は光る
+function drawTrio(h, ctx) {
+  const s = h.s, p = h.g.player, R = s.reel;
+  let key = R && R.set, S = key && s.sets.get(key);
+  // 回っていない間も、そろえている途中の組は、箱のそばにいる間と決まってすぐの間は見せる
+  if (!S) for (const [k, q] of s.sets) if (q.got.length && (q.t < TRIO.show || (q.got.length < TRIO.n && s.boxes.some((b) => b.set === k && b.take === undefined && Math.hypot(b.x - p.x, b.y - p.y) < 240)))) { key = k; S = q; }
+  if (!S || h.g.duel) return;
+  const W = 76, H = 34, GAP = 5, x0 = p.x - (W * 3 + GAP * 2) / 2, y = p.y - 88 - H / 2, spinning = R && R.set === key && !R.done, hit = S.hit;
+  ctx.save();
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  for (let i = 0; i < TRIO.n; i++) {
+    const id = S.got[i], roll = spinning && i === S.got.length, L = id && ID[id], on = hit && id === hit.id, cx = x0 + i * (W + GAP) + W / 2, cy = y + H / 2;
+    const pop = on ? 1 + 0.2 * Math.max(0, 1 - hit.t / 0.3) : i === S.got.length - 1 ? 1 + 0.14 * Math.max(0, 1 - S.t / 0.2) : 1;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.scale(pop, pop);
+    const cut = 8;
+    ctx.beginPath(); ctx.moveTo(-W / 2, -H / 2); ctx.lineTo(W / 2, -H / 2); ctx.lineTo(W / 2, H / 2 - cut); ctx.lineTo(W / 2 - cut, H / 2); ctx.lineTo(-W / 2, H / 2); ctx.closePath();
+    ctx.fillStyle = 'rgba(8,8,12,0.9)';
+    ctx.fill();
+    const col = L ? (id === 'jack' ? `hsl(${(h.t * 300) % 360},100%,72%)` : L.c) : roll ? 'rgba(255,214,110,0.85)' : 'rgba(255,255,255,0.28)';
+    if (L) { ctx.globalAlpha = on ? 0.35 + 0.25 * Math.sin(h.t * 16) : 0.16; ctx.fillStyle = col; ctx.fill(); ctx.globalAlpha = 1; }
+    ctx.lineWidth = on ? 2.6 : L ? 1.6 : 1.2;
+    ctx.strokeStyle = col;
+    ctx.stroke();
+    ctx.font = '700 15px "Rajdhani", "IBM Plex Sans JP", sans-serif';
+    if (roll) {
+      ctx.clip();
+      const pos = R.pos, i0 = Math.floor(pos);
+      for (let q = i0 - 1; q <= i0 + 2; q++) { const l = ID[R.list[q]]; if (l) { ctx.fillStyle = l.c; ctx.fillText(l.t, 0, (q - pos) * -26 + 1); } }
+    } else { ctx.fillStyle = L ? col : 'rgba(255,255,255,0.45)'; ctx.fillText(L ? L.t : '？', 0, 1); }
+    ctx.restore();
+  }
+  ctx.restore();
+  if (hit && hit.t < 1.8) label(ctx, hit.n === 3 ? '3 つそろった　JACKPOT' : '2 つそろった　もう 1 回', p.x, y - 16, 18, hit.n === 3 ? `hsl(${(h.t * 300) % 360},100%,72%)` : ID[hit.id].c);
 }
 
 export const G5 = { nest: NEST };

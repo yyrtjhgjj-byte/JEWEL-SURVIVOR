@@ -10,6 +10,8 @@ import { save } from './save.js';
 const Q = (s) => document.querySelector(s);
 // tut：0 残り時間と瓦礫 → 1 掘る → 2 開ける → 99 終わり
 export function tutStart(h) {
+  // 川の竜（箱が 3 つずつ）では、箱のそろえ方だけを初回に話す
+  if (h.g.stage.trio) { h.s.tut = 99; h.s.trioTip = !save.seen.trioTip; return; }
   h.s.tut = save.seen.nestTut && !h.g.stage.tut ? 99 : 0;
 }
 // 世界の座標 → 画面の座標
@@ -54,6 +56,16 @@ function guide(text) {
 
 export function tutStep(h, dt) {
   const s = h.s, g = h.g, p = g.player;
+  if (s.trioTip) {
+    s.tutHold = s.boxes.length > 0;
+    if (g.bot || g.noRender) { s.trioTip = s.tutHold = false; return; }
+    if (s.boxes.length < 3 || s.boxes.some((b) => b.t < 0.75)) return;
+    s.trioTip = s.tutHold = false;
+    save.seen.trioTip = true;
+    const xs = s.boxes.slice(-3), x = xs.reduce((a, b) => a + b.x, 0) / 3, y = xs.reduce((a, b) => a + b.y, 0) / 3;
+    tip(g, toScreen(g, x, y - 8, 40 + Math.max(...xs.map((b) => Math.hypot(b.x - x, b.y - y)))), '3 つの宝箱', '<p>開けるかどうかは、1 つずつ選べる。開けるたびに残り時間が飛ぶ。</p><p>同じ 3 つの中身が <b>2 つそろう</b>と、その中身を<b>もう 1 回</b>もらえる。<b>3 つそろう</b>と <b>JACKPOT</b>。</p>', '開ける');
+    return;
+  }
   if (s.tut > 3) return;
   // 自動のテスト
   if (g.bot || g.noRender) { s.tut = 99; return; }

@@ -365,11 +365,12 @@ export const STAGES = [
   }),
 ];
 
-// 第5章：竜。count：残り時間を数えるステージ（中ボスなし。0 になると一対一のボスが来る。時刻は秒そのもので、下の 0.7 倍はかけない）
+// 第5章：竜。count：残り時間を数えるステージ（中ボスなし。0 になると一対一のボスが来る。時刻は秒そのもので、下の 0.7 倍はかけない）。
+// 曲（ユーザーの指定）：道中は dragon を共通で使い、竜の曲は 1 体ずつ作る。お通しの竜だけは、第4章の曲（boss4・ouroboros）のまま
 STAGES.push({
   id: 'otoshi', no: 23, chapter: 5, name: 'お通しの竜', en: 'COMPULSORY APPETIZER', count: true, time: 180,
   desc: '竜討伐の勝手を知ろう。',
-  hazard: 'nest', hazardText: '瓦礫・金の宝箱', hp: 4.8, dmg: 3, reward: 46000, bgm: 'boss4', bossBgm: 'boss4', finalBgm: 'ouroboros', tempBgm: true,
+  hazard: 'nest', rubble: 'stone', hazardText: '瓦礫・金の宝箱', hp: 4.8, dmg: 3, reward: 46000, bgm: 'boss4', bossBgm: 'boss4', finalBgm: 'ouroboros',
   pal: { bg: '#1c1209', grid: '255,190,90', mark: '255,214,130', dust: '255,226,170', glow: 'rgba(230,140,30,0.24)', accent: '#ffb33a' },
   tint: '#8a5626',
   waves: [
@@ -381,6 +382,23 @@ STAGES.push({
     { t: 105, type: 'elite', enemy: 'golem' }, { t: 130, type: 'swarm', enemy: 'bat', n: 70 }, { t: 150, type: 'elite', enemy: 'knight' }, { t: 180, type: 'boss', enemy: 'gehenna' },
   ],
   finalBoss: 'gehenna',
+}, {
+  // 名前は、ドブルィニャと竜の英雄叙事詩（ブィリーナ）で、竜のいるプチャイ川を母が戒める一節。英語名の欄はその原文（第4章と同じ形）。
+  // rubble：瓦礫の絵（rubble.js）、trio：箱が 3 つずつ出て、中身がそろうと当たり（hazards5.js）
+  id: 'puchai', no: 24, chapter: 5, name: '中つ瀬は火の如く斬る', en: 'А середняя\u2011то струйка как огонь сечет', count: true, time: 180,
+  desc: '三つの流れが荒れるプチャイ川。宝箱は 3 つずつ出て、中身がそろうと当たり。',
+  hazard: 'nest', rubble: 'river', trio: true, hazardText: '瓦礫・3 つの宝箱', hp: 5, dmg: 3.1, reward: 48000, bgm: 'dragon', finalBgm: 'zmey',
+  pal: { bg: '#0b0d1e', grid: '130,140,255', mark: '170,180,255', dust: '205,215,255', glow: 'rgba(80,90,230,0.22)', accent: '#8f9bff' },
+  tint: '#4a4f9a',
+  waves: [
+    [0, ['bat', 'quicksilver'], 70, 9], [20, ['bat', 'quicksilver', 'ghost'], 105, 13], [45, ['ghost', 'misbirth', 'bat', 'quicksilver'], 140, 16],
+    [80, ['golem', 'misbirth', 'ghost', 'bat', 'fuigo'], 175, 19], [125, ['leadknight', 'golem', 'misbirth', 'bat', 'fuigo'], 210, 22],
+  ],
+  events: [
+    { t: 18, type: 'elite', enemy: 'hinoko' }, { t: 40, type: 'swarm', enemy: 'bat', n: 40 }, { t: 60, type: 'elite', enemy: 'ghost' }, { t: 85, type: 'ring', enemy: 'quicksilver', n: 44 },
+    { t: 105, type: 'elite', enemy: 'golem' }, { t: 130, type: 'swarm', enemy: 'bat', n: 70 }, { t: 150, type: 'elite', enemy: 'leadknight' }, { t: 180, type: 'boss', enemy: 'zmey' },
+  ],
+  finalBoss: 'zmey',
 });
 
 // 12分ステージの 540秒前後はボス戦なので軽めに
@@ -439,6 +457,7 @@ const RUN = {
   distillatio: [4.7, 2.35, [130, 560, 3660], [690, 790, 2100]],
   coagulatio: [5.2, 2.5, [115, 450, 9010], [605, 910, 5170]],
   otoshi: [4, 2.4, [2000], [2000]],
+  puchai: [4.4, 2.5, [3000], [3000]],
 };
 for (const st of STAGES) {
   const [hp, dmg, boss, rush] = RUN[st.id];
