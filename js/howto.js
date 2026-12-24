@@ -3,7 +3,7 @@
 //  項目（topic）は見出しごとの小さな塊（part）でできていて、part には文・手順・一覧などを書く
 //  画面の ? は openHelp(項目の id, part の id) で開く（ui.js）
 // =====================================================================
-import { MAX_WEAPONS, MAX_CHARMS, WEAPON_MAX, GACHA_COST, GACHA10_COST, GACHA100_COST, GACHA100_UR, CHARM_LB_MAX, GEMS } from './data.js';
+import { MAX_WEAPONS, MAX_CHARMS, WEAPON_MAX, GACHA_COST, GACHA10_COST, GACHA100_COST, GACHA100_UR, GACHA1000_COST, GACHA1000_UR, CHARM_LB_MAX, GEMS } from './data.js';
 import { ARTIFACT_MAX, ARTIFACTS } from './artifacts.js';
 import { ELEMENTS, GEM_ELEMENT } from './elements.js';
 import { gemIcon, roughIcon, shopIcon, pickaxeIcon, gavelIcon, enemyIcon, artifactIcon, itemSprite, xpSprite, coinIcon } from './render.js';
@@ -233,7 +233,7 @@ export function helpTopics() {
       lead: 'コインで全ランに適用される永続強化を購入します。',
       parts: [
         { h: '強化と返金', p: '攻撃力・HP・クールダウン・リロール・リバイブなどを強化。「全額返金」で消費コインを全回収できます（工房と上位工房は別管理）。上位工房は最大強化後に ON／OFF 切替可。' },
-        { id: 'upper', h: '上位工房（MASTERWORKS）', p: `STAGE ${GATES.masterworks} をクリアすると解放。開始時レベルアップ・選択肢 +1・秘宝枠 +1・チャーム LB・オートコレクト・宝箱自動回収・採掘 100 連（STAGE ${GATES.mine100}）・裏オークション（STAGE ${GATES.blackAuction}）などを解放します。` },
+        { id: 'upper', h: '上位工房（MASTERWORKS）', p: `STAGE ${GATES.masterworks} をクリアすると解放。開始時レベルアップ・選択肢 +1・秘宝枠 +1・チャーム LB・オートコレクト・宝箱自動回収・採掘 100 連・1000 連（STAGE ${GATES.mine100}）・裏オークション（STAGE ${GATES.blackAuction}）などを解放します。` },
         { h: 'ダメージと上限超過', p: 'ラン外強化（キャラ・工房・コレクション・百獣）とラン内強化（チャーム・秘宝）は乗算。クールダウン（下限 0.35 倍）・範囲（上限 2 倍、実効 8 割）・軽減（60%）・会心率（100%）の超過分は攻撃力へ変換（範囲は超過分の 1/5）。画面外の敵へのダメージは半減。' },
       ],
     },
@@ -245,6 +245,7 @@ export function helpTopics() {
           [null, '1 回', `${GACHA_COST} コイン。`],
           [null, '10 回', `${GACHA10_COST} コイン。大原石以上 1 点確定。`],
           [null, '100 回', `${GACHA100_COST.toLocaleString()} コイン。秘石 ${GACHA100_UR} 点以上確定（上位工房で解放）。`],
+          [null, '1000 回', `${GACHA1000_COST.toLocaleString()} コイン。秘石 ${GACHA1000_UR} 点以上確定（上位工房で解放）。`],
         ] },
         { id: 'exchange', h: '交換所', p: 'ジェムダストを秘石・大原石・指定原石へ交換できます。指定原石は宝石を指定して交換でき、研磨画面の「指定原石」から手動研磨します。' },
       ],

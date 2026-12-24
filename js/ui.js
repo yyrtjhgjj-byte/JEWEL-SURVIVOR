@@ -3,7 +3,7 @@
 // =====================================================================
 import {
   ACH_GROUPS, PHILOS, charUnlockText, GEMS, WEAPONS, WEAPON_IDS, WEAPON_MAX, PASSIVES, PASSIVE_IDS, MAX_WEAPONS, MAX_CHARMS, CHARACTERS, CHAR_IDS, ENEMIES, SHOP, UPPER_SHOP, shopCost,
-  ACHIEVEMENTS, GACHA_COST, GACHA10_COST, GACHA100_COST, GACHA100_UR, GACHA_TABLE, EXCHANGE, LIMIT_BREAK, charmLbText, charmLbMax,
+  ACHIEVEMENTS, GACHA_COST, GACHA10_COST, GACHA100_COST, GACHA100_UR, GACHA1000_COST, GACHA1000_UR, GACHA_TABLE, EXCHANGE, LIMIT_BREAK, charmLbText, charmLbMax,
 } from './data.js';
 import { gemIcon, coinIcon, roughIcon, artifactIcon, enemyImg, setEnemyImg, fillEnemyIcons, shopIcon, pickaxeIcon, warmIcons } from './render.js';
 import { mountLiveGem, liveId, GEM_LOOK } from './gem-gl.js';
@@ -1146,6 +1146,7 @@ export function showStageSelect() {
 // 工房：現在の効果量と次のレベルの効果量
 // 強化の効果の文：1 レベル分の説明の数をレベル倍にする（最大 Lv1 の強化は説明のまま）。lv が 0 なら —
 function shopEffect(it, lv) {
+  if (it.tl) return it.tl.slice(0, lv).join('<br>') || '—';
   if (it.max === 1) return lv ? it.t : '—';
   if (!lv) return '—';
   const m = it.t.match(/^(.*?)([+-]?)(\d+(?:\.\d+)?)(.*)$/);
@@ -1155,6 +1156,7 @@ function shopEffect(it, lv) {
 }
 // 行に出す効果：今の値と、次のレベルの値（「攻撃範囲 +3.5% → +7%」）。最大なら今の値だけ、Lv0 なら次の値だけ
 function shopEffectNext(it, lv) {
+  if (it.tl) return lv && lv < it.max ? `<span class="lr-next">→ ${it.tl[lv]}</span>` : it.tl[Math.max(0, lv - 1)];
   if (it.max === 1) return it.t;
   if (lv >= it.max) return shopEffect(it, lv);
   const m = it.t.match(/^(.*?)([+-]?)(\d+(?:\.\d+)?)(.*)$/);
@@ -1270,8 +1272,8 @@ export function showShop(upper = false) {
       const lv = up[it.id] || 0, max = lv >= it.max, cost = max ? 0 : costOf(it, lv);
       return `<div class="sht-head"><img class="sht-ico" src="${shopIcon(it.id, 96)}" alt=""><div><div class="sht-name">${it.name}</div><div class="sht-sub">LV ${lv} / ${it.max}</div>${lvPips(lv, it.max)}</div></div>
         <div class="sht-body"><div class="sht-kv"><span>現在の効果</span><b>${shopEffect(it, lv)}</b></div>
-          ${max ? '' : `<div class="sht-kv"><span>次のレベル</span><b class="up">${shopEffect(it, lv + 1)}</b></div>`}
-          ${it.max > 1 ? `<div class="sht-note">1 レベルごとに ${it.t}</div>` : ''}</div>
+          ${max ? '' : `<div class="sht-kv"><span>次のレベル</span><b class="up">${it.tl ? it.tl[lv] : shopEffect(it, lv + 1)}</b></div>`}
+          ${it.max > 1 && !it.tl ? `<div class="sht-note">1 レベルごとに ${it.t}</div>` : ''}</div>
         <div class="sht-acts">${max && !upper ? '' : shut(it) ? `<button class="btn big primary" disabled>${gateText(it.id)}</button>` : max ? `<button class="btn big primary" data-sact>${upOff[it.id] ? 'ON にする' : 'OFF にする'}</button>`
           : `<button class="btn big primary" data-sact ${save.coins < cost ? 'disabled' : ''}>強化<span class="sht-cost">${coinIco}${fmt(cost)}</span></button>`}
           <button class="btn" data-close>閉じる</button></div>`;
@@ -1373,7 +1375,8 @@ export function showGacha() {
       <div class="rbtns" id="gbtns">
         <button class="btn gold" id="g1">×1<span class="sub">${fmt(GACHA_COST)} コイン</span></button>
         <button class="btn primary" id="g10">×10<span class="sub">${fmt(GACHA10_COST)} コイン・大原石以上1枠確定</span></button>
-        ${upperLv('mine100') ? `<button class="btn primary g100" id="g100">×100<span class="sub">${fmt(GACHA100_COST)} コイン・秘石${GACHA100_UR}つ以上確定</span></button>` : ''}
+        ${upperLv('mine100') ? `<button class="btn primary g100" id="g100">×100<span class="sub">${fmt(GACHA100_COST)} コイン・秘石${GACHA100_UR}個以上確定</span></button>` : ''}
+        ${upperLv('mine100') > 1 ? `<button class="btn primary g100" id="g1000">×1000<span class="sub">${fmt(GACHA1000_COST)} コイン・秘石${GACHA1000_UR}個以上確定</span></button>` : ''}
       </div>
       <button class="btn dust-btn" id="gex" ${gateOpen(save, 'exchange') ? '' : 'disabled'}>EXCHANGE<span class="sub">${gateOpen(save, 'exchange') ? '交換所' : gateText('exchange')} ／ ジェムダスト <b id="dustn">${fmt(save.dust || 0)}</b></span></button>
       <div class="odds">UR 3%：秘石 ／ SSR 10%：大原石 ／ SR 27%：原石 ／ R 60%：原石の欠片 ×2<br>掘るたびにジェムダスト（UR 10 ／ SSR 5 ／ SR 2 ／ R 1）が貯まり、交換所で秘石・大原石・指定原石と交換できます</div>
@@ -1387,21 +1390,22 @@ export function showGacha() {
     $('#g1', node).disabled = save.coins < GACHA_COST;
     $('#g10', node).disabled = save.coins < GACHA10_COST;
     if ($('#g100', node)) $('#g100', node).disabled = save.coins < GACHA100_COST;
+    if ($('#g1000', node)) $('#g1000', node).disabled = save.coins < GACHA1000_COST;
     $('#dustn', node).textContent = fmt(save.dust || 0);
   };
   $('#gex', node).onclick = () => { audio.tap(); showExchange(upd); };
   upd();
   const run = async (n) => {
-    const cost = n === 1 ? GACHA_COST : n === 10 ? GACHA10_COST : GACHA100_COST;
+    const cost = { 1: GACHA_COST, 10: GACHA10_COST, 100: GACHA100_COST, 1000: GACHA1000_COST }[n], sure = { 100: GACHA100_UR, 1000: GACHA1000_UR }[n];
     if (save.coins < cost) return;
     save.coins -= cost;
     save.stats.gacha += n;
     const results = [];
-    if (n === 100) {
-      // 100 連：残りの回数が、足りない秘石の数と同じになったら秘石を確定させる
+    if (sure) {
+      // 100 連・1000 連：残りの回数が、足りない秘石の数と同じになったら秘石を確定させる
       let ur = 0;
       for (let i = 0; i < n; i++) {
-        const r = gachaRoll(n - i <= GACHA100_UR - ur ? 'UR' : 'R');
+        const r = gachaRoll(n - i <= sure - ur ? 'UR' : 'R');
         if (r.rank === 'UR') ur++;
         results.push(r);
       }
@@ -1435,7 +1439,7 @@ export function showGacha() {
     altar.classList.add('hidden');
     if (n === 1) {
       res.appendChild(el(gachaCardHTML(results[0], true)));
-    } else if (n === 100) {
+    } else if (sure) {
       await gachaStacks(res, results);
     } else {
       const wrap = el('<div class="gacha-result"></div>');
@@ -1457,9 +1461,10 @@ export function showGacha() {
   $('#g1', node).onclick = () => run(1);
   $('#g10', node).onclick = () => run(10);
   if ($('#g100', node)) $('#g100', node).onclick = () => run(100);
+  if ($('#g1000', node)) $('#g1000', node).onclick = () => run(1000);
 }
 
-// 100 連の結果：レア度ごとに 1 つの山に重ねて、手に入った原石の数を数え上げる（低いレア度から順に）
+// 100 連・1000 連の結果：レア度ごとに 1 つの山に重ねて、手に入った原石の数を数え上げる（低いレア度から順に）
 async function gachaStacks(box, results) {
   const by = {};
   for (const r of results) {
@@ -1477,20 +1482,20 @@ async function gachaStacks(box, results) {
       <div class="gs-pile"><i class="ghost"></i><i class="ghost"></i>
         <div class="gcard r-${g.rank}"><span class="rarbadge r-${g.rank}">${g.rank}</span><img src="${roughIcon(g.tier, R.color, 72)}"><div class="gn">${R.name}</div></div>
         <b class="gs-n">×0</b></div>
-      <div class="gs-total">ジェムダスト +${g.dust}</div>
+      <div class="gs-total">ジェムダスト +${fmt(g.dust)}</div>
     </div>`);
     s.style.visibility = 'hidden';
     wrap.appendChild(s);
     return s;
   });
   const dust = results.reduce((a, r) => a + r.dust, 0);
-  box.appendChild(el(`<div class="gs-sum">100 連 ／ ジェムダスト +${dust}</div>`));
+  box.appendChild(el(`<div class="gs-sum">${results.length} 連 ／ ジェムダスト +${fmt(dust)}</div>`));
   for (let i = groups.length - 1; i >= 0; i--) {
     const s = nodes[i], g = groups[i];
     s.style.visibility = '';
     s.classList.add('in');
     audio.cardFlip(groups.length - 1 - i);
-    await countUp($('.gs-n', s), g.n, 380 + g.count * 6, (v) => '×' + Math.round(v));
+    await countUp($('.gs-n', s), g.n, 380 + Math.min(100, g.count) * 6, (v) => '×' + Math.round(v));
     haptic();
     await wait(120);
   }
