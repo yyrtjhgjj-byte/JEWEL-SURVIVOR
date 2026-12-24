@@ -5,7 +5,7 @@ import {
   ACH_GROUPS, PHILOS, charUnlockText, GEMS, WEAPONS, WEAPON_IDS, WEAPON_MAX, PASSIVES, PASSIVE_IDS, MAX_WEAPONS, MAX_CHARMS, CHARACTERS, CHAR_IDS, ENEMIES, SHOP, UPPER_SHOP, shopCost,
   ACHIEVEMENTS, GACHA_COST, GACHA10_COST, GACHA_BULK, gachaPull, EXCHANGE, LIMIT_BREAK, charmLbText, charmLbMax,
 } from './data.js';
-import { gemIcon, coinIcon, roughIcon, artifactIcon, enemyImg, setEnemyImg, fillEnemyIcons, shopIcon, pickaxeIcon, warmIcons } from './render.js';
+import { gemIcon, chestIcon, coinIcon, roughIcon, artifactIcon, enemyImg, setEnemyImg, fillEnemyIcons, shopIcon, pickaxeIcon, warmIcons } from './render.js';
 import { mountLiveGem, liveId, GEM_LOOK } from './gem-gl.js';
 import { diagCrashes, diagLaunches, diagNotes, clearDiag, diagNote, diagNow } from './diag.js';
 import { ARTIFACTS, ARTIFACT_BY_ID, artifactUnlocked, unlockedArtifacts, artifactByAch, artNew, artSeen } from './artifacts.js';
@@ -2714,7 +2714,7 @@ export function chest(g, big, done, plus = 0) {
       <div class="rays-clip"><div class="chest-beam" id="beam"></div></div>
       <div class="chest-msg"><div class="big-title prism-text" style="font-size:min(10vw,44px)">${big ? 'BOSS TREASURE' : 'TREASURE'}</div><div class="chest-n" id="cn"></div></div>
       <div class="chest-stage">
-        <div class="chest" id="chest"><div class="body"><div class="band"></div></div><div class="lid"><div class="band"></div></div><div class="rim"></div><img class="lock" src="${gemIcon('ruby', 72)}"></div>
+        <div class="chest" id="chest"><img class="body" src="${chestIcon('body')}" alt=""><img class="lid" src="${chestIcon('lid')}" alt=""></div>
       </div>
       <div class="slots" id="cslots"></div>
       <div class="chest-coins" id="ccoins"></div>

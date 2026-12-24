@@ -274,9 +274,11 @@ const NEST = {
     for (let i = 0; i < 16; i++) g.fx.add(b.x, b.y - 8, rand(-160, 160), rand(-360, -160), 0.9, rand(5, 9), pick(['#ffd24a', '#fff0b0', '#f2a81e']), 'conf', { g: 640, drag: 0.98 });
     g.fx.shake(9);
     audio.chestOpen();
-    audio.roar(Math.min(1, 0.45 + s.opens * 0.1));
-    // 竜の影が横切る
-    s.fly = { t: 0, T: 1.5, a: wing(), off: rand(-60, 60) };
+    // 竜の咆哮と、横切る影（チュートリアルには竜がいない）
+    if (!g.stage.tut) {
+      audio.roar(Math.min(1, 0.45 + s.opens * 0.1));
+      s.fly = { t: 0, T: 1.5, a: wing(), off: rand(-60, 60) };
+    }
     g.hooks.haptic();
   },
   xpMul: () => NEST_SET.xp,

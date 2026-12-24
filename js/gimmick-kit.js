@@ -106,3 +106,58 @@ export function paintGoldBox(x) {
   x.beginPath(); x.moveTo(0, -9); x.lineTo(8, -1); x.lineTo(0, 8); x.lineTo(-8, -1); x.closePath(); x.fillStyle = '#ff3b56'; x.fill(); line(2, '#fff0b0');
   x.fillStyle = 'rgba(255,255,255,0.8)'; x.beginPath(); x.moveTo(0, -7); x.lineTo(-6, -1); x.lineTo(-1, -2); x.closePath(); x.fill();
 }
+
+// ふつうの宝箱（黒塗りに金の縁）：金の宝箱と同じ形・同じ描き方。part：all（閉じた姿）・body（ふたを外した箱）・lid（ふたと留め具）。
+// 宝石は写真のような絵を貼らず、箱と同じ平らな塗りの面で描く（貼ると浮いて見える。ユーザーの指定）
+export function paintChest(x, part = 'all') {
+  const line = (w, c) => { x.lineWidth = w; x.strokeStyle = c; x.stroke(); };
+  const poly = (...p) => { x.beginPath(); p.forEach(([a, b], i) => (i ? x.lineTo(a, b) : x.moveTo(a, b))); x.closePath(); };
+  const lin = (x0, y0, x1, y1, ...st) => { const g = x.createLinearGradient(x0, y0, x1, y1); st.forEach(([o, c]) => g.addColorStop(o, c)); return g; };
+  const body = () => poly([-21, -1], [21, -1], [19, 17], [-19, 17]), lid = () => poly([-22, 0], [-22, -7], [-15, -17], [15, -17], [22, -7], [22, 0]);
+  const shapes = part === 'all' ? [body, lid] : part === 'body' ? [body] : [lid];
+  x.lineJoin = 'round';
+  for (const f of shapes) { f(); line(6, '#f2d694'); }
+  for (const f of shapes) { f(); line(3.4, '#150d1c'); }
+  const gold = (y0, y1) => lin(0, y0, 0, y1, [0, '#ffe9ae'], [0.45, '#e7b549'], [1, '#8f5f14']);
+  // 縦の金具：左右 2 本。鋲つき
+  const bands = (y0, y1, rivets) => {
+    for (const q of [-15, 11]) {
+      x.fillStyle = gold(y0, y1); x.fillRect(q, y0, 4, y1 - y0);
+      x.fillStyle = 'rgba(255,250,220,0.55)'; x.fillRect(q, y0, 0.9, y1 - y0);
+      x.fillStyle = 'rgba(20,10,0,0.55)'; x.fillRect(q + 4, y0, 1.1, y1 - y0);
+      for (const y of rivets) { x.fillStyle = '#7a4c0c'; x.beginPath(); x.arc(q + 2, y + 0.3, 1.05, 0, TAU); x.fill(); x.fillStyle = '#fff3c4'; x.beginPath(); x.arc(q + 1.8, y, 0.7, 0, TAU); x.fill(); }
+    }
+  };
+  if (part !== 'lid') {
+    body(); x.fillStyle = lin(0, -1, 0, 17, [0, '#463c69'], [0.5, '#2a2342'], [1, '#15111f']); x.fill();
+    x.save(); body(); x.clip();
+    x.strokeStyle = 'rgba(0,0,0,0.4)'; x.lineWidth = 0.6; x.beginPath(); for (const y of [6, 11.6]) { x.moveTo(-21, y); x.lineTo(21, y); } x.stroke();
+    x.fillStyle = 'rgba(190,170,255,0.14)'; for (const y of [6.4, 12]) x.fillRect(-21, y, 42, 0.5);
+    bands(-1, 17, [4, 13.6]);
+    // 下の角の金具
+    x.fillStyle = gold(11, 17); for (const m of [-1, 1]) { poly([m * 20, 17.4], [m * 20.4, 11], [m * 16.6, 17.4]); x.fill(); }
+    x.restore();
+  }
+  if (part === 'body') {
+    // ふたを開けた中：奥は暗く、手前の縁から金色の光がのぞく
+    poly([-20.4, -1.4], [20.4, -1.4], [17.4, -6], [-17.4, -6]); line(3.4, '#150d1c'); x.fillStyle = lin(0, -6, 0, -1, [0, '#3a2208'], [1, '#ffcf66']); x.fill(); line(0.9, '#c9973a');
+  }
+  if (part !== 'body') {
+    lid(); x.fillStyle = lin(-20, -17, 20, 0, [0, '#8579b8'], [0.4, '#4a4070'], [1, '#231d38']); x.fill();
+    x.save(); lid(); x.clip();
+    x.fillStyle = 'rgba(214,202,255,0.32)'; poly([-15, -17], [15, -17], [17.4, -13], [-18, -13]); x.fill();
+    bands(-17, 0, [-9]);
+    x.restore();
+  }
+  // 口の金の帯
+  const y = part === 'lid' ? -2.6 : -2;
+  x.fillStyle = gold(y, y + 3.2); x.fillRect(-21.6, y, 43.2, 3.2);
+  x.fillStyle = 'rgba(40,20,0,0.5)'; x.fillRect(-21.6, y + 3.2, 43.2, 0.7);
+  if (part === 'body') return;
+  // 留め具の宝石：金の座に、4 つの面
+  const G = [[0, -8.6], [7.6, -0.8], [0, 7.4], [-7.6, -0.8]];
+  poly(...G); line(5, '#150d1c'); line(3, '#f2c968');
+  const c = [-0.6, -1.6];
+  for (const [i, col] of [[3, '#ff8f9e'], [0, '#ff4a62'], [2, '#d3203f'], [1, '#970f2b']]) { poly(G[i], G[(i + 1) % 4], c); x.fillStyle = col; x.fill(); }
+  poly([-0.4, -6.6], [-5.4, -1.4], [-1.6, -2.4]); x.fillStyle = 'rgba(255,255,255,0.75)'; x.fill();
+}

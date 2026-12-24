@@ -134,7 +134,7 @@
 ## 6. リリース手順
 
 1. 作業ブランチはセッションで指定されたもの。main に取り込むときに origin/main から作り直すので、先に `git status` で未コミットの新規ファイルを確認する。
-2. sw.js の `CACHE` の版数を 1 つ上げる（現在 `jewel-survivor-v392`）。新しいファイルは `ASSETS`（ボスの絵は `BOSS_PICS`）にも足す。**そのあと毎回** `PRELOAD=1 node tools/test/files.js` を実行する（index.html の JS の URL に、同じ版の番号 `?v=` が付く。番号が変わらないと、iPhone はアプリを終了するまでメモリにある古い JS を使い続ける）。
+2. sw.js の `CACHE` の版数を 1 つ上げる（現在 `jewel-survivor-v393`）。新しいファイルは `ASSETS`（ボスの絵は `BOSS_PICS`）にも足す。**そのあと毎回** `PRELOAD=1 node tools/test/files.js` を実行する（index.html の JS の URL に、同じ版の番号 `?v=` が付く。番号が変わらないと、iPhone はアプリを終了するまでメモリにある古い JS を使い続ける）。
 3. `node --check` と、変えた箇所だけのテスト。`files.js`・`fonts.js`・`quality.js`（§7。合わせて 15 秒ほど）は毎回回す。
 4. 取り込み：
    ```sh
@@ -198,7 +198,7 @@ MP3=1 node tools/test/chip-render.js title <フォルダ>  # BGM を WAV・MP3 �
 ```
 
 - テストは変えた箇所に絞る。clear.js はステージ・ボスを変えたときだけ、wrap.js は文字や画面を変えたときだけ（SE の画面のみ）。
-- 見た目を変えたら iPhone 13 相当でスクリーンショットを撮って目視で確認する。
+- 見た目を変えたら、375×667 と iPhone 13 相当の両方でスクリーンショットを撮って目視で確認する（390 幅で収まっていても、375 幅で 1 文字だけ折れることがある）。
 - 新規セーブではログインボーナスが最初に出る（`#lok` を押してから操作する）。
 - ゲームの状態（`game.state`）は play・modal（レベルアップなどの画面待ち）・paused・dying・over。ボットなしで自動のテストを書くときは、レベルアップの画面で止まるので、開いた画面のカードを押して進める（tools/test/settle.js の until）。クリアと死亡の画面は実時間のタイマー（2.8 秒・1.6 秒）で出るので、update を直接回すテストでも実時間で待つ。
 - sim.js は描画なしで update を直接回す（1 ランが数秒）。`SIM_ENEMY='{"boss1":{"hp":15000}}'` で敵の値を上書きして比べられる。
