@@ -15,6 +15,8 @@
 | `rush=ruby,opal/topaz/7` | BOSS モード（武器/チャーム/CHECKPOINT の開始位置） |
 | `stage=` / `heat=` / `endless` / `hyper` / `hurry` / `chaos` / `art=grail` / `cam=0.8` | ステージ・各モード・秘宝・カメラ倍率 |
 
+ラン中の例外は `main.js` の `loop` が受けて `console.error` に出す（ゲームを止めないため）。自動のテストでは `pageerror` だけでなく `console` の error も見る（描画が毎コマ失敗して画面が消えていても、`pageerror` には出ない）。
+
 `window.__game` でゲームの状態を直接操作できる（`g.addWeapon(id)`、`g.modalQueue.push({type:'level'})`、`g.startFever()` など）。`window.__save` はセーブ。
 
 動かして不具合を探す道具（「コードの精査」を頼まれたとき。例外・NaN・食い違いを拾う。全部で 1〜2 時間かかるので、裏で回す）：

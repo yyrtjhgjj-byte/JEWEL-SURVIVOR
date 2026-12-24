@@ -13,6 +13,7 @@ import { TAU, mix, rgba } from './util.js';
 import { drawArtifact } from './artifact-art.js';
 import { drawShopIcon } from './shop-art.js';
 import { drawCutGem } from './gem-art.js';
+import { paintChest } from './gimmick-kit.js';
 import { gemImage } from './gem-gl.js';
 import { diagCanvas } from './diag.js';
 import { K, reddenCtx, onRedChange } from './red.js';
@@ -364,6 +365,19 @@ export function shopIcon(id, size = 72) {
 }
 
 // 採掘画面のピッケル
+// 宝箱を開ける画面の、大きな宝箱（part は paintChest。箱とふたを同じ枠に描いて、重ねて置く）
+export function chestIcon(part) {
+  const key = 'chest:' + part;
+  let u = iconCache.get(key);
+  if (u) return u;
+  const k = 9, c = iconBegin(52 * k, 44 * k), ctx = c.getContext('2d');
+  ctx.scale(k, k);
+  ctx.translate(26, 22.5);
+  paintChest(ctx, part);
+  u = iconEnd(c);
+  iconCache.set(key, u);
+  return u;
+}
 export function pickaxeIcon(size = 120) {
   const key = 'pick:' + size;
   let u = iconCache.get(key);
@@ -1103,29 +1117,9 @@ export function itemSprite(kind) {
     ctx.moveTo(0, 0); ctx.lineTo(5, 2);
     ctx.stroke();
   } else if (kind === 'chest' || kind === 'bigchest') {
-    const s = kind === 'bigchest' ? 1.25 : 1;
+    const s = kind === 'bigchest' ? 0.76 : 0.6;
     ctx.scale(s, s);
-    ctx.fillStyle = '#1b1828';
-    ctx.strokeStyle = '#e0b85a';
-    ctx.lineWidth = 1.2;
-    ctx.beginPath();
-    ctx.roundRect ? ctx.roundRect(-12, -3, 24, 14, 3) : ctx.rect(-12, -3, 24, 14);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = '#26223a';
-    ctx.beginPath();
-    ctx.moveTo(-12, -3);
-    ctx.quadraticCurveTo(0, -16, 12, -3);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = '#e0b85a';
-    ctx.fillRect(-12, -4, 24, 2);
-    ctx.fillRect(-1.5, -10, 3, 20);
-    ctx.save();
-    ctx.translate(0, 2);
-    drawGem(ctx, 4, GEMS.ruby);
-    ctx.restore();
+    paintChest(ctx);
   }
   c.logical = S;
   c.base = kind === 'coin' ? 16 : 24;
