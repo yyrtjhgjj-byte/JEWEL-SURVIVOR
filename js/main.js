@@ -22,7 +22,7 @@ import { addRankExp, runExp, settleRank } from './rank.js';
 import { initDiag } from './diag.js';
 import { gemImage, hasRaw } from './gem-gl.js';
 import { LEGENDS } from './legends-data.js';
-import { BEAST_ART, beastIcon } from './beasts.js';
+import { BEAST_IDS, beastIcon } from './beasts.js';
 import { lootList, lootImg } from './loot.js';
 
 const canvas = document.getElementById('game');
@@ -662,8 +662,8 @@ onSaveFail(() => setTimeout(() => UI.toast('セーブできません', '端末�
 const keptIcons = [];
 setTimeout(() => {
   paintMedals();
-  preloadImages([...[...Object.keys(GEMS), ...Object.keys(GEMS).filter(hasRaw).map((id) => `${id}_raw`), 'philos', 'philos_front'].map((id) => `img/gems/${id}.webp`), ...LEGENDS.map((L) => `img/gems/lg_${L.id}.webp`), ...BEAST_ART.map((id) => `img/beasts/${id}.webp`), ...lootList().map((l) => lootImg(l.id))]).then(() => {
-    for (const u of [...Object.keys(GEMS).map((id) => gemImage(id)), ...BEAST_ART.map((id) => beastIcon(id))]) {
+  preloadImages([...[...Object.keys(GEMS), ...Object.keys(GEMS).filter(hasRaw).map((id) => `${id}_raw`), 'philos', 'philos_front'].map((id) => `img/gems/${id}.webp`), ...LEGENDS.map((L) => `img/gems/lg_${L.id}.webp`), ...BEAST_IDS.map((id) => `img/beasts/${id}.webp`), ...lootList().map((l) => lootImg(l.id))]).then(() => {
+    for (const u of [...Object.keys(GEMS).map((id) => gemImage(id)), ...BEAST_IDS.map((id) => beastIcon(id))]) {
       const im = new Image();
       im.src = u;
       if (im.decode) im.decode().catch(() => {});
