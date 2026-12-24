@@ -9,7 +9,6 @@ import { save, persist, loadIssue, onSaveFail, pastLife } from './save.js';
 import { isBiz2, fromOld, runBoost } from './biz.js';
 import { checkPast } from './rebirth.js';
 import { ACHIEVEMENTS, CHAR_IDS, GEMS, ENEMIES, SHOP, UPPER_SHOP, shopCost, refundCut } from './data.js';
-import { artifactByAch } from './artifacts.js';
 import { openByGem } from './atelier.js';
 import { STAGES, STAGE_BY_ID, stageTag, rushStep, GATES, GATE_NAME, gateOpen, noteOpened, openedBefore } from './stages.js';
 import { starSprite, clearEnemySprites, warmEnemySprites, readyBossArt, playerArt } from './render.js';
@@ -154,13 +153,13 @@ function checkAchievements(r, live) {
     if (!r && !a.meta) continue; // r が無いとき（研磨工房など）は meta の実績だけ判定
     if (!a.check(r || {}, save)) continue;
     save.achievements[a.id] = true;
-    save.coins += a.coins;
+    save.coins += a.coins || 0;
     // 宝石を手に入れて先に開いていたジュエルは「解放」と出さない
     const open = a.unlock && !save.unlocked[a.unlock] ? a.unlock : null;
     if (open) save.unlocked[open] = true;
     got.push({ ...a, unlock: open });
-    const art = artifactByAch(a.id);
-    if (live) UI.toast(a.name, `+${a.coins} コイン${open ? ` ／ ${GEMS[open].jp} 解放` : ''}${art ? ` ／ 秘宝「${art.name}」解放` : ''}`);
+    // もらえる物が無い実績は、何をして取れたかを出す
+    if (live) UI.toast(a.name, UI.achGain(got[got.length - 1]).join(' ／ ') || a.t);
   }
   if (got.length) persist();
   return got;
@@ -515,7 +514,6 @@ function migrateSave() {
   // 流星のオルゴールの解放を Lv.50 から Lv.15 の実績に移した：Lv.30 以上の実績があれば Lv.15 も達成済みにする
   if (!save.achievements.lv15 && (save.achievements.lv30 || save.achievements.lv50)) {
     save.achievements.lv15 = true;
-    save.coins += ACHIEVEMENTS.find((a) => a.id === 'lv15').coins;
     persist();
   }
   // 生存時間の実績を HURRY の倍速を含まない時間で判定していたため、HURRY で 10 分（20 分）を超えても取れていなかった。
@@ -527,7 +525,7 @@ function migrateSave() {
     for (const [id, sec] of [['endless20', 600], ['endless40', 1200]]) {
       if (save.achievements[id] || longest < sec) continue;
       save.achievements[id] = true;
-      save.coins += ACHIEVEMENTS.find((a) => a.id === id).coins;
+      save.coins += ACHIEVEMENTS.find((a) => a.id === id).coins || 0;
     }
     persist();
   }

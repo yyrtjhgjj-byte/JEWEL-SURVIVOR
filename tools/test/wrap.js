@@ -228,7 +228,7 @@ async function fullSave(p) {
       // 実績の通知・バナー
       await p.evaluate(async () => {
         const D = await import('/js/data.js'); const UI = await import('/js/ui.js');
-        for (const a of D.ACHIEVEMENTS) UI.toast(a.name, '+' + a.coins + ' コイン');
+        for (const a of D.ACHIEVEMENTS) UI.toast(a.name, UI.achGain(a).join(' ／ ') || a.t);
       });
       await check('toast');
       // ポーズとリザルト

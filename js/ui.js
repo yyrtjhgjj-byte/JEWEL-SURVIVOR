@@ -1714,12 +1714,13 @@ export function showZukan(tab = save.tabs.zukan, ch = save.tabs.zukanCh) {
     const cnt = MEDALS.map(() => [0, 0]);
     for (const a of ACHIEVEMENTS) { cnt[a.m][1]++; if (save.achievements[a.id]) cnt[a.m][0]++; }
     const f = save.tabs.ach || (save.tabs.ach = { st: 'all', m: -1, sort: 'def' });
+    if (f.sort !== 'medal') f.sort = 'def';
     const head = el(`<div class="panel ach-head">
       <div class="ach-ring" style="--p:${((done / ACHIEVEMENTS.length) * 100).toFixed(1)}"><b>${done}</b><small>/ ${ACHIEVEMENTS.length}</small></div>
       <div class="ach-tiers">${MEDALS.map(([k, n], i) => `<button data-m="${i}"><span class="medal sm m-${k}"></span><b>${n}</b><i>${cnt[i][0]}/${cnt[i][1]}</i></button>`).join('')}</div>
     </div>`);
     // 絞り込みと並び替え：1 列のチップ。スクロールしても上に残る
-    const tools = el(`<div class="lchips">${[['all', 'すべて'], ['todo', '未取得'], ['done', '取得済み']].map(([k, n]) => `<button class="chip" data-st="${k}">${n}</button>`).join('')}<i class="lc-sep"></i>${[['def', '標準'], ['medal', 'メダル順'], ['coin', '報酬順']].map(([k, n]) => `<button class="chip" data-sort="${k}">${n}</button>`).join('')}</div>`);
+    const tools = el(`<div class="lchips">${[['all', 'すべて'], ['todo', '未取得'], ['done', '取得済み']].map(([k, n]) => `<button class="chip" data-st="${k}">${n}</button>`).join('')}<i class="lc-sep"></i>${[['def', '標準'], ['medal', 'メダル順']].map(([k, n]) => `<button class="chip" data-sort="${k}">${n}</button>`).join('')}</div>`);
     const items = el('<div class="ach-list"></div>');
     zl.append(head, tools, items);
     // 見出し（標準の並びのときだけ）：ACH_GROUPS の最初の実績から次の見出しの手前まで
@@ -1727,17 +1728,18 @@ export function showZukan(tab = save.tabs.zukan, ch = save.tabs.zukanCh) {
     { let g = ''; for (const a of ACHIEVEMENTS) { const h = ACH_GROUPS.find((x) => x[1] === a.id); if (h) g = h[0]; groupOf[a.id] = g; } }
     const gCount = {};
     for (const a of ACHIEVEMENTS) { const c = gCount[groupOf[a.id]] || (gCount[groupOf[a.id]] = [0, 0]); c[1]++; if (save.achievements[a.id]) c[0]++; }
-    const unlockText = (a) => (a.unlock ? ` ＋ ${GEMS[a.unlock].jp} 解放` : '');
+    // もらえる物：まだ取っていない実績の秘宝は、図鑑と同じく名前を出さない
+    const gainText = (a, ok) => (ok ? achGain(a) : [...achGain(a, false), ...(artifactByAch(a.id) ? ['秘宝 解放'] : [])]).join(' ／ ');
     const row = (a) => {
       const ok = save.achievements[a.id], k = MEDALS[a.m][0];
       return `<button class="arow t-${k} ${ok ? 'done' : 'todo'}" data-id="${a.id}"><span class="medal m-${k} ${ok ? '' : 'off'}"></span>
-        <span class="ar-mid"><b class="ar-name">${a.name}</b><span class="ar-t">${a.t}</span></span><span class="ar-rw">${coinIco}${fmt(a.coins)}</span></button>`;
+        <span class="ar-mid"><b class="ar-name">${a.name}</b><span class="ar-t">${a.t}</span></span>${a.coins ? `<span class="ar-rw">${coinIco}${fmt(a.coins)}</span>` : ''}</button>`;
     };
     const detail = (a) => {
-      const ok = save.achievements[a.id], k = MEDALS[a.m][0];
+      const ok = save.achievements[a.id], k = MEDALS[a.m][0], gain = gainText(a, ok);
       openSheet(`<div class="sht-head"><span class="sht-ico medal m-${k} ${ok ? '' : 'off'}"></span><div><div class="sht-name">${a.name}</div><div class="sht-sub">${MEDALS[a.m][1]} ・ ${groupOf[a.id]}</div></div></div>
         <div class="sht-body"><div class="sht-kv"><span>条件</span><b>${a.t}</b></div>
-          <div class="sht-kv"><span>報酬</span><b>${fmt(a.coins)} コイン${unlockText(a)}</b></div>
+          ${gain ? `<div class="sht-kv"><span>報酬</span><b>${gain}</b></div>` : ''}
           <div class="sht-kv"><span>状態</span><b class="${ok ? 'up' : ''}">${ok ? '取得済み' : '未取得'}</b></div></div>
         <div class="sht-acts"><button class="btn" data-close>閉じる</button></div>`);
     };
@@ -1747,7 +1749,6 @@ export function showZukan(tab = save.tabs.zukan, ch = save.tabs.zukanCh) {
       tools.querySelectorAll('[data-sort]').forEach((b) => b.classList.toggle('on', b.dataset.sort === f.sort));
       let list = ACHIEVEMENTS.filter((a) => (f.m < 0 || a.m === f.m) && (f.st === 'all' || !!save.achievements[a.id] === (f.st === 'done')));
       if (f.sort === 'medal') list = list.map((a, i) => [a, i]).sort((x, y) => y[0].m - x[0].m || x[1] - y[1]).map((x) => x[0]);
-      else if (f.sort === 'coin') list = list.map((a, i) => [a, i]).sort((x, y) => y[0].coins - x[0].coins || x[1] - y[1]).map((x) => x[0]);
       if (!list.length) { items.innerHTML = '<div class="ach-none">該当する実績はありません</div>'; return; }
       if (f.sort !== 'def') { items.innerHTML = `<div class="lrows">${list.map(row).join('')}</div>`; fitLine(items, '.ar-name', 10.5); fitLine(items, '.ar-t', 9.5); return; }
       let html = '', g = null;
@@ -1797,6 +1798,11 @@ function monsterDetail(id) {
   if (ov.querySelector('[data-enemy]')) fillEnemyIcons($('#screens'));
   $('#ok', ov).onclick = () => { audio.tap(); ov.remove(); };
   ov.onclick = (ev) => { if (ev.target === ov) ov.remove(); };
+}
+// 実績でもらえる物の文（コインはゴールドだけ）。art を false にすると秘宝を入れない
+export function achGain(a, art = true) {
+  const r = art && artifactByAch(a.id);
+  return [a.coins && `+${fmt(a.coins)} コイン`, a.unlock && `${GEMS[a.unlock].jp} 解放`, r && `秘宝「${r.name}」解放`].filter(Boolean);
 }
 // 実績のメダル（data.js の ACHIEVEMENTS の m の順）
 const MEDALS = [['bronze', 'ブロンズ'], ['copper', 'カッパー'], ['silver', 'シルバー'], ['gold', 'ゴールド']];
@@ -2899,7 +2905,7 @@ export function results(res, cleared, extra) {
       const ach = $('#ach', node);
       ach.classList.remove('hidden');
       ach.innerHTML = '<div class="label">ACHIEVEMENTS UNLOCKED</div>' +
-        extra.newAch.map((a) => { const art = artifactByAch(a.id); return `<div>◆ ${a.name} <span class="muted"><span class="nw">+${fmt(a.coins)}</span>${a.unlock ? ` ／ <span class="nw">${GEMS[a.unlock].jp} 解放</span>` : ''}${art ? ` ／ <span class="nw">秘宝「${art.name}」解放</span>` : ''}</span></div>`; }).join('');
+        extra.newAch.map((a) => `<div>◆ ${a.name} <span class="muted">${achGain(a).map((x) => `<span class="nw">${x}</span>`).join(' ／ ')}</span></div>`).join('');
     }
   })();
 }
