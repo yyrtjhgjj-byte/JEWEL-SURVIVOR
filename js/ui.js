@@ -3,7 +3,7 @@
 // =====================================================================
 import {
   ACH_GROUPS, PHILOS, charUnlockText, GEMS, WEAPONS, WEAPON_IDS, WEAPON_MAX, PASSIVES, PASSIVE_IDS, MAX_WEAPONS, MAX_CHARMS, CHARACTERS, CHAR_IDS, ENEMIES, SHOP, UPPER_SHOP, shopCost,
-  ACHIEVEMENTS, GACHA_COST, GACHA10_COST, GACHA100_COST, GACHA100_UR, GACHA1000_COST, GACHA1000_UR, GACHA_TABLE, EXCHANGE, LIMIT_BREAK, charmLbText, charmLbMax,
+  ACHIEVEMENTS, GACHA_COST, GACHA10_COST, GACHA100_COST, GACHA100_UR, GACHA1000_COST, GACHA1000_UR, gachaPull, EXCHANGE, LIMIT_BREAK, charmLbText, charmLbMax,
 } from './data.js';
 import { gemIcon, coinIcon, roughIcon, artifactIcon, enemyImg, setEnemyImg, fillEnemyIcons, shopIcon, pickaxeIcon, warmIcons } from './render.js';
 import { mountLiveGem, liveId, GEM_LOOK } from './gem-gl.js';
@@ -1352,18 +1352,6 @@ export function showShop(upper = false) {
 }
 
 // ================================================================== ガチャ
-// 1 回分を抽選。minRank 以上を保証する（10 連の確定枠）
-function gachaRoll(minRank = 'R') {
-  const minN = rankNum(minRank);
-  const table = GACHA_TABLE.filter((t) => rankNum(t.rank) >= minN);
-  const total = table.reduce((a, t) => a + t.p, 0);
-  let r = Math.random() * total;
-  let row = table[table.length - 1];
-  for (const t of table) { r -= t.p; if (r <= 0) { row = t; break; } }
-  save.rough[row.tier] = (save.rough[row.tier] || 0) + row.n;
-  save.dust = (save.dust || 0) + row.dust;
-  return { rank: row.rank, tier: row.tier, n: row.n, dust: row.dust };
-}
 const RANK_COLOR = { R: '#7fd0ff', SR: '#c78bff', SSR: '#ffd24a', UR: '#ffffff' };
 
 export function showGacha() {
@@ -1396,20 +1384,13 @@ export function showGacha() {
   $('#gex', node).onclick = () => { audio.tap(); showExchange(upd); };
   upd();
   const run = async (n) => {
-    const cost = { 1: GACHA_COST, 10: GACHA10_COST, 100: GACHA100_COST, 1000: GACHA1000_COST }[n], sure = { 100: GACHA100_UR, 1000: GACHA1000_UR }[n];
+    const cost = { 1: GACHA_COST, 10: GACHA10_COST, 100: GACHA100_COST, 1000: GACHA1000_COST }[n];
     if (save.coins < cost) return;
     save.coins -= cost;
     save.stats.gacha += n;
-    const results = [];
-    if (sure) {
-      // 100 連・1000 連：残りの回数が、足りない秘石の数と同じになったら秘石を確定させる
-      let ur = 0;
-      for (let i = 0; i < n; i++) {
-        const r = gachaRoll(n - i <= sure - ur ? 'UR' : 'R');
-        if (r.rank === 'UR') ur++;
-        results.push(r);
-      }
-    } else for (let i = 0; i < n; i++) results.push(gachaRoll(n === 10 && i === 9 && !results.some((r) => rankNum(r.rank) >= 3) ? 'SSR' : 'R'));
+    const results = gachaPull(n);
+    for (const r of results) save.rough[r.tier] = (save.rough[r.tier] || 0) + r.n;
+    save.dust = (save.dust || 0) + results.reduce((a, r) => a + r.dust, 0);
     persist();
     refreshCoinPill();
     btns.style.visibility = 'hidden';
@@ -1439,7 +1420,7 @@ export function showGacha() {
     altar.classList.add('hidden');
     if (n === 1) {
       res.appendChild(el(gachaCardHTML(results[0], true)));
-    } else if (sure) {
+    } else if (n >= 100) {
       await gachaStacks(res, results);
     } else {
       const wrap = el('<div class="gacha-result"></div>');
