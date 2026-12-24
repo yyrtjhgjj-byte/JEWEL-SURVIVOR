@@ -44,6 +44,7 @@ const DEBUG = {
 
 let game = null;
 let reloadPending = false; // 新しい版の反映待ち
+let swReg = null; // サービスワーカーの登録（https のときだけ）
 
 // iOS: ダブルタップ ズーム / ピンチ ぼうし
 document.addEventListener('gesturestart', (e) => e.preventDefault());
@@ -573,7 +574,7 @@ function migrateSave() {
 checkPast(); // 転生・合流の途中で落ちていたら続きをする
 const refunds = migrateSave();
 
-UI.initUI({ startGame, prepStage, toTitle, toStageSelect, migrateSave, checkMetaAchievements: () => { checkAchievements(null, true); toastOpened(); } });
+UI.initUI({ startGame, prepStage, toTitle, toStageSelect, updateNow, migrateSave, checkMetaAchievements: () => { checkAchievements(null, true); toastOpened(); } });
 // セーブから判定する実績は、起動したときにも見る（条件をあとから足した実績も、満たしていればここで取れる）
 if (!DEBUG.autostart) setTimeout(() => { if (checkAchievements(null, true).length) UI.refreshCoinPill(); }, 1500);
 
@@ -646,9 +647,28 @@ function safeToReload() {
   return s.children.length === 1 && s.firstElementChild.classList.contains('title-screen');
 }
 setInterval(() => { if (reloadPending && safeToReload()) location.reload(); }, 1500);
+// ホームの「今すぐ更新」。新しい版があれば入れて読み込み直す（その間に別の画面へ移っていたら、ホームに戻ったとき）。
+// found は新しい版が見つかったときに呼ぶ。返すのは 'latest'（最新だった）・'fail'（通信できないなど）・'done'（このあと読み込み直す）
+async function updateNow(found) {
+  if (!swReg) { location.reload(); return 'done'; }
+  try {
+    await Promise.race([swReg.update(), new Promise((ok, ng) => setTimeout(ng, 12000))]);
+  } catch { return 'fail'; }
+  const w = swReg.installing || swReg.waiting;
+  if (!w) return reloadPending ? 'done' : 'latest';
+  found();
+  return new Promise((ok) => {
+    const see = () => {
+      if (w.state === 'activated') { reloadPending = true; ok('done'); } else if (w.state === 'redundant') ok('fail');
+    };
+    w.addEventListener('statechange', see);
+    see();
+  });
+}
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
   const hadController = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((reg) => {
+    swReg = reg;
     // アプリに戻ってきたときにも更新を確認する（iOS のホーム画面アプリは再読み込みされないため）
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reg.update().catch(() => {}); });
   }).catch(() => {});

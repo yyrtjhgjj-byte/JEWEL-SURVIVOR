@@ -130,7 +130,7 @@
 ## 6. リリース手順
 
 1. 作業ブランチはセッションで指定されたもの。main に取り込むときに origin/main から作り直すので、先に `git status` で未コミットの新規ファイルを確認する。
-2. sw.js の `CACHE` の版数を 1 つ上げる（現在 `jewel-survivor-v355`）。新しいファイルは `ASSETS`（ボスの絵は `BOSS_PICS`）にも足す。起動時に読む JS を足した・減らしたときは、`PRELOAD=1 node tools/test/files.js` で index.html の先読みの一覧を書き直す。
+2. sw.js の `CACHE` の版数を 1 つ上げる（現在 `jewel-survivor-v356`）。新しいファイルは `ASSETS`（ボスの絵は `BOSS_PICS`）にも足す。起動時に読む JS を足した・減らしたときは、`PRELOAD=1 node tools/test/files.js` で index.html の先読みの一覧を書き直す。
 3. `node --check` と、変えた箇所だけのテスト。`files.js`・`fonts.js`・`quality.js`（§7。合わせて 15 秒ほど）は毎回回す。
 4. 取り込み：
    ```sh
@@ -144,7 +144,7 @@
 - PC（Antigravity などのローカル）で公開するときは、GitHub CLI で同じことをする：作業ブランチを push → `gh pr create --base main --fill` → `gh pr merge --squash --delete-branch` → `gh run list --branch main --limit 1` で success を確かめる。ローカルの写しは、マージのあと `git checkout main && git pull` で最新に戻す。
 
 - SW はネットワーク優先（画像の img/・icons/ だけは保存分を優先。版を上げるとインストールで取り直す。Google Fonts の書体は別の入れ物に置き、版を上げても残す）。ページ本体は少し待って返事がなければ保存分で開き、その直後は JS なども保存分を優先する（新旧のファイルが混ざると起動しないので、まとめて保存分にする）。
-- 新しい SW に切り替わったときの自動の再読み込みは、何も開いていないタイトル画面にいて、中断したランも無いときだけ（main.js の safeToReload）。
+- 新しい SW に切り替わったときの自動の再読み込みは、何も開いていないタイトル画面にいて、中断したランも無いときだけ（main.js の safeToReload）。ホームの「今すぐ更新」（updateNow）も同じ道で読み込み直す。
 - アプリアイコンを変えたら index.html と manifest の `?v=` を上げる。ホーム画面のアイコンは追加し直さないと変わらず、その際セーブが消えることも伝える。
 
 ## 7. 開発とテスト

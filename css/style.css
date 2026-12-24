@@ -2393,6 +2393,27 @@ html.lite .sl-marquee::before, html.lite .sl-marquee::after { animation: none; }
   gap: 7px;
 }
 .rank-chip small { font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.14em; color: var(--muted); }
+.t-upd {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 34px;
+  min-width: 20px;
+  margin-right: auto;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: 500 11px var(--font-jp);
+  white-space: nowrap;
+  opacity: 0.8;
+}
+.t-upd::after { content: ''; position: absolute; inset: -6px -4px; }
+.t-upd span { overflow: hidden; }
+.title-top > :not(.t-upd) { flex-shrink: 0; }
+.t-upd svg { flex: none; width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 2; }
+.t-upd:active { color: var(--text); opacity: 1; }
 .rank-chip b { font-size: 15px; line-height: 1; color: var(--text); }
 .rank-chip > i { height: 2px; background: var(--acc); }
 .rk-mat.rk-acrylic {
