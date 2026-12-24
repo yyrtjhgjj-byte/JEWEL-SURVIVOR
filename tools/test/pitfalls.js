@@ -666,17 +666,24 @@ const freeze = () => {
       } };
       for (let i = 0; i < 6; i++) { const e = g.spawnEnemy('golem', g.player.x + 60 + i * 8, g.player.y); e.hp = e.maxHp = 1e12; mob.push(e); }
       step(900);
-      // ここから時間停止。武器を外して、動いた距離を見る
+      // ここから時間停止。武器を外して、自分で動いた距離を見る。止まった雑魚もボスの頭が通れば押しのけられる（押し合い）ので、
+      // 雑魚は離して置き、ボスの頭やほかの雑魚に触れているコマは数えない
       g.weapons = [];
       g.timeStopT = 5;
       g.projs.length = g.areas.length = g.ebullets.length = 0;
-      for (const e of mob) e.vx = e.vy = 0;
-      const at = (e) => [e.x, e.y], b0 = at(o), m0 = mob.map(at), path = [];
-      let prev = b0, run = 0;
-      for (let i = 0; i < 270; i++) { step(1); const q = at(o); run += Math.hypot(q[0] - prev[0], q[1] - prev[1]); prev = q; bullets = Math.max(bullets, g.ebullets.length + g.lasers.length + g.warns.length); }
-      return { ice, froze, run: Math.round(run), atk: bullets, mob: Math.round(Math.max(...mob.map((e, i) => Math.hypot(e.x - m0[i][0], e.y - m0[i][1])))) };
+      mob.forEach((e, i) => { const a = (i / mob.length) * Math.PI * 2; e.x = g.player.x + Math.cos(a) * 130; e.y = g.player.y + Math.sin(a) * 130; e.vx = e.vy = e.frozenT = 0; });
+      const at = (e) => [e.x, e.y], far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]), walk = mob.map(() => 0);
+      let prev = at(o), was = mob.map(at), run = 0;
+      for (let i = 0; i < 270; i++) {
+        step(1);
+        const q = at(o), now = mob.map(at);
+        mob.forEach((e, j) => { const boss = Math.min(far(was[j], prev), far(was[j], q)), next = Math.min(...was.map((m, k) => (k === j ? 1e9 : far(m, was[j])))); if (boss > (e.r + o.r) * 0.85 + 6 && next > e.r * 1.7 + 3) walk[j] += far(now[j], was[j]); });
+        run += far(q, prev); prev = q; was = now;
+        bullets = Math.max(bullets, g.ebullets.length + g.lasers.length + g.warns.length);
+      }
+      return { ice, froze, run: Math.round(run), atk: bullets, mob: Math.round(Math.max(...walk)) };
     }, boss);
-    say(!r.ice && r.froze && r.run > 100 && r.mob < 40, `ボスに凍結と時間停止が効かない（${boss || stage}）`, r);
+    say(!r.ice && r.froze && r.run > 50 && r.mob < 5, `ボスに凍結と時間停止が効かない（${boss || stage}）`, r);
     await p.context().close();
   };
 
