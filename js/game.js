@@ -22,7 +22,7 @@ import { ELEMENTS, recalcElements, procElement, elementVs, tickElements, element
 import { LOGIC, weaponStats, stoneMul, drawArea, bodyOf } from './weapons.js';
 import { stoneInit, stoneBag, stoneUpdate } from './philos.js';
 import { K, setRed } from './red.js';
-import { drawShot, shotHit, drawFlamePetal } from './shot-art.js';
+import { drawShot, shotHit, drawFlamePetal, gemBlast } from './shot-art.js';
 import { BOSS_ART, BOSS_MATES } from './boss-art.js';
 import { spriteOf, putEnemy, bakedArt, drawPlayer, xpSprite, itemSprite, roughSprite, backgroundTile, starSprite, dotSprite, softSprite, gemSprite } from './render.js';
 import { audio, FEVER_TEMPO } from './audio.js';
@@ -1676,17 +1676,21 @@ export class Game {
     this.areas = this.areas.filter((a) => a.life > 0);
   }
 
+  // 当たった敵の数を返す（宝石の結晶などの置物は数えない）
   aoe(x, y, R, dmg, wid, o = {}) {
     const Q = this._oq || (this._oq = []);
     this.grid.query(x, y, R + 40, Q);
     const ex = o.exclude ? bodyOf(o.exclude) : null;
+    let hit = 0;
     for (const e of Q) {
       if (!e.alive || bodyOf(e) === ex) continue;
       const dx = e.x - x, dy = e.y - y;
       if (dx * dx + dy * dy > (R + e.r) ** 2) continue;
       const d = Math.hypot(dx, dy) || 1;
+      if (!e.prop) hit++;
       this.damage(e, dmg, { wid, kx: dx / d, ky: dy / d, kb: o.kb || 0, heal: o.heal });
     }
+    return hit;
   }
 
   // ---------------------------------------------------------------- ダメージ
@@ -2239,7 +2243,7 @@ export class Game {
       p.hp = p.maxHp;
       p.iT = 2.5;
       p.reviveT = 2.5; // 溶岩など、無敵時間を無視するダメージも受けない
-      this.jewelFlash(true);
+      this.reviveFlash();
       this.hooks.banner('REVIVE', 'victory', mal ? 'マラカイトが砕けた' : '光は再び灯る');
       audio.heal();
       return;
@@ -2375,7 +2379,7 @@ export class Game {
         break;
       }
       case 'bomb':
-        this.jewelFlash(false);
+        this.jewelFlash();
         break;
       case 'clock':
         this.timeStopT = 6;
@@ -2409,22 +2413,36 @@ export class Game {
     }
   }
 
-  // がめんの てきを いっそう！
-  jewelFlash(fromRevive) {
+  // 復活：画面が白く光り、画面内の敵を一掃する（白い光は撃破と復活だけ。アイテムには使わない）
+  reviveFlash() {
     const p = this.player;
     this.fx.screenFlash(1);
     this.fx.shake(16);
     this.fx.ring(p.x, p.y, 10, this.viewR, 0.6, 'rainbow', 16);
     this.fx.confetti(p.x, p.y, 60, 500);
     audio.bomb(true);
-    if (!fromRevive) this.hooks.banner('JEWEL FLASH', 'item', '画面内の敵を一掃');
+    this.clearView();
+  }
+  // アイテムのボム：宝石が弾けて、かけらが飛び散る
+  jewelFlash() {
+    const p = this.player;
+    this.clearView();
+    gemBlast(this.fx, p.x, p.y, this.viewR);
+    this.fx.shake(8);
+    audio.gemBomb();
+    this.hooks.banner('JEWEL FLASH', 'item', '画面内の敵を一掃');
+  }
+  // 画面内の敵を一掃し、敵弾を消す
+  clearView() {
+    const p = this.player;
     for (const e of this.enemies) {
       if (!e.alive || e.prop) continue;
       // HP を共有する奏者は代表の 1 体だけに当てる（代表以外は最大 HP が仮の値なので、割合ダメージが代表に全部渡ってしまう）
       if (e.shareTo) continue;
       if (Math.abs(e.x - p.x) > this.viewW / 2 + 40 || Math.abs(e.y - p.y) > this.viewH / 2 + 40) continue;
+      // fixed：ばらつきや画面外の半減を掛けない（掛けると、雑魚が HP 数 % で残る）
       if (e.boss) this.damage(e, e.maxHp * 0.05, { wid: null, fixed: true });
-      else this.damage(e, e.hp + 1, { wid: null, silent: true });
+      else this.damage(e, e.hp + 1, { wid: null, silent: true, fixed: true });
     }
     this.ebullets.length = 0;
     this.lasers.length = 0;

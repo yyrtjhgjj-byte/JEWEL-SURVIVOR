@@ -447,13 +447,24 @@ class AudioEngine {
   // max：大きい音のグループで同時に鳴らす数の上限（灼熱鉱脈の噴火は 2）
   bomb(force, max = 3) {
     if (!force && !this.throttle('bomb', 90)) return;
-    const k = force ? 1 : this.voice('loud', max, 0.7); // アイテムのボムは必ず鳴らす
+    const k = force ? 1 : this.voice('loud', max, 0.7); // 復活などは必ず鳴らす
     if (!k) return;
     // 重なりで小さくする音量（k）は数通りなので、それぞれ録音する
     this.sample(`bomb${k.toFixed(2)}`, 1.05, () => {
       this.noise(1.0, { vol: 0.35 * k, freq: 3000, slide: 80, q: 0.5, type: 'lowpass' });
       this.tone(120, 0.8, { type: 'sine', vol: 0.3 * k, slide: 30 });
       this.tone(mtof(96), 0.5, { type: 'triangle', vol: 0.06 * k });
+    });
+  }
+  // アイテムのボム：短い爆発と、宝石のかけらが散る高い音
+  gemBomb() {
+    this.sample('gemBomb', 0.95, () => {
+      this.noise(0.32, { vol: 0.3, freq: 2200, slide: 140, q: 0.6, type: 'lowpass' });
+      this.tone(170, 0.3, { type: 'sine', vol: 0.26, slide: 48 });
+      [103, 98, 108, 95, 101, 91, 105, 96].forEach((n, i) => {
+        this.tone(mtof(n), 0.2, { type: 'sine', vol: 0.05 - i * 0.004, when: 0.07 + i * 0.055 });
+        this.tone(mtof(n) * 2.76, 0.06, { type: 'sine', vol: 0.018, when: 0.07 + i * 0.055 });
+      });
     });
   }
   thunder() {
