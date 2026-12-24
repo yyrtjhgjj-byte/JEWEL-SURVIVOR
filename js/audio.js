@@ -162,7 +162,10 @@ class AudioEngine {
       ready({ port: { postMessage: (m) => syn.message(m) } });
     }).catch(() => {});
     if (!c.audioWorklet || !window.AudioWorkletNode) { fallback(); return; }
-    c.audioWorklet.addModule(new URL('./chip.js', import.meta.url)).then(() => {
+    // 版の番号（?v=。index.html が付ける）を引き継ぐ。Worklet の読み込みには index.html の対応表が効かない
+    const url = new URL('./chip.js', import.meta.url);
+    url.search = new URL(import.meta.url).search;
+    c.audioWorklet.addModule(url).then(() => {
       // 出力は 2 つ：BGM（ステレオ）と効果音（モノラル。sample が合図を送り、音源の中で混ぜる）
       const node = new AudioWorkletNode(c, 'chip', { numberOfInputs: 0, numberOfOutputs: 2, outputChannelCount: [2, 1] });
       // 音源の中の例外・非数（chip.js の reset）。続けて起きても記録があふれないよう、1 分に 1 回まで残す
