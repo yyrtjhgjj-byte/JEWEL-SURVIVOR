@@ -1,5 +1,5 @@
 // オフラインでも あそべるように キャッシュする
-const CACHE = 'jewel-survivor-v351';
+const CACHE = 'jewel-survivor-v352';
 const ASSETS = [
   './', './index.html', './css/style.css', './manifest.webmanifest',
   './js/main.js', './js/game.js', './js/weapons.js', './js/philos.js', './js/red.js', './js/data.js', './js/render.js', './js/enemy-art.js', './js/enemy-art1.js', './js/enemy-art2.js', './js/enemy-art3.js', './js/enemy-art4.js', './js/enemy-old.js', './js/boss-art.js', './js/fx.js', './js/shot-art.js',
@@ -18,13 +18,41 @@ const PICS = 'jewel-survivor-bosses-11';
 const BOSS_PICS = [['piper', 2], ['salamander', 1], ['undine', 1], ['sylph', 1], ['gnome', 1], ['corvus', 1], ['pelican', 1], ['phoenix', 1], ['saturnus', 1], ['iuppiter', 1], ['mars', 1], ['venus', 1], ['mercurius', 1], ['luna', 1], ['sol', 1], ['boss1', 1], ['boss2', 1], ['boss3', 1], ['prism', 1], ['worm', 1], ['wormseg', 1], ['lich', 1], ['emperor', 3], ['dagon', 1], ['cthulhu', 1], ['glaaki', 1], ['kingyellow', 1], ['monolith', 1], ['azathoth', 2], ['motherjelly', 1], ['serpent', 1], ['shoggoth', 1], ['nightgaunt', 1], ['lady', 1], ['kelpie', 1], ['cassilda', 1], ['outershoggoth', 1], ['byakheelord', 1], ['halcore', 1], ['migoqueen', 1], ['yog', 1], ['kyuei', 1], ['taifu', 1], ['fuki', 1], ['shuda', 1], ['atsuyu', 1], ['sakushi', 1], ['shuku', 1], ['kotsu', 1], ['kyuki', 2], ['tokotsu', 2], ['totetsu', 2], ['konton', 7], ['leoruber', 1], ['leoviridis', 2], ['bufo', 4], ['aquila', 2], ['rebis', 3], ['pavo', 2], ['homunculus', 3]].flatMap(([id, n]) => (n > 1 ? Array.from({ length: n }, (_, f) => `./img/bosses/${id}_${f}.webp`) : [`./img/bosses/${id}.webp`]));
 const savePics = () => caches.open(PICS).then((c) => Promise.all(BOSS_PICS.map((u) => c.match(u).then((r) => r || c.add(new Request(u, { cache: 'no-cache' })).catch(() => {})))));
 
+// 書体（Google Fonts）も別の入れ物に置き、版を上げても取り直さない。書体のファイルは URL ごとに中身が変わらないので保存分を使う。
+// 書体の一覧の CSS は、ページの表示がこれを待つので保存分をすぐ返し、裏で新しいものに入れ替える（次に開いたときから使う）
+const FONTS = 'jewel-survivor-fonts';
+const FONT_CSS = 'fonts.googleapis.com', FONT_FILE = 'fonts.gstatic.com';
+async function fontFrom(e, url) {
+  const c = await caches.open(FONTS);
+  // 応答の Vary（Sec-Fetch-… など）は見ない。URL が同じなら同じもの
+  const hit = await c.match(e.request, { ignoreVary: true });
+  if (hit && url.host === FONT_FILE) return hit;
+  // 届いたものが正しいか（ok）を見られるように、CORS で取る
+  const load = fetch(url.href, { mode: 'cors', credentials: 'omit' });
+  if (!hit) {
+    const res = await load;
+    if (res.ok) e.waitUntil(c.put(e.request, res.clone()));
+    return res;
+  }
+  const old = hit.clone();
+  e.waitUntil(load.then(async (res) => {
+    if (!res.ok) return;
+    const [now, was] = await Promise.all([res.clone().text(), old.text()]);
+    if (now === was) return;
+    await c.put(e.request, res);
+    // 新しい一覧に無くなった書体のファイルを捨てる
+    for (const k of await c.keys()) if (new URL(k.url).host === FONT_FILE && !now.includes(k.url)) await c.delete(k);
+  }).catch(() => {}));
+  return hit;
+}
+
 self.addEventListener('install', (e) => {
   e.waitUntil(Promise.all([caches.open(CACHE).then((c) => c.addAll(ASSETS.map((u) => new Request(u, { cache: 'no-cache' })))), savePics()]).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (e) => {
   e.waitUntil(
-    caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k !== PICS).map((k) => caches.delete(k)))).then(() => self.clients.claim()),
+    caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k !== PICS && k !== FONTS).map((k) => caches.delete(k)))).then(() => self.clients.claim()),
   );
 });
 
@@ -42,8 +70,8 @@ self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET') return;
   const url = new URL(e.request.url);
   const sameOrigin = url.origin === location.origin;
-  const cacheable = sameOrigin || url.host === 'fonts.googleapis.com' || url.host === 'fonts.gstatic.com';
   const isNav = e.request.mode === 'navigate';
+  if (url.host === FONT_CSS || url.host === FONT_FILE) { e.respondWith(fontFrom(e, url)); return; }
   // 同じサイトのファイルはブラウザの HTTP キャッシュを通さず、必ずサーバーに更新を確認する
   // （GitHub Pages は 10 分キャッシュされるため、これがないと更新直後に古い版が出る）
   const fetchNet = () => {
@@ -51,7 +79,7 @@ self.addEventListener('fetch', (e) => {
       ? fetch(e.request.url, { cache: 'no-cache', credentials: 'same-origin', redirect: isNav ? 'manual' : 'follow' })
       : fetch(e.request);
     return req.then((res) => {
-      if ((res.ok || res.type === 'opaque') && cacheable) {
+      if (res.ok && sameOrigin) {
         const copy = res.clone();
         caches.open(url.pathname.includes('/img/bosses/') ? PICS : CACHE).then((c) => c.put(e.request, copy));
       }

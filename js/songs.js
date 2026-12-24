@@ -256,7 +256,12 @@ const RISE = [0, 1, 2, 3, 1, 2, 3, 4, 2, 3, 4, 5, 3, 4, 5, 6];
 
 // ---------------------------------------------------------------- 曲
 // chords は小節ごとの和音（旋律の確かめ用。tools/test/chip-check.js）。melody は旋律のチャンネルの id
+// 曲は初めて使うとき（SONGS.名前 を読んだとき）に組み立てる。起動のときに全曲を組み立てると、その分だけ起動が遅れる
 export const SONGS = {};
+function song(name, make) {
+  const put = (d) => Object.defineProperty(SONGS, name, { enumerable: true, configurable: true, ...d });
+  put({ get() { put({ writable: true, value: null }); make(); return SONGS[name]; } });
+}
 // 曲の後半を継ぎ足す：chords は後半の和音、ch は { チャンネルの id: 後半の mml }（書かなければ休み）、
 // add は後半から（head を書けば前半にも）加わるチャンネル。intro は前奏の小節数
 function more(name, { chords, ch = {}, add = [], intro = 4 }) {
@@ -270,7 +275,7 @@ function more(name, { chords, ch = {}, add = [], intro = 4 }) {
 }
 
 // タイトル：宝石の主題。F から半音ずつ下がっていくベースの上に、遠い記憶のような旋律
-{
+song('title', () => {
   const intro = 'FM7 FM7 Em7 Em7';
   const A = 'FM7 Em7 Dm7 CM7 BbM7 Am7 AbM7 G7sus4,G7';
   const A2 = 'FM7 Em7 Dm7 CM7 BbM7 Am7 Dm7,G7 C';
@@ -315,10 +320,10 @@ function more(name, { chords, ch = {}, add = [], intro = 4 }) {
         [v12 k8 v6 h8 v12 k8 v6 h8 v11 s8 v6 h8 v12 k8 v6 o8 |]6 v12 k8 v11 s8 s8 s16 s16 v12 s8 t8 m8 f8 |` },
     ],
   };
-}
+});
 
 // 黒曜の荒野：乾いた荒野を駆ける。アンダルシア進行に、ギャロップのベース
-{
+song('stage', () => {
   const intro = 'Am Am Am E';
   const A = 'Am G F E Am G F E7';
   const A2 = 'Am G F E Dm7 E7 F,G A';
@@ -408,10 +413,10 @@ function more(name, { chords, ch = {}, add = [], intro = 4 }) {
         C8 h8 S8 k8 k8 h8 S8 o8 | [K8 h8 S8 k8 k8 h8 S8 o8 |]2 K8 h8 S8 k8 s16 s16 S8 t8 f8 | C8 h8 S8 k8 k8 h8 S8 o8 | K8 h8 S8 k8 k8 h8 S8 o8 | K8 h8 S8 h8 k8 h8 S8 S8 | k8 S8 k8 S8 s16 s16 s16 s16 t8 m8 |` },
     ],
   };
-}
+});
 
 // 水晶洞窟：水晶の光。5 度で上がるきらめきと、リディアの #11
-{
+song('cavern', () => {
   const intro = 'Em9 Em9 CM7#11 CM7#11';
   const A = 'Em9 CM7#11 Am9 B7sus4,B7 Em9 CM7#11 D6 B7';
   const A2 = 'Em9 CM7#11 Am9 B7sus4,B7 CM7 D6 Bm7 Em9';
@@ -498,10 +503,10 @@ function more(name, { chords, ch = {}, add = [], intro = 4 }) {
         o5 g2 b4 g4 | e2 g4 e4 | c2 e4 g4 | a2 f+2 |
         g2 b4 g4 | f+2 a4 f+4 | e2 b4 a4 | f+4 a4 b4 r4 |` }],
   });
-}
+});
 
 // 灼熱鉱脈：煮えたぎる 16 分のベース。最後はナポリの和音（E♭）で熱を上げる
-{
+song('magma', () => {
   const intro = 'Dm Dm Bb A';
   const A = 'Dm Dm Bb A Dm Dm Gm A7';
   const A2 = 'Dm C Bb A Gm A7 Dm Dm';
@@ -600,10 +605,10 @@ function more(name, { chords, ch = {}, add = [], intro = 4 }) {
         o5 a2 >c4 <a4 | g2 >c4 <g4 | a2 f4 d4 | f4 b-4 >d4 <b-4 |
         g4. b-8 >d4 <b-8 g8 | b-4. b-8 g4 e-4 | d4 a4 >c+4 <a4 | e4. a8 e4 r4 |` }],
   });
-}
+});
 
 // 凍晶氷原：雪のワルツ（3 拍子）。終わりの手前でナポリの和音（B♭）へ寄り道する
-{
+song('tundra', () => {
   const intro = 'Am Am FM7 E';
   const A = 'Am Am/G FM7 E Dm Am/C B7 E7 Am Am/G FM7 Dm7 BbM7 E7 Am Am';
   const B = 'F G Em Am Dm G CM7 E7 F G Em7 A7 Dm E7 Am Am';
@@ -676,10 +681,10 @@ function more(name, { chords, ch = {}, add = [], intro = 4 }) {
         o5 c2 e4 | e2. | a4 g4 f4 | e2. | f2. | e2. | d+2 f+4 | e2 d4 |
         a2. | b2 g4 | g2. | e2. | a2 f4 | g+2 b4 | a2 e4 | e2 r4 |` }],
   });
-}
+});
 
 // 虚空聖堂：オルガンのトッカータ（16 分の分散）と、下がっていくベースの上のコラール
-{
+song('void', () => {
   const intro = 'Cm Cm Ab G';
   const A = 'Cm G/B Cm/Bb F/A Fm/Ab Cm/G Dm7b5 G7';
   const B = 'Ab Bb Gm Cm Fm7 Bb7 EbM7 G7';
@@ -773,10 +778,10 @@ function more(name, { chords, ch = {}, add = [], intro = 4 }) {
         o5 e-4. d8 c4 e-4 | f4. e-8 d4 f4 | g2. f8 g8 | >c2. r4 |
         <a-4. b-8 a-4 >c4 | <b-4. >c8 <b-4 >d4 | c2 <g4 f4 | d2. r4 |` }],
   });
-}
+});
 
 // 深海：ゆらゆら揺れる探検ツアー。ドリアの 6 度（B）。旋律はビブラフォン → 笛 → チェロ → 笛とビブラフォンの 2 オクターブ。泡はチェレスタ
-{
+song('deep', () => {
   const intro = 'Dm7 Em7 Dm7 Em7';
   const A = 'Dm7 Em7 Dm7 Em7 BbM7 Am7 Gm7 A7';
   const A2 = 'Dm7 Em7 Dm7 Em7 BbM7 C7 FM7 A7';
@@ -861,10 +866,10 @@ function more(name, { chords, ch = {}, add = [], intro = 4 }) {
         [v10 k8. k16 v5 h8 h8 v8 s8 v5 h8 v10 k8 v5 o8 |]7 v10 k8. k16 v8 s8 s16 s16 s8 s8 t8 f8 |`,
     },
   });
-}
+});
 
 // ルルイエ：ゆがんだ遺跡の探検。三全音離れた和音。ホルンの旋律、弦の刻み、ティンパニ、終わりは合唱の詠唱
-{
+song('rlyeh', () => {
   const intro = 'Em Bb Em Bb';
   const A = 'Em Bb Em Bb CM7 F#7 Am7 B7';
   const A2 = 'Em Bb Gm Db CM7 F#7 Am7 B7';
@@ -972,11 +977,11 @@ function more(name, { chords, ch = {}, add = [], intro = 4 }) {
       gong: `v10 g1 | r1 | r1 | r1 | r1 | r1 | r1 | r1 | r1 | r1 | r1 | r1 | v12 g1 | r1 | r1 | r1 | v10 g1 | r1 | r1 | r1 |`,
     },
   });
-}
+});
 
 // ハリ湖のお茶会：スウィングする優雅なお茶の時間。チェンバロの刻み、ピチカート、歩くベース、ブラシ。
 // 笛が旋律、中間部はバイオリン、終わりはバイオリンと笛のオクターブ。ときどき影が差す（短調の iv・減 7 の和音）
-{
+song('lake', () => {
   const intro = 'FM7 Dm7 Gm7 C7';
   const A = 'FM7 D7 Gm7 C7 Am7 D7 Gm7 C7';
   const A2 = 'FM7 F7 BbM7 Bbm6 Am7 Abdim7 Gm7 C7';
@@ -1058,10 +1063,10 @@ function more(name, { chords, ch = {}, add = [], intro = 4 }) {
         [v8 k4 v5 y6 y12 v7 s4 v5 y6 y12 |]3 v8 k4 v7 s6 s12 s6 s12 t6 f12 |`,
     },
   });
-}
+});
 
 // カルコサ：黄衣の王の劇場で踊るタンゴ。半音ずつ下がるベース。バンドネオンの旋律、ピアノのハバネラ、バイオリン
-{
+song('carcosa', () => {
   const intro = 'Am E7 Am E7';
   const A = 'Am Am/G F#m7b5 F7 E7 E7 Am E7';
   const A2 = 'Am Am/G F#m7b5 F7 E7 Bb7 Am Am';
@@ -1147,11 +1152,11 @@ function more(name, { chords, ch = {}, add = [], intro = 4 }) {
         v10 c8. v6 b16 v8 b8 v6 b8 v10 k8. k16 v8 b8 v6 b8 | [v10 k8. v6 b16 v8 x8 v6 b8 v10 k8. k16 v8 b8 v6 b8 |]6 v10 k8. k16 v9 s8 s8 s16 s16 s16 s16 x8 x8 |`,
     },
   });
-}
+});
 
 // 宇宙：リディアの和音（C → D/C）が短 3 度ずつ上へ平行移動していく。テルミンの旋律、星のようなチェレスタ、
 // 中間部は鉄琴、終わりはホルンと弦で同じ主題を雄大に
-{
+song('space', () => {
   const intro = 'Cadd9 D/C Cadd9 D/C';
   const A = 'CM7 D/C EbM7 F/Eb AbM7 Bb/Ab Gsus4 G';
   const A2 = 'CM7 D/C Em7 Am7 FM7 G/F Em7,A7 Dm7,G7';
@@ -1237,14 +1242,14 @@ function more(name, { chords, ch = {}, add = [], intro = 4 }) {
         [v9 k4 v5 y4 v8 s4 v5 y4 |]3 v9 k4 v8 s8 s8 t8 m8 f4 |`,
     },
   });
-}
+});
 
 // 外なる奏者：呪われた笛の単調な調べ（フリギア）。主題は前の曲の笛の旋律。
 // 旧曲のように、澄んだ笛と心拍のような太鼓が主役（ユーザーの希望）。笛は残響を少なくして前に出し、伴奏は笛の下に
 // （伴奏を小さくしすぎたので、チャンネルの gain で 3〜4 dB 戻してある。ユーザーの指摘）。
 // 1 回目は笛と心拍と低い持続音だけ、2 回目はアルトフルートが 4 度下を平行に吹き、ガラスの鐘の分散和音が加わる
 // （竪琴ははじく音がアコースティックギターのようで、雰囲気に合わなかった。ユーザーの指摘）
-{
+song('pipers', () => {
   const A = 'Dm Dm Bb A Dm Dm Bb A';
   const B = 'Gm A7 Gm A7 Bb A7 Eb A7';
   const C = 'Dm Eb Dm Eb Dm Eb Bbm A';
@@ -1321,10 +1326,10 @@ function more(name, { chords, ch = {}, add = [], intro = 4 }) {
       gong: `v8 g1 | r1 | r1 | r1 | v6 e1 | r1 | r1 | r1 |`,
     },
   });
-}
+});
 
 // 目覚めたアザトース：渦を巻く混沌。三全音と半音ずつ上がる和音。弦と金管の総奏、最後は奏者の笛の主題が狂ったように戻ってくる
-{
+song('azathoth', () => {
   const intro = 'Dm Eb Dm Eb';
   const A = 'Dm Eb Dm Ab Dm Eb Bb A7';
   const A2 = 'Dm Eb Dm Ab Gm A7 Dm C#dim7';
@@ -1427,10 +1432,10 @@ function more(name, { chords, ch = {}, add = [], intro = 4 }) {
       gong: `[v12 g1 | r1 | r1 | r1 | r1 | r1 | r1 | r1 |]3`,
     },
   });
-}
+});
 
 // 第2章の中ボス：低い弦の刻みと金管。Em に、ナポリの F（♭II）
-{
+song('boss2', () => {
   const intro = 'Em Em';
   const A = 'Em Em C B7 Em Em F B7';
   const B = 'Am Em F C Am Em F B7';
@@ -1528,10 +1533,10 @@ function more(name, { chords, ch = {}, add = [], intro = 4 }) {
         v12 C8 h8 S8 h8 j16 j16 h8 S8 h8 | [v12 J8 h8 S8 h8 j16 j16 h8 S8 h8 |]6 v12 j8 h8 S8 h8 s16 s16 s16 s16 S8 S8 |`,
     },
   });
-}
+});
 
 // 旧支配者との戦い（第2章の最終ボス）：オルガンと合唱の詠唱。終わりはハンガリー短音階（増 4 度の F#）の主題
-{
+song('final2', () => {
   const intro = 'Cm Ab F#dim7 G7';
   const A = 'Cm Cm Ab G Cm Cm Db G7';
   const A2 = 'Fm Cm Ab G Fm Cm Db G7';
@@ -1625,13 +1630,13 @@ function more(name, { chords, ch = {}, add = [], intro = 4 }) {
       gong: `v12 g1 | [r1 |]7 v13 g1 | [r1 |]7`,
     },
   });
-}
+});
 
 // 第3章の銅鑼（4 小節ごと。n は小節の数）
 const gongs = (n, every = 4) => `[v13 g1 | ${'r1 | '.repeat(every - 1)}]${n / every}`;
 
 // 窮奇：北の果ての北風。竹笛（笛子）・古筝・二胡・琵琶と、大太鼓・木魚・銅鑼
-{
+song('yushu', () => {
   const intro = 'Dm Dm C C';
   const A = 'Dm C Dm Am Dm C Bb A';
   const A2 = 'Dm C Dm Am F C Gm A';
@@ -1744,10 +1749,10 @@ const gongs = (n, every = 4) => `[v13 g1 | ${'r1 | '.repeat(every - 1)}]${n / ev
       gong: `v9 g1 | [r1 |]7 [v12 g1 | r1 | r1 | r1 |]6`,
     },
   });
-}
+});
 
 // 檮杌：天にあふれる洪水。重い太鼓。旋律は古筝 → 二胡 → 簫（低い縦笛）→ 二胡と簫の二重奏
-{
+song('uzan', () => {
   const intro = 'Em Em C D';
   const A = 'Em Em C D Em G Am B';
   const A2 = 'Em Em C D C D Em Em';
@@ -1845,10 +1850,10 @@ const gongs = (n, every = 4) => `[v13 g1 | ${'r1 | '.repeat(every - 1)}]${n / ev
       gong: `v9 g1 | [r1 |]7 ${gongs(16)}`,
     },
   });
-}
+});
 
 // 饕餮：青銅の祭器を打つ。旋律は編鐘（青銅の鐘）→ 簫 → 二胡 → 編鐘と簫。揚琴と古筝が分散和音
-{
+song('sanki', () => {
   const intro = 'Am Am F G';
   const A = 'Am Am F G Am Em F E';
   const A2 = 'Am Am F G C G F E';
@@ -1946,10 +1951,10 @@ const gongs = (n, every = 4) => `[v13 g1 | ${'r1 | '.repeat(every - 1)}]${n / ev
       { id: 'gong', type: 'perc', pan: 0, rev: 0.45, mml: `r1 | r1 | r1 | r1 | L ${gongs(52)}` },
     ],
   };
-}
+});
 
 // 渾沌：歌と舞の祭り。140 BPM（渾沌の輪の弾がこの拍で出る）。旋律はチャルメラ（嗩吶）→ 笛子 → 琵琶 → 笛子と嗩吶
-{
+song('chuou', () => {
   const intro = 'C C F G';
   const A = 'C Am F G C Am Dm G';
   const A2 = 'C Am F G Em Am Dm,G C';
@@ -2054,10 +2059,10 @@ const gongs = (n, every = 4) => `[v13 g1 | ${'r1 | '.repeat(every - 1)}]${n / ev
       gong: `${gongs(32, 8)}`,
     },
   });
-}
+});
 
 // 四凶との戦い（第3章の最終ボス）：二胡と笛子の斉奏 → 嗩吶 → 弦とホルン → 金管と合唱。古筝・琵琶・弦の刻み、大太鼓と銅鑼
-{
+song('shikyou', () => {
   const intro = 'Am Am F E';
   const A = 'Am F Dm E Am F G E';
   const A2 = 'Am F Dm E F G Am Am';
@@ -2162,10 +2167,10 @@ const gongs = (n, every = 4) => `[v13 g1 | ${'r1 | '.repeat(every - 1)}]${n / ev
       gong: gongs(24),
     },
   });
-}
+});
 
 // 第3章の中ボス：琵琶の刻みに二胡が切り込む。中間部は弦とホルン、終わりは笛子の速い走句
-{
+song('boss3', () => {
   const intro = 'Dm Dm';
   const A = 'Dm Dm Bb C Dm Dm Gm A';
   const B = 'Bb F Gm Dm Bb C A7sus4 A7';
@@ -2252,14 +2257,14 @@ const gongs = (n, every = 4) => `[v13 g1 | ${'r1 | '.repeat(every - 1)}]${n / ev
       gong: gongs(16),
     },
   });
-}
+});
 
 // ---------------------------------------------------------------- 第4章（錬金術）：東方 Project 風（ユーザーの希望。ほかの章の曲はまねない）
 // 旋律は自然短音階から第 6 音を抜いた音（＋ V の上の導音・終わりのピカルディの 3 度）。トランペット（zpet）・ピアノの刻み・8 分のベース・ドラムとシンバルは別のチャンネル
 const rep = (s, n) => Array(n).fill(s).join(' ');
 
 // 焼成（STAGE 16）：炉の炎のゆらぎを、上の声が隣の音を行き来するピアノの刻みに。トランペットがリフの上で歌い、サビは ♭VI→♭VII→i の上で主題を 3 回くり返して最高音へ登り、最後だけ長調で閉じる
-{
+song('calcinatio', () => {
   const PRE = 'Dm Dm Bb A';
   const RIFF = 'Dm C Bb A';
   const A = 'Dm C Bb A Dm C Bb,C Dm';
@@ -2409,10 +2414,10 @@ const rep = (s, n) => Array(n).fill(s).join(' ');
         ${HC} ${rep(HH, 2)} v8 h8 h8 h8 h8 o4 r4 |` },
     ],
   };
-}
+});
 
 // 溶解（STAGE 17）：水面に空が映る。A は笛が下から上へ、A2 はバイオリンが上から下へ映し返し、サビは付点 4 分の 3・3・2 で上って下る
-{
+song('solutio', () => {
   // さざ波：5 つ上がって 3 つ下がるのを 2 回
   const RIPPLE = [0, 1, 2, 3, 4, 3, 2, 1, 2, 3, 4, 5, 6, 5, 4, 3];
   const PRE = 'Bm Bm G A';
@@ -2531,10 +2536,10 @@ const rep = (s, n) => Array(n).fill(s).join(' ');
         v10 c4 v7 h8 h8 h8 h8 h8 h8 | ${rep(H8, 6)} v7 h8 h8 h8 h8 r2 |`,
     },
   });
-}
+});
 
 // 分離（STAGE 18）：同じ動機を地（低いトロンボーン）と火（高いシンセ）に分けて呼び交わす。2 つのサビの間は全員が止まって 1 小節ずつ交互に鳴らす
-{
+song('separatio', () => {
   const PRE = 'Gm Gm Eb D';
   const RIFF = 'Gm Gm Eb F';
   const A = 'Gm Eb Cm D Gm Eb F D';
@@ -2672,10 +2677,10 @@ const rep = (s, n) => Array(n).fill(s).join(' ');
         ${HC} ${rep(H8, 2)} v8 h8 h8 h8 h8 r2 |`,
     },
   });
-}
+});
 
 // 結合（STAGE 19）：化学の結婚のワルツ（3 拍子）。低音は 1 拍目に弾いて 3 拍目は休む（毎小節を弾きっぱなしでつなぐと、裏で 1 本の長い音が鳴り続けて聞こえる）。太陽のトランペットと月の笛が交互に歌い、サビで同じ旋律を重ねて 1 つになり、最後は 3 度でハモって長調で閉じる
-{
+song('coniunctio', () => {
   const PRE = 'F#m F#m D C#';
   const RIFF = 'F#m D E C# F#m D Bm C#';
   const A1 = 'A E F#m D A E D E';
@@ -2804,10 +2809,10 @@ const rep = (s, n) => Array(n).fill(s).join(' ');
         ${rep(`v11 c4 v8 h4 o4 | ${rep('v8 y4 h4 o4 |', 3)}`, 4)}`,
     },
   });
-}
+});
 
 // 発酵（STAGE 20）：泡が弾けるような裏拍の跳ね（笛子・グロッケンの泡）。サビの後半は孔雀の尾の色が変わるように短 3 度上へ移る
-{
+song('fermentatio', () => {
   const PRE = 'C#m C#m A G#';
   const RIFF = 'C#m A F#m G#';
   const A = 'C#m A F#m G# C#m E B C#m';
@@ -2929,10 +2934,10 @@ const rep = (s, n) => Array(n).fill(s).join(' ');
         @fl v11 o5 g2 e4 g4 | a2 f+4 d4 | b2 g4 e4 | g2 b2 | g2 e4 g4 | a2 >d4 <a4 | f+2 b4 a4 | f+2 d+4 r4 |
         v12 o5 a2 f+4 a4 | b2 g+4 b4 | a2 >c+4 <a4 | a2 f+2 | a2 f+4 a4 | g+2 b4 e4 | f+2 c+4 f+4 | d+2 c4 r4 |` }],
   });
-}
+});
 
 // 蒸留（STAGE 21）：昇っては滴り落ちる旋律をピアノがオクターブで弾き、チェンバロの 16 分が上り下りを繰り返す。B はバイオリン
-{
+song('distillatio', () => {
   const FALL = [6, 5, 4, 3, 5, 4, 3, 2, 4, 3, 2, 1, 3, 2, 1, 0];
   const PRE = 'Am Am F E';
   const A = 'Am C F G Am C Dm E';
@@ -3064,10 +3069,10 @@ const rep = (s, n) => Array(n).fill(s).join(' ');
         ${H16C} ${rep(H16, 7)} ${H16C} ${rep(H16, 6)} v11 c4 v8 h8 h8 r2 |`,
     },
   });
-}
+});
 
 // 凝固（STAGE 22）：3 連のファンファーレが主題。サビの後半は同じ旋律を長調の響きで鳴らし、合唱とホルンを重ねて明るく閉じる
-{
+song('coagulatio', () => {
   const PRE = 'Em Em C B';
   const RIFF = 'Em G C B';
   const A = 'Em C D Bm Em C Am B';
@@ -3222,10 +3227,10 @@ const rep = (s, n) => Array(n).fill(s).join(' ');
         ${HC} ${rep(H8, 6)} v8 h8 h8 h8 h8 r2 |`,
     },
   });
-}
+});
 
 // 第4章の中ボス：C の連打と跳ねるオクターブのリフ。サビは E♭→D→C と下りていく主題をシンセとトランペットで重ねる
-{
+song('boss4', () => {
   const JAG = [0, 4, 1, 5, 2, 6, 3, 7, 4, 7, 3, 6, 2, 5, 1, 4];
   const PRE = 'Cm G';
   const RIFF = 'Cm Ab Fm G';
@@ -3333,10 +3338,10 @@ const rep = (s, n) => Array(n).fill(s).join(' ');
         ${H16C} ${rep(H16, 3)} ${H16C} ${rep(H16, 2)} v12 c4 v8 h8 h8 r2 |`,
     },
   });
-}
+});
 
 // 大いなる業（第4章の最終ボス）：前半はバイオリンが流れるように歌い、後半で雰囲気を変えてトランペットとバイオリンが重なる激しいサビ。最後は長調の和音で光が差す
-{
+song('opus', () => {
   const JAG = [0, 4, 1, 5, 2, 6, 3, 7, 4, 7, 3, 6, 2, 5, 1, 4];
   const PRE = 'Fm Fm Db C';
   const A = 'Fm Db Eb Fm Bbm C Db C';
@@ -3451,11 +3456,11 @@ const rep = (s, n) => Array(n).fill(s).join(' ');
         ${HOC} ${rep(HO, 3)} ${HOC} ${rep(HO, 2)} v12 c4 v8 h8 h8 r2 |`,
     },
   });
-}
+});
 
 // 円環（ウロボロスの第二形態）：輪の曲。サビの終わりの ♭VII が次の調の V になり、短 3 度ずつ上がって 4 回で元の調へ戻る（ト短調 → 変ロ短調 → 嬰ハ短調 → ホ短調 → 頭）。
 // A はバイオリンの旋律を、トランペットが 2 小節あとから 1 オクターブ下で追いかけるカノン
-{
+song('ouroboros', () => {
   const PRE = 'Gm Gm Eb D';
   const R = 'Gm Gm Eb F';
   const A = 'Gm F Eb F Gm F Eb F';
@@ -3587,10 +3592,10 @@ const rep = (s, n) => Array(n).fill(s).join(' ');
         ${H16C} ${rep(H16, 3)} ${H16C} ${rep(H16, 2)} v12 c4 v8 h8 h8 r2 |` },
     ],
   };
-}
+});
 
 // ボス戦（第1章の中ボス）：A と B♭ の半音でにじり寄る
-{
+song('boss', () => {
   const intro = 'Am Am';
   const A = 'Am Am F F Dm Dm E E';
   const A2 = 'Am Am F G Am F Bb E7';
@@ -3658,10 +3663,10 @@ const rep = (s, n) => Array(n).fill(s).join(' ');
         [C8 h8 S8 h8 k16 k16 h8 S8 h8 | [k8 h8 S8 h8 k16 k16 h8 S8 h8 |]6 k8 h8 S8 h8 s16 s16 s16 s16 S8 S8 |]2`,
     },
   });
-}
+});
 
 // 最終ボス戦（第1章）：タイトルの主題が、戦いの中で短調になって帰ってくる
-{
+song('final', () => {
   const intro = 'Am Am F E';
   const A = 'Am F Dm E Am F G E';
   const A2 = 'Am F Dm E F G E7 E7';
@@ -3732,10 +3737,10 @@ const rep = (s, n) => Array(n).fill(s).join(' ');
         C8 h8 S8 h8 k16 k16 h8 S8 o8 | [k8 h8 S8 h8 k16 k16 h8 S8 o8 |]6 k8 h8 S8 S8 s16 s16 s16 s16 t8 f8 |`,
     },
   });
-}
+});
 
 // リザルト：タイトルの主題を長調で。明るく、少しだけ名残惜しく
-{
+song('result', () => {
   const intro = 'FM7 G';
   const A = 'C G/B Am7 Em/G F C/E Dm7 G7sus4,G7';
   const A2 = 'FM7 G6 Em7 Am7 Dm7 G7 C C';
@@ -3769,10 +3774,10 @@ const rep = (s, n) => Array(n).fill(s).join(' ');
         [v11 k4 v6 h8 h8 v10 s4 v6 h8 h8 |]7 v11 k4 v10 s8 s8 t8 m8 f4 |` },
     ],
   };
-}
+});
 
 // 経営：明るい午後の事務所。はずむベースと裏拍の刻みの上に、跳ねる旋律（A・A・B・A）
-{
+song('business', () => {
   const intro = 'C Am F G';
   const A = 'C Em F G C Am Dm7 G7';
   const A2 = 'C Em F G Am F G7 C';
@@ -3817,11 +3822,11 @@ const rep = (s, n) => Array(n).fill(s).join(' ');
         [${beat}]7 v10 k8 v5 h8 v8 s8 v5 h8 v10 k8 v8 s8 s8 v9 s8 |` },
     ],
   };
-}
+});
 
 // ジュエル・スロット（カジノ）：スウィングのジャズ。ミュートのトランペットが歌い、ウォーキングベース・ピアノの合いの手・ヴィブラフォン・ライドシンバル。
 // 形は前奏 4 小節 → A A' B A'（32 小節。和音はリズム・チェンジ風の I-vi-ii-V、B は III7-VI7-II7-V7）。8 分はすべて跳ねる（3 連の 6 と 12）
-{
+song('casino', () => {
   const INTRO = 'Gm7,C7 Gm7,C7 Gm7,C7 C7';
   const A1 = 'F6,D7 Gm7,C7 Am7,D7 Gm7,C7 F7 Bb6,Bdim7 F6,D7 Gm7,C7';
   const A2 = 'F6,D7 Gm7,C7 Am7,D7 Gm7,C7 F7 Bb6,Bdim7 Gm7,C7 F6';
@@ -3892,4 +3897,4 @@ const rep = (s, n) => Array(n).fill(s).join(' ');
         ${DR_A}` },
     ],
   };
-}
+});

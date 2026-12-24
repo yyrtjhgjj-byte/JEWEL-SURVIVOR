@@ -12,8 +12,9 @@ import { ACHIEVEMENTS, CHAR_IDS, GEMS, ENEMIES, SHOP, UPPER_SHOP, shopCost, refu
 import { artifactByAch } from './artifacts.js';
 import { openByGem } from './atelier.js';
 import { STAGES, STAGE_BY_ID, stageTag, rushStep, GATES, GATE_NAME, gateOpen, noteOpened, openedBefore } from './stages.js';
-import { starSprite, clearEnemySprites, warmEnemySprites, readyBossArt } from './render.js';
-import { preloadImages } from './util.js';
+import { starSprite, clearEnemySprites, warmEnemySprites, readyBossArt, playerArt } from './render.js';
+import { dropBossArt } from './boss-art.js';
+import { near30, preloadImages } from './util.js';
 import { paintMedals } from './medal-art.js';
 import * as UI from './ui.js';
 import { addRankExp, runExp, settleRank } from './rank.js';
@@ -72,7 +73,7 @@ function renderTitle(dt) {
   titleT += dt;
   // ゆっくり瞬くだけの背景なので、1 秒に約 30 回描けば足りる（メニューを開いている間の電池と発熱を抑える）
   const now = performance.now();
-  if (now - titleAt < 30) return;
+  if (now - titleAt < near30(dt * 1000)) return;
   titleAt = now;
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   const W = innerWidth, H = innerHeight;
@@ -104,12 +105,14 @@ function renderTitle(dt) {
 }
 
 // ------------------------------------------------------------------ ループ
-let last = performance.now();
+let last = performance.now(), seen = last;
 function loop(now) {
   // 1 フレームの例外でループが止まり、ゲームが固まらないよう、次のフレームは先に予約しておく
   requestAnimationFrame(loop);
+  const gap = now - seen;
+  seen = now;
   // 低負荷モード：1 秒に約 30 回だけ動かして描く（間の分は次の dt にまとめる）
-  if (save.settings.lite && now - last < 30) return;
+  if (save.settings.lite && now - last < near30(gap)) return;
   let dt = (now - last) / 1000;
   last = now;
   if (dt > 0.25) dt = 0.25;
@@ -188,6 +191,26 @@ const hooks = {
 };
 
 let achDuringRun = [];
+
+// 敵の絵を先に描いておく。1 枚に数十ミリ秒かかるものもあり、ランの始めにまとめて描くと、その数秒が細かく止まる。
+// ステージを選ぶ画面を開いている間に、選んでいるステージの分を描き始め（prepStage）、間に合わなかった分はランの始めに描く
+let warmJob = null;
+function warmStage(stage, menu) {
+  const list = Game.warmList(stage), job = warmJob = { stage }, g = game;
+  // 自機の被弾の絵（画面の細かさが決まるのはランの始めなので、メニューでは描かない）
+  if (g) list.unshift(() => playerArt(g.charId, true, g.zoom * g.dpr));
+  readyBossArt(bossTypes(list)).then(() => { if (warmJob === job) warmEnemySprites(list, menu); });
+}
+const bossTypes = (list) => list.map((it) => it[0]).filter(Boolean);
+// keep：いま読み込んであるボスの画像を残す（BOSS タブの一覧のアイコンを描いている途中かもしれないとき）
+function prepStage(id, keep) {
+  const stage = STAGE_BY_ID[id];
+  if (game || !stage || (warmJob && warmJob.stage === stage)) return;
+  const list = Game.warmList(stage);
+  clearEnemySprites(list);
+  if (!keep) dropBossArt(bossTypes(list));
+  warmStage(stage, true);
+}
 let moveHint = null;
 function startGame(charId, opt = {}) {
   if (typeof opt === 'boolean') opt = { endless: opt };
@@ -211,7 +234,10 @@ function startGame(charId, opt = {}) {
     rushWarp: (g, m, done) => done(),
     artifact: (g, done) => { const c = g.artifactChoices(); if (c.length) g.addArtifact(c[0]); done(); },
   } : {};
-  clearEnemySprites();
+  const warm = opt.train ? [] : Game.warmList(stage);
+  clearEnemySprites(warm);
+  dropBossArt(bossTypes(warm));
+  warmJob = null;
   game = new Game(canvas, {
     ...hooks,
     ...botHooks,
@@ -228,7 +254,7 @@ function startGame(charId, opt = {}) {
   document.getElementById('hud').classList.toggle('chaos', !!game.chaos || !!(game.train && game.train.chaos));
   if (opt.resume) game.restore(opt.resume); // 中断したランの続き（HUD の準備のあとに）
   else if (opt.rush) game.rushBegin(opt.rush.from || 0); // BOSS モードの開始時の宝箱（CHECKPOINT ならまとめて）
-  if (!opt.train) { const list = game.warmList(), g = game; readyBossArt(list.map((it) => it[0]).filter(Boolean)).then(() => { if (game === g) warmEnemySprites(list); }); }
+  if (!opt.train) warmStage(stage);
   moveHint = document.getElementById('movehint');
   moveHint.style.animationPlayState = '';
   moveHint.classList.remove('hidden', 'gone');
@@ -547,7 +573,7 @@ function migrateSave() {
 checkPast(); // 転生・合流の途中で落ちていたら続きをする
 const refunds = migrateSave();
 
-UI.initUI({ startGame, toTitle, toStageSelect, migrateSave, checkMetaAchievements: () => { checkAchievements(null, true); toastOpened(); } });
+UI.initUI({ startGame, prepStage, toTitle, toStageSelect, migrateSave, checkMetaAchievements: () => { checkAchievements(null, true); toastOpened(); } });
 // セーブから判定する実績は、起動したときにも見る（条件をあとから足した実績も、満たしていればここで取れる）
 if (!DEBUG.autostart) setTimeout(() => { if (checkAchievements(null, true).length) UI.refreshCoinPill(); }, 1500);
 

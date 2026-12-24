@@ -41,6 +41,14 @@ function iconEnd(c) {
   c.width = c.height = 1;
   return u;
 }
+// この先に開く画面のアイコンを、手の空いている間に 1 枚ずつ描いておく（jobs は、描いて覚える関数の並び）。
+// 開いた瞬間にまとめて描くと、押してから画面が出るまで待たされる
+let iconTimer = 0;
+export function warmIcons(jobs) {
+  clearTimeout(iconTimer);
+  const next = () => { const f = jobs.shift(); if (f) { f(); iconTimer = setTimeout(next, 30); } };
+  if (jobs.length) iconTimer = setTimeout(next, 400);
+}
 
 // 0=dark 0.5=color 1=light
 function shade3(g, t) {
@@ -629,15 +637,18 @@ function drawCrystal(ctx, r) {
 // 敵の絵を描く枠の大きさ（半径の何倍か）。翼や武器の先が切れないように広めに取る
 const EXT = 4.1;
 const enemyCache = new Map();
-// ランの始めに敵の絵を捨てる（ステージごとに敵が違うので、遊ぶほど溜まり続けないように。
-// iOS の Safari はキャンバスのメモリの上限が小さい。渾沌は穴の数ごとに大きな絵を作る）
-export function clearEnemySprites() {
-  for (const m of [enemyCache, bakes]) {
-    for (const c of m.values()) c.width = c.height = 1;
-    m.clear();
-  }
-  clearSerpent();
-  dropBossArt();
+// 描いた絵を捨てるたびに増やす番号（spriteOf が、捨てた絵を使い続けないように見る）
+let enemyGen = 0;
+// 次のランで使わない敵の絵を捨てる（ステージごとに敵が違うので、遊ぶほど溜まり続けないように。
+// iOS の Safari はキャンバスのメモリの上限が小さい。渾沌は穴の数ごとに大きな絵を作る）。
+// list は次のランで使う絵（game.js の warmList）。同じステージをもう一度遊ぶときは、描いてある絵をそのまま使える
+export function clearEnemySprites(list = []) {
+  const plan = warmPlan(list), keep = new Set(plan.map((it) => (typeof it === 'function' ? '' : enemyKey(...it))));
+  for (const [k, c] of enemyCache) if (!keep.has(k)) { c.width = c.height = 1; enemyCache.delete(k); }
+  for (const c of bakes.values()) c.width = c.height = 1;
+  bakes.clear();
+  enemyGen++;
+  if (!plan.some((it) => typeof it === 'function')) clearSerpent();
   clearTimeout(warmTimer);
 }
 // ボスの画像を読み込む（first なら最初のコマだけ。図鑑などのアイコン用）。読み込む前に enemy-art の絵で描いてしまったものは捨てて、次から画像で描く
@@ -646,12 +657,15 @@ export async function readyBossArt(types, first) {
   if (!need.length) return;
   await loadBossArt(need, first);
   for (const m of [enemyCache, iconCache]) for (const k of m.keys()) if (need.some((t) => k.startsWith(t + ':') || k.startsWith(`enemy:${t}:`))) m.delete(k);
+  enemyGen++;
 }
-// 敵の絵は、雑魚で数ミリ秒、線の多いボスで数十ミリ秒かかる。出てきた瞬間に止まらないよう、ランの始めに間を空けて 1 枚ずつ描いておく。
-// list は [絵の名前, 半径, 色違いの色, コマの数の上限（雑魚だけ）]。先に出るものから並べる
+// 敵の絵は、雑魚で数ミリ秒、線の多いボスで数十ミリ秒かかる。出てきた瞬間に止まらないよう、間を空けて 1 枚ずつ先に描いておく。
+// list は [絵の名前, 半径, 色違いの色, コマの数の上限（雑魚だけ）]。先に出るものから並べる。
+// menu：ステージを選ぶ画面を開いている間（動きの速い絵がないので、間を詰める）
 let warmTimer = 0;
 const WARM_FRAMES = { konton: 7, bufo: 4, rebis: 3, homunculus: 3 };
-export function warmEnemySprites(list) {
+// list を 1 枚ずつに分ける：[絵の名前, 半径, コマ, 色, 雑魚か] か、関数
+function warmPlan(list) {
   const q = [];
   for (const it of list) {
     // 絵の名前の代わりに関数があれば、それを呼ぶ（ウロボロスの体）
@@ -660,12 +674,16 @@ export function warmEnemySprites(list) {
     const a = ENEMY_ART[type], n = bossFrames(type) || (!a || a.f.length < 3 ? 1 : frames || WARM_FRAMES[type] || 2);
     for (let f = 0; f < n; f++) q.push([type, r, f, col, !!frames]);
   }
+  return q;
+}
+export function warmEnemySprites(list, menu) {
+  const q = warmPlan(list);
   const next = () => {
     while (q.length && typeof q[0] !== 'function' && enemyCache.has(enemyKey(...q[0]))) q.shift();
     if (!q.length) return;
     const it = q.shift();
     if (typeof it === 'function') it(); else enemySprite(...it);
-    warmTimer = setTimeout(next, it[4] ? 90 : 260);
+    warmTimer = setTimeout(next, menu ? 40 : it[4] ? 90 : 260);
   };
   clearTimeout(warmTimer);
   warmTimer = setTimeout(next, 400);
@@ -685,6 +703,16 @@ export function enemySprite(type, r, frame = 0, colOverride) {
   trimSprite(c, S);
   enemyCache.set(key, c);
   return c;
+}
+// ラン中の敵 1 体の絵。毎コマ百体を超えるので、前のコマと同じ絵なら、名前を組み立てて探し直さずに済ませる（敵の _art に覚えておく）
+export function spriteOf(e, frame) {
+  const r = Math.round(e.r);
+  let a = e._art;
+  if (a && a.c && a.frame === frame && a.r === r && a.gen === enemyGen && a.spr === e.spr && a.tint === e.tint) return a.c;
+  if (!a) a = e._art = { c: null, frame: 0, r: 0, gen: 0, spr: '', tint: null };
+  a.c = enemySprite(e.spr, r, frame, e.tint);
+  a.frame = frame; a.r = r; a.gen = enemyGen; a.spr = e.spr; a.tint = e.tint;
+  return a.c;
 }
 // まわりの透明な余白を切り落とす（貼る面積とメモリを減らす）。box は、絵の中心から見た [左, 上, 幅, 高さ]
 function trimSprite(c, S) {
@@ -963,11 +991,16 @@ function paintPlayer(ctx, r, g, glow, hurt, blur) {
     sparkle(ctx, ex + r * 0.06, ey + r * 0.11, r * 0.07, '#fff');
   }
 }
+// 自機の絵。hurt：被弾して赤くなった絵（初めて当たった瞬間に止まらないよう、main.js がランの始めに描いておく）
+const PLAYER_R = 15;
+const playerGlow = (g) => (g.rainbow ? '#d9c4ff' : g.glow || g.color);
+export function playerArt(gemId, hurt, z) {
+  const g = GEMS[gemId] || GEMS.ruby;
+  return bakedArt(`player:${gemId}:${hurt ? 1 : 0}`, PLAYER_R * 1.8 + 16 / z, z, (x, blur) => paintPlayer(x, PLAYER_R, g, playerGlow(g), hurt, blur));
+}
 // z：1 あたりの画素数（ラン中は game.js の zoom × dpr）
 export function drawPlayer(ctx, p, time, gemId, z = ctx.getTransform().a) {
-  const g = GEMS[gemId] || GEMS.ruby;
-  const glow = g.rainbow ? '#d9c4ff' : g.glow || g.color;
-  const r = 15;
+  const glow = playerGlow(GEMS[gemId] || GEMS.ruby), r = PLAYER_R;
   const bob = Math.sin(time * 6) * (p.moving ? 2 : 1.2);
   const hurt = p.hurtT > 0 && Math.floor(time * 30) % 2 === 0;
   ctx.save();
@@ -987,7 +1020,7 @@ export function drawPlayer(ctx, p, time, gemId, z = ctx.getTransform().a) {
 
   ctx.translate(0, bob - 2);
   ctx.scale(p.face, 1);
-  const c = bakedArt(`player:${gemId}:${hurt ? 1 : 0}`, r * 1.8 + 16 / z, z, (x, blur) => paintPlayer(x, r, g, glow, hurt, blur));
+  const c = playerArt(gemId, hurt, z);
   ctx.drawImage(c, -c.half, -c.half, c.half * 2, c.half * 2);
   ctx.restore();
 }

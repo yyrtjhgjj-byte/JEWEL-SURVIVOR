@@ -293,6 +293,18 @@ const blep = (t, dt) => {
   return 0;
 };
 
+// 三角波の 32 段
+const TRI = new Float64Array(32);
+for (let i = 0; i < 32; i++) TRI[i] = (i < 16 ? 15 - i : i - 16) / 7.5 - 1;
+// 鳴っていないチャンネルの音量を n 標本ぶん 0 へ近づける。十分小さくなったら 0 にして計算をやめる
+// （次の音の音量に足しても 64 bit の小数の桁に入らない大きさなので、出る音は変わらない）
+const fadeOut = (a, sm, n) => {
+  while (n-- > 0 && a > 1e-25) a += (0 - a) * sm;
+  return a > 1e-25 ? a : 0;
+};
+
+// ここから下の合成は、1 秒に 5 万回まわる。1 標本ごとにメンバー（this.…）を読み書きすると何倍も遅いので、
+// まとまった標本ぶんをローカル変数で回し、終わりに書き戻す。Float32Array に置いていた値は、Math.fround で同じ桁に丸める
 class Voice {
   constructor(ch, inst, sr) {
     this.type = ch.type;
@@ -410,68 +422,96 @@ class Voice {
     if (typeof I.duty === 'number') this.duty = I.duty;
     else this.duty = mac(I.duty, f, I.dl);
   }
+  // 音が変わる所（楽譜の進み・1/60 秒ごとのマクロ）で区切り、区切りの間は rTone・rDrum がまとめて鳴らす
   render(L, R, off, m, tick0, tps, frameLen, sm) {
     let next = this.nextTick();
-    const gl = this.gl;
-    const gr = this.gr;
-    for (let s = off, end = off + m; s < end; s++) {
+    for (let s = off, end = off + m; s < end;) {
       const tick = tick0 + (s - off) * tps;
       if (tick >= next) { this.events(tick); next = this.nextTick(); }
+      let e = end;
+      if (next !== Infinity) {
+        // 楽譜が次に進む標本（割り算の誤差で前後にずれた分は、実際の tick で合わせる）
+        let j = Math.max(s + 1, off + Math.ceil((next - tick0) / tps));
+        while (j > s + 1 && tick0 + (j - 1 - off) * tps >= next) j--;
+        while (j < end && tick0 + (j - off) * tps < next) j++;
+        e = Math.min(e, j);
+      }
       if (this.on) {
         this.fAcc += 1;
         if (this.fAcc >= frameLen) { this.fAcc -= frameLen; this.frame++; this.params(); }
+        e = Math.min(e, s + Math.max(1, Math.ceil(frameLen - this.fAcc)));
+        this.fAcc += e - s - 1;
       }
+      if (this.type === 'drum') this.rDrum(L, R, s, e, sm);
+      else this.rTone(L, R, s, e, sm);
+      s = e;
+    }
+  }
+  rTone(L, R, s, e, sm) {
+    const T = this.target, dt = this.dt, gl = this.gl, gr = this.gr, type = this.type, d = this.duty, dc = 2 * d - 1;
+    let a = this.amp, p = this.phase;
+    for (; s < e; s++) {
+      a += (T - a) * sm;
+      // 鳴り終わったら、区切りの終わりまで鳴らない（位相も止める）
+      if (a < 1e-5 && T === 0) { s++; break; }
+      p += dt;
+      if (p >= 1) p -= 1;
+      let v;
+      if (type === 'pulse') {
+        v = p < d ? 1 : -1;
+        v += blep(p, dt);
+        v -= blep(p >= d ? p - d : p - d + 1, dt);
+        v -= dc;
+      } else if (type === 'tri') v = TRI[(p * 32) | 0];
+      else v = 2 * p - 1 - blep(p, dt);
+      v *= a;
+      L[s] += v * gl;
+      R[s] += v * gr;
+    }
+    this.phase = p;
+    this.amp = T === 0 ? fadeOut(a, sm, e - s) : a;
+  }
+  rDrum(L, R, s, e, sm) {
+    const nT = this.nTarget, T = this.target, gl = this.gl, gr = this.gr, nRate = this.nRate, tDt = this.tDt, sh = this.nShort ? 6 : 1;
+    let na = this.nAmp, a = this.amp;
+    if (nT === 0 && T === 0 && na <= 1e-5 && a <= 1e-5) {
+      this.nAmp = fadeOut(na, sm, e - s);
+      this.amp = fadeOut(a, sm, e - s);
+      return;
+    }
+    let nAcc = this.nAcc, r = this.lfsr, bit = this.nBit, p = this.tPhase;
+    for (; s < e; s++) {
       let v = 0;
-      if (this.type === 'drum') {
-        this.nAmp += (this.nTarget - this.nAmp) * sm;
-        this.amp += (this.target - this.amp) * sm;
-        if (this.nAmp > 1e-5) {
-          this.nAcc += this.nRate;
-          const c = Math.floor(this.nAcc);
-          if (c > 0) {
-            this.nAcc -= c;
-            let sum = 0;
-            for (let j = 0; j < c; j++) {
-              const r = this.lfsr;
-              const fb = (r ^ (r >> (this.nShort ? 6 : 1))) & 1;
-              this.lfsr = (r >> 1) | (fb << 14);
-              sum += this.lfsr & 1 ? -1 : 1;
-            }
-            this.nBit = sum / c;
+      na += (nT - na) * sm;
+      a += (T - a) * sm;
+      if (na > 1e-5) {
+        nAcc += nRate;
+        const c = Math.floor(nAcc);
+        if (c > 0) {
+          nAcc -= c;
+          let sum = 0;
+          for (let j = 0; j < c; j++) {
+            r = (r >> 1) | (((r ^ (r >> sh)) & 1) << 14);
+            sum += r & 1 ? -1 : 1;
           }
-          v += this.nBit * this.nAmp;
+          bit = sum / c;
         }
-        if (this.amp > 1e-5) {
-          let p = this.tPhase + this.tDt;
-          if (p >= 1) p -= 1;
-          this.tPhase = p;
-          const st = (p * 32) | 0;
-          v += ((st < 16 ? 15 - st : st - 16) / 7.5 - 1) * this.amp;
-        }
-      } else {
-        this.amp += (this.target - this.amp) * sm;
-        if (this.amp < 1e-5 && this.target === 0) continue;
-        const dt = this.dt;
-        let p = this.phase + dt;
+        v += bit * na;
+      }
+      if (a > 1e-5) {
+        p += tDt;
         if (p >= 1) p -= 1;
-        this.phase = p;
-        if (this.type === 'pulse') {
-          const d = this.duty;
-          v = p < d ? 1 : -1;
-          v += blep(p, dt);
-          v -= blep(p >= d ? p - d : p - d + 1, dt);
-          v -= 2 * d - 1;
-        } else if (this.type === 'tri') {
-          const st = (p * 32) | 0;
-          v = (st < 16 ? 15 - st : st - 16) / 7.5 - 1;
-        } else {
-          v = 2 * p - 1 - blep(p, dt);
-        }
-        v *= this.amp;
+        v += TRI[(p * 32) | 0] * a;
       }
       L[s] += v * gl;
       R[s] += v * gr;
     }
+    this.nAmp = na;
+    this.amp = a;
+    this.nAcc = nAcc;
+    this.lfsr = r;
+    this.nBit = bit;
+    this.tPhase = p;
   }
   wrap() {
     this.idx = this.loopIdx;
@@ -490,8 +530,11 @@ class Voice {
 const TBL = 2048;
 const SINT = new Float32Array(TBL + 1);
 for (let i = 0; i <= TBL; i++) SINT[i] = Math.sin((2 * Math.PI * i) / TBL);
+// 隣との差
+const SIND = new Float64Array(TBL);
+for (let i = 0; i < TBL; i++) SIND[i] = SINT[i + 1] - SINT[i];
 // p は 0〜1 の位相
-const sin1 = (p) => { const x = p * TBL; const i = x | 0; return SINT[i] + (SINT[i + 1] - SINT[i]) * (x - i); };
+const sin1 = (p) => { const x = p * TBL; const i = x | 0; return SINT[i] + SIND[i] * (x - i); };
 const sinw = (p) => sin1(p - Math.floor(p));
 let seed = 0x2545f491;
 const rnd = () => { seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5; return (seed >>> 0) / 2147483648 - 1; };
@@ -514,15 +557,38 @@ class SVF {
     this.a3 = g * this.a2;
   }
   reset() { this.s1 = 0; this.s2 = 0; }
-  run(x, type) {
-    const v3 = x - this.s2;
-    const v1 = this.a1 * this.s1 + this.a2 * v3;
-    const v2 = this.s2 + this.a2 * this.s1 + this.a3 * v3;
-    this.s1 = 2 * v1 - this.s1;
-    this.s2 = 2 * v2 - this.s2;
-    return type === 0 ? v2 : type === 1 ? this.k * v1 : x - this.k * v1 - v2;
+  // x の n 標本を通して y に入れる（x と y は同じ配列でもよい）
+  run(x, y, n, type) {
+    const a1 = this.a1, a2 = this.a2, a3 = this.a3, k = this.k;
+    let s1 = this.s1, s2 = this.s2;
+    if (type === 0) {
+      for (let i = 0; i < n; i++) {
+        const v3 = x[i] - s2, v1 = a1 * s1 + a2 * v3, v2 = s2 + a2 * s1 + a3 * v3;
+        s1 = 2 * v1 - s1;
+        s2 = 2 * v2 - s2;
+        y[i] = v2;
+      }
+    } else {
+      for (let i = 0; i < n; i++) {
+        const u = x[i], v3 = u - s2, v1 = a1 * s1 + a2 * v3, v2 = s2 + a2 * s1 + a3 * v3;
+        s1 = 2 * v1 - s1;
+        s2 = 2 * v2 - s2;
+        y[i] = type === 1 ? k * v1 : u - k * v1 - v2;
+      }
+    }
+    this.s1 = s1;
+    this.s2 = s2;
   }
 }
+// まとめて計算するときの作業用（標本 BLK 個ぶんまで）：合計・入力・フィルターの出力・音量・残りの音量
+const BLK = 128;
+const YS = new Float64Array(BLK), XS = new Float64Array(BLK), FS = new Float64Array(BLK), EN = new Float64Array(BLK), AL = new Float64Array(BLK);
+// ノイズ（rnd と同じ並び）を x に n 標本ぶん入れる
+const noise = (x, n) => {
+  let z = seed;
+  for (let i = 0; i < n; i++) { z ^= z << 13; z ^= z >>> 17; z ^= z << 5; x[i] = (z >>> 0) / 2147483648 - 1; }
+  seed = z;
+};
 
 // 打楽器（perc のチャンネル）。t 音程が下がる正弦波 [始め Hz, 終わり Hz, 下がる時間, 長さ, 大きさ]
 //  n ノイズ [0 低域・1 帯域・2 高域, Hz, Q, 長さ, 大きさ, 何回打つか, 打つ間隔]  m 金属音 [基音 Hz, 高域フィルター Hz, 長さ, 大きさ]
@@ -625,59 +691,106 @@ class PercVoice {
     this.swv = d.sw ? 0 : 1;
   }
   render(buf, s, e) {
-    const sr = this.sr;
-    for (let i = s; i < e; i++) {
-      let y = 0;
-      let alive = 0;
-      for (let k = 0; k < this.ntone; k++) {
-        const f = this.tf[k] + this.tdf[k];
-        this.tdf[k] *= this.tm[k];
-        let p = this.tp[k] + f / sr;
+    while (s < e && !this.done) s += this.block(buf, s, Math.min(BLK, e - s));
+  }
+  // n 標本ぶん鳴らし、鳴らした数を返す。成分ごとに YS（音）と AL（残りの音量）へ足していき、AL が尽きた標本で止める
+  block(buf, s, n) {
+    const sr = this.sr, seed0 = seed;
+    YS.fill(0, 0, n);
+    AL.fill(0, 0, n);
+    for (let k = 0; k < this.ntone; k++) {
+      const f1 = this.tf[k], tm = this.tm[k], td = this.td[k];
+      let df = this.tdf[k], p = this.tp[k], a = this.ta[k];
+      for (let i = 0; i < n; i++) {
+        const f = f1 + df;
+        df = Math.fround(df * tm);
+        p += f / sr;
         if (p >= 1) p -= 1;
-        this.tp[k] = p;
-        y += sin1(p) * this.ta[k];
-        this.ta[k] *= this.td[k];
-        alive += this.ta[k];
+        YS[i] += sin1(p) * a;
+        a = Math.fround(a * td);
+        AL[i] += a;
       }
-      for (let k = 0; k < this.nnoise; k++) {
-        if (this.nat[k] > 0) {
-          this.na[k] += this.nat[k];
-          if (this.na[k] >= this.n0[k]) { this.na[k] = this.n0[k]; this.nat[k] = 0; }
-        } else this.na[k] *= this.nd[k];
-        if (this.nb[k] > 1 && this.ng[k] > 0 && this.t > 0 && this.t % this.ng[k] === 0) { this.nb[k]--; this.na[k] = this.n0[k]; }
-        y += this.nf[k].run(rnd(), this.nt[k]) * this.na[k];
-        alive += this.na[k];
-      }
-      if (this.metal) {
-        let m = 0;
-        for (let k = 0; k < 6; k++) {
-          let p = this.mp[k] + this.mbase * METAL[k];
-          if (p >= 1) p -= 1;
-          this.mp[k] = p;
-          m += p < 0.5 ? 1 : -1;
-        }
-        y += this.mf.run(m / 6, 2) * this.ma;
-        this.ma *= this.md;
-        alive += this.ma;
-      }
-      if (this.npart) {
-        if (this.swv < 1) { this.swv += this.sw; if (this.swv > 1) this.swv = 1; }
-        let g = 0;
-        for (let k = 0; k < this.npart; k++) {
-          let p = this.pp[k] + this.pr[k];
-          if (p >= 1) p -= 1;
-          this.pp[k] = p;
-          g += sin1(p) * this.pa[k];
-          this.pa[k] *= this.pd[k];
-          alive += this.pa[k];
-        }
-        y += g * this.swv;
-      }
-      this.t++;
-      const att = this.t < 40 ? this.t / 40 : 1;
-      buf[i] += y * this.vel * att;
-      if (alive < 1e-4) { this.done = true; return; }
+      this.tdf[k] = df;
+      this.tp[k] = p;
+      this.ta[k] = a;
     }
+    // ノイズは 1 音に 1 種類まで（PERC）。乱数を標本の順に使うので、2 種類にするときは作り方を変える
+    for (let k = 0; k < this.nnoise; k++) {
+      const n0 = this.n0[k], nd = this.nd[k], ng = this.ng[k];
+      let a = this.na[k], up = this.nat[k], nb = this.nb[k];
+      noise(XS, n);
+      this.nf[k].run(XS, FS, n, this.nt[k]);
+      for (let i = 0; i < n; i++) {
+        if (up > 0) {
+          a = Math.fround(a + up);
+          if (a >= n0) { a = n0; up = 0; }
+        } else a = Math.fround(a * nd);
+        if (nb > 1 && ng > 0 && this.t + i > 0 && (this.t + i) % ng === 0) { nb--; a = n0; }
+        YS[i] += FS[i] * a;
+        AL[i] += a;
+      }
+      this.na[k] = a;
+      this.nat[k] = up;
+      this.nb[k] = nb;
+    }
+    if (this.metal) {
+      const md = this.md;
+      const mp = this.mp, b = this.mbase;
+      const d0 = b * METAL[0], d1 = b * METAL[1], d2 = b * METAL[2], d3 = b * METAL[3], d4 = b * METAL[4], d5 = b * METAL[5];
+      let p0 = mp[0], p1 = mp[1], p2 = mp[2], p3 = mp[3], p4 = mp[4], p5 = mp[5];
+      for (let i = 0; i < n; i++) {
+        p0 += d0; if (p0 >= 1) p0 -= 1;
+        p1 += d1; if (p1 >= 1) p1 -= 1;
+        p2 += d2; if (p2 >= 1) p2 -= 1;
+        p3 += d3; if (p3 >= 1) p3 -= 1;
+        p4 += d4; if (p4 >= 1) p4 -= 1;
+        p5 += d5; if (p5 >= 1) p5 -= 1;
+        XS[i] = ((p0 < 0.5 ? 1 : -1) + (p1 < 0.5 ? 1 : -1) + (p2 < 0.5 ? 1 : -1) + (p3 < 0.5 ? 1 : -1) + (p4 < 0.5 ? 1 : -1) + (p5 < 0.5 ? 1 : -1)) / 6;
+      }
+      mp[0] = p0; mp[1] = p1; mp[2] = p2; mp[3] = p3; mp[4] = p4; mp[5] = p5;
+      this.mf.run(XS, FS, n, 2);
+      let a = this.ma;
+      for (let i = 0; i < n; i++) {
+        YS[i] += FS[i] * a;
+        a *= md;
+        AL[i] += a;
+      }
+      this.ma = a;
+    }
+    if (this.npart) {
+      XS.fill(0, 0, n);
+      for (let k = 0; k < this.npart; k++) {
+        const dt = this.pr[k], pd = this.pd[k];
+        let p = this.pp[k], a = this.pa[k];
+        for (let i = 0; i < n; i++) {
+          p += dt;
+          if (p >= 1) p -= 1;
+          XS[i] += sin1(p) * a;
+          a = Math.fround(a * pd);
+          AL[i] += a;
+        }
+        this.pp[k] = p;
+        this.pa[k] = a;
+      }
+      let w = this.swv;
+      for (let i = 0; i < n; i++) {
+        if (w < 1) { w += this.sw; if (w > 1) w = 1; }
+        YS[i] += XS[i] * w;
+      }
+      this.swv = w;
+    }
+    const vel = this.vel;
+    for (let i = 0; i < n; i++) {
+      const t = ++this.t;
+      buf[s + i] += YS[i] * vel * (t < 40 ? t / 40 : 1);
+      if (AL[i] < 1e-4) {
+        // ここで鳴り終わり。作りすぎたノイズの分だけ、乱数を戻す（ほかの音のノイズが変わらないように）
+        this.done = true;
+        if (this.nnoise) { seed = seed0; for (let j = 0; j <= i; j++) rnd(); }
+        return i + 1;
+      }
+    }
+    return n;
   }
 }
 
@@ -726,6 +839,7 @@ class InstVoice {
         this.dc[k] = d ? T60(d, sr) : 1;
         this.ph[k] = 0;
       }
+      for (let k = this.np; k < 8; k++) { this.rt[k] = 0; this.am[k] = 0; this.dc[k] = 1; this.ph[k] = 0; }
       this.nz = P.noise || 0;
       this.chiff = P.chiff || 0;
       this.chd = T60(0.08, sr);
@@ -841,129 +955,172 @@ class InstVoice {
       this.f1.set(c, P.q || 0.7, sr);
     }
   }
-  env() {
-    let e = this.e;
-    if (this.st === 0) { e += this.ea; if (e >= 1) { e = 1; this.st = 1; } }
-    else if (this.st === 1) {
-      e = this.es + (e - this.es) * this.edc;
-      if (this.es === 0 && e < 1e-4) this.done = true;
-    } else if (this.st === 3) { e *= this.erc; if (e < 1e-4) this.done = true; }
+  // 音程とフィルターは CR 標本ごとに決め直す。その区切りまでの標本の数（多くても n）を返す
+  span(n) {
+    if (--this.cr <= 0) { this.cr = CR; this.control(); }
+    const m = Math.min(n, this.cr);
+    this.cr -= m - 1;
+    return m;
+  }
+  // 音量の形を n 標本ぶん EN に作る。途中で鳴り終わったら、そこまでの数を返す
+  env(n) {
+    let e = this.e, i = 0;
+    if (this.st === 0) {
+      const ea = this.ea;
+      while (i < n && this.st === 0) {
+        e += ea;
+        if (e >= 1) { e = 1; this.st = 1; }
+        EN[i++] = e;
+      }
+    }
+    if (this.st === 1) {
+      const es = this.es, dc = this.edc;
+      while (i < n) {
+        e = es + (e - es) * dc;
+        EN[i++] = e;
+        if (es === 0 && e < 1e-4) { this.done = true; break; }
+      }
+    } else if (this.st === 3) {
+      const rc = this.erc;
+      while (i < n) {
+        e *= rc;
+        EN[i++] = e;
+        if (e < 1e-4) { this.done = true; break; }
+      }
+    } else while (i < n) EN[i++] = e;
     this.e = e;
-    return e;
+    return i;
   }
   render(buf, s, e) {
     const m = this.model;
-    if (m === 'add') this.rAdd(buf, s, e);
-    else if (m === 'fm') this.rFm(buf, s, e);
-    else if (m === 'sub') this.rSub(buf, s, e);
-    else this.rKs(buf, s, e);
+    while (s < e && !this.done) s += m === 'ks' ? this.rKs(buf, s, Math.min(BLK, e - s)) : this.block(buf, s, this.env(this.span(e - s)), m);
   }
-  rAdd(buf, s, e) {
-    const np = this.np;
-    for (let i = s; i < e; i++) {
-      if (--this.cr <= 0) { this.cr = CR; this.control(); }
-      const en = this.env();
-      const inc = this.inc;
-      let y = 0;
-      for (let k = 0; k < np; k++) {
-        let p = this.ph[k] + inc * this.rt[k];
-        if (p >= 1) p -= Math.floor(p);
-        this.ph[k] = p;
-        y += sin1(p) * this.am[k];
-        this.am[k] *= this.dc[k];
+  // n 標本ぶんの音を YS に作り、音量を掛けて足す
+  block(buf, s, n, m) {
+    YS.fill(0, 0, n);
+    if (m === 'add') this.rAdd(n);
+    else if (m === 'fm') this.rFm(n);
+    else this.rSub(n);
+    const vel = this.vel, tg = this.tg;
+    for (let i = 0; i < n; i++) buf[s + i] += YS[i] * EN[i] * vel * tg;
+    this.t += n;
+    return n;
+  }
+  rAdd(n) {
+    // 倍音は 4 つずつ同時に回す（1 つずつだと、前の標本の計算が終わるのを待つ時間が長い）。余りは大きさ 0 の倍音（start）
+    const inc = this.inc, ph = this.ph, am = this.am, rt = this.rt, dc = this.dc;
+    for (let k = 0; k < this.np; k += 4) {
+      const s0 = inc * rt[k], s1 = inc * rt[k + 1], s2 = inc * rt[k + 2], s3 = inc * rt[k + 3];
+      const c0 = dc[k], c1 = dc[k + 1], c2 = dc[k + 2], c3 = dc[k + 3];
+      let p0 = ph[k], p1 = ph[k + 1], p2 = ph[k + 2], p3 = ph[k + 3];
+      let a0 = am[k], a1 = am[k + 1], a2 = am[k + 2], a3 = am[k + 3];
+      for (let i = 0; i < n; i++) {
+        p0 += s0; if (p0 >= 1) p0 -= Math.floor(p0);
+        p1 += s1; if (p1 >= 1) p1 -= Math.floor(p1);
+        p2 += s2; if (p2 >= 1) p2 -= Math.floor(p2);
+        p3 += s3; if (p3 >= 1) p3 -= Math.floor(p3);
+        YS[i] = YS[i] + sin1(p0) * a0 + sin1(p1) * a1 + sin1(p2) * a2 + sin1(p3) * a3;
+        a0 = Math.fround(a0 * c0);
+        a1 = Math.fround(a1 * c1);
+        a2 = Math.fround(a2 * c2);
+        a3 = Math.fround(a3 * c3);
       }
-      if (this.nz || this.chiff) {
-        y += this.f1.run(rnd(), 1) * (this.nz + this.chiff);
-        this.chiff *= this.chd;
-      }
-      this.t++;
-      buf[i] += y * en * this.vel * this.tg;
-      if (this.done) return;
+      ph[k] = p0; ph[k + 1] = p1; ph[k + 2] = p2; ph[k + 3] = p3;
+      am[k] = a0; am[k + 1] = a1; am[k + 2] = a2; am[k + 3] = a3;
+    }
+    if (this.nz || this.chiff) {
+      const nz = this.nz, chd = this.chd;
+      let ch = this.chiff;
+      noise(XS, n);
+      this.f1.run(XS, FS, n, 1);
+      for (let i = 0; i < n; i++) { YS[i] += FS[i] * (nz + ch); ch *= chd; }
+      this.chiff = ch;
     }
   }
-  rFm(buf, s, e) {
-    const np = this.np;
-    for (let i = s; i < e; i++) {
-      if (--this.cr <= 0) { this.cr = CR; this.control(); }
-      const en = this.env();
-      const inc = this.inc;
-      let y = 0;
-      for (let k = 0; k < np; k++) {
-        const c = 2 * k;
-        let pc = this.ph[c] + inc * this.rt[c];
+  rFm(n) {
+    const inc = this.inc;
+    for (let k = 0; k < this.np; k++) {
+      const c = 2 * k, dc = inc * this.rt[c], dm = inc * this.rt[c + 1], is = this.is[k], id = this.dc[c], ad = this.dc[c + 1];
+      let pc = this.ph[c], pm = this.ph[c + 1], I = this.am[c], a = this.am[c + 1];
+      for (let i = 0; i < n; i++) {
+        pc += dc;
         if (pc >= 1) pc -= Math.floor(pc);
-        let pm = this.ph[c + 1] + inc * this.rt[c + 1];
+        pm += dm;
         if (pm >= 1) pm -= Math.floor(pm);
-        this.ph[c] = pc;
-        this.ph[c + 1] = pm;
-        const I = this.am[c];
-        this.am[c] = this.is[k] + (I - this.is[k]) * this.dc[c];
-        y += sinw(pc + I * sin1(pm)) * this.am[c + 1];
-        this.am[c + 1] *= this.dc[c + 1];
+        YS[i] += sinw(pc + I * sin1(pm)) * a;
+        I = Math.fround(is + (I - is) * id);
+        a = Math.fround(a * ad);
       }
-      this.t++;
-      buf[i] += y * en * this.vel * this.tg;
-      if (this.done) return;
+      this.ph[c] = pc;
+      this.ph[c + 1] = pm;
+      this.am[c] = I;
+      this.am[c + 1] = a;
     }
   }
-  rSub(buf, s, e) {
-    const P = this.P;
-    const np = this.np;
-    const pulse = P.osc === 'pulse';
-    const duty = P.duty || 0.5;
-    const form = P.form;
-    const nz = P.noise || 0;
-    for (let i = s; i < e; i++) {
-      if (--this.cr <= 0) { this.cr = CR; this.control(); }
-      const en = this.env();
-      let x = 0;
-      for (let k = 0; k < np; k++) {
-        const dt = this.inc * this.rt[k];
-        let p = this.ph[k] + dt;
+  rSub(n) {
+    const P = this.P, np = this.np, form = P.form;
+    const pulse = P.osc === 'pulse', duty = P.duty || 0.5;
+    XS.fill(0, 0, n);
+    for (let k = 0; k < np; k++) {
+      const dt = this.inc * this.rt[k];
+      let p = this.ph[k];
+      for (let i = 0; i < n; i++) {
+        p += dt;
         if (p >= 1) p -= 1;
-        this.ph[k] = p;
         if (pulse) {
           let v = p < duty ? 1 : -1;
           v += blep(p, dt);
           v -= blep(p >= duty ? p - duty : p - duty + 1, dt);
-          x += v;
-        } else x += 2 * p - 1 - blep(p, dt);
+          XS[i] += v;
+        } else XS[i] += 2 * p - 1 - blep(p, dt);
       }
-      x /= np;
-      if (nz) x += rnd() * nz;
-      let y;
-      if (form) {
-        y = this.f1.run(x, 1) * form[0][2];
-        if (form[1]) y += this.f2.run(x, 1) * form[1][2];
-        if (form[2]) y += this.f3.run(x, 1) * form[2][2];
-      } else y = this.f1.run(x, 0);
-      this.t++;
-      buf[i] += y * en * this.vel * this.tg;
-      if (this.done) return;
+      this.ph[k] = p;
+    }
+    if (np > 1) for (let i = 0; i < n; i++) XS[i] /= np;
+    if (P.noise) {
+      const nz = P.noise;
+      noise(FS, n);
+      for (let i = 0; i < n; i++) XS[i] += FS[i] * nz;
+    }
+    if (!form) { this.f1.run(XS, YS, n, 0); return; }
+    // 母音などの響き：3 つまでの帯域を足す
+    for (let k = 0; k < 3 && form[k]; k++) {
+      const g = form[k][2];
+      (k === 0 ? this.f1 : k === 1 ? this.f2 : this.f3).run(XS, FS, n, 1);
+      for (let i = 0; i < n; i++) YS[i] += FS[i] * g;
     }
   }
-  rKs(buf, s, e) {
-    const b = this.buf;
-    const N = this.kn;
-    const C = this.kC;
-    const S = this.kS;
-    for (let i = s; i < e; i++) {
-      const en = this.env();
-      const y = b[this.kp];
-      const lp = (1 - S) * y + S * this.kprev;
-      this.kprev = y;
-      const ap = C * lp + this.kx1 - C * this.ky1;
-      this.kx1 = lp;
-      this.ky1 = ap;
-      b[this.kp] = ap * this.kg;
-      if (++this.kp >= N) this.kp = 0;
-      const o = this.f1.run(y, 0);
-      this.klv = this.klv * 0.999 + Math.abs(o) * 0.001;
-      this.t++;
-      buf[i] += o * en * this.vel;
-      if (this.t > 2000 && this.klv < 2e-4) this.done = true;
-      if (this.done) return;
+  rKs(buf, s, n) {
+    n = this.env(n);
+    const b = this.buf, N = this.kn, C = this.kC, S = this.kS, S1 = 1 - S, kg = this.kg, vel = this.vel;
+    let kp = this.kp, prev = this.kprev, x1 = this.kx1, y1 = this.ky1, lv = this.klv, t = this.t;
+    for (let i = 0; i < n; i++) {
+      const y = b[kp];
+      const lp = S1 * y + S * prev;
+      prev = y;
+      const ap = C * lp + x1 - C * y1;
+      x1 = lp;
+      y1 = ap;
+      b[kp] = ap * kg;
+      if (++kp >= N) kp = 0;
+      XS[i] = y;
     }
+    this.f1.run(XS, FS, n, 0);
+    let i = 0;
+    for (; i < n; i++) {
+      const o = FS[i];
+      lv = lv * 0.999 + Math.abs(o) * 0.001;
+      t++;
+      buf[s + i] += o * EN[i] * vel;
+      if (t > 2000 && lv < 2e-4) { this.done = true; i++; break; }
+    }
+    this.kp = kp;
+    this.kprev = prev;
+    this.kx1 = x1;
+    this.ky1 = y1;
+    this.klv = lv;
+    this.t = t;
+    return i;
   }
 }
 
@@ -1039,6 +1196,8 @@ class PolyChannel {
   }
   render(L, R, RV, off, m, tick0, tps) {
     const tmp = this.tmp;
+    // 鳴る音が 1 つも無い区切りは、楽譜を見るだけで終える
+    if (!this.voices.length && tick0 + (m - 1) * tps < this.nextTick()) return;
     tmp.fill(0, 0, m);
     let s = 0;
     while (s < m) {
@@ -1092,36 +1251,56 @@ class Reverb {
   }
   side(cs, as, inp, out, n) {
     out.fill(0, 0, n);
-    const fb = this.fb;
-    const d = this.damp;
-    for (const c of cs) {
-      const b = c.b;
-      const len = b.length;
-      let p = c.p;
-      let f = c.f;
-      for (let i = 0; i < n; i++) {
-        const y = b[p];
-        f = y * (1 - d) + f * d;
-        b[p] = inp[i] * 0.015 + f * fb;
-        if (++p >= len) p = 0;
-        out[i] += y;
+    const fb = this.fb, d = this.damp, d1 = 1 - d;
+    const R = Math.fround;
+    // くし形フィルター 8 本を 4 本ずつ同時に回す（どれかの輪の終わりで区切る）
+    for (let k = 0; k < 8; k += 4) {
+      const A = cs[k], B = cs[k + 1], C = cs[k + 2], D = cs[k + 3];
+      const a = A.b, b = B.b, c = C.b, e = D.b;
+      const la = a.length, lb = b.length, lc = c.length, le = e.length;
+      let p0 = A.p, p1 = B.p, p2 = C.p, p3 = D.p, f0 = A.f, f1 = B.f, f2 = C.f, f3 = D.f;
+      for (let i = 0; i < n;) {
+        const end = Math.min(n, i + la - p0, i + lb - p1, i + lc - p2, i + le - p3);
+        for (; i < end; i++) {
+          const x = inp[i] * 0.015, y0 = a[p0], y1 = b[p1], y2 = c[p2], y3 = e[p3];
+          f0 = y0 * d1 + f0 * d;
+          f1 = y1 * d1 + f1 * d;
+          f2 = y2 * d1 + f2 * d;
+          f3 = y3 * d1 + f3 * d;
+          a[p0++] = x + f0 * fb;
+          b[p1++] = x + f1 * fb;
+          c[p2++] = x + f2 * fb;
+          e[p3++] = x + f3 * fb;
+          out[i] = R(R(R(out[i] + y0) + y1) + y2) + y3;
+        }
+        if (p0 >= la) p0 = 0;
+        if (p1 >= lb) p1 = 0;
+        if (p2 >= lc) p2 = 0;
+        if (p3 >= le) p3 = 0;
       }
-      c.p = p;
-      c.f = f;
+      A.p = p0; B.p = p1; C.p = p2; D.p = p3;
+      A.f = f0; B.f = f1; C.f = f2; D.f = f3;
     }
-    for (const a of as) {
-      const b = a.b;
-      const len = b.length;
-      let p = a.p;
-      for (let i = 0; i < n; i++) {
-        const y = b[p];
-        const x = out[i];
-        b[p] = x + y * 0.5;
+    // オールパス 4 段（順に通す）
+    const [A, B, C, D] = as, a = A.b, b = B.b, c = C.b, e = D.b;
+    const la = a.length, lb = b.length, lc = c.length, le = e.length;
+    let p0 = A.p, p1 = B.p, p2 = C.p, p3 = D.p;
+    for (let i = 0; i < n;) {
+      const end = Math.min(n, i + la - p0, i + lb - p1, i + lc - p2, i + le - p3);
+      for (; i < end; i++) {
+        let x = out[i], y = a[p0];
+        a[p0++] = x + y * 0.5; x = R(y - x); y = b[p1];
+        b[p1++] = x + y * 0.5; x = R(y - x); y = c[p2];
+        c[p2++] = x + y * 0.5; x = R(y - x); y = e[p3];
+        e[p3++] = x + y * 0.5;
         out[i] = y - x;
-        if (++p >= len) p = 0;
       }
-      a.p = p;
+      if (p0 >= la) p0 = 0;
+      if (p1 >= lb) p1 = 0;
+      if (p2 >= lc) p2 = 0;
+      if (p3 >= le) p3 = 0;
     }
+    A.p = p0; B.p = p1; C.p = p2; D.p = p3;
   }
   process(inp, L, R, n) {
     this.side(this.cl, this.al, inp, this.ol, n);
@@ -1137,6 +1316,9 @@ export function resumeTick(c, t) {
   const ph = c.bar * 4;
   return c.loop + Math.floor((t - c.loop) / ph) * ph;
 }
+
+// 大きすぎる音をなだらかに抑える
+const soft = (x) => (x > 0.8 ? 0.8 + 0.2 * Math.tanh((x - 0.8) / 0.2) : x < -0.8 ? -0.8 - 0.2 * Math.tanh((-x - 0.8) / 0.2) : x);
 
 export class ChipSynth {
   constructor(sr) {
@@ -1211,38 +1393,37 @@ export class ChipSynth {
     }
     if (this.reverb) this.reverb.process(RV, L, R, n);
     // 仕上げ：低音の偏りを除き、高音を少し丸め、大きすぎる音を抑える。曲の切り替えは短くフェード
-    const f = this.f;
-    const lpA = this.lpA;
-    const hpR = this.hpR;
+    const f = this.f, lpA = this.lpA, hpR = this.hpR, to = this.fadeTo;
     const fs = 1 / (0.04 * this.sr);
     const g = this.master * song.gain;
-    for (let s = 0; s < n; s++) {
-      if (this.fade !== this.fadeTo) {
-        this.fade += this.fadeTo > this.fade ? fs : -fs;
-        if (this.fade <= 0) {
-          // 消えきったら次の曲へ（新しい曲は次のブロックから鳴る）
-          this.fade = 0;
-          if (this.next) { const c = this.next; this.next = null; this.start(c); }
-          else { this.leave(); this.song = null; }
-          L.fill(0, s);
-          R.fill(0, s);
-          return;
-        } else if (this.fade > 1) this.fade = 1;
+    let fade = this.fade, xl = f[0], yl = f[1], xr = f[2], yr = f[3], l = f[4], r = f[5];
+    let s = 0;
+    for (; s < n; s++) {
+      if (fade !== to) {
+        fade += to > fade ? fs : -fs;
+        if (fade <= 0) break;
+        if (fade > 1) fade = 1;
       }
-      let l = L[s] * g * this.fade;
-      let r = R[s] * g * this.fade;
-      const hl = l - f[0] + hpR * f[1];
-      f[0] = l;
-      f[1] = hl;
-      const hr = r - f[2] + hpR * f[3];
-      f[2] = r;
-      f[3] = hr;
-      f[4] += (hl - f[4]) * lpA;
-      f[5] += (hr - f[5]) * lpA;
-      l = f[4];
-      r = f[5];
-      L[s] = l > 0.8 ? 0.8 + 0.2 * Math.tanh((l - 0.8) / 0.2) : l < -0.8 ? -0.8 - 0.2 * Math.tanh((-l - 0.8) / 0.2) : l;
-      R[s] = r > 0.8 ? 0.8 + 0.2 * Math.tanh((r - 0.8) / 0.2) : r < -0.8 ? -0.8 - 0.2 * Math.tanh((-r - 0.8) / 0.2) : r;
+      const il = L[s] * g * fade;
+      const ir = R[s] * g * fade;
+      yl = il - xl + hpR * yl;
+      xl = il;
+      yr = ir - xr + hpR * yr;
+      xr = ir;
+      l += (yl - l) * lpA;
+      r += (yr - r) * lpA;
+      L[s] = soft(l);
+      R[s] = soft(r);
+    }
+    f[0] = xl; f[1] = yl; f[2] = xr; f[3] = yr; f[4] = l; f[5] = r;
+    this.fade = fade;
+    if (s < n) {
+      // 消えきったら次の曲へ（新しい曲は次のブロックから鳴る）
+      this.fade = 0;
+      if (this.next) { const c = this.next; this.next = null; this.start(c); }
+      else { this.leave(); this.song = null; }
+      L.fill(0, s);
+      R.fill(0, s);
     }
   }
 }

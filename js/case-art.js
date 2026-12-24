@@ -43,22 +43,22 @@ export function showcaseBack(color, locked = false) {
   const im = ctx.createImageData(c.width, c.height);
   const d = im.data;
   const R = rng(7);
-  for (let Y = 0; Y < c.height; Y++) {
-    const y = Y / K;
-    for (let X = 0; X < c.width; X++) {
-      const x = X / K;
-      const n = 1 + (R() - 0.5) * 0.14;
-      let p;
-      if (x >= IX && x < IX + IW && y >= IY && y < IY + IH) {
-        const top = 0.35 + 0.65 * smooth(0, 14, y - IY);
-        const sp = Math.exp(-Math.pow((x - 60) / 40, 2) - Math.pow((y - 50) / 60, 2)) * 0.6;
-        p = [0, 1, 2].map((i) => (base[i] + (sheen[i] - base[i]) * sp) * top * n);
+  // 光の強さは横と縦に分けて先に求めておく（ジュエルを押すたびに 1 枚描くので、画素ごとに指数を計算すると遅れが目立つ）
+  const cw = c.width, glow = (v, m, r) => Math.exp(-Math.pow((v - m) / r, 2));
+  const gx0 = Float64Array.from({ length: cw }, (_, X) => glow(X / K, 60, 40));
+  const [b0, b1, b2] = base, [s0, s1, s2] = sheen.map((v, i) => v - base[i]);
+  for (let Y = 0, i = 0; Y < c.height; Y++) {
+    const y = Y / K, t = y / H, inY = y >= IY && y < IY + IH;
+    const top = 0.35 + 0.65 * smooth(0, 14, y - IY), gy0 = glow(y, 50, 60) * 0.6;
+    for (let X = 0; X < cw; X++, i += 4) {
+      const x = X / K, n = 1 + (R() - 0.5) * 0.14;
+      if (inY && x >= IX && x < IX + IW) {
+        const sp = gx0[X] * gy0;
+        d[i] = (b0 + s0 * sp) * top * n; d[i + 1] = (b1 + s1 * sp) * top * n; d[i + 2] = (b2 + s2 * sp) * top * n;
       } else {
-        const t = y / H;
-        p = [12 - 5 * t, 11 - 5 * t, 18 - 7 * t];
+        d[i] = 12 - 5 * t; d[i + 1] = 11 - 5 * t; d[i + 2] = 18 - 7 * t;
       }
-      const i = (Y * c.width + X) * 4;
-      d[i] = p[0]; d[i + 1] = p[1]; d[i + 2] = p[2]; d[i + 3] = 255;
+      d[i + 3] = 255;
     }
   }
   ctx.putImageData(im, 0, 0);

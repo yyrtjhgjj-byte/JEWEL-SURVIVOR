@@ -5,7 +5,7 @@ import {
   ACH_GROUPS, PHILOS, charUnlockText, GEMS, WEAPONS, WEAPON_IDS, WEAPON_MAX, PASSIVES, PASSIVE_IDS, MAX_WEAPONS, MAX_CHARMS, CHARACTERS, CHAR_IDS, ENEMIES, SHOP, UPPER_SHOP, shopCost,
   ACHIEVEMENTS, GACHA_COST, GACHA10_COST, GACHA100_COST, GACHA100_UR, GACHA_TABLE, EXCHANGE, LIMIT_BREAK, charmLbText, charmLbMax,
 } from './data.js';
-import { gemIcon, coinIcon, roughIcon, artifactIcon, enemyImg, setEnemyImg, fillEnemyIcons, shopIcon, pickaxeIcon } from './render.js';
+import { gemIcon, coinIcon, roughIcon, artifactIcon, enemyImg, setEnemyImg, fillEnemyIcons, shopIcon, pickaxeIcon, warmIcons } from './render.js';
 import { mountLiveGem, GEM_LOOK } from './gem-gl.js';
 import { diagCrashes, diagLaunches, diagNotes, clearDiag, diagNote, diagNow } from './diag.js';
 import { ARTIFACTS, ARTIFACT_BY_ID, artifactUnlocked, unlockedArtifacts, artifactByAch } from './artifacts.js';
@@ -489,6 +489,8 @@ export function showTitle() {
   // 宝石をその場で描く（最初の 1 回はシェーダーの準備に少しかかるので、画面を出してから）
   $('.th-gem', node).style.setProperty('--dir', Math.random() < 0.5 ? 1 : -1);
   setTimeout(() => mountLiveGem($('.title-hero img', node), cid), 80);
+  // 次に開くジュエル選択の額
+  warmIcons([showcaseFront, () => showcaseBack(gemColor(firstJewel()))]);
 }
 
 // 第4章をクリアしたあと、ホームに戻ったときに 1 回だけ知らせる
@@ -539,8 +541,10 @@ function loginBonus() {
 }
 
 // ================================================================== キャラ選択
+// ジュエル選択を開いたときに選んでいるジュエル
+const firstJewel = () => (save.unlocked[save.selected] ? save.selected : 'ruby');
 export function showCharSelect() {
-  let sel = save.unlocked[save.selected] ? save.selected : 'ruby';
+  let sel = firstJewel();
   const node = el(`
     <div class="screen">
       ${topbar('SELECT', 'ジュエル選択', undefined, 'jewels')}
@@ -717,6 +721,7 @@ export function showStageSelect() {
   }).join('');
   const pairsOf = (ws) => Object.fromEntries(ws.filter((w) => WEAPONS[w] && WEAPONS[w].evo).map((w) => [WEAPONS[w].evo.with, WEAPONS[w].gem]));
   const renderRush = () => {
+    app.prepStage(rsel, true);
     const best = rushBest(rsel);
     const lap = best ? Math.floor(best / rushPer(rsel)) : 0;
     setHTML($('#opts', node), `${artHTML()}
@@ -885,6 +890,7 @@ export function showStageSelect() {
     const bar = $('#stg-opt-btn', node);
     if (ch === 'train') { optsBox.style.display = ''; bar.style.display = 'none'; renderTrain(); return; }
     if (ch === 'boss') { optsBox.style.display = ''; bar.style.display = 'none'; renderRush(); return; }
+    app.prepStage(sel);
     optsBox.style.display = 'none';
     optsBox.innerHTML = '';
     $('#go', node).disabled = false;

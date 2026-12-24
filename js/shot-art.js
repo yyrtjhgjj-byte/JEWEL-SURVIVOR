@@ -305,20 +305,33 @@ export const isPiece = (kind) => kind in PIECE;
 
 // 光の尾（右端が弾の側。なめらかな濃淡なので伸ばして使う）
 const tails = new Map();
+// 尾の形（濃さと、芯の色の混ぜ具合）は色によらず同じなので、1 度だけ求めて使い回す
+let tailForm = null;
+function tailMap() {
+  const a = new Float64Array(128 * 32), h = new Float64Array(128 * 32);
+  for (let i = 0; i < 128; i++) {
+    const t = (i + 0.5) / 128, w = (0.18 + 0.82 * Math.pow(t, 0.8)) * (t > 0.7 ? Math.sqrt(Math.max(0.0001, 1 - ((t - 0.7) / 0.3) ** 2)) : 1), long = Math.pow(t, 1.5), end = Math.min(1, (1 - t) * 9);
+    for (let j = 0; j < 32; j++) {
+      const s = Math.max(0, 1 - Math.abs((j - 15.5) / 16) / w), o = j * 128 + i;
+      a[o] = Math.pow(s, 1.5) * long * end;
+      h[o] = Math.pow(s, 4) * t;
+    }
+  }
+  return { a, h };
+}
 function tailSprite(col, core) {
   const k = col + core;
   let c = tails.get(k);
   if (c) return c;
   c = document.createElement('canvas');
   c.width = 128; c.height = 32;
-  const x = c.getContext('2d'), im = x.createImageData(128, 32), A = hex(K(col)), B = hex(K(core));
-  for (let j = 0; j < 32; j++) {
-    for (let i = 0; i < 128; i++) {
-      const t = (i + 0.5) / 128, v = Math.abs((j - 15.5) / 16), w = (0.18 + 0.82 * Math.pow(t, 0.8)) * (t > 0.7 ? Math.sqrt(Math.max(0.0001, 1 - ((t - 0.7) / 0.3) ** 2)) : 1);
-      const s = Math.max(0, 1 - v / w), a = Math.pow(s, 1.5) * Math.pow(t, 1.5) * Math.min(1, (1 - t) * 9), h = Math.pow(s, 4) * t, o = (j * 128 + i) * 4;
-      for (let q = 0; q < 3; q++) im.data[o + q] = A[q] + (B[q] - A[q]) * h;
-      im.data[o + 3] = 255 * a;
-    }
+  const x = c.getContext('2d'), im = x.createImageData(128, 32), px = im.data, A = hex(K(col)), B = hex(K(core));
+  const { a, h } = tailForm || (tailForm = tailMap());
+  for (let i = 0, o = 0; i < a.length; i++, o += 4) {
+    px[o] = A[0] + (B[0] - A[0]) * h[i];
+    px[o + 1] = A[1] + (B[1] - A[1]) * h[i];
+    px[o + 2] = A[2] + (B[2] - A[2]) * h[i];
+    px[o + 3] = 255 * a[i];
   }
   x.putImageData(im, 0, 0);
   tails.set(k, c);
@@ -360,6 +373,8 @@ function arcTail(ctx, cx, cy, R, as, d, span, half, layers, M, scale) {
   }
 }
 
+// 追いかける石の道（描くたびに配列を作らないように使い回す）
+const PATH = [];
 const DRAW = {
   dart(ctx, pr, S) {
     const h = S.half, C = SHOT_COL.diamond;
@@ -407,7 +422,10 @@ const DRAW = {
   gem(ctx, pr, S, time, lite) {
     const h = S.half, both = S.id === 'alexB', T = pr.tr || (pr.tr = []);
     if (!(pr.trAt > pr.age - 0.02)) { pr.trAt = pr.age; T.unshift(pr.x, pr.y); if (T.length > (lite ? 14 : 28)) T.length = lite ? 14 : 28; }
-    const C = SHOT_COL[both ? 'alexG' : S.id], pts = [pr.x, pr.y, ...T];
+    const C = SHOT_COL[both ? 'alexG' : S.id], pts = PATH;
+    pts.length = 0;
+    pts.push(pr.x, pr.y);
+    for (let i = 0; i < T.length; i++) pts.push(T[i]);
     ctx.save();
     ctx.translate(-pr.x, -pr.y);
     ctx.globalCompositeOperation = 'lighter';
@@ -744,6 +762,7 @@ export function drawClovers(ctx, a, time, alpha, lite) {
   ctx.setTransform(B);
   // クローバー（範囲が大きくても描く数は 9 まで）。後ろにやわらかい光
   const n = Math.min(9, Math.max(4, Math.floor(a.r / 13)));
+  const leaf = [sprite('clover3', 12, (q, u) => drawCloverLeaf(q, u, false)), a.clover ? sprite('clover4', 12, (q, u) => drawCloverLeaf(q, u, true)) : null];
   for (let pass = lite ? 1 : 0; pass < 2; pass++) {
     ctx.globalCompositeOperation = pass ? 'source-over' : 'lighter';
     if (pass) ctx.globalAlpha = alpha;
@@ -752,7 +771,7 @@ export function drawClovers(ctx, a, time, alpha, lite) {
       const pop = ease.outBack(Math.min(1, Math.max(0.01, (age - i * 0.03) / 0.25))), h = (7 + (i % 3) * 1.3) * (four ? 1.15 : 1) * pop, x = Math.cos(ang) * d, y = Math.sin(ang) * d;
       if (pass) {
         turn(x, y, (time + i) * 0.7);
-        put(ctx, sprite(four ? 'clover4' : 'clover3', 12, (q, u) => drawCloverLeaf(q, u, four)), h);
+        put(ctx, leaf[four ? 1 : 0], h);
       } else {
         const g = h * 2.3;
         ctx.globalAlpha = alpha * (0.5 + 0.25 * Math.sin(time * 3 + i * 2));
@@ -820,12 +839,19 @@ function beamPatterns(ctx) {
     const im = x.createImageData(BT, BH);
     // 赤のランでは、虹の色の代わりに赤の濃淡を流す
     const at = (i) => (isRed() ? redRGB(Array(3).fill(140 + 45 * Math.sin((i / BT) * TAU * 4))) : hsl((720 - (i / BT) * 360) % 360, 0.95 * BEAM_SAT, 0.58)), white = isRed() ? redRGB([255, 255, 255]) : [255, 255, 255];
+    // 帯の太さの方向の濃淡は列によらず同じなので、行ごとに 1 度だけ求める
+    const px = im.data, rows = Array.from({ length: BH }, (_, j) => {
+      const v = Math.abs(j - BH / 2 + 0.5) / (BH / 2), core = Math.exp(-((v * 5.2) ** 2)), rim = Math.exp(-(((v - 0.6) * 22) ** 2)) * 0.5, wide = Math.exp(-((v * 1.5) ** 8)) * 0.5 + Math.exp(-((v * 1.5) ** 2)) * 0.22 + rim;
+      return { wide, edge: Math.min(1, (1 - v) * 4), core, mix: Math.min(1, core * 0.92 + rim * 0.7) };
+    });
     for (let i = 0; i < BT; i++) {
       const col = at(i), flow = 0.85 + 0.15 * Math.sin((i / BT) * TAU * 3);
       for (let j = 0; j < BH; j++) {
-        const v = Math.abs(j - BH / 2 + 0.5) / (BH / 2), core = Math.exp(-((v * 5.2) ** 2)), rim = Math.exp(-(((v - 0.6) * 22) ** 2)) * 0.5, wide = Math.exp(-((v * 1.5) ** 8)) * 0.5 + Math.exp(-((v * 1.5) ** 2)) * 0.22 + rim, o = (j * BT + i) * 4;
-        for (let q = 0; q < 3; q++) im.data[o + q] = col[q] + (white[q] - col[q]) * Math.min(1, core * 0.92 + rim * 0.7);
-        im.data[o + 3] = 255 * Math.min(1, wide * flow * Math.min(1, (1 - v) * 4) + core * 0.85);
+        const { wide, edge, core, mix } = rows[j], o = (j * BT + i) * 4;
+        px[o] = col[0] + (white[0] - col[0]) * mix;
+        px[o + 1] = col[1] + (white[1] - col[1]) * mix;
+        px[o + 2] = col[2] + (white[2] - col[2]) * mix;
+        px[o + 3] = 255 * Math.min(1, wide * flow * edge + core * 0.85);
       }
     }
     x.putImageData(im, 0, 0);
