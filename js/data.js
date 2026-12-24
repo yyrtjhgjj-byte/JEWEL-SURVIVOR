@@ -789,7 +789,7 @@ export const UPPER_SHOP = [
   { id: 'chestAuto', name: '宝箱の自動回収', max: 1, cost: [300000], per: { chestAuto: 1 }, t: '盤面の宝箱を自動で引き寄せ' },
   // ここから下はラン外の強化（採掘・研磨工房）。効果は ui.js ／ atelier-ui.js で upperLv を見て切り替える
   // tl：レベルごとに中身が違う強化の、1 レベルずつの説明
-  { id: 'mine100', name: '採掘の極意', max: 2, cost: [30000, 300000], per: {}, t: '採掘 100 連解放（秘石 5 確定）', tl: ['採掘 100 連解放（秘石 5 確定）', '採掘 1000 連解放（秘石 50 確定）'] },
+  { id: 'mine100', name: '採掘の極意', max: 3, cost: [30000, 300000, 3000000], per: {}, t: '採掘 100 連解放（秘石 5 確定）', tl: ['採掘 100 連解放（秘石 5 確定）', '採掘 1000 連解放（秘石 50 確定）', '採掘 10000 連解放（秘石 500 確定）'] },
   { id: 'blackAuction', name: '裏オークション', max: 1, cost: [50000], per: {}, t: '高品質の裏オークション解放' },
 ];
 
@@ -937,6 +937,7 @@ export const ACHIEVEMENTS = [
   { id: 'beast_pectolite', m: 1, meta: true, name: '『ラリマー』', t: '百獣のホッキョクギツネを召喚する', check: (r, s) => ((s.beasts || {}).pectolite || 0) >= 1 },
   { id: 'beast_rhodochrosite', m: 1, meta: true, name: '『ローサ』', t: '百獣のエゾヒグマを召喚する', check: (r, s) => ((s.beasts || {}).rhodochrosite || 0) >= 1 },
   { id: 'beast_coral', m: 1, meta: true, name: '『サンゴ』', t: '百獣のレッドタビーを召喚する', check: (r, s) => ((s.beasts || {}).coral || 0) >= 1 },
+  { id: 'beast_obsidian', m: 1, meta: true, name: '『ディアン』', t: '百獣のメイクーンを召喚する', check: (r, s) => ((s.beasts || {}).obsidian || 0) >= 1 },
   { id: 'beast7', m: 2, meta: true, name: 'アニマル・キングダム', t: '百獣を7種類召喚する', check: (r, s) => Object.keys(s.beasts || {}).length >= 7 },
   { id: 'beast10', m: 2, meta: true, name: 'ビースト・ロード', t: 'いずれかの百獣を Lv10 にする', check: (r, s) => Object.values(s.beasts || {}).some((v) => v >= 10) },
   // オークション
@@ -983,11 +984,8 @@ export const ACH_GROUPS = [['撃破数', 'kill1'], ['レベル', 'lv10'], ['生�
 // ---------------------------------------------------------------------
 export const GACHA_COST = 300;
 export const GACHA10_COST = 2700;
-// 100 連・1000 連（上位工房「採掘の極意」の Lv1・Lv2）：秘石（UR）が GACHA100_UR・GACHA1000_UR 個確定し、残りの回はふつうに引く
-export const GACHA100_COST = 27000;
-export const GACHA100_UR = 5;
-export const GACHA1000_COST = 270000;
-export const GACHA1000_UR = 50;
+// まとめて掘る回数と値段。lv：上位工房「採掘の極意」の要るレベル、ur：秘石（UR）の確定の数（残りの回はふつうに引く）
+export const GACHA_BULK = [{ n: 100, cost: 27000, lv: 1, ur: 5 }, { n: 1000, cost: 270000, lv: 2, ur: 50 }, { n: 10000, cost: 2700000, lv: 3, ur: 500 }];
 // ガチャの中身は原石。引くたびにジェムダストが貯まり、交換所で使える
 export const GACHA_TABLE = [
   { rank: 'UR', p: 0.03, tier: 'mystic', n: 1, dust: 10 },
@@ -996,10 +994,10 @@ export const GACHA_TABLE = [
   { rank: 'R', p: 0.60, tier: 'shard', n: 2, dust: 1 },
 ];
 // n 回分を引く（GACHA_TABLE の行を返す）。
-// 10 連は、大原石（SSR）以上が 1 つも出ていなければ最後の 1 回で確定。100 連・1000 連は、確定の秘石を別枠で先に渡す
+// 10 連は、大原石（SSR）以上が 1 つも出ていなければ最後の 1 回で確定。100 連からは、確定の秘石を別枠で先に渡す
 // （ふつうに出た分も数に入れて足りない分だけ足すと、ほとんどの回が確定の数ちょうどになり、当たりが飲み込まれて見える）
 export function gachaPull(n) {
-  const at = (id) => GACHA_TABLE.findIndex((t) => t.rank === id), sure = { 100: GACHA100_UR, 1000: GACHA1000_UR }[n] || 0;
+  const at = (id) => GACHA_TABLE.findIndex((t) => t.rank === id), sure = (GACHA_BULK.find((b) => b.n === n) || { ur: 0 }).ur;
   // GACHA_TABLE はレア度の高い順。from 行目までの中から引く
   const roll = (from = GACHA_TABLE.length - 1) => {
     const t = GACHA_TABLE.slice(0, from + 1);

@@ -43,6 +43,7 @@ export function defaults() {
     nextGem: {}, // 次に磨く原石の中身（等級ごと。atelier.js の nextGem）
     pickRough: {}, // 交換所の選べる原石（「宝石|等級」ごとの数。atelier.js の pickRoughs）
     jewels: {}, // コレクション { gemId: { n: 研磨数, best: 最高品質, ct: 最大カラット, have: 所持数 } }
+    beastSet: {}, // 百獣のうち、使う値を選べるものの値 { gemId: 値 }（選んでいなければ最大）
     beasts: {}, // 百獣 { gemId: レベル }（beasts.js）
     migrated: {}, // 一度だけ行う移行処理の済み印（main.js の migrateSave）
     tabs: { zukan: 'gems', zukanCh: 1 }, // 図鑑で最後に開いていたタブと敵の章

@@ -12,13 +12,16 @@ export const BEASTS = {
   garnet: { name: 'ペルシャ', stat: 'hpMul', base: 0.25, step: 0.025 },
   labradorite: { name: 'ポーラベア', stat: 'critDmg', base: 0.4, step: 0.04 },
   angelite: { name: 'アルパカ', stat: 'healUp', base: 0.3, step: 0.03 },
-  peridot: { name: 'パピヨン', stat: 'moveSpeed', base: 0.1, step: 0.01 },
+  // 速すぎると操作できなくなるので、伸びは半分。set：使う値を自由に下げられる（save.beastSet。ユーザーの指定）
+  peridot: { name: 'パピヨン', stat: 'moveSpeed', base: 0.1, step: 0.005, set: true },
   diamond: { name: 'マンチカン', stat: 'crit', base: 0.1, step: 0.01 },
   // 守り：火力は百獣でどこまでも伸びるので、守りも上限なしで伸びるようにする。受けるダメージを 1 + ward で割る（いくら育っても 0 にはならない）
   pectolite: { name: 'ホッキョクギツネ', stat: 'ward', base: 0.25, step: 0.025 },
   // 即死だけを防ぐ：1 発で受けるダメージの上限（下の hitCap）。伸びは小さめ（ユーザーの指定）
   rhodochrosite: { name: 'エゾヒグマ', stat: 'hitCap', base: 1, step: 0.02 },
   coral: { name: 'レッドタビー', stat: 'greed', base: 0.2, step: 0.02 },
+  // ブレイクは、ダウンのあとに必ず間が空く（game.js の BREAK_LOCK）ので、上限なしで伸ばしても壊れない
+  obsidian: { name: 'メイクーン', stat: 'breakUp', base: 0.2, step: 0.02 },
 };
 export const BEAST_IDS = Object.keys(BEASTS);
 // 1 発で受けるダメージの上限（最大 HP の割合）。Lv1 で 80%、育つほど 40% に近づく。0（召喚していない）なら上限なし
@@ -36,15 +39,26 @@ export function beastValue(id, lv = beastLevel(id)) {
   const b = BEASTS[id];
   return lv ? b.base + b.step * (lv - 1) : 0;
 }
+// 実際に使う値：調節できる動物（set）は、選んだ値まで下げる（選んでいなければ最大）
+export function beastUse(id) {
+  const v = beastValue(id), s = (save.beastSet || {})[id];
+  return BEASTS[id].set && s !== undefined ? Math.min(v, s) : v;
+}
 // どれか 1 体でも召喚できるか（召喚したものがあれば、宝石を使ったあとでもそのまま）。百獣の画面が開く条件（stages.js の GATES）
 export const canBeast = (s) => BEAST_IDS.some((id) => ((s.beasts || {})[id] || 0) > 0 || (((s.jewels || {})[id] || {}).have || 0) >= BEAST_COST);
-// 召喚（Lv0→1）と強化（Lv+1）。宝石が足りなければ false
+// 一度に上げるレベルの数：BEAST_BULK を超えたら、持っている宝石の分だけまとめて（ユーザーの指定）。足りなければ 0
+export const BEAST_BULK = 30;
+export function beastSteps(id) {
+  const n = Math.floor(jewelStock(id) / BEAST_COST);
+  return beastLevel(id) > BEAST_BULK ? n : Math.min(1, n);
+}
+// 召喚（Lv0→1）と強化。宝石が足りなければ false
 export function raiseBeast(id) {
-  const r = save.jewels[id];
-  if (!r || (r.have || 0) < BEAST_COST) return false;
-  r.have -= BEAST_COST;
+  const k = beastSteps(id);
+  if (!k) return false;
+  save.jewels[id].have -= BEAST_COST * k;
   save.beasts = save.beasts || {};
-  save.beasts[id] = beastLevel(id) + 1;
+  save.beasts[id] = beastLevel(id) + k;
   return true;
 }
 // 全体のボーナス（game.js の computeStats から使う）
@@ -52,8 +66,8 @@ export function beastStats() {
   const s = {};
   let n = 0;
   for (const id of BEAST_IDS) {
-    const v = beastValue(id);
-    if (!v) continue;
+    if (!beastLevel(id)) continue;
+    const v = beastUse(id);
     s[BEASTS[id].stat] = (s[BEASTS[id].stat] || 0) + v;
     n++;
   }

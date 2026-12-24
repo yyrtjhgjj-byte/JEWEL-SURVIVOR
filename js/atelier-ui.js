@@ -18,7 +18,7 @@ import { showHub } from './menu.js';
 import { mountLiveGem, liveGemOk, hasRaw } from './gem-gl.js';
 import { openGemView, LOUPE, facePick, bindFace, syncFace } from './gem-view.js';
 import { currentSession, awardLot, rivalsOf, rivalMax, startPrice, settleWithoutYou, wantLabel } from './auction.js';
-import { BEASTS, BEAST_IDS, BEAST_COST, jewelStock, beastLevel, beastValue, beastStats, raiseBeast, beastIcon } from './beasts.js';
+import { BEASTS, BEAST_IDS, BEAST_COST, BEAST_BULK, beastSteps, jewelStock, beastLevel, beastValue, beastUse, beastStats, raiseBeast, beastIcon } from './beasts.js';
 
 const TAU = Math.PI * 2;
 
@@ -598,17 +598,23 @@ function beastDetail(id) {
   const B = BEASTS[id], g = GEMS[id];
   const ov = el(`<div class="screen dim at-over"><div class="panel gem-detail beast-detail" style="--c:${gemColor(id)}"></div></div>`);
   const box = $('.panel', ov);
+  // 使う値の調節（beasts.js の set）：0.5% 刻み。右端は最大で、強化すると一緒に伸びる
+  const units = () => Math.round(beastValue(id) * 200);
   // 強化しても画面は出し直さず、変わったところだけ書き換える
   const draw = () => {
-    const lv = beastLevel(id), n = jewelStock(id);
+    // k：1 回で上がるレベルの数（Lv が BEAST_BULK を超えたら、持っている分をまとめて）
+    const lv = beastLevel(id), n = jewelStock(id), k = beastSteps(id), bulk = lv > BEAST_BULK;
     setHTML(box, `<div class="bd-art ${lv ? '' : 'none'}"><img src="${beastIcon(id, 200)}"></div>
       <div class="gd-name">${B.name}</div>
       <div class="rrow2"><span>レベル</span><b>${lv ? `Lv ${lv}` : '未召喚'}</b></div>
-      <div class="rrow2"><span>効果</span><b>${lv ? statText(B.stat, beastValue(id)) : '—'}</b></div>
-      <div class="rrow2"><span>${lv ? '強化後' : '召喚後'}</span><b>${statText(B.stat, beastValue(id, lv + 1))}</b></div>
+      <div class="rrow2"><span>効果</span><b>${lv ? statText(B.stat, beastUse(id)) : '—'}</b></div>
+      ${B.set && lv ? `<label class="bd-set"><span>調節</span><input type="range" min="0" max="${units()}" step="1" id="bset"><small>最大 ${statText(B.stat, beastValue(id)).split(' ').pop()}</small></label>` : ''}
+      <div class="rrow2"><span>${lv ? '強化後' : '召喚後'}</span><b>${bulk && k ? `<small class="bd-to">Lv ${lv + k}</small>` : ''}${statText(B.stat, beastValue(id, lv + (k || 1)))}</b></div>
       <div class="rrow2"><span>${g.jp}の所持数</span><b>${n}</b></div>
-      <div class="pfoot"><button class="btn big primary" id="bup" ${n >= BEAST_COST ? '' : 'disabled'}>${lv ? '強化' : '召喚'}<span class="sub">${g.jp} ×${BEAST_COST}</span></button>
+      <div class="pfoot"><button class="btn big primary" id="bup" ${k ? '' : 'disabled'}>${bulk ? '一括で強化' : lv ? '強化' : '召喚'}<span class="sub">${g.jp} ×${BEAST_COST * (k || 1)}</span></button>
       <button class="btn" id="ok">閉じる</button></div>`);
+    const r = $('#bset', box);
+    if (r) r.value = Math.round(beastUse(id) * 200);
   };
   draw();
   $('#screens').appendChild(ov);
@@ -616,6 +622,14 @@ function beastDetail(id) {
   let changed = false;
   const close = () => { audio.tap(); ov.remove(); if (changed) reopen('beasts'); };
   cornerBtn(ov, close);
+  box.addEventListener('input', (e) => {
+    if (e.target.id !== 'bset') return;
+    const u = +e.target.value, set = save.beastSet || (save.beastSet = {});
+    if (u >= units()) delete set[id]; else set[id] = u / 200;
+    changed = true;
+    draw();
+  });
+  box.addEventListener('change', () => persist());
   ov.onclick = (e) => {
     if (e.target === ov || e.target.closest('#ok')) { close(); return; }
     const b = e.target.closest('#bup');

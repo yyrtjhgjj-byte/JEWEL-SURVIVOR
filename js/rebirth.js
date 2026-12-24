@@ -64,6 +64,7 @@ export function mergeLives(P, N) {
   R.rough = addMap(P.rough, N.rough);
   R.pickRough = addMap(P.pickRough, N.pickRough);
   const J = R.jewels || (R.jewels = {});
+  R.beastSet = { ...P.beastSet, ...N.beastSet };
   const nb = N.beasts || {};
   for (const id of new Set([...Object.keys(N.jewels || {}), ...Object.keys(nb)])) {
     const a = J[id] || (J[id] = { n: 0, best: -1, ct: 0, have: 0 }), b = (N.jewels || {})[id] || {};

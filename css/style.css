@@ -637,7 +637,6 @@ button { font-family: inherit; cursor: pointer; color: inherit; }
 .gstack.r-UR .gs-n { background: var(--prism); background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: prismMove 1.5s linear infinite; text-shadow: none; filter: drop-shadow(0 2px 0 #000) drop-shadow(0 0 8px rgba(255,255,255,0.5)); }
 .gs-total { font-family: var(--font-jp); font-size: 11px; color: var(--muted); text-align: center; }
 .gs-sum { font-family: var(--font-jp); font-size: 12px; color: var(--muted); margin-top: 4px; }
-.rbtns .g100 { flex-basis: 100%; }
 /* リザルト：RETRY を上に大きく、STAGE と TITLE を下に並べる */
 /* リザルトのボタンは画面の下端に貼りつける（.dock と同じ作り。中身が長くてもスクロールせずに押せる） */
 .res-btns { display: grid; grid-template-columns: repeat(2, minmax(0, 175px)); justify-content: center; align-self: stretch; gap: 10px;
@@ -1410,6 +1409,10 @@ button { font-family: inherit; cursor: pointer; color: inherit; }
 .bd-art img { width: 100%; height: 100%; }
 .bd-art.none img { filter: grayscale(1) brightness(0.3); }
 .bd-art.pop { animation: beastPop 0.7s ease-out; }
+.bd-to { margin-right: 10px; font: 600 11.5px var(--font-mono); color: var(--gold); }
+.bd-set { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px; min-height: 44px; font-size: 13px; color: var(--muted); border-bottom: 1px solid var(--line); }
+.bd-set input { width: 100%; min-width: 0; height: 32px; accent-color: var(--c); }
+.bd-set small { font: 600 11.5px var(--font-mono); }
 .bd-art.bump { animation: beastBump 0.35s ease-out; }
 @keyframes beastBump { 30% { transform: scale(1.06); filter: brightness(1.5); } }
 @keyframes beastPop { 0% { transform: scale(0.6); filter: brightness(3); } 60% { transform: scale(1.08); } 100% { transform: scale(1); filter: none; } }
@@ -3238,16 +3241,21 @@ html.lite .sl-marquee::before, html.lite .sl-marquee::after { animation: none; }
 .cat-btns .btn.big { padding: 11px 10px; font-size: 16px; }
 
 /* 2. 採掘：×1 と ×10 を 2 列グリッドで揃え、×100 は全幅、確率表をコンパクトに */
-#gbtns {
-  display: grid;
-  grid-template-columns: 1fr 1.65fr;
-  gap: 8px;
-  width: 100%;
-  max-width: 520px;
-}
-#gbtns .btn { width: 100%; min-width: 0; padding: 10px 8px; }
-#gbtns .btn .sub { font-size: 10.5px; }
-#gbtns .g100 { grid-column: 1 / -1; }
+/* 採掘の回数：深さの目盛り。下の行（たくさん掘る）ほど、左の縦の線が濃く太い */
+.mine-rows { width: 100%; max-width: 520px; --cut: 12px; --bc: color-mix(in srgb, var(--acc) 42%, #20232e); border: 1px solid var(--bc); clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%);
+  background: linear-gradient(-45deg, var(--bc) calc(var(--cut) * 0.7071 + 1px), transparent 0) border-box, rgba(10, 12, 19, 0.86); counter-reset: d; }
+.mrow { --k: 0.18; position: relative; display: grid; grid-template-columns: 5.6em 1fr auto; align-items: center; gap: 10px; width: 100%; min-height: 50px; padding: 8px 18px 8px 24px; border: 0; background: none; color: #fff; text-align: left; font: inherit; cursor: pointer; }
+.mrow + .mrow { border-top: 1px solid rgba(255, 255, 255, 0.08); }
+.mrow::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--acc); opacity: var(--k); }
+/* 目盛り：行の頭の短い線 */
+.mrow::after { content: ''; position: absolute; left: 3px; top: 50%; width: 9px; height: 1px; background: var(--acc); opacity: 0.8; }
+.mrow:nth-child(2) { --k: 0.4; } .mrow:nth-child(3) { --k: 0.6; } .mrow:nth-child(4) { --k: 0.8; } .mrow:nth-child(5) { --k: 1; }
+.mrow b { font: 600 20px/1 var(--font-mono); letter-spacing: -0.02em; }
+.mrow span { font-size: 11.5px; color: #aab0c4; line-height: 1.35; }
+.mrow em { font: 600 13.5px/1 var(--font-mono); color: var(--gold); display: flex; align-items: center; gap: 5px; }
+.mrow:active:not(:disabled) { background: color-mix(in srgb, var(--acc) 18%, transparent); }
+.mrow:disabled { cursor: default; }
+.mrow:disabled > * { opacity: 0.35; }
 .gacha-screen .dust-btn { width: 100%; max-width: 520px; padding: 10px 12px; }
 .gacha-screen .odds { width: 100%; max-width: 520px; padding: 7px 10px; line-height: 1.55; font-size: 10.5px; }
 .gcard { box-shadow: none; }
@@ -3501,4 +3509,15 @@ html.lite .sl-marquee::before, html.lite .sl-marquee::after { animation: none; }
   .bx-r1 .bx-rank, .bx-r1 .bx-star { font-size: 10px; letter-spacing: 0; padding: 5px 4px; }
   .bx-r1 .bx-help { width: 28px; }
   .bx-r1 .coinpill { padding-left: 6px; padding-right: 6px; gap: 4px; font-size: 11px; }
+}
+/* 幅の狭い端末の採掘：確定の説明を 2 段目に出す */
+@media (max-width: 359px) {
+  .mrow { grid-template-columns: 1fr auto; row-gap: 5px; }
+  .mrow span { grid-row: 2; grid-column: 1 / -1; }
+  .mrow span:empty { display: none; }
+}
+/* 背の低い端末の百獣の詳細：絵を小さくして、調節のつまみまで見えるようにする */
+@media (max-height: 620px) {
+  .beast-detail .bd-art { height: 104px; }
+  .beast-detail .bd-art img { width: 104px; height: 104px; }
 }

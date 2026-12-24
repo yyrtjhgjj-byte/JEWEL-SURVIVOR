@@ -1153,7 +1153,8 @@ export class Game {
       this.hooks.banner('WARNING', 'warning', '強大な反応が接近中');
       audio.warning();
       this.fx.shake(6);
-    } else if (ev.type === 'boss' && ENEMIES[ev.enemy].duel) {
+    } else if (ev.type === 'timeup') this.hazards.gm.arrive(this.hazards);
+    else if (ev.type === 'boss' && ENEMIES[ev.enemy].duel) {
       // 一対一のボス：ギミックが待つものを待ってから来る（hazards5.js の arrive）
       const gm = this.hazards.gm;
       if (gm && gm.arrive) gm.arrive(this.hazards);
@@ -1174,6 +1175,15 @@ export class Game {
     }
   }
 
+  // 成績を残さないラン（トレーニングと、第5章のチュートリアル）：実績・コイン・途中保存・リザルトなし
+  get free() { return !!this.train || !!this.stage.tut; }
+  // 残り時間が 0 になって終わる（第5章のチュートリアル）
+  timeUp() {
+    this.hooks.banner('TIME UP', 'victory');
+    audio.bigWin();
+    this.player.iT = 9;
+    setTimeout(() => { if (this.state !== 'over') { this.state = 'over'; this.hooks.freeEnd(); } }, 1700);
+  }
   // 一対一のボスを出す（duel.js）。はじめの場面の間はゲームが止まる
   startDuel(type = this.stage.finalBoss, o = {}) {
     return (this.boss = beginDuel(this, (x, y) => this.spawnEnemy(type, x, y, o)));
