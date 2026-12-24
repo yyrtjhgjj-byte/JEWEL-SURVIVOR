@@ -236,7 +236,7 @@ button { font-family: inherit; cursor: pointer; color: inherit; }
   transition: border-color 0.15s, background 0.15s;
 }
 .char-cell img { width: 72%; height: 72%; }
-.char-cell.locked img { filter: grayscale(1) brightness(0.3); }
+.char-cell.locked img { filter: brightness(0) drop-shadow(0 0 1px rgba(255,255,255,0.5)); }
 .char-cell.locked::after { content: 'LOCKED'; position: absolute; bottom: 4px; font-size: 9px; letter-spacing: 0.2em; color: var(--muted); }
 .char-cell.sel { border-color: var(--c, #fff); background: rgba(34,31,50,0.92); box-shadow: 0 0 18px var(--c, #fff), inset 0 0 14px rgba(255,255,255,0.08); }
 .char-cell .mn-badge { top: 4px; left: 4px; right: auto; }
@@ -2803,6 +2803,17 @@ html.lite .sl-marquee::before, html.lite .sl-marquee::after { animation: none; }
 .char-sep { grid-column: 1 / -1; height: 1px; margin: 8px 22px; background: var(--line2); }
 .char-cell.solo { grid-column: 1 / -1; justify-self: center; width: calc((100% - 24px) / 4); }
 .stone-row .mn-badge { position: static; flex: none; }
+/* 選んでいるジュエルのカード：一覧を下へ送っても、画面の上に残す（.stuck は残っている間） */
+.char-top { position: sticky; top: -6px; z-index: 5; width: 100%; max-width: 520px; flex: none; }
+.char-top::before, .char-top::after { content: ''; position: absolute; left: -16px; right: -16px; z-index: -1; pointer-events: none; opacity: 0; }
+.char-top::before { top: calc(-1 * (var(--safe-t) + 12px)); bottom: 0; background: #07080c; }
+.char-top::after { top: 100%; height: 14px; background: linear-gradient(180deg, #07080c, rgba(7, 8, 12, 0)); }
+.char-top.stuck::before, .char-top.stuck::after { opacity: 1; }
+@media (max-height: 480px) { .char-top { position: static; } }
+/* 高さは石によらず同じにする（変わると、押すたびに下の一覧がずれる） */
+.char-top .panel { min-height: 234px; }
+/* 秘宝の NEW（行・カードの名前の横） */
+.art-row .mn-badge, .art-card .mn-badge, .zrow .mn-badge { position: static; display: inline-block; flex: none; margin-left: 7px; vertical-align: 2px; }
 .word-tag { border-radius: 0; font-size: 11px; padding: 1px 8px; }
 .etag { border-radius: 0; }
 .switch { border-radius: 0; background: var(--panel2); border-color: var(--line2); }

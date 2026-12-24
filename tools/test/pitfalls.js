@@ -12,6 +12,7 @@
 // 10. 画面の解放：新規・転生中・古いセーブで開いているもの（stages.js の GATES）。古いセーブで開いていたものが閉じないか、転生と合流のあと
 // 11. 胴の長いボス：1 発が何節にも重ねて当たらないか、連鎖が周りの敵へ広がるか、数字が当たった節に出るか、ブレイクの近さを当たった節で見るか
 // 12. 音：BGM の音源が例外で止まっても、作り直して鳴り続け、動作の記録に残るか
+// 14. 凍結と時間停止：ボスとその胴には効かず、雑魚には効くか
 // 13. コマ送り：画面の更新の時刻が丸められたり揺れたりして届いても、どのコマも同じだけ進み、時間もずれないか
 const { chromium } = require('playwright');
 const BASE = process.env.BASE || 'http://localhost:8123';
@@ -372,8 +373,8 @@ const freeze = () => {
     const is = (name, got, want) => say(got === want, `画面の解放：${name}`, got === want ? got || 'なし' : { 今: got, 正: want });
     is('新しく始めた', await see(base), '');
     is('古いセーブ（全クリア）', await see(vet), all);
-    is('古いセーブ（1 だけクリア。全部開いていたころの人）', await see(old({ stats: { ...base.stats, runs: 9 }, stages: done(1), gates: false })), 'mining exchange train boss auction hurry biz beasts hyper endless');
-    is('古いセーブ（順に開くようになってから 3 まで）', await see(old({ stats: { ...base.stats, runs: 9 }, stages: done(3), gates: true })), 'mining exchange train boss auction hurry beasts hyper endless');
+    is('古いセーブ（1 だけクリア。全部開いていたころの人）', await see(old({ stats: { ...base.stats, runs: 9 }, stages: done(1), gates: false })), 'mining exchange train boss auction biz beasts hurry hyper endless');
+    is('古いセーブ（順に開くようになってから 3 まで）', await see(old({ stats: { ...base.stats, runs: 9 }, stages: done(3), gates: true })), 'mining exchange train boss auction beasts hurry hyper endless');
     is('転生したばかり（全部開いていたころ）', await see(old({ gates: false, biz, life: { id: 'n', n: 1 } }), { ...vet, biz: null, gates: false, folded: ['a'], next: 'n' }), 'biz');
     await see(vet);
     await p.evaluate(async () => { const R = await import('/js/rebirth.js'); if (!R.rebirth()) throw new Error('転生できない'); });
@@ -428,6 +429,17 @@ const freeze = () => {
     await p.waitForFunction(() => window.__save);
     is('合流したあとの返還とジュエル', await state(), '247 false ruby+sapphire+garnet+amber+kyanite+opal crown');
     is('NEW（合流したあと）', await news(), 'opal kyanite');
+    // 秘宝の NEW：印ができる前から開いていたものと、前世で開いていたものには付けない。押すと消える
+    const arts = () => p.evaluate(async () => { const A = await import('/js/artifacts.js'); return A.ARTIFACTS.filter((a) => A.artNew(a.id)).map((a) => a.id).join(' '); });
+    const { arts: _a, ...seen1 } = base.seen;
+    const before = { ...base, seen: seen1, migrated: { ...base.migrated }, achievements: { clear2: true } };
+    await see(before);
+    is('秘宝の NEW（印ができる前から開いていた）', await arts(), '');
+    await p.evaluate(async () => { window.__save.achievements.clear3 = true; window.__save.achievements.heal300 = true; (await import('/js/artifacts.js')).artSeen('grail'); });
+    is('秘宝の NEW（新しく開いたもの。1 つ押した）', await arts(), 'hope');
+    await see({ ...base, migrated: { ...base.migrated, artSeen: true, opened: true }, achievements: { clear4: true }, life: { id: 'n', n: 1 } }, { ...before, folded: ['a'], next: 'n' });
+    await p.evaluate(async () => { const R = await import('/js/rebirth.js'); if (!R.mergePast()) throw new Error('合流できない'); });
+    is('秘宝の NEW（合流したあと）', await arts(), 'loupe');
     // 上位工房の値下げ：前の値段で払っていたら差額を 1 度だけ返す。前世の側で払っていたら合流のときに返す
     const purse = () => p.evaluate(() => { const s = window.__save; return [s.coins, s.shopPaid.upper, s.philosPaid || 0].join(' '); });
     const again = async () => { await p.reload(); await p.waitForFunction(() => window.__save); return purse(); };
@@ -562,6 +574,37 @@ const freeze = () => {
   };
 
   // 音源を本当に止める：足し算できない値（BigInt）の効果音を混ぜると、AudioWorklet の process が例外で終わり、そのままでは二度と呼ばれない
+  // 凍結と時間停止は、ボスとその胴には効かない（胴は凍結の残り時間が減らないので、1 度凍ると戻らなかった）。雑魚には効く
+  const immune = async (stage, boss) => {
+    const p = await page(`?auto=aquamarine&god&stage=${stage}&build=aquamarine,sapphire:evo`, freeze);
+    const r = await p.evaluate((boss) => {
+      const g = window.__game;
+      g.director = () => {};
+      g.enemies.length = 0;
+      g.runEvent({ type: 'boss', enemy: boss || g.stage.finalBoss, mul: 1 });
+      const o = g.boss, mob = [];
+      let ice = 0, froze = 0, bullets = 0;
+      const step = (n) => { for (let i = 0; i < n; i++) {
+        g.modalQueue.length = 0; g.state = 'play'; o.hp = o.maxHp = 1e12; g.player.hp = g.player.maxHp; g.update(1 / 60);
+        ice += g.enemies.filter((e) => (e.boss || e.segment) && (e.frozenT > 0 || e.chillT > 0)).length;
+        if (mob.some((e) => e.frozenT > 0)) froze = 1;
+      } };
+      for (let i = 0; i < 6; i++) { const e = g.spawnEnemy('golem', g.player.x + 60 + i * 8, g.player.y); e.hp = e.maxHp = 1e12; mob.push(e); }
+      step(900);
+      // ここから時間停止。武器を外して、動いた距離を見る
+      g.weapons = [];
+      g.timeStopT = 5;
+      g.projs.length = g.areas.length = g.ebullets.length = 0;
+      for (const e of mob) e.vx = e.vy = 0;
+      const at = (e) => [e.x, e.y], b0 = at(o), m0 = mob.map(at), path = [];
+      let prev = b0, run = 0;
+      for (let i = 0; i < 270; i++) { step(1); const q = at(o); run += Math.hypot(q[0] - prev[0], q[1] - prev[1]); prev = q; bullets = Math.max(bullets, g.ebullets.length + g.lasers.length + g.warns.length); }
+      return { ice, froze, run: Math.round(run), atk: bullets, mob: Math.round(Math.max(...mob.map((e, i) => Math.hypot(e.x - m0[i][0], e.y - m0[i][1])))) };
+    }, boss);
+    say(!r.ice && r.froze && r.run > 100 && r.mob < 40, `ボスに凍結と時間停止が効かない（${boss || stage}）`, r);
+    await p.context().close();
+  };
+
   const soundStop = async () => {
     const p = await page('');
     const r = await p.evaluate(async () => {
@@ -585,7 +628,7 @@ const freeze = () => {
   const jobs = [
     ...['sapphire', 'opal', 'moonstone'].map((id) => () => hurry(id)),
     () => overlap('wastes', 'ruby,sapphire,garnet,opal'), () => overlap('rlyeh', 'diamond,kyanite,aquamarine,amethyst:evo'), () => overlap('coagulatio', 'emerald,alexandrite,tourmaline,pectolite:evo'),
-    limitBreak, stick, doubleTap, saves, training, biz, gates, notices, () => longBody('magma', 'worm'), () => longBody('coagulatio', 'ouroboros'), soundStop,
+    limitBreak, stick, doubleTap, saves, training, biz, gates, notices, () => longBody('magma', 'worm'), () => longBody('coagulatio', 'ouroboros'), () => immune('magma', 'worm'), () => immune('coagulatio', 'ouroboros'), () => immune('void'), soundStop,
     () => pace('60 回', 60, false, 0, /^1+$/), () => pace('60 回・丸めと揺れ', 60, true, 2, /^1+$/), () => pace('30 回・丸めと揺れ', 30, true, 2, /^2+$/), () => pace('120 回', 120, false, 0, /^0?(10)+1?$/),
     () => pace('低負荷・60 回・丸めと揺れ', 60, true, 2, /^0?(20)+2?$/, true), () => pace('低負荷・30 回・丸めと揺れ', 30, true, 2, /^2+$/, true),
   ];

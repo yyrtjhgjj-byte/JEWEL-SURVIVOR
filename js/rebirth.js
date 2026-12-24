@@ -4,6 +4,7 @@
 //  経営・ログインボーナス・設定・スロットの JACKPOT の積立は人生をまたいで続く（転生でも消さない）。画面の解放は最初からで、開いたままなのは経営だけ
 // =====================================================================
 import { save, defaults, replaceSave, pastLife, writePast, clearPast, persist } from './save.js';
+import { openArts } from './artifacts.js';
 import { rankNeed } from './rank.js';
 import { refundCut } from './data.js';
 import { BEAST_COST } from './beasts.js';
@@ -88,8 +89,9 @@ export function mergeLives(P, N) {
     const v = N.seen[k];
     seen[k] = v && typeof v === 'object' ? orMap(seen[k], v) : seen[k] || v;
   }
-  // ジュエル選択の NEW の印ができる前の前世：使えたジュエルは押したことにする
+  // NEW の印ができる前の前世：使えたジュエルと秘宝は押したことにする
   if (!(P.migrated || {}).charSeen) seen.chars = orMap(seen.chars, P.unlocked);
+  if (!(P.migrated || {}).artSeen) seen.arts = orMap(seen.arts, openArts(P));
   R.chaosOpen = !!(P.chaosOpen || N.chaosOpen);
   R.upperShop = !!(P.upperShop || N.upperShop);
   R.opened = orMap((P.migrated || {}).opened ? P.opened : openedBefore(P), N.opened);

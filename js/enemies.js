@@ -13,7 +13,7 @@ function aim(e, p) {
 }
 
 function shoot(g, e, a, spd = 150, r = 8, o = {}) {
-  g.ebullets.push({ x: e.x, y: e.y, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd, r, dmg: e.dmg * (o.mul || 0.7), life: o.life || 6, freeze: o.freeze, color: o.color });
+  g.ebullets.push({ x: e.x, y: e.y, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd, r, dmg: e.dmg * (o.mul || 0.7), life: o.life || 6, freeze: o.freeze, color: o.color, mob: !e.boss });
 }
 
 function startDash(e, p, windup = 0.6) {

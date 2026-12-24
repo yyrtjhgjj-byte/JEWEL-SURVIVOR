@@ -4,7 +4,7 @@
 //  開始時に 1 つ、2 体目以降の中ボス（4:00 以降）の撃破で 1 つ選べる（選ばないことも可）。
 //  解放は実績（ach）の達成で行う。was：前に解放の条件だった実績（もう無いもの）。持っていれば開いたままにする。
 // =====================================================================
-import { save } from './save.js';
+import { save, persist } from './save.js';
 
 export const ARTIFACTS = [
   { id: 'lodestone', no: 'I', name: 'ロードストーン', en: 'LODESTONE', gem: 'granite', ach: 'coll5',
@@ -33,10 +33,14 @@ export const ARTIFACTS = [
 export const ARTIFACT_BY_ID = Object.fromEntries(ARTIFACTS.map((a) => [a.id, a]));
 export const ARTIFACT_MAX = 3; // 1 ランで持てる数
 
-export function artifactUnlocked(id) {
-  const a = ARTIFACT_BY_ID[id];
-  return !!(a && (save.achievements[a.ach] || (a.was && save.achievements[a.was])));
+export function artifactUnlocked(id, s = save) {
+  const a = ARTIFACT_BY_ID[id], got = s.achievements || {};
+  return !!(a && (got[a.ach] || (a.was && got[a.was])));
 }
+// 解放してから一度押すまで NEW を付ける（save.seen.arts）。openArts：開いている秘宝を、全部押したことにした形
+export const artNew = (id) => artifactUnlocked(id) && !save.seen.arts[id];
+export function artSeen(id) { if (artNew(id)) { save.seen.arts[id] = true; persist(); } }
+export const openArts = (s) => Object.fromEntries(ARTIFACTS.filter((a) => artifactUnlocked(a.id, s)).map((a) => [a.id, true]));
 // この実績で新しく開く秘宝（すでに開いていたものは出さない）
 export const artifactByAch = (ach) => ARTIFACTS.find((a) => a.ach === ach && !(a.was && save.achievements[a.was]));
 export function unlockedArtifacts() {

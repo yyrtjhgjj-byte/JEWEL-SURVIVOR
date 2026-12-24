@@ -469,7 +469,7 @@ export class Game {
     let sum = 0;
     for (const w of this.weapons) {
       const lb = w.lb || {};
-      const base = (w.evolved ? 20000 : EST[Math.min(8, w.level) - 1]) * (w.live ? stoneMul(this) : 1);
+      const base = (w.evolved ? 20000 : EST[Math.min(8, w.level) - 1]) * (w.live ? stoneMul(this, w.level) : 1);
       sum += base * (1 + (lb.dmg || 0)) / (1 - (lb.cd || 0)) * (1 + (lb.amount || 0) * 0.25);
     }
     const st = this.stats;
@@ -1186,13 +1186,15 @@ export class Game {
   // ---------------------------------------------------------------- てき
   updateEnemies(dt) {
     const p = this.player;
-    const stop = this.timeStopT > 0;
+    const halt = this.timeStopT > 0;
     const Q = this._q || (this._q = []);
     const farR = this.viewR + 220;
     const mv = this._mv || (this._mv = { mx: 0, my: 0, spd: 0 });
     let removed = 0;
     for (const e of this.enemies) {
       if (!e.alive) { removed++; continue; }
+      // 時間停止はボス（胴体も）には効かない
+      const stop = halt && !e.boss && !e.segment;
       e.flash -= dt;
       if (e.breakLock > 0 && !stop && !(e.breakT > 0)) e.breakLock -= dt;
       if (stop && e.invulnT > 0) e.invulnT -= dt; // 時間停止中も無敵時間は進める
@@ -1475,7 +1477,7 @@ export class Game {
   updateBullets(dt) {
     const p = this.player;
     for (const b of this.ebullets) {
-      if (this.timeStopT > 0) continue;
+      if (b.mob && this.timeStopT > 0) continue;
       // その場で待ってから、自機へ飛ぶ弾（wait：待つ秒数、go：飛ぶ速さ）
       if (b.wait > 0 && (b.wait -= dt) <= 0) { const a = Math.atan2(p.y - b.y, p.x - b.x); b.vx = Math.cos(a) * b.go; b.vy = Math.sin(a) * b.go; }
       const bm = this.hyper ? 1.2 : 1;
@@ -1495,7 +1497,8 @@ export class Game {
   // ボスのレーザーと 予告円
   updateLasers(dt) {
     const p = this.player;
-    if (this.timeStopT > 0) return; // 時間停止中はレーザーも予告攻撃も止まる
+    // 時間停止中は、ボス以外の予告攻撃（溶岩の噴火など）を止める
+    const halt = this.timeStopT > 0;
     for (const L of this.lasers) {
       const o = L.owner;
       if (!o || !o.alive) { L.dur = 0; L.tele = 0; continue; }
@@ -1515,6 +1518,7 @@ export class Game {
     this.lasers = this.lasers.filter((L) => L.tele > 0 || L.dur > 0);
     for (const w of this.warns) {
       if (w.owner && !w.owner.alive) { w.done = true; continue; } // 撃破したボスの予告攻撃は消す
+      if (halt && !w.owner) continue;
       w.t += dt;
       if (w.t >= w.T && !w.done) { w.done = true; w.fn(this); }
     }
@@ -2383,7 +2387,7 @@ export class Game {
         break;
       case 'clock':
         this.timeStopT = 6;
-        this.sideBanner('TIME STOP', 'item', '6秒間 敵が停止');
+        this.sideBanner('TIME STOP', 'item', '6秒間 ボス以外の敵が停止');
         audio.timeStop();
         break;
       case 'chest':
@@ -3170,7 +3174,7 @@ export class Game {
         ctx.globalAlpha = 1;
       }
       // 凍った敵（黄金の波で金になって止まった敵は、氷を描かない）
-      if ((e.frozenT > 0 && !e.gold) || this.timeStopT > 0) {
+      if (!e.boss && !e.segment && ((e.frozenT > 0 && !e.gold) || this.timeStopT > 0)) {
         ctx.fillStyle = 'rgba(150,230,255,0.35)';
         ctx.strokeStyle = 'rgba(220,250,255,0.9)';
         ctx.lineWidth = 1.5;
