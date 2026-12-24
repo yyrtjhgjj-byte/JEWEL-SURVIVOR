@@ -4,7 +4,7 @@
 //  data-nav の無い画面（ジュエル選択・研磨の本番・リザルトなど）ではメニューを隠す
 //  新しい要素はハブのカード（HUBS）に足す
 // =====================================================================
-import { SHOP, UPPER_SHOP, ACHIEVEMENTS, ENEMIES, shopCost, GACHA10_COST } from './data.js';
+import { SHOP, UPPER_SHOP, ENEMIES, shopCost, GACHA10_COST } from './data.js';
 import { gemIcon, roughIcon, shopIcon, pickaxeIcon, gavelIcon, enemyIcon, warmIcons } from './render.js';
 import { fmt, reuseImgs } from './util.js';
 import { audio } from './audio.js';
@@ -25,7 +25,7 @@ import { showBiz, bizBadge } from './biz-ui.js';
 import { showRebirth, rebirthCardText } from './rebirth.js';
 import { showSlot, slotState } from './slot.js';
 import { showLegends, legendCardText } from './legends.js';
-import { gateOpen, gateText, philosOpen } from './stages.js';
+import { gateOpen, gateText, hidden, philosOpen } from './stages.js';
 import { playUnlocks } from './unlock.js';
 
 export const NAV = [
@@ -162,12 +162,12 @@ const HUBS = {
   archive: { en: 'ARCHIVE', jp: '記録', cards: () => {
     const enemies = Object.keys(ENEMIES).filter((id) => !ENEMIES[id].prop && !ENEMIES[id].segment && !ENEMIES[id].dummy);
     const seen = enemies.filter((id) => save.seen.enemies[id]).length;
-    const ach = ACHIEVEMENTS.filter((a) => save.achievements[a.id]).length;
+    const list = achList(), ach = list.filter((a) => save.achievements[a.id]).length;
     const r = rankState(), loot = lootList();
     const tracks = trackList().filter((t) => !t.sec);
     return [
       { id: 'library', en: 'LIBRARY', jp: '図鑑', c: '#7fd0ff', icon: img(enemyIcon('slime', 13)), s: `敵 ${seen} / ${enemies.length}`, go: () => showZukan(save.tabs.zukan === 'trophy' ? 'gems' : save.tabs.zukan) },
-      { id: 'records', en: 'RECORDS', jp: '実績', c: '#ffd24a', icon: '<span class="hc-ic medal m-gold"></span>', s: `${ach} / ${ACHIEVEMENTS.length}`, go: () => showZukan('trophy') },
+      { id: 'records', en: 'RECORDS', jp: '実績', c: '#ffd24a', icon: '<span class="hc-ic medal m-gold"></span>', s: `${ach} / ${list.length}`, go: () => showZukan('trophy') },
       { id: 'rank', en: 'RANK', jp: 'ユーザーランク', c: rankColor(r.lv), icon: `<span class="hc-ic hc-rank rk-mat ${rankStyle(r.lv)}" style="--rk:${rankColor(r.lv)}"><b>${r.lv}</b></span>`, s: `戦利品 ${loot.filter((l) => l.got).length} / ${loot.length}`, go: showRank },
       { id: 'jukebox', en: 'JUKEBOX', jp: 'ジュークボックス', c: '#b45cff', icon: glyph('♪'), s: `${tracks.filter((t) => t.open).length} / ${tracks.length} 曲`, go: showJukebox },
     ];
@@ -190,7 +190,7 @@ export function showHub(cat) {
   // ランの外（研磨・落札）で開いたものは、次にハブを開いたときに見せる
   if (playUnlocks(() => showHub(cat))) return;
   const H = HUBS[cat];
-  const cards = H.cards();
+  const cards = H.cards().filter((c) => !hidden(save, c.id));
   // 鍵の有無と条件の文は stages.js の GATES から（カードの id と同じ名前）
   for (const c of cards) if (!gateOpen(save, c.id)) { c.locked = true; c.s = gateText(c.id); }
   const bd = HUB_BADGES[cat] ? HUB_BADGES[cat]() : {};

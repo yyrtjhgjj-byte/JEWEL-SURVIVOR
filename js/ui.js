@@ -9,13 +9,13 @@ import { gemIcon, chestIcon, coinIcon, roughIcon, artifactIcon, enemyImg, setEne
 import { mountLiveGem, liveId, GEM_LOOK } from './gem-gl.js';
 import { diagCrashes, diagLaunches, diagNotes, clearDiag, diagNote, diagNow } from './diag.js';
 import { ARTIFACTS, ARTIFACT_BY_ID, artifactUnlocked, unlockedArtifacts, artifactByAch, artNew, artSeen } from './artifacts.js';
-import { STAGES, STAGE_BY_ID, TUT_STAGE, HEAT_MAX, HEAT_FULL, heatTop, heatMods, runPower, CHAPTERS, enemyChapter, FINALE_STAGES, stageTag, rushStep, gateOpen, gateText, philosOpen, chaosOpen as chaosDone } from './stages.js';
+import { STAGES, STAGE_BY_ID, TUT_STAGE, HEAT_MAX, HEAT_FULL, heatTop, heatMods, runPower, CHAPTERS, enemyChapter, FINALE_STAGES, stageTag, rushStep, gateOpen, gateText, hidden, philosOpen, chaosOpen as chaosDone } from './stages.js';
 import { playUnlocks, hasUnlocks, unlocking } from './unlock.js';
 import { fmt, fmtTime, pick, todayStr, setHTML, imgUrl } from './util.js';
 import { ELEMENTS, elemOf, elementMul } from './elements.js';
 import { rankClass, rankNeed, rankCoinMul, rankState } from './rank.js';
 import { lootList, lootOf, lootImg } from './loot.js';
-import { RARITY_ORDER, HOWTO_LOOP, HELP_GROUPS, helpTopicHTML, helpIndexHTML, flowMapHTML } from './howto.js';
+import { RARITY_ORDER, HOWTO_LOOP, helpGroups, helpTopicHTML, helpIndexHTML, flowMapHTML } from './howto.js';
 import { audio } from './audio.js';
 import { save, persist, resetSave, exportSave, parseBackup, importSave } from './save.js';
 import { ROUGH, ROUGH_IDS, totalRough, GRADES, COLLECTION_IDS, pickKey, pickRoughs } from './atelier.js';
@@ -328,7 +328,7 @@ export function showRank() {
     <div class="rank-plate rk-mat ${style}" style="--rk:${rankColor(r.lv)}">
       ${style === 'rk-crystal' ? `<div class="rkp-bevel">${'<i></i>'.repeat(8)}</div>` : ''}
       <div class="label">USER RANK</div>
-      <div class="rkp-ring" style="--p:${((r.xp / need) * 100).toFixed(1)}"><b class="rkp-num ${r.lv > 99 ? 'd3' : ''}">${r.lv}</b></div>
+      <div class="rkp-ring" style="--p:${((r.xp / need) * 100).toFixed(1)}"><b class="rkp-num ${r.lv > 99 ? `d${Math.min(6, String(r.lv).length)}` : ''}">${r.lv}</b></div>
       <div class="rk-next">次のランクまで <b>${fmt(need - r.xp)}</b> EXP</div>
       <div class="rrow2"><span>獲得コイン</span><b>+${((rankCoinMul(r.lv) - 1) * 100).toFixed(1)}%</b></div>
       <div class="rkp-loot"><div class="rkp-lt">戦利品</div>${loot.map((l) => `<button class="loot-slot ${l.got ? '' : 'off'}" data-id="${l.id}"><img src="${imgUrl(lootImg(l.id))}" alt=""></button>`).join('')}</div>
@@ -379,7 +379,7 @@ function showHowTo() {
       node.scrollTop = 0;
     } else {
       // 最初は流れと「まず読む」項目だけ。残りは「くわしく」を開くと見出しごとに出す
-      const all = HELP_GROUPS.reduce((n, g) => n + g.ids.length, 0);
+      const all = helpGroups().reduce((n, g) => n + g.ids.length, 0);
       setHTML(box, `<div class="panel hp-loop">${HOWTO_LOOP.map((s, i) => `<div class="hl-step"><i>${i + 1}</i><div><b>${s.t}</b><p>${s.b}</p></div></div>`).join('')}</div>
         ${helpIndexHTML([{ en: 'FIRST', jp: 'まず読む', ids: HOWTO_FIRST }])}
         <button class="btn hp-more" id="hmore">${howtoMore ? 'くわしくを閉じる' : `くわしく<span class="sub">全 ${all} 項目</span>`}</button>
@@ -447,7 +447,7 @@ export function openHelp(spec) {
     ov.classList.toggle('deep', stack.length > 1);
     if (v[0] === '@') {
       const g = v.slice(1);
-      const groups = g ? HELP_GROUPS.filter((x) => x.id === g) : HELP_GROUPS;
+      const groups = g ? helpGroups().filter((x) => x.id === g) : helpGroups();
       setHTML(body, helpIndexHTML(groups) + (g ? '<button class="btn hp-more" data-all="1">ほかの項目</button>' : ''));
       body.scrollTop = 0;
       return;
@@ -685,8 +685,13 @@ const chaosOpen = () => chaosDone(save);
 const MODES = [['hurry', 'hu', 'ステージの時間が 2 倍速で進む'], ['hyper', 'hy', '自機・敵の移動速度 ×1.65、敵弾 ×1.2、獲得コイン ×1.5'], ['endless', 'en', '最終ボス撃破後も続行（敵が際限なく強化）']];
 const modeOn = (k) => gateOpen(save, k) && !!save[k];
 // ENDLESS は、残り時間を数えるステージ（count）では選べない（0 で一対一になり、続きがない）
-// HEAT をまとめて動かすボタン（±HEAT_MAX は 最大 と 0）。1000 からは 2 段（上が下げる・下が上げる）
-const heatSteps = (max) => (max >= 1000 ? [-1000, -100, -10, -HEAT_MAX, 1000, 100, 10, HEAT_MAX] : max >= 100 ? [-100, -10, 10, 100, HEAT_MAX] : [-10, 10, HEAT_MAX]);
+// HEAT をまとめて動かすボタン（±HEAT_MAX は 最大 と 0）。1000 からは 2 段（上が下げる・下が上げる）、10000 からは ±10000 も
+const heatSteps = (max) => {
+  if (max < 100) return [-10, 10, HEAT_MAX];
+  if (max < 1000) return [-100, -10, 10, 100, HEAT_MAX];
+  const st = [...(max >= 10000 ? [10000] : []), 1000, 100, 10];
+  return [...st.map((v) => -v), -HEAT_MAX, ...st, HEAT_MAX];
+};
 const modeFor = (st, k) => !(k === 'endless' && st.count);
 // ステージの記録：最長（残り時間を数えるステージは、クリアの最速）
 const bestText = (r) => (r.fast ? `最速 ${fmtTime(r.fast)}` : r.best ? `最長 ${fmtTime(r.best)}` : '');
@@ -1004,7 +1009,7 @@ export function showStageSelect() {
         setHTML(body, `${artHTML()}
           <div class="toggle-row"><span>HEAT<small>${rec.cleared ? [['敵HP', m.hp * rp.hp / base.hp], ['敵攻撃', m.dmg * rp.dmg / base.dmg], ['獲得コイン', coinMul]].map(([t, v]) => `<span class="nw">${t} ×${v >= 100 ? fmt(Math.round(v)) : v.toFixed(2)}</span>`).join(' ／ ') : 'このステージをクリアすると解放'}</small></span>
             <div class="heat-ctl"><button class="iconbtn" id="hm" ${h <= 0 ? 'disabled' : ''}>−</button><b class="heat-val h${Math.min(h, HEAT_FULL)}">${h}</b><button class="iconbtn" id="hp" ${h >= maxHeat ? 'disabled' : ''}>＋</button></div></div>
-          ${maxHeat >= 10 ? `<div class="heat-q ${maxHeat >= 1000 ? 'wide' : ''}">${heatSteps(maxHeat).map((v) => `<button class="btn small" data-hq="${v}" ${(v < 0 ? h <= 0 : h >= maxHeat) ? 'disabled' : ''}>${v === HEAT_MAX ? `最大 ${maxHeat}` : v === -HEAT_MAX ? '0' : `${v < 0 ? '−' : '＋'}${Math.abs(v)}`}</button>`).join('')}</div>` : ''}
+          ${maxHeat >= 10 ? `<div class="heat-q ${maxHeat >= 1000 ? 'wide' : ''} ${maxHeat >= 10000 ? 'w5' : ''}">${heatSteps(maxHeat).map((v) => `<button class="btn small" data-hq="${v}" ${(v < 0 ? h <= 0 : h >= maxHeat) ? 'disabled' : ''}>${v === HEAT_MAX ? `最大 ${maxHeat}` : v === -HEAT_MAX ? '0' : `${v < 0 ? '−' : '＋'}${Math.abs(v)}`}</button>`).join('')}</div>` : ''}
           ${MODES.filter(([k]) => rec.cleared && gateOpen(save, k) && modeFor(st, k)).map(([k, id, t]) => `<div class="toggle-row" style="margin-top:10px"><span>${k.toUpperCase()}<small>${t}</small></span><button class="switch ${save[k] ? 'on' : ''}" id="${id}"></button></div>`).join('')}
           ${rec.cleared && chaosOpen() ? `<div class="toggle-row" style="margin-top:10px"><span>CHAOS<small>全装備で開始<br>強化・宝箱・敵の強さ ×${CHAOS}${chaosNote(sel)}</small></span><button class="switch ${save.chaos ? 'on' : ''}" id="ch"></button></div>` : ''}`);
         const sync = () => { persist(); draw(); renderOpts(); };
@@ -1794,13 +1799,13 @@ export function showZukan(tab = save.tabs.zukan, ch = save.tabs.zukanCh) {
   } else {
     // 実績はメダル（data.js の m で ブロンズ・カッパー・シルバー・ゴールド）。上に達成率の輪とメダルごとの数（押すとそのメダルだけに絞る）、
     // その下に取得の状態の絞り込みと並び替え（save.tabs.ach に覚える）
-    const done = ACHIEVEMENTS.filter((a) => save.achievements[a.id]).length;
+    const ALL = achList(), done = ALL.filter((a) => save.achievements[a.id]).length;
     const cnt = MEDALS.map(() => [0, 0]);
-    for (const a of ACHIEVEMENTS) { cnt[a.m][1]++; if (save.achievements[a.id]) cnt[a.m][0]++; }
+    for (const a of ALL) { cnt[a.m][1]++; if (save.achievements[a.id]) cnt[a.m][0]++; }
     const f = save.tabs.ach || (save.tabs.ach = { st: 'all', m: -1, sort: 'def' });
     if (f.sort !== 'medal') f.sort = 'def';
     const head = el(`<div class="panel ach-head">
-      <div class="ach-ring" style="--p:${((done / ACHIEVEMENTS.length) * 100).toFixed(1)}"><b>${done}</b><small>/ ${ACHIEVEMENTS.length}</small></div>
+      <div class="ach-ring" style="--p:${((done / ALL.length) * 100).toFixed(1)}"><b>${done}</b><small>/ ${ALL.length}</small></div>
       <div class="ach-tiers">${MEDALS.map(([k, n], i) => `<button data-m="${i}"><span class="medal sm m-${k}"></span><b>${n}</b><i>${cnt[i][0]}/${cnt[i][1]}</i></button>`).join('')}</div>
     </div>`);
     // 絞り込みと並び替え：1 列のチップ。スクロールしても上に残る
@@ -1811,7 +1816,7 @@ export function showZukan(tab = save.tabs.zukan, ch = save.tabs.zukanCh) {
     const groupOf = {};
     { let g = ''; for (const a of ACHIEVEMENTS) { const h = ACH_GROUPS.find((x) => x[1] === a.id); if (h) g = h[0]; groupOf[a.id] = g; } }
     const gCount = {};
-    for (const a of ACHIEVEMENTS) { const c = gCount[groupOf[a.id]] || (gCount[groupOf[a.id]] = [0, 0]); c[1]++; if (save.achievements[a.id]) c[0]++; }
+    for (const a of ALL) { const c = gCount[groupOf[a.id]] || (gCount[groupOf[a.id]] = [0, 0]); c[1]++; if (save.achievements[a.id]) c[0]++; }
     // もらえる物：まだ取っていない実績の秘宝は、図鑑と同じく名前を出さない
     const gainText = (a, ok) => (ok ? achGain(a) : [...achGain(a, false), ...(artifactByAch(a.id) ? ['秘宝 解放'] : [])]).join(' ／ ');
     const row = (a) => {
@@ -1831,7 +1836,7 @@ export function showZukan(tab = save.tabs.zukan, ch = save.tabs.zukanCh) {
       head.querySelectorAll('[data-m]').forEach((b) => { b.classList.toggle('on', +b.dataset.m === f.m); b.classList.toggle('dim', f.m >= 0 && +b.dataset.m !== f.m); });
       tools.querySelectorAll('[data-st]').forEach((b) => b.classList.toggle('on', b.dataset.st === f.st));
       tools.querySelectorAll('[data-sort]').forEach((b) => b.classList.toggle('on', b.dataset.sort === f.sort));
-      let list = ACHIEVEMENTS.filter((a) => (f.m < 0 || a.m === f.m) && (f.st === 'all' || !!save.achievements[a.id] === (f.st === 'done')));
+      let list = ALL.filter((a) => (f.m < 0 || a.m === f.m) && (f.st === 'all' || !!save.achievements[a.id] === (f.st === 'done')));
       if (f.sort === 'medal') list = list.map((a, i) => [a, i]).sort((x, y) => y[0].m - x[0].m || x[1] - y[1]).map((x) => x[0]);
       if (!list.length) { items.innerHTML = '<div class="ach-none">該当する実績はありません</div>'; return; }
       if (f.sort !== 'def') { items.innerHTML = `<div class="lrows">${list.map(row).join('')}</div>`; fitLine(items, '.ar-name', 10.5); fitLine(items, '.ar-t', 9.5); return; }
@@ -1889,6 +1894,8 @@ export function achGain(a, art = true) {
   const r = art && artifactByAch(a.id);
   return [a.coins && `+${fmt(a.coins)} コイン`, a.unlock && `${GEMS[a.unlock].jp} 解放`, r && `秘宝「${r.name}」解放`].filter(Boolean);
 }
+// 実績の画面に並べるもの：まだ開いていない百獣の実績は、数にも入れない（取ってあるものは出す）
+export const achList = () => ACHIEVEMENTS.filter((a) => !(a.id.startsWith('beast') && hidden(save, 'beasts')) || save.achievements[a.id]);
 // 実績のメダル（data.js の ACHIEVEMENTS の m の順）
 const MEDALS = [['bronze', 'ブロンズ'], ['copper', 'カッパー'], ['silver', 'シルバー'], ['gold', 'ゴールド']];
 
@@ -2940,14 +2947,16 @@ export function resumePrompt(res, onResume, onSettle) {
 
 // ================================================================== リザルト
 // ユーザーランクの経験値バーを伸ばす（ランクが上がったら数字と色を切り替える）
+const RANK_STEPS = 8;
 async function rankAnim(box, ru) {
   const bar = $('.rk-bar i', box), num = $('#rkl', box);
-  let lv = ru.from.lv;
   await wait(200);
-  while (lv < ru.to.lv) {
+  // 1 回のランで何十も上がるときは、まとめて進める（1 つずつ見せると、いつまでも終わらない）
+  const up = ru.to.lv - ru.from.lv, steps = Math.min(up, RANK_STEPS), ms = up > 3 ? 220 : 450;
+  for (let i = 1; i <= steps; i++) {
     bar.style.width = '100%';
-    await wait(450);
-    lv++;
+    await wait(ms);
+    const lv = ru.from.lv + Math.round((up * i) / steps);
     num.textContent = lv;
     box.style.setProperty('--rk', rankColor(lv));
     box.classList.remove('up');
@@ -2959,7 +2968,7 @@ async function rankAnim(box, ru) {
     void bar.offsetWidth;
     bar.style.transition = '';
   }
-  bar.style.width = (ru.to.xp / rankNeed(lv)) * 100 + '%';
+  bar.style.width = (ru.to.xp / rankNeed(ru.to.lv)) * 100 + '%';
   if (ru.to.lv > ru.from.lv) {
     $('.rk-e', box).textContent = 'RANK UP';
   }

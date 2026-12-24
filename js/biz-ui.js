@@ -372,7 +372,7 @@ function finHTML() {
     <div class="bx-box">
       <div class="bx-bt">CAPITAL</div><h3>増資</h3>
       <div class="bx-kv"><span>換算レート</span><b>1 コイン = ${usd(B.investRate(st, avg))}</b></div>
-      <div class="bx-row3">${[100, 1000, 10000].map((c) => `<button class="btn small" data-act="invest" data-n="${c}" ${save.coins >= c ? '' : 'disabled'}><span class="nw"><img class="bx-ci" src="${coinIcon(24)}" alt="">${fmt(c)}</span><span class="sub">＋${usd(c * B.investRate(st, avg))}</span></button>`).join('')}</div>
+      <button class="btn bx-wide" data-act="invest" ${save.coins >= INVEST_MIN ? '' : 'disabled'}>増資する<span class="sub">所持 ${fmt(save.coins)} コイン</span></button>
       ${legend}
     </div>
     <div class="bx-box gold">
@@ -507,15 +507,7 @@ function act(b) {
       if (n > 0) { save.coins += n; save.totalCoins += n; audio.bigWin(); haptic(); afterChange(true); } else audio.tap();
       return;
     }
-    case 'invest': {
-      const n = +d.n;
-      if (save.coins < n) { audio.tap(); return; }
-      save.coins -= n;
-      B.invest(st, n, avgRun());
-      audio.coin();
-      afterChange(true);
-      return;
-    }
+    case 'invest': audio.tap(); investSheet(); return;
     case 'legends': audio.tap(); persist(); import('./legends.js').then((m) => m.showLegends(() => showBiz())); return;
     case 'find': audio.tap(); findSheet(+d.id, 'find'); return;
     case 'vault': audio.tap(); findSheet(+d.id, 'vault'); return;
@@ -702,6 +694,49 @@ function vipOdds(K, a) {
   const [lo, hi] = K.budget, at = (x) => Math.max(0, Math.min(1, (hi - Math.max(lo, x)) / (hi - lo)));
   const sold = at(a), reach = at(a / B.VIP_OVER);
   return { sold, counter: reach - sold, left: 1 - reach };
+}
+// 増資：入れる額をつまみで選ぶ（所持コインの桁に合わせて、少額から全額まで。割合のボタンも）
+const INVEST_MIN = 100;
+function investSheet() {
+  const max = Math.floor(save.coins), lo = INVEST_MIN, st = ui.st;
+  if (max < lo) return;
+  // つまみの位置 0〜100 ⇔ 額（桁で均等。上 2 桁に丸める）。右端はちょうど全額
+  const round = (v) => { const u = 10 ** Math.max(0, Math.floor(Math.log10(v)) - 1); return Math.max(lo, Math.min(max, Math.round(v / u) * u)); };
+  const amount = (p) => (p >= 100 || max === lo ? max : round(lo * (max / lo) ** (p / 100)));
+  const pos = (v) => (max === lo ? 100 : (Math.log(v / lo) / Math.log(max / lo)) * 100);
+  let n = lo;
+  openSheet(`<div class="sht-head"><img class="sht-ico" src="${coinIcon(96)}" alt=""><div><div class="sht-name">増資</div><div class="sht-sub">1 コイン = ${usd(B.investRate(st, avgRun()))}</div></div></div>
+    <div class="sht-body bx-inv"><div class="bi-n"><b id="bin"></b><span>コイン</span></div>
+      <input type="range" id="bir" min="0" max="100" step="0.5" aria-label="増資する額">
+      <div class="qty-q">${[[0.01, '1%'], [0.1, '10%'], [0.5, '50%'], [1, '全額']].map(([k, t]) => `<button class="btn small" data-k="${k}" ${max * k >= lo ? '' : 'disabled'}>${t}</button>`).join('')}</div>
+      <div class="sht-kv"><span>増える資金</span><b class="up" id="biu"></b></div>
+      <div class="sht-kv"><span>残るコイン</span><b id="bil"></b></div></div>
+    <div class="sht-acts"><button class="btn big primary" data-sact>増資する</button><button class="btn" data-close>閉じる</button></div>`, (sh, close) => {
+    const bar = $('#bir', sh);
+    const set = (v, moved) => {
+      n = v;
+      if (!moved) bar.value = pos(v);
+      $('#bin', sh).textContent = fmt(n);
+      $('#biu', sh).textContent = `＋${usd(n * B.investRate(st, avgRun()))}`;
+      $('#bil', sh).textContent = fmt(max - n);
+      sh.querySelectorAll('[data-k]').forEach((b) => b.classList.toggle('on', n === Math.max(lo, Math.floor(max * +b.dataset.k))));
+    };
+    bar.oninput = () => set(amount(+bar.value), true);
+    sh.querySelectorAll('[data-k]').forEach((b) => (b.onclick = () => { audio.tap(); set(Math.max(lo, Math.floor(max * +b.dataset.k))); }));
+    set(Math.max(lo, Math.floor(max * 0.1)));
+    let used = false;
+    $('[data-sact]', sh).onclick = () => {
+      if (used || save.coins < n) return;
+      used = true;
+      save.coins -= n;
+      B.catchUp(st, clock());
+      B.invest(st, n, avgRun());
+      audio.bigWin();
+      haptic();
+      afterChange(true);
+      close();
+    };
+  });
 }
 function vipSheet() {
   const st = ui.st, v0 = st.vip;

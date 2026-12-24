@@ -44,8 +44,6 @@ export function beastUse(id) {
   const v = beastValue(id), s = (save.beastSet || {})[id];
   return BEASTS[id].set && s !== undefined ? Math.min(v, s) : v;
 }
-// どれか 1 体でも召喚できるか（召喚したものがあれば、宝石を使ったあとでもそのまま）。百獣の画面が開く条件（stages.js の GATES）
-export const canBeast = (s) => BEAST_IDS.some((id) => ((s.beasts || {})[id] || 0) > 0 || (((s.jewels || {})[id] || {}).have || 0) >= BEAST_COST);
 // 一度に上げるレベルの数：BEAST_BULK を超えたら、持っている宝石の分だけまとめて（ユーザーの指定）。足りなければ 0
 export const BEAST_BULK = 30;
 export function beastSteps(id) {

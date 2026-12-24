@@ -2,7 +2,6 @@
 //  ステージ定義
 //  waves: [開始秒, 出現する敵, 同時出現上限, 1秒あたりの出現数]
 // =====================================================================
-import { canBeast } from './beasts.js';
 
 // ステージ1（従来）の出現表
 const WAVES_WASTES = [
@@ -490,7 +489,9 @@ export function runPower(st, heat) {
 
 // 画面・モード・上位工房の一部を少しずつ開く：何番のステージをクリアすると開くか（表の順に、遊び方とリザルトにも出る）。
 // ステージのクリアでないものは { t: 条件の文, ok: 開いているか }
-export const GATES = { mining: 1, exchange: 1, train: 1, boss: 2, auction: 3, biz: 4, masterworks: 5, beasts: { t: '研磨を沢山行う', ok: canBeast }, slot: 8, blackAuction: 10, hurry: 11, hyper: 11, endless: 11, legends: 12, mine100: 14 };
+// hide：開くまで、画面のどこにも名前や置き場所を出さない（hidden で見る）。百獣は全ステージをクリアしたあとのお楽しみ（ユーザーの指定）
+const allCleared = (s) => STAGES.every((st) => clearedNo(s, st.no));
+export const GATES = { mining: 1, exchange: 1, train: 1, boss: 2, auction: 3, biz: 4, masterworks: 5, beasts: { t: '全ステージをクリア', ok: allCleared, hide: true }, slot: 8, blackAuction: 10, hurry: 11, hyper: 11, endless: 11, legends: 12, mine100: 14 };
 export const GATE_NAME = {
   mining: '採掘', exchange: '交換所', train: 'トレーニング', boss: 'BOSS モード', auction: 'オークション', hurry: 'HURRY', biz: '経営', masterworks: '上位工房', beasts: '百獣',
   hyper: 'HYPER', slot: 'ジュエル・スロット', endless: 'ENDLESS', blackAuction: '裏オークション', legends: '伝説の宝石', mine100: '採掘 100 連',
@@ -499,6 +500,7 @@ export const gateText = (id) => GATES[id].t || `STAGE ${GATES[id]} をクリア�
 const clearedNo = (s, no) => !!((s.stages || {})[STAGES[no - 1].id] || {}).cleared;
 // 開いているか。一度開いたものは save.opened に書いてあり、GATES の番号をあとから変えても閉じない
 export const gateOpen = (save, id) => !GATES[id] || !!(save.opened || {})[id] || (GATES[id].ok ? GATES[id].ok(save) : clearedNo(save, GATES[id]));
+export const hidden = (save, id) => !!(GATES[id] && GATES[id].hide) && !gateOpen(save, id);
 // 開いているものを save.opened に書く。新しく書いたものを返す
 export function noteOpened(save) {
   const o = save.opened || (save.opened = {});
@@ -513,7 +515,7 @@ export function openedBefore(s, reborn) {
   const all = !reborn && (s.gates === undefined ? ((s.stats || {}).runs || 0) > 0 : !s.gates);
   const any = STAGES.some((st) => clearedNo(s, st.no)), upper = !!s.upperShop || has(1, 5);
   const now = {
-    mining: all || has(1), exchange: all || has(1), auction: all || has(2), beasts: all || has(3), biz: all || has(4) || !!s.biz,
+    mining: all || has(1), exchange: all || has(1), auction: all || has(2), beasts: all || Object.keys(s.beasts || {}).length > 0, biz: all || has(4) || !!s.biz,
     train: has(1), boss: has(1), hurry: any, hyper: any, endless: any, masterworks: upper, blackAuction: upper, mine100: upper, slot: has(6, 11), legends: has(12, 15),
   };
   return Object.fromEntries(Object.keys(now).filter((id) => now[id]).map((id) => [id, true]));
@@ -591,7 +593,7 @@ export function enemyChapter(id) {
 
 // ヒート（難易度上昇）。レベルごとの補正。
 // HEAT_FULL より上は、HP・攻撃力・コインだけが伸びる（速さと湧く数まで伸ばすと、避けようがなくなり、重くもなる）
-export const HEAT_MAX = 9999, HEAT_FULL = 20;
+export const HEAT_MAX = 99999, HEAT_FULL = 20;
 export function heatMods(h) {
   const m = Math.min(h, HEAT_FULL);
   return {
