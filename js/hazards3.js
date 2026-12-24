@@ -94,7 +94,7 @@ const YUSHU = {
     if (s.stormT <= 0) {
       s.stormT = rand(36, 44);
       s.bladeT = Math.max(s.bladeT, 4);
-      g.hooks.banner('KAMAITACHI', 'swarm', '鎌鼬 — 風の刃が続けて走る');
+      g.gimmickBanner('KAMAITACHI', 'swarm', '鎌鼬 — 風の刃が続けて走る');
       audio.warning();
       const a0 = rand(TAU);
       for (let k = 0; k < 3; k++) s.storm.push({ t: -k * 1.1, a: a0 + k * (Math.PI / 3), done: false });
@@ -178,6 +178,8 @@ function flowAt(y) {
   if (Math.abs(y - (k * RIVER_GAP + RIVER_GAP / 2)) > RIVER_W / 2) return 0;
   return k & 1 ? -1 : 1;
 }
+// 自機から、波が来る向きの画面の端までの距離
+const waveEdge = (g, a) => Math.min(g.viewW / 2 / Math.max(1e-3, Math.abs(Math.cos(a))), g.viewH / 2 / Math.max(1e-3, Math.abs(Math.sin(a))));
 const WAVE_V = 520, WAVE_W = 70;
 const UZAN = {
   init(h) {
@@ -221,7 +223,7 @@ const UZAN = {
       s.waveT = rand(20, 26);
       const a = rand(TAU), R = g.viewR + 100;
       s.wave = { a, x0: p.x - Math.cos(a) * R, y0: p.y - Math.sin(a) * R, d: 0, D: R * 2, t: 0, warn: 1.6, hitP: false, hit: new Set() };
-      g.hooks.banner('FLASH FLOOD', 'swarm', '鉄砲水 — 大岩の陰に隠れて');
+      g.gimmickBanner('FLASH FLOOD', 'swarm', '鉄砲水 — 大岩の陰に隠れて');
       audio.warning();
     }
     const w = s.wave;
@@ -252,9 +254,9 @@ const UZAN = {
         }
         if (w.d > w.D) s.wave = null;
       } else if (Math.random() < 0.7) {
-        // 予告：押し寄せてくる側の端に水しぶき
-        const off = rand(-g.viewR, g.viewR);
-        g.fx.add(w.x0 - Math.sin(w.a) * off + Math.cos(w.a) * 60, w.y0 + Math.cos(w.a) * off + Math.sin(w.a) * 60, Math.cos(w.a) * 120, Math.sin(w.a) * 120, 0.6, 7, '#d8fff4', 'dot');
+        // 予告：押し寄せてくる側の、画面の端に水しぶき（端の光は screen）
+        const off = rand(-g.viewR, g.viewR), D = waveEdge(g, w.a), ca = Math.cos(w.a), sa = Math.sin(w.a);
+        g.fx.add(p.x - ca * D - sa * off, p.y - sa * D + ca * off, ca * 120, sa * 120, 0.6, 7, '#d8fff4', 'dot');
       }
     }
   },
@@ -345,6 +347,40 @@ const UZAN = {
       ctx.stroke();
     }
   },
+  // 鉄砲水の予告：波が画面に入ってくるまで、来る側の端を光らせ、向きの矢じりを流す
+  screen(h, ctx, CW, CH) {
+    const g = h.g, p = g.player, w = h.s.wave;
+    if (!w) return;
+    const ca = Math.cos(w.a), sa = Math.sin(w.a), D = waveEdge(g, w.a);
+    if (w.d > (p.x - w.x0) * ca + (p.y - w.y0) * sa - D) return;
+    const z = CW / g.viewW, L = g.viewR * 2, k = Math.min(1, w.t / 0.25) * (0.75 + 0.25 * Math.sin(w.t * 14));
+    ctx.save();
+    ctx.translate(CW / 2, CH / 2);
+    ctx.scale(z, z);
+    ctx.rotate(w.a);
+    ctx.translate(-D, 0);
+    const grd = ctx.createLinearGradient(0, 0, 90, 0);
+    grd.addColorStop(0, `rgba(170,255,230,${0.6 * k})`);
+    grd.addColorStop(0.3, `rgba(80,210,175,${0.32 * k})`);
+    grd.addColorStop(1, 'rgba(60,180,150,0)');
+    ctx.fillStyle = grd;
+    ctx.fillRect(0, -L, 90, L * 2);
+    ctx.fillStyle = `rgba(170,255,230,${0.6 * k})`;
+    ctx.fillRect(-L, -L, L + 0.5, L * 2);
+    ctx.strokeStyle = '#eafff8';
+    ctx.lineWidth = 3;
+    ctx.lineJoin = 'round';
+    for (let i = 0; i < 3; i++) {
+      const u = (w.t * 1.6 + i / 3) % 1, x = 14 + u * 62;
+      ctx.globalAlpha = Math.sin(u * Math.PI) * 0.9;
+      ctx.beginPath();
+      ctx.moveTo(x - 9, -16);
+      ctx.lineTo(x, 0);
+      ctx.lineTo(x - 9, 16);
+      ctx.stroke();
+    }
+    ctx.restore();
+  },
 };
 
 // ================================================================ 饕餮：大口と鼎
@@ -404,7 +440,7 @@ const SANKI = {
       s.mawT = rand(22, 28);
       const a = rand(TAU), d = rand(180, 240);
       s.maw = { x: p.x + Math.cos(a) * d, y: p.y + Math.sin(a) * d, t: 0, open: 0.9, T: 6.9, store: 0, biteT: 0 };
-      g.hooks.banner('MAW OF TAOTIE', 'swarm', '饕餮の大口 — 呑まれないように');
+      g.gimmickBanner('MAW OF TAOTIE', 'swarm', '饕餮の大口 — 呑まれないように');
       audio.warning();
     }
     const m = s.maw;
@@ -565,7 +601,7 @@ const CHUOU = {
       s.holeT = 60;
       const a = rand(TAU), d = rand(180, 260);
       s.holes.push({ x: p.x + Math.cos(a) * d, y: p.y + Math.sin(a) * d, t: 0, hurtT: 0 });
-      g.hooks.banner('HOLE', 'swarm', `${HOLE_NAME[s.holes.length - 1]}の穴が開いた`);
+      g.gimmickBanner('HOLE', 'swarm', `${HOLE_NAME[s.holes.length - 1]}の穴が開いた`);
       audio.warning();
     }
     for (const o of s.holes) {

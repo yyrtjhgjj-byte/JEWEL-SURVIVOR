@@ -203,7 +203,7 @@ export class Hazards {
         this.stormT = this.storm ? 14 : 38;
         if (this.storm) {
           this.wind = rand(TAU);
-          g.hooks.banner('BLIZZARD', 'item', '吹雪 — 移動速度・視界低下');
+          g.gimmickBanner('BLIZZARD', 'item', '吹雪 — 移動速度・視界低下');
           audio.whoosh();
         }
       }
@@ -227,7 +227,7 @@ export class Hazards {
         this.riftT = g.progress() > 360 ? 18 : 25;
         const a = rand(TAU);
         this.rifts.push({ x: p.x + Math.cos(a) * 230, y: p.y + Math.sin(a) * 230, t: 0, T: 6, n: 0 });
-        g.hooks.banner('RIFT', 'swarm', '虚空の裂け目が開いた');
+        g.gimmickBanner('RIFT', 'swarm', '虚空の裂け目が開いた');
       }
       for (const r of this.rifts) {
         r.t += dt;

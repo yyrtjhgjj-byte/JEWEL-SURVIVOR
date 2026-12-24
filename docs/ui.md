@@ -32,7 +32,7 @@
   - 実績の行：取ったメダルの色で枠（`--bc`）を塗る（`.arow.done.t-<種類>`）。
   - 工房の行：現在値 → 次レベル値（`shopEffectNext`「+3.5% → +7%」）。
 - 行の収め方：行の名前・説明は 1 行で、`ui.js` の `fitLine` で下限まで縮小し、それでも入らなければ …（折り返しの細工をしない。工房・上位工房・実績・経営デッキに適用）。狭い枠の名前は `.fit`＋`fitText`（「・」と空白のみ折り返し・縮小。インラインだと幅が測れないので `inline-block`、配置前の幅 0 は縮めない。BOSS・トレーニング選択の名前は `data-lines="1"`）。
-- ラン中のバナー（`ui.js` の `banner`）：動きは出てくる（`bannerIn`）と消える（`.out` を付けて `bannerOut`）だけで、読んでいる間は何も動かさない。バナーの文字に `background-clip: text`・`filter`・常に動く animation を掛けない（iPhone で文字がにじむ）。
+- ラン中のバナー（`ui.js` の `banner`）：ボスと戦っている間は、ギミックと FEVER の字を出さない（`game.js` の `fighting`。ボスの知らせを埋もれさせないため。ユーザーの希望）。ギミックの知らせは `g.gimmickBanner` を通し、字がなくてもわかるように予告の絵と音を必ず付ける。動きは出てくる（`bannerIn`）と消える（`.out` を付けて `bannerOut`）だけで、読んでいる間は何も動かさない。バナーの文字に `background-clip: text`・`filter`・常に動く animation を掛けない（iPhone で文字がにじむ）。
 - 背景と無効状態：カード・ボタン・タブ背景は `var(--panel)`。押せない状態は `filter: brightness()`（`opacity` は背景が透けて文字に重なる）。
 - 折り返し：名前・見出し・短説明だけ `text-wrap: balance`。名前は `word-break: keep-all`＋`ui.js` の `addWbr`（「・」後に `<wbr>`）。`small` は `text-wrap-style: balance`（`text-wrap: balance` は親の `white-space: nowrap` を上書きするため）。数＋単位などは `.nw`。図鑑説明（`.ztext`）は `keep-all`＋`ui.js` の `phrase`（ひらがな列後に `<wbr>` で文節折り返し）。
 - スクロールと中央寄せ：高さ上限つきパネル（`.gem-detail` / `.exch` / `.at-sum`）の子は `flex-shrink: 0`、末尾ボタンは `.pfoot` で下端固定（リザルト `.res-btns` も下端固定）。`.rays` を含むスクロール画面は `.rays-clip` で包む（スクロール域拡張防止）。はみ出しうる中央寄せは上下 margin `auto`（`justify-content: center` は上側に届かない）。ハブとホームは `isolation: isolate`（大見出しが重ね画面の上に出ないように）。
