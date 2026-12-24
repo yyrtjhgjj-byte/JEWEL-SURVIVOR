@@ -8,7 +8,7 @@
 // =====================================================================
 
 import { mughalMap, MAP_W, MAP_H } from './mughal-art.js';
-import { imgUrl } from './util.js';
+import { imgUrl, near30 } from './util.js';
 import { diagNote } from './diag.js';
 import { save, persist } from './save.js';
 
@@ -1721,7 +1721,9 @@ function tick(now) {
   // 失われたのに知らせが来ないことがある（裏に回っている間など）。画像に戻して作り直す
   if (L.r.gl.isContextLost()) { lostLive(); return; }
   L.raf = requestAnimationFrame(tick);
-  if (document.hidden || now - L.last < 30) return;
+  const gap = now - L.seen;
+  L.seen = now;
+  if (document.hidden || now - L.last < near30(gap)) return;
   // 鑑賞画面（ctl）：動いていないあいだは描かない。止まったら 1 度だけ細かく描く
   const f = L.ctl && L.shown ? L.ctl.frame(now) : null;
   if (L.ctl && L.shown && !f) { L.last = 0; return; }
@@ -1811,7 +1813,7 @@ export function mountLiveGem(img, gem, ctl = null) {
       if (live && live.canvas === canvas) lostLive();
     });
     canvas.addEventListener('webglcontextrestored', () => { glNote('restored', `after=${Math.round(performance.now() - lostAt)}ms ${ctxInfo()}`); });
-    live = { canvas, r, img: null, id: null, ctl: null, raf: 0, last: 0, t0: 0, scale: 1, slow: 0, fast: 0, shown: false, dir: [1, 1] };
+    live = { canvas, r, img: null, id: null, ctl: null, raf: 0, last: 0, seen: 0, t0: 0, scale: 1, slow: 0, fast: 0, shown: false, dir: [1, 1] };
   }
   // 同じ画像に付け直すときも、描けるまでは画像を出しておく（両方隠すと大きさが 0 になり、描き始められない）
   if (live.img) live.img.hidden = false;

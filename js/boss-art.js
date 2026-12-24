@@ -87,8 +87,11 @@ export function drawBossPic(ctx, im, type, S) {
   const { c, k } = BOSS_ART[type];
   ctx.drawImage(im, -S * k * c[0], -S * k * c[1], S * k, S * k);
 }
-// 読み込んだ画像を手放す（ランの始め。ステージごとに要る絵が違うので溜めない）
-export const dropBossArt = () => pics.clear();
+// 読み込んだ画像を手放す（ランの始め。ステージごとに要る絵が違うので溜めない）。types はこのランで使う絵の名前（残す）
+export function dropBossArt(types = []) {
+  const keep = new Set(types.filter((t) => BOSS_ART[t]).flatMap((t) => Array.from({ length: BOSS_ART[t].n }, (_, f) => file(t, f))));
+  for (const k of pics.keys()) if (!keep.has(k)) pics.delete(k);
+}
 // types の絵を読み込む（first なら最初のコマだけ）。全部そろうか、失敗するかで終わる
 export function loadBossArt(types, first) {
   return Promise.all(types.filter((t) => BOSS_ART[t]).flatMap((t) => Array.from({ length: first ? 1 : BOSS_ART[t].n }, (_, f) => {

@@ -5,7 +5,7 @@
 //  新しい要素はハブのカード（HUBS）に足す
 // =====================================================================
 import { SHOP, UPPER_SHOP, ACHIEVEMENTS, ENEMIES, shopCost, GACHA10_COST } from './data.js';
-import { gemIcon, roughIcon, shopIcon, pickaxeIcon, gavelIcon, enemyIcon } from './render.js';
+import { gemIcon, roughIcon, shopIcon, pickaxeIcon, gavelIcon, enemyIcon, warmIcons } from './render.js';
 import { fmt } from './util.js';
 import { audio } from './audio.js';
 import { save } from './save.js';
@@ -202,6 +202,8 @@ export function showHub(cat) {
     </button>`).join('')}</div>
   </div>`);
   show(node);
+  // 工房の強化のアイコン
+  if (cat === 'power') warmIcons([...SHOP, ...UPPER_SHOP].map((it) => () => shopIcon(it.id, 72)));
   for (const c of cards) {
     $(`#h-${c.id}`, node).onclick = () => {
       if (c.locked) return;

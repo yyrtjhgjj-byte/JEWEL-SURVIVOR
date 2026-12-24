@@ -123,15 +123,15 @@
 - 描き直しは `setHTML` で行う（`innerHTML` だとチラつく。詳細は `docs/ui.md`）。
 - 画像は `imgUrl` を通す（詳細は `docs/ui.md`）。
 - 効果音は `sample` を通す（詳細は `docs/audio.md`）。
-- 一時的なキャンバスを作り捨てしない（iOS の Safari は捨てたものも回収されるまで数える）。アイコンは render.js の iconBegin / iconEnd で 1 枚を使い回し、作業用を作ったら使い終わりに `width = height = 1` にする。敵の絵のキャッシュはランの開始時に捨てる（main.js の startGame で clearEnemySprites）。ボスの絵は 1 枚に数十ミリ秒かかるので、ランの始めに warmEnemySprites で先に描いておく。
+- 一時的なキャンバスを作り捨てしない（iOS の Safari は捨てたものも回収されるまで数える）。アイコンは render.js の iconBegin / iconEnd で 1 枚を使い回し、作業用を作ったら使い終わりに `width = height = 1` にする。敵の絵は、ステージを選ぶ画面を開いている間に、そのステージで出る分を 1 枚ずつ先に描く（main.js の prepStage。出た瞬間に描くと数十ミリ秒止まる）。ランの始めに clearEnemySprites が、そのランで使わない絵を捨てる。
 - 回復はすべて heal() を通す（まとめて緑の数字にする）。
 - ぼかし（backdrop-filter）は `.screen.dim` だけ（リザルト画面に使うと iPhone でスクロール先が描画されない）。
 
 ## 6. リリース手順
 
 1. 作業ブランチはセッションで指定されたもの。main に取り込むときに origin/main から作り直すので、先に `git status` で未コミットの新規ファイルを確認する。
-2. sw.js の `CACHE` の版数を 1 つ上げる（現在 `jewel-survivor-v351`）。新しいファイルは `ASSETS`（ボスの絵は `BOSS_PICS`）にも足す。
-3. `node --check` と、変えた箇所だけのテスト。`fonts.js` と `quality.js`（§7。合わせて 15 秒ほど）は毎回回す。
+2. sw.js の `CACHE` の版数を 1 つ上げる（現在 `jewel-survivor-v352`）。新しいファイルは `ASSETS`（ボスの絵は `BOSS_PICS`）にも足す。起動時に読む JS を足した・減らしたときは、`PRELOAD=1 node tools/test/files.js` で index.html の先読みの一覧を書き直す。
+3. `node --check` と、変えた箇所だけのテスト。`files.js`・`fonts.js`・`quality.js`（§7。合わせて 15 秒ほど）は毎回回す。
 4. 取り込み：
    ```sh
    git fetch origin main && git stash && git checkout -B <branch> origin/main && git stash pop
@@ -143,7 +143,7 @@
 6. `actions_list` の `list_workflow_runs` で success を確認してから報告する。
 - PC（Antigravity などのローカル）で公開するときは、GitHub CLI で同じことをする：作業ブランチを push → `gh pr create --base main --fill` → `gh pr merge --squash --delete-branch` → `gh run list --branch main --limit 1` で success を確かめる。ローカルの写しは、マージのあと `git checkout main && git pull` で最新に戻す。
 
-- SW はネットワーク優先（画像の img/・icons/ だけは保存分を優先。版を上げるとインストールで取り直す）。ページ本体は少し待って返事がなければ保存分で開き、その直後は JS なども保存分を優先する（新旧のファイルが混ざると起動しないので、まとめて保存分にする）。
+- SW はネットワーク優先（画像の img/・icons/ だけは保存分を優先。版を上げるとインストールで取り直す。Google Fonts の書体は別の入れ物に置き、版を上げても残す）。ページ本体は少し待って返事がなければ保存分で開き、その直後は JS なども保存分を優先する（新旧のファイルが混ざると起動しないので、まとめて保存分にする）。
 - 新しい SW に切り替わったときの自動の再読み込みは、何も開いていないタイトル画面にいて、中断したランも無いときだけ（main.js の safeToReload）。
 - アプリアイコンを変えたら index.html と manifest の `?v=` を上げる。ホーム画面のアイコンは追加し直さないと変わらず、その際セーブが消えることも伝える。
 
@@ -175,12 +175,15 @@ node tools/test/biz-sim.js 50 1500                 # 経営のバランス（日
 node tools/test/slot-sim.js 3000000 0              # ジュエル・スロットの還元率（回数、賭け金の番号。ブラウザ不要）
 node tools/test/audit.js <フォルダ> [375x667,375x600,390x844]   # 全画面の点検（文字の切れ・単語の途中の折れ・はみ出し・重なり・横スクロール。桁の大きい所持数で回す。画像も残す）
 node tools/test/enemy-sheet.js 出力.png rebis:2,slime@#3a8fb8 [列数] [マスの大きさ]   # 敵の絵の一覧（名前[:コマ][@色]。all で全部。右下はラン中の大きさ）
+node tools/test/files.js                           # ファイルの一覧の点検（index.html の先読みと sw.js の ASSETS に、起動に要る JS の抜けがないか。PRELOAD=1 で先読みを書き直す）
 node tools/test/fonts.js                           # 書体の点検（名前を出している書体・太さが全部読み込まれているか）
 node tools/test/quality.js                         # 画質の自動調整の点検（低電力モード・途中だけ重いなど、端末の条件をまねる）
 node tools/test/growth.js [ruby,kyanite …]         # 育ちきったときの点検（弾速 20 倍でも当たるか、分光プリズムがなめらかか。弾・当たり判定・攻撃範囲を変えたとき）
-node tools/test/pitfalls.js                       # ありがちな不具合の点検（HURRY の当たりの間隔・重なり・効かない強化の候補・スティック・連打・壊れたセーブ・時計の巻き戻し・画面の解放と転生。戦闘の時計・操作・画面の開き方・解放の条件・セーブ・経営の時刻を変えたとき）
+node tools/test/pitfalls.js                       # ありがちな不具合の点検（HURRY の当たりの間隔・重なり・効かない強化の候補・スティック・連打・壊れたセーブ・時計の巻き戻し・画面の解放と転生。コマの進め方。戦闘の時計・操作・画面の開き方・解放の条件・セーブ・経営の時刻を変えたとき）
 node tools/test/flicker.js [shop,stage …]          # 押したときに画面や絵を作り直すところ（チラつき）を拾う
 node tools/test/scrollback.js [legends,library …]  # 途中までスクロール → 項目を押す → ‹ で戻ったとき、元の位置に戻るか
+node tools/test/chip-same.js <前の版のフォルダ> [title] # BGM の音源を直したとき、前の版と 1 標本も違わないかと合成の時間。ブラウザ不要
+node tools/test/same.js "A=stage=void&t=500&chaos"   # 戦闘の計算・描画を軽くしたとき、前の版と動き・画素・音の順番が同じか（前の版の用意は docs/test.md。省くと一式）
 node tools/test/chip-check.js [title,boss]         # BGM の楽譜（小節の長さ・ループ・旋律と和音のぶつかり、曲の長さ）。ブラウザ不要
 MP3=1 node tools/test/chip-render.js title <フォルダ>  # BGM を WAV・MP3 に書き出して試聴（前奏＋ループ 1 回。SPEC=1 でスペクトログラム、TEMPO=1.18）
 ```

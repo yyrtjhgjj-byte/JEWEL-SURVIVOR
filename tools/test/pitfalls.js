@@ -12,6 +12,7 @@
 // 10. 画面の解放：新規・転生中・古いセーブで開いているもの（stages.js の GATES）。古いセーブで開いていたものが閉じないか、転生と合流のあと
 // 11. 胴の長いボス：1 発が何節にも重ねて当たらないか、連鎖が周りの敵へ広がるか、数字が当たった節に出るか、ブレイクの近さを当たった節で見るか
 // 12. 音：BGM の音源が例外で止まっても、作り直して鳴り続け、動作の記録に残るか
+// 13. コマ送り：画面の更新の時刻が丸められたり揺れたりして届いても、どのコマも同じだけ進み、時間もずれないか
 const { chromium } = require('playwright');
 const BASE = process.env.BASE || 'http://localhost:8123';
 const KEY = 'jewel-survivor-save-v1', PAST = 'jewel-survivor-past-v1';
@@ -62,6 +63,32 @@ const freeze = () => {
       await p.context().close();
     }
     say(r[0] > 5 && r[1] <= r[0] * 1.15 && r[1] >= r[0] * 0.85, `HURRY の当たりの回数 ${id}`, { ふだん: r[0], HURRY: r[1] });
+  };
+
+  // hz：画面の更新の回数、whole：時刻を 1 ミリ秒単位に切り捨てるか、jit：時刻の揺れ（ミリ秒）、want：コマごとに進んだ回数の並び、lite：低負荷モード
+  const pace = async (name, hz, whole, jit, want, lite = false) => {
+    const p = await page('?auto=ruby&god&norender&stage=wastes', () => { window.requestAnimationFrame = (f) => { window.__f = f; return 1; }; });
+    const r = await p.evaluate(([hz, whole, jit, lite]) => {
+      window.__save.settings.lite = lite;
+      const g = window.__game, up = g.update, t0 = Math.ceil(performance.now()) + 1000, seq = [];
+      let n = 0, s = 7;
+      const rnd = () => ((s = (s * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
+      g.update = function (dt) { n++; return up.call(this, dt); };
+      // 敵を出さない（途中でレベルアップの画面が開くと、そのコマの残りは進まない）
+      g.director = () => {};
+      g.enemies.length = 0;
+      for (let i = 0; i < 1200; i++) {
+        const t = t0 + (i * 1000) / hz + (rnd() * 2 - 1) * jit;
+        n = 0;
+        window.__f(whole ? Math.floor(t) : t);
+        if (i > 3) seq.push(n);
+      }
+      return seq.join('');
+    }, [hz, whole, jit, lite]);
+    // 進んだ時間が、画面の更新の時間とずれていないか（1196 コマ分）
+    const off = [...r].reduce((a, c) => a + +c, 0) - (r.length * 60) / hz;
+    say(want.test(r) && Math.abs(off) <= 2, `コマ送り ${name}`, { 並び: r.slice(0, 24), ずれ: off });
+    await p.context().close();
   };
 
   const overlap = async (stage, build) => {
@@ -559,6 +586,8 @@ const freeze = () => {
     ...['sapphire', 'opal', 'moonstone'].map((id) => () => hurry(id)),
     () => overlap('wastes', 'ruby,sapphire,garnet,opal'), () => overlap('rlyeh', 'diamond,kyanite,aquamarine,amethyst:evo'), () => overlap('coagulatio', 'emerald,alexandrite,tourmaline,pectolite:evo'),
     limitBreak, stick, doubleTap, saves, training, biz, gates, notices, () => longBody('magma', 'worm'), () => longBody('coagulatio', 'ouroboros'), soundStop,
+    () => pace('60 回', 60, false, 0, /^1+$/), () => pace('60 回・丸めと揺れ', 60, true, 2, /^1+$/), () => pace('30 回・丸めと揺れ', 30, true, 2, /^2+$/), () => pace('120 回', 120, false, 0, /^0?(10)+1?$/),
+    () => pace('低負荷・60 回・丸めと揺れ', 60, true, 2, /^0?(20)+2?$/, true), () => pace('低負荷・30 回・丸めと揺れ', 30, true, 2, /^2+$/, true),
   ];
   await Promise.all([0, 1, 2].map(async () => { while (jobs.length) { const j = jobs.shift(); try { await j(); } catch (e) { say(false, '点検が止まった', e.message.slice(0, 300)); } } }));
   await b.close();

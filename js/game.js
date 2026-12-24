@@ -24,7 +24,7 @@ import { stoneInit, stoneBag, stoneUpdate } from './philos.js';
 import { K, setRed } from './red.js';
 import { drawShot, shotHit, drawFlamePetal } from './shot-art.js';
 import { BOSS_ART, BOSS_MATES } from './boss-art.js';
-import { enemySprite, putEnemy, bakedArt, drawPlayer, xpSprite, itemSprite, roughSprite, backgroundTile, starSprite, dotSprite, softSprite, gemSprite } from './render.js';
+import { spriteOf, putEnemy, bakedArt, drawPlayer, xpSprite, itemSprite, roughSprite, backgroundTile, starSprite, dotSprite, softSprite, gemSprite } from './render.js';
 import { audio, FEVER_TEMPO } from './audio.js';
 import { diagNote, diagQuality } from './diag.js';
 import { save } from './save.js';
@@ -85,6 +85,14 @@ function TINT(type, tint) {
   const m = mix(BASE_COL[type] || '#6b5a8e', tint, 0.55).match(/\d+/g).map(Number);
   return (tintCache[k] = '#' + m.map((v) => v.toString(16).padStart(2, '0')).join(''));
 }
+
+// 今のコマで update を回す回数（dt は前のコマからの秒数、acc は貯まった秒数）。コマの時刻は揺れて届くので（iPhone の Safari は 1 ミリ秒単位）、
+// 貯まった分を割るだけだと、1 度も進まないコマと 2 回進むコマが混じって、軽くても動きがガタつく。
+// 間隔が k 回分に近ければちょうど k 回とし、端数は持ち越す。端数が 1 回分になったら足し引きするので、時間はずれない
+const stepsFor = (dt, acc) => {
+  const k = Math.round(dt * 60);
+  return k > 0 && Math.abs(dt * 60 - k) < 0.4 && Math.abs(acc * 60 - k) < 1 ? k : Math.floor(acc * 60 + 1e-4);
+};
 
 // BOSS モード（ステージのボスの連戦）：ボスを倒してから次のボスが出るまでの秒数
 export const RUSH_GAP = 5;
@@ -558,11 +566,12 @@ export class Game {
     if (this.trainHold) {
       this.acc = 0;
     } else if (this.state === 'play' || this.state === 'dying') {
-      this.acc += Math.min(realDt, 0.1);
-      const step = 1 / 60;
+      const step = 1 / 60, dt = Math.min(realDt, 0.1);
+      this.acc += dt;
+      const want = Math.min(5, stepsFor(dt, this.acc));
       let n = 0;
       // 途中でレベルアップの画面が開いたり倒れたりしたら、残りの分は進めない
-      while (this.acc >= step && n < 5 && (this.state === 'play' || this.state === 'dying')) {
+      while (n < want && (this.state === 'play' || this.state === 'dying')) {
         this.update(step * this.timeScale);
         this.acc -= step;
         n++;
@@ -2781,9 +2790,19 @@ export class Game {
 
   // ---------------------------------------------------------------- てきさがし
   nearestEnemies(x, y, n, maxD, exclude) {
+    const m2 = maxD * maxD;
+    // いちばん近い 1 体（追いかける弾などが 1 コマに何度も呼ぶ）
+    if (n === 1) {
+      let best = null, bd = 0;
+      for (const e of this.enemies) {
+        if (!e.alive || e.prop || (exclude && exclude.has(bodyOf(e)))) continue;
+        const d = (e.x - x) ** 2 + (e.y - y) ** 2;
+        if (!(d > m2) && (!best || d < bd)) { best = e; bd = d; }
+      }
+      return best ? [best] : [];
+    }
     const out = [];
     const ds = [];
-    const m2 = maxD * maxD;
     for (const e of this.enemies) {
       if (!e.alive || e.prop || (exclude && exclude.has(bodyOf(e)))) continue;
       const d = (e.x - x) ** 2 + (e.y - y) ** 2;
@@ -2806,18 +2825,18 @@ export class Game {
     c.sort((a, b) => b.hp - a.hp);
     return c.slice(0, n);
   }
-  // ランの始めに描いておく敵の絵（render.js の warmEnemySprites。出てくる順に、雑魚 → ボス → 大きいエリート）
-  warmList() {
-    const st = this.stage, mobs = [...new Set((st.waves || []).flatMap((w) => w[1]))].filter((id) => ENEMIES[id]);
-    const mob = (id, k) => { const d = ENEMIES[id], spr = d.sprite || id; return [spr, Math.round(d.r * k), d.tint || (st.tint && !d.ai ? TINT(id, st.tint) : null), 2]; };
+  // ステージ st のランで使う敵の絵（render.js の warmEnemySprites で先に描く。出てくる順に、雑魚 → ライトクリスタル → ボス → 大きいエリート）
+  static warmList(st) {
+    const mobs = [...new Set((st.waves || []).flatMap((w) => w[1]))].filter((id) => ENEMIES[id]);
+    const mob = (id, k) => { const d = ENEMIES[id], spr = d.sprite || id; return [spr, Math.round(d.r * k), d.tint || (st.tint && !d.ai && !d.prop ? TINT(id, st.tint) : null), 2]; };
     const bosses = [...new Set(st.events.filter((e) => e.type === 'boss').map((e) => e.enemy))];
     const elites = [...new Set(st.events.filter((e) => e.type === 'elite').map((e) => e.enemy))].filter((id) => ENEMIES[id]);
-    return [...mobs.map((id) => mob(id, 1)), ...bosses.flatMap((id) => (id === 'ouroboros' ? Array.from({ length: SERPENT_WARM }, (_, i) => () => warmSerpent(i)) : [id, ...(BOSS_MATES[id] || [])].map((m) => [ENEMIES[m].sprite || m, ENEMIES[m].r, ENEMIES[m].tint || null]))), ...elites.map((id) => mob(id, 1.5))];
+    return [...mobs.map((id) => mob(id, 1)), mob('crystal', 1), ...bosses.flatMap((id) => (id === 'ouroboros' ? Array.from({ length: SERPENT_WARM }, (_, i) => () => warmSerpent(i)) : [id, ...(BOSS_MATES[id] || [])].map((m) => [ENEMIES[m].sprite || m, ENEMIES[m].r, ENEMIES[m].tint || null]))), ...elites.map((id) => mob(id, 1.5))];
   }
   // 敵を描く順。節のつながったワームは、尾から頭へ描く（出てきた順だと、節が頭の口に重なる）
   drawOrder() {
+    if (!this.enemies.some((e) => e.segs && !e.ob)) return this.enemies;
     const heads = this.enemies.filter((e) => e.segs && !e.ob);
-    if (!heads.length) return this.enemies;
     return [...this.enemies.filter((e) => !heads.includes(e) && !(e.segment && heads.includes(e.parent))), ...heads.flatMap((h) => [...h.segs.filter((s) => s.alive).reverse(), h])];
   }
   inView(e, pad = 0) {
@@ -3052,7 +3071,7 @@ export class Game {
       if (e.ob) drawOuroboros(ctx, this, e, GLOW_T, GLOW_BOSS);
       // 絵のコマ：羽ばたく敵は交互、渾沌は開いた穴の数（sprFrame）、ほかは攻撃の構えで 1
       const fr = e.sprFrame !== undefined ? e.sprFrame : FLAP.has(e.type) ? Math.floor(this.clock * 9 + e.anim) % 2 : (e.charging || e.fuse !== undefined) ? 1 : 0;
-      const spr = snake ? null : enemySprite(e.spr, Math.round(e.r), fr, e.tint);
+      const spr = snake ? null : spriteOf(e, fr);
       if (e.fade > 0) ctx.globalAlpha = Math.abs(e.fade - 0.25) * 3.5;
       const sq = Math.sin(this.clock * 9 + e.anim) * 0.06;
       if (!snake && (e.elite || e.boss || e.ai === 'thief')) {
@@ -3122,7 +3141,12 @@ export class Game {
       const st = e.burnT > 0 ? 'fire' : e.shockT > 0 ? 'thunder' : e.fearT > 0 ? 'dark' : e.wetT > 0 ? 'water' : e.parT > 0 ? 'grass' : e.blindT > 0 ? 'light' : e.chillT > 0 ? 'ice' : null;
       if (st && !(e.frozenT > 0)) {
         // 輪は描いておいた絵を貼る（属性の攻撃が広がると、画面じゅうの敵に付くため）
-        const R = e.r * 1.12 + 2, c = bakedArt(`status:${st}:${e.r}`, R + 2, z, (x) => { x.strokeStyle = ELEMENTS[st].color; x.lineWidth = 2; x.beginPath(); x.arc(0, 0, R, 0, TAU); x.stroke(); });
+        let q = e._ring;
+        if (!q || q.st !== st || q.r !== e.r || q.c.z !== z) {
+          const R = e.r * 1.12 + 2;
+          q = e._ring = { st, r: e.r, c: bakedArt(`status:${st}:${e.r}`, R + 2, z, (x) => { x.strokeStyle = ELEMENTS[st].color; x.lineWidth = 2; x.beginPath(); x.arc(0, 0, R, 0, TAU); x.stroke(); }) };
+        }
+        const c = q.c;
         ctx.globalAlpha = 0.5 + 0.25 * Math.sin(this.clock * 10 + e.phase);
         ctx.drawImage(c, e.x - c.half, e.y - c.half, c.half * 2, c.half * 2);
         ctx.globalAlpha = 1;
