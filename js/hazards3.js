@@ -94,7 +94,7 @@ const YUSHU = {
     if (s.stormT <= 0) {
       s.stormT = rand(36, 44);
       s.bladeT = Math.max(s.bladeT, 4);
-      g.sideBanner('KAMAITACHI', 'swarm', '鎌鼬 — 風の刃が続けて走る');
+      g.sideBanner('KAMAITACHI', 'swarm', '鎌鼬が走る');
       audio.warning();
       const a0 = rand(TAU);
       for (let k = 0; k < 3; k++) s.storm.push({ t: -k * 1.1, a: a0 + k * (Math.PI / 3), done: false });
@@ -223,7 +223,7 @@ const UZAN = {
       s.waveT = rand(20, 26);
       const a = rand(TAU), R = g.viewR + 100;
       s.wave = { a, x0: p.x - Math.cos(a) * R, y0: p.y - Math.sin(a) * R, d: 0, D: R * 2, t: 0, warn: 1.6, hitP: false, hit: new Set() };
-      g.sideBanner('FLASH FLOOD', 'swarm', '鉄砲水 — 大岩の陰に隠れて');
+      g.sideBanner('FLASH FLOOD', 'swarm', '鉄砲水');
       audio.warning();
     }
     const w = s.wave;
@@ -440,7 +440,7 @@ const SANKI = {
       s.mawT = rand(22, 28);
       const a = rand(TAU), d = rand(180, 240);
       s.maw = { x: p.x + Math.cos(a) * d, y: p.y + Math.sin(a) * d, t: 0, open: 0.9, T: 6.9, store: 0, biteT: 0 };
-      g.sideBanner('MAW OF TAOTIE', 'swarm', '饕餮の大口 — 呑まれないように');
+      g.sideBanner('MAW OF TAOTIE', 'swarm', '饕餮の大口');
       audio.warning();
     }
     const m = s.maw;

@@ -216,7 +216,7 @@ const DEEP = {
       s.poolT = rand(15, 21);
       const a = p.moving ? Math.atan2(p.dirY, p.dirX) + rand(-0.9, 0.9) : rand(TAU), d = rand(140, 220);
       s.pools.push({ x: p.x + Math.cos(a) * d, y: p.y + Math.sin(a) * d, t: 0, T: 9, R: 280, spin: Math.random() < 0.5 ? 1 : -1, hurtT: 0, crushT: 0 });
-      g.sideBanner('MAELSTROM', 'swarm', '大渦 — 中心へ引き込まれる');
+      g.sideBanner('MAELSTROM', 'swarm', '渦へ引き込まれる');
       audio.whoosh();
     }
     for (const w of s.pools) updateVortex(h, w, dt, { free: s.boostT > 0, pull: 95, swirl: 85, core: 48, hurt: 10, color: '#3fa8ff', foam: '#d8f2ff' });
@@ -327,7 +327,7 @@ const RLYEH = {
     }
     if (s.riseT <= 0) {
       s.riseT = rand(32, 40);
-      g.sideBanner("R'LYEH RISES", 'swarm', 'ルルイエ浮上 — 石柱が一斉に突き上がる');
+      g.sideBanner("R'LYEH RISES", 'swarm', '石柱が突き上がる');
       audio.warning();
       const a0 = rand(TAU);
       for (let i = 0; i < 10; i++) {
@@ -522,7 +522,7 @@ const LAKE = {
         s.sitT = 0;
         seat.cd = 25;
         s.teaT = 10;
-        g.sideBanner('TEA TIME', 'item', 'お茶の時間 — 回復しながら攻撃力アップ');
+        g.sideBanner('TEA TIME', 'item', 'お茶の時間');
         g.fx.burst(p.x, p.y, '#ffe9c0', 20, 200, 0.7, 10);
         audio.heal();
       }
@@ -548,7 +548,7 @@ const LAKE = {
     }
     if (s.waveT <= 0) {
       s.waveT = rand(36, 44);
-      g.sideBanner('SPINES OF GLAAKI', 'swarm', 'グラーキの棘 — 線の上から離れて');
+      g.sideBanner('SPINES OF GLAAKI', 'swarm', 'グラーキの棘が飛び出す');
       audio.warning();
       s.spikeT = Math.max(s.spikeT, 3.5);
       const a0 = rand(TAU);
@@ -680,7 +680,7 @@ const CARCOSA = {
       s.night = !s.night;
       s.cycT = s.night ? 18 : 26;
       if (s.night) {
-        g.sideBanner('BLACK STARS', 'swarm', '夜 — 経験値 ×2・雑魚が増え、黒い星が降る');
+        g.sideBanner('BLACK STARS', 'swarm', '黒い星が降る');
         audio.whoosh();
         s.signT = 2;
       } else {
@@ -713,7 +713,7 @@ const CARCOSA = {
         e.fearT = 4;
         g.damage(e, e.maxHp * 0.2, { dot: true, silent: true });
       }
-      g.sideBanner('THE YELLOW SIGN', 'item', '黄の印 — 雑魚が狂って逃げ惑う');
+      g.sideBanner('THE YELLOW SIGN', 'item', '雑魚が狂って逃げ惑う');
       g.fx.ring(sg.x, sg.y, 10, 340, 0.6, '#ffe14a', 8);
       g.fx.screenFlash(0.2, '#ffe14a');
       audio.thunder();
@@ -805,7 +805,7 @@ const SPACE = {
     if (!s.mono && s.monoT <= 0) {
       const a = rand(TAU), d = rand(230, 320);
       s.mono = { x: p.x + Math.cos(a) * d, y: p.y + Math.sin(a) * d, t: 0, T: 24 };
-      g.sideBanner('MONOLITH', 'item', 'モノリス — 触れると進化する');
+      g.sideBanner('MONOLITH', 'item', 'モノリスに触れると強化');
       audio.warning();
     }
     if (s.mono) {
@@ -815,7 +815,7 @@ const SPACE = {
         s.evoT = 15;
         s.mono = null;
         s.monoT = rand(28, 34);
-        g.sideBanner('EVOLUTION', 'victory', '進化 — 攻撃力・攻撃速度アップ');
+        g.sideBanner('EVOLUTION', 'victory', '攻撃力・攻撃速度アップ');
         g.fx.screenFlash(0.3, '#ffffff');
         g.fx.ring(p.x, p.y, 10, 220, 0.6, '#e8e0ff', 8);
         audio.evolve();
@@ -844,7 +844,7 @@ const SPACE = {
     if (s.showerT <= 0) {
       s.showerT = rand(24, 30);
       s.shower = 6;
-      g.sideBanner('METEOR SHOWER', 'swarm', '隕石雨 — 予告の円から離れて');
+      g.sideBanner('METEOR SHOWER', 'swarm', '隕石の雨が降る');
       audio.warning();
     }
     if (s.shower > 0) {
@@ -927,12 +927,12 @@ const SPACE = {
 
 // ================================================================ 宇宙の中心：混沌のルーレット（泡は触れるとアイテム）
 const CHAOS_EV = [
-  { id: 'well', name: 'GRAVITY WELL', text: '引力の井戸 — 何もかもが 1 点へ落ちていく', T: 7 },
+  { id: 'well', name: 'GRAVITY WELL', text: '引力に引き寄せられる', T: 7 },
   { id: 'items', name: 'ITEM RAIN', text: 'アイテムの雨', T: 4 },
-  { id: 'frenzy', name: 'FRENZY', text: '狂騒 — 雑魚が速くなるが、経験値 ×2', T: 9 },
-  { id: 'stars', name: 'STARFALL', text: '星の雨 — 予告の円から離れて', T: 6 },
-  { id: 'still', name: 'STAGNANT TIME', text: '時の淀み — 雑魚が遅くなる', T: 8 },
-  { id: 'flash', name: 'CHAOS FLASH', text: '混沌の閃光 — 画面の雑魚に大ダメージ', T: 1.8 },
+  { id: 'frenzy', name: 'FRENZY', text: '雑魚たちの狂騒', T: 9 },
+  { id: 'stars', name: 'STARFALL', text: '星の雨が降る', T: 6 },
+  { id: 'still', name: 'STAGNANT TIME', text: '時の淀み', T: 8 },
+  { id: 'flash', name: 'CHAOS FLASH', text: '混沌の閃光', T: 1.8 },
 ];
 const CHAOS = {
   init(h) {

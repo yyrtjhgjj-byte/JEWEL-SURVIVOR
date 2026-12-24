@@ -342,7 +342,7 @@ export const STAGES = [
     {
       id: 'coagulatio', name: '斯くて汝は全世界の栄光を得ん', en: 'Sic habebis gloriam totius mundi',
       desc: '最後の工程、凝固。黄金の波に触れた雑魚は金になって止まる。',
-      hazard: 'gold', hazardText: '黄金の波・完成の光',
+      hazard: 'gold', hazardText: '黄金の波',
       bgm: 'coagulatio',
       pal: { bg: '#130608', grid: '255,110,120', mark: '255,150,150', dust: '255,200,192', glow: 'rgba(220,40,60,0.26)', accent: '#ff4a5f' },
       tint: '#9a3a4a', u: ['kakera', 'kogane'], b: ['sol', 'phoenix', 'ouroboros'],

@@ -153,7 +153,7 @@ const CALC = {
     if (s.bigT <= 0) {
       s.bigT = rand(38, 46);
       s.lineT = Math.max(s.lineT, 5);
-      g.sideBanner('CALCINATIO', 'swarm', '焼成 — 近くの炉が一斉に噴く');
+      g.sideBanner('CALCINATIO', 'swarm', '焼成');
       audio.warning();
       for (const o of fs) if (g.inView(o, 60)) this.erupt(h, o);
       s.lines.push(crossLine(g, rand(TAU), rand(-90, 90), 46, 1.5));
@@ -278,7 +278,7 @@ const SOLU = {
     if (s.tideT <= 0 && !s.tide) {
       s.tideT = rand(24, 30);
       s.tide = { t: 0, warn: 2, T: 10.5 };
-      g.sideBanner('HIGH TIDE', 'swarm', '満ち潮 — 塩の島の上へ');
+      g.sideBanner('HIGH TIDE', 'swarm', '満ち潮');
       audio.warning();
     }
     if (s.tide) {
@@ -407,7 +407,7 @@ const SEPA = {
     if (s.bigT <= 0) {
       s.bigT = rand(38, 46);
       s.bladeT = Math.max(s.bladeT, 5);
-      g.sideBanner('SEPARATIO', 'swarm', '分離 — 光の刃が四方を囲む');
+      g.sideBanner('SEPARATIO', 'swarm', '分離');
       audio.warning();
       // 自機を囲む四角（中に入った雑魚は外へ出られず、外の雑魚は入れない）
       const a0 = rand(TAU);
@@ -487,7 +487,7 @@ const CONI = {
       moon: { x: mx - Math.cos(a) * d, y: my - Math.sin(a) * d },
       t: 0,
     };
-    g.sideBanner('SOL ET LUNA', 'item', '太陽と月が近づいていく — 押すと早く結ばれる');
+    g.sideBanner('SOL ET LUNA', 'item', '太陽と月 — 押すと早く結ばれる');
     audio.warning();
   },
   update(h, dt) {
@@ -651,7 +651,7 @@ const FERM = {
           const a = a0 + (i - 2.5) * 0.42;
           return { x: p.x + Math.cos(a) * 190, y: p.y + Math.sin(a) * 190, i, t: 0, T: 9 };
         });
-        g.sideBanner('CAUDA PAVONIS', 'item', '孔雀の尾 — 色の輪に入るとその力（重ねて持てる）');
+        g.sideBanner('CAUDA PAVONIS', 'item', '孔雀の尾を拾える');
         audio.warning();
       }
     }
@@ -795,7 +795,7 @@ const DIST = {
     if (s.rainT <= 0) {
       s.rainT = rand(16, 22);
       s.rain = 5;
-      g.sideBanner('DISTILLATIO', 'swarm', '雫の雨 — 予告の円から離れて');
+      g.sideBanner('DISTILLATIO', 'swarm', '雫の雨が降る');
       audio.warning();
     }
     if (s.rain > 0) {
@@ -867,7 +867,7 @@ const DIST = {
 const WAVE_IN = 80;
 const COAG = {
   init(h) {
-    h.s = { waveT: 12, waves: [], opusT: 45, glintT: 0 };
+    h.s = { waveT: 12, waves: [], glintT: 0 };
   },
   goldify(h, e) {
     const g = h.g;
@@ -899,21 +899,12 @@ const COAG = {
     }
     if (g.timeStopT > 0) return;
     s.waveT -= dt;
-    s.opusT -= dt;
-    if (s.waveT <= 0 && s.opusT > 3) {
+    if (s.waveT <= 0) {
       s.waveT = rand(12, 16);
       // 画面の隅まで届く大きさから、自機の少し手前まで縮む
       s.waves.push({ x: p.x, y: p.y, t: 0, T: 2.2, R: g.viewR * 1.25 });
-      g.sideBanner('CHRYSOPOEIA', 'item', '黄金の波 — 外から縮む輪に触れた雑魚が金に変わる');
+      g.sideBanner('CHRYSOPOEIA', 'item', '黄金の波 — 雑魚が金に変わる');
       audio.whoosh();
-    }
-    if (s.opusT <= 0) {
-      s.opusT = rand(42, 50);
-      s.waveT = Math.max(s.waveT, 5);
-      g.sideBanner('MAGNUM OPUS', 'victory', '完成の光 — 画面の雑魚がすべて金に変わる');
-      g.fx.screenFlash(0.5, '#ffe9a0');
-      audio.bomb(true);
-      for (const e of minions(g)) if (g.inView(e, 40) && !e.gold && e.ai !== 'thief') this.goldify(h, e);
     }
     for (const w of s.waves) {
       // 輪の中心は自機に付いてくる

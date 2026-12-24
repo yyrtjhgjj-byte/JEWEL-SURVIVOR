@@ -149,7 +149,7 @@ function roam(g, e, o, dt) {
   if (o.act <= 0) {
     o.act = hot ? 6.2 : 7.6;
     o.pat = (o.pat + 1) % 2;
-    if (o.pat) { o.rush = hot ? 4 : 3; o.ph = 'turn'; o.pT = 2; o.act += 6; banner(g, 'SOLVE', 'warning', '頭から突っ込んでくる — 線から離れる'); audio.warning(); } else o.trailT = 2.6;
+    if (o.pat) { o.rush = hot ? 4 : 3; o.ph = 'turn'; o.pT = 2; o.act += 6; banner(g, 'SOLVE', 'warning', '頭から突っ込んでくる'); audio.warning(); } else o.trailT = 2.6;
   }
 }
 // 鱗の波を進める
@@ -237,7 +237,7 @@ function closeRing(g, e, o) {
   g.fx.shake(22);
   g.fx.screenFlash(0.75, '#ffd98a');
   g.fx.ring(r.cx, r.cy, o.R0, g.viewR * 1.1, 0.9, '#ffd24a', 14);
-  banner(g, 'OUROBOROS', 'boss', '己の尾をくわえ、輪が閉じた');
+  banner(g, 'OUROBOROS', 'boss', '己の尾を咥える');
   audio.playBgm('ouroboros');
 }
 
@@ -284,7 +284,7 @@ function ringAttack(g, e, o, dt) {
     o.pat2 = (o.pat2 + 1) % 2;
     if (o.pat2 === 0) {
       r.sqT = 4.2;
-      banner(g, 'COAGULATIO', 'warning', '輪が締めつけてくる — 体に触れないように');
+      banner(g, 'COAGULATIO', 'warning', '輪が締めつけてくる');
       audio.warning();
     } else {
       // 牙の雨：輪の中のあちこちに牙が突き刺さる
@@ -336,7 +336,7 @@ export function ouroborosAI(g, e, dt, dist, mv) {
   } else {
     if (formHp(e) < 0.5 && !o.rev) {
       o.rev = true;
-      banner(g, 'UNUS EST OMNIA', 'boss', '一は全 — 逆向きに巻き直す');
+      banner(g, 'UNUS EST OMNIA', 'boss', '巻き直す');
       audio.evolve();
       startCoil(g, e, o, -e.ring.dir);
       return;

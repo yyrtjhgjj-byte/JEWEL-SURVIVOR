@@ -2203,9 +2203,9 @@ export function bossBar(e) {
   H.bossName.textContent = ENEMIES[e.type].name;
 }
 // quiet：知らせの字を出さない（ボスと戦っている間）
-export function feverUI(on, sec = 10, quiet = false) {
+export function feverUI(on, quiet = false) {
   H.hud.classList.toggle('fever', on);
-  if (on && !quiet) banner('FEVER', 'fever', `${sec}秒間 与ダメージ×1.5 ／ 経験値×2`);
+  if (on && !quiet) banner('FEVER', 'fever');
 }
 export function coinPop() { /* HUD の bump で表現 */ }
 
