@@ -198,7 +198,7 @@ export function showHub(cat) {
   // 差し色はカテゴリの 1 色（下のメニューと同じ）。先頭のカードだけ白く大きく、残りは左右に互い違いの行
   const acc = NAV.find((n) => n.id === cat).c;
   const node = el(`<div class="screen hub-screen" data-nav="${cat}" style="--acc:${acc}">
-    <div class="hub-top">${helpBtn(HUB_HELP[cat])}${coinPill()}</div>
+    <div class="hub-top"><button class="iconbtn" id="back" aria-label="ホームへ戻る">‹</button>${helpBtn(HUB_HELP[cat])}${coinPill()}</div>
     <div class="hub-head"><h1>${H.jp}</h1><div class="hh-en">${H.en}</div></div>
     <div class="hub-list">${cards.map((c, i) => `<button class="hub-card ${i === 0 ? 'lead' : ''} ${c.locked ? 'locked' : ''}" id="h-${c.id}">
       ${c.icon}<span class="hc-t"><b class="hc-jp">${c.jp}</b>${c.f ? `<span class="hc-f">${c.f}</span>` : ''}<span class="hc-s">${c.s}</span></span>
@@ -206,6 +206,7 @@ export function showHub(cat) {
     </button>`).join('')}</div>
   </div>`);
   show(node);
+  $('#back', node).onclick = () => { audio.tap(); showTitle(); };
   // 工房の強化のアイコン
   if (cat === 'power') warmIcons([...SHOP, ...UPPER_SHOP].map((it) => () => shopIcon(it.id, 72)));
   for (const c of cards) {

@@ -49,7 +49,7 @@ const DIFF = () => {
         const e = list[i];
         if (!e) return null;
         const t = (e.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 30);
-        if (new RegExp(skip).test(t) || e.id === 'back' || e.matches('[data-close], .sht-x, .iconbtn, #lok') || e.disabled) return { skip: t };
+        if (new RegExp(skip).test(t) || e.id === 'back' || e.matches('[data-close], .iconbtn, #lok') || e.disabled) return { skip: t };
         return { t, cls: e.className.toString().slice(0, 40) };
       }, [i, SKIP.source]);
       if (!info || info.skip !== undefined) continue;
