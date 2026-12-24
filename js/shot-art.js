@@ -981,6 +981,30 @@ export function shatter(fx, id, x, y, dir, n, speed, size = 5, spread = 0.9, hea
     fx.add(x, y, Math.cos(a) * v, Math.sin(a) * v, rand(0.28, 0.5), size * rand(0.6, 1.15), id, i < hearts ? 'heart' : 'shard', { vr: rand(-14, 14) });
   }
 }
+// アイテムのボムの爆発：自機のところで火の玉が弾け、色とりどりの宝石のかけらが画面の端（R）まで飛ぶ
+const BLAST = ['ruby', 'amber', 'alexG', 'sapphire', 'amethyst', 'diamond', 'tourP'];
+export function gemBlast(fx, x, y, R) {
+  const n = fx.ultra ? 10 : fx.lite ? 26 : 54;
+  // 一掃した敵の光で粒がいっぱいのときは、古いものから捨てて場所を空ける
+  const room = (fx.ultra ? 60 : fx.lite ? 200 : 500) - n - 16;
+  if (fx.parts.length > room) fx.parts.splice(0, fx.parts.length - room);
+  // 火の玉と煙
+  fx.add(x, y, 0, 0, 0.42, 190, '#ff8a2a', 'dot');
+  fx.add(x, y, 0, 0, 0.3, 110, '#ffd98a', 'dot');
+  if (!fx.ultra) for (let i = 0; i < 9; i++) {
+    const a = (i / 9) * TAU + rand(-0.2, 0.2), v = rand(150, 260);
+    fx.add(x, y, Math.cos(a) * v, Math.sin(a) * v, rand(0.5, 0.8), rand(24, 38), '#7a5a48', 'smoke');
+    if (i % 2) fx.add(x, y, Math.cos(a) * v * 1.5, Math.sin(a) * v * 1.5, rand(0.35, 0.5), rand(40, 60), '#ff7a2a', 'dot');
+  }
+  // 衝撃の輪
+  fx.ring(x, y, 24, R * 0.92, 0.5, '#ffb84a', 9);
+  fx.ring(x, y, 12, R * 0.55, 0.36, '#fff0cc', 4);
+  // かけら：drag 0.93 で、初速の約 0.23 倍の距離まで飛ぶ
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * TAU + rand(-0.12, 0.12), v = R * rand(1.3, 4.2);
+    fx.add(x, y, Math.cos(a) * v, Math.sin(a) * v, rand(0.55, 1), rand(8, 13), BLAST[i % BLAST.length], 'shard', { vr: rand(-12, 12), drag: 0.93 });
+  }
+}
 // 弾が当たったときの散り方：[破片の数, 速さ, 大きさ, 広がり, ハートの数]
 const HIT = { bolt: [4, 260, 5, 0.8], heart: [5, 260, 5, 2.6, 2], dart: [2, 240, 4, 1], blade: [3, 300, 5.5, 0.7], stick: [2, 220, 4.5, 1.2], gem: [3, 220, 4.5, 2], moon: [2, 200, 4.5, 1.4] };
 export function shotHit(fx, pr) {
