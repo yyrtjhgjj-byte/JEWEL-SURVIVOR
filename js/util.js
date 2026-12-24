@@ -96,6 +96,11 @@ export function preloadImages(paths) {
     .catch(() => {})));
 }
 
+// 属性を n と同じにする
+function patchAttrs(o, n) {
+  for (const at of [...o.attributes]) if (!n.hasAttribute(at.name)) o.removeAttribute(at.name);
+  for (const at of [...n.attributes]) if (o.getAttribute(at.name) !== at.value) o.setAttribute(at.name, at.value);
+}
 // 描き直し：作り直さず、変わったところだけ書き換える（img を作り直すと iPhone で一瞬消えてチラつく）
 export function patch(dst, src) {
   const a = dst.childNodes, b = src.childNodes;
@@ -106,16 +111,34 @@ export function patch(dst, src) {
     if (o.nodeType !== n.nodeType || o.nodeName !== n.nodeName) { dst.replaceChild(n.cloneNode(true), o); continue; }
     if (n.nodeType === 3) { if (o.data !== n.data) o.data = n.data; continue; }
     if (n.nodeType !== 1) continue;
-    for (const at of [...o.attributes]) if (!n.hasAttribute(at.name)) o.removeAttribute(at.name);
-    for (const at of [...n.attributes]) if (o.getAttribute(at.name) !== at.value) o.setAttribute(at.name, at.value);
+    // 絵が替わる img は書き換えずに入れ替える（前の img は、同じ絵が要る所で reuse が使い回す）
+    if (n.nodeName === 'IMG' && o.getAttribute('src') !== n.getAttribute('src')) { dst.replaceChild(n.cloneNode(true), o); continue; }
+    patchAttrs(o, n);
     if (n.nodeName === 'BUTTON') o.disabled = n.hasAttribute('disabled');
     patch(o, n);
   }
   while (a.length > b.length) dst.removeChild(a[a.length - 1]);
 }
+// 作り直した中身（to）の絵のうち、前の中身（old：[img, src] の並び）と同じものは、前の img をそのまま使う（読み込み直さないので、消えて見えない）
+function reuse(old, to) {
+  const by = new Map();
+  for (const [im, src] of old) if (!to.contains(im)) (by.get(src) || by.set(src, []).get(src)).push(im);
+  if (!by.size) return;
+  const was = new Set(old.map((x) => x[0]));
+  for (const n of [...to.querySelectorAll('img')]) {
+    const im = !was.has(n) && (by.get(n.getAttribute('src')) || []).shift();
+    if (!im) continue;
+    patchAttrs(im, n);
+    n.replaceWith(im);
+  }
+}
+const imgsOf = (root) => [...root.querySelectorAll('img')].map((im) => [im, im.getAttribute('src')]);
+// 画面を丸ごと作り直したとき、前の画面（from。もう外してあってよい）と同じ絵を引き継ぐ。絵を手がかりに動くもの（mountLiveGem など）を付ける前に呼ぶ
+export const reuseImgs = (from, to) => { if (from && from !== to) reuse(imgsOf(from), to); };
 // 文字列の中身を、変わったところだけ書き換えて入れる
 export function setHTML(dst, html) {
-  const t = document.createElement('template');
+  const t = document.createElement('template'), old = imgsOf(dst);
   t.innerHTML = html;
   patch(dst, t.content);
+  reuse(old, dst);
 }

@@ -6,7 +6,7 @@ import { SLOT_BETS, SLOT_SYMS, SLOT_LINES, SLOT_JP, SLOT_FEVER, DUST_VALUE, ROUG
 import { save, persist, pastLife } from './save.js';
 import { gemIcon, roughIcon, coinIcon } from './render.js';
 import { ROUGH } from './atelier.js';
-import { fmt, rand, randi } from './util.js';
+import { fmt, rand, randi, setHTML } from './util.js';
 import { audio, FEVER_TEMPO } from './audio.js';
 import { show, el, $, topbar, coinPill, refreshCoinPill, haptic, getApp, wait, countUp, firstHint } from './ui.js';
 
@@ -153,7 +153,7 @@ export function showSlot(back) {
   const betOf = () => SLOT_BETS[Math.min(st.bet, SLOT_BETS.length - 1)];
   const sync = () => {
     $('#sljp', node).textContent = fmt(st.pool);
-    $('#slpay', node).innerHTML = payTable(st.free > 0 ? st.freeBet : betOf());
+    setHTML($('#slpay', node), payTable(st.free > 0 ? st.freeBet : betOf()));
     node.querySelectorAll('.sl-bet').forEach((b) => {
       const i = +b.dataset.i;
       b.classList.toggle('on', i === st.bet);
@@ -238,21 +238,23 @@ export function showSlot(back) {
     const anims = [];
     for (let c = 0; c < 3; c++) {
       const strip = $(`#slr${c}`, node), reel = strip.parentElement;
-      const cur = [...strip.children].slice(-3).map((x) => x.innerHTML);
+      // 今見えている 3 マスはそのまま残し、下に足す（作り直すと、絵が一瞬消えて見える）
+      while (strip.children.length > 3) strip.firstChild.remove();
+      const cur = strip.children.length;
       const k = (fast ? 6 : 12) + c * (fast ? 3 : 6) + (c === 2 && reach ? (fast ? 8 : 18) : 0);
       const mid = Array.from({ length: k }, () => symHTML(SLOT_SYMS[randi(0, SLOT_SYMS.length - 1)].id));
       const fin = [0, 1, 2].map((r) => symHTML(grid[r][c]));
       strip.style.transform = 'translate3d(0,0,0)';
-      strip.innerHTML = [...cur, ...mid, ...fin].map((h) => `<div class="sl-cell">${h}</div>`).join('');
+      strip.insertAdjacentHTML('beforeend', [...mid, ...fin].map((h) => `<div class="sl-cell">${h}</div>`).join(''));
       const dur = ((fast ? 0.45 : 0.85) + c * (fast ? 0.18 : 0.35) + (c === 2 && reach ? (fast ? 0.7 : 1.5) : 0)) * 1000;
-      anims.push({ c, strip, reel, fin, dist: (cur.length + k) * cs, dur, done: false });
+      anims.push({ c, strip, reel, dist: (cur + k) * cs, dur, done: false });
     }
     // 少しだけ行き過ぎて戻る止まり方
     const ease = (t) => { const u = t - 1; return 1 + 1.3 * u * u * u + 0.3 * u * u; };
     const land = (a) => {
       audio.slotStop(a.c);
+      while (a.strip.children.length > 3) a.strip.firstChild.remove();
       a.strip.style.transform = 'translate3d(0,0,0)';
-      a.strip.innerHTML = a.fin.map((h) => `<div class="sl-cell">${h}</div>`).join('');
       a.reel.classList.remove('spin', 'reach');
       a.reel.classList.add('land');
       setTimeout(() => a.reel.classList.remove('land'), 220);

@@ -6,7 +6,7 @@
 // =====================================================================
 import { SHOP, UPPER_SHOP, ACHIEVEMENTS, ENEMIES, shopCost, GACHA10_COST } from './data.js';
 import { gemIcon, roughIcon, shopIcon, pickaxeIcon, gavelIcon, enemyIcon, warmIcons } from './render.js';
-import { fmt } from './util.js';
+import { fmt, reuseImgs } from './util.js';
 import { audio } from './audio.js';
 import { save } from './save.js';
 import { ROUGH, totalRough, collectionCount, COLLECTION_IDS } from './atelier.js';
@@ -205,7 +205,9 @@ export function showHub(cat) {
       ${c.badge ? `<b class="mn-badge ${c.badge === DOT ? 'dot' : ''}">${c.badge === DOT ? '' : c.badge}</b>` : ''}
     </button>`).join('')}</div>
   </div>`);
+  const prev = $('#screens > .hub-screen');
   show(node);
+  reuseImgs(prev, node);
   $('#back', node).onclick = () => { audio.tap(); showTitle(); };
   // 工房の強化のアイコン
   if (cat === 'power') warmIcons([...SHOP, ...UPPER_SHOP].map((it) => () => shopIcon(it.id, 72)));

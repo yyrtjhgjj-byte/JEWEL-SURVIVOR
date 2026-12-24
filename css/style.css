@@ -1410,6 +1410,8 @@ button { font-family: inherit; cursor: pointer; color: inherit; }
 .bd-art img { width: 100%; height: 100%; }
 .bd-art.none img { filter: grayscale(1) brightness(0.3); }
 .bd-art.pop { animation: beastPop 0.7s ease-out; }
+.bd-art.bump { animation: beastBump 0.35s ease-out; }
+@keyframes beastBump { 30% { transform: scale(1.06); filter: brightness(1.5); } }
 @keyframes beastPop { 0% { transform: scale(0.6); filter: brightness(3); } 60% { transform: scale(1.08); } 100% { transform: scale(1); filter: none; } }
 .beast-detail .btn.big { margin-top: 8px; }
 

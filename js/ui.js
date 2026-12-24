@@ -36,12 +36,13 @@ const screens = () => $('#screens');
 // 画面を切り替える。data-nav（カテゴリ）のある画面では下のメニューを出す（menu.js）
 // 画面ごとのスクロールの位置（詳細などを開いて「‹」で戻ったとき、元の位置に戻す）
 const scrollMem = new Map();
-const screenKey = (n) => n.className.replace(/\b(has-nav|redraw)\b/g, '').replace(/\s+/g, ' ').trim() + '|' + ((n.querySelector('.topbar h2, .hub-head h1') || {}).textContent || '');
+const bareClass = (n) => n.className.replace(/\b(has-nav|redraw)\b/g, '').replace(/\s+/g, ' ').trim();
+const screenKey = (n) => bareClass(n) + '|' + ((n.querySelector('.topbar h2, .hub-head h1') || {}).textContent || '');
 function show(node) {
   const s = screens();
   // 同じ画面を描き直す（タブの切り替え・操作のあと）ときは、出てくる動きをかけない（毎回透明から出るとチラつく）
   const prev = s.querySelector(':scope > .screen:not(.dim)');
-  const redraw = prev && prev.dataset.nav === node.dataset.nav && prev.className.replace(/\s*has-nav/, '') === node.className && !!prev.querySelector('.topbar') === !!node.querySelector('.topbar');
+  const redraw = prev && prev.dataset.nav === node.dataset.nav && bareClass(prev) === bareClass(node) && !!prev.querySelector('.topbar') === !!node.querySelector('.topbar');
   if (redraw) node.classList.add('redraw');
   // たどってきた画面の順（新しい順）を覚え、前に通った画面へ戻るときは、その画面を離れたときの位置に戻す
   // （間にミニゲームなどの画面を挟んでも戻せるように、来た元を 1 つではなく順に持つ）
@@ -374,15 +375,15 @@ function showHowTo() {
   let topic = null, y = 0;
   const render = () => {
     if (topic) {
-      box.innerHTML = `<div class="panel">${helpTopicHTML(topic)}</div>`;
+      setHTML(box, `<div class="panel">${helpTopicHTML(topic)}</div>`);
       node.scrollTop = 0;
     } else {
       // 最初は流れと「まず読む」項目だけ。残りは「くわしく」を開くと見出しごとに出す
       const all = HELP_GROUPS.reduce((n, g) => n + g.ids.length, 0);
-      box.innerHTML = `<div class="panel hp-loop">${HOWTO_LOOP.map((s, i) => `<div class="hl-step"><i>${i + 1}</i><div><b>${s.t}</b><p>${s.b}</p></div></div>`).join('')}</div>
+      setHTML(box, `<div class="panel hp-loop">${HOWTO_LOOP.map((s, i) => `<div class="hl-step"><i>${i + 1}</i><div><b>${s.t}</b><p>${s.b}</p></div></div>`).join('')}</div>
         ${helpIndexHTML([{ en: 'FIRST', jp: 'まず読む', ids: HOWTO_FIRST }])}
         <button class="btn hp-more" id="hmore">${howtoMore ? 'くわしくを閉じる' : `くわしく<span class="sub">全 ${all} 項目</span>`}</button>
-        ${howtoMore ? flowMapHTML() + helpIndexHTML() : ''}`;
+        ${howtoMore ? flowMapHTML() + helpIndexHTML() : ''}`);
       node.scrollTop = y;
     }
   };
@@ -447,12 +448,12 @@ export function openHelp(spec) {
     if (v[0] === '@') {
       const g = v.slice(1);
       const groups = g ? HELP_GROUPS.filter((x) => x.id === g) : HELP_GROUPS;
-      body.innerHTML = helpIndexHTML(groups) + (g ? '<button class="btn hp-more" data-all="1">ほかの項目</button>' : '');
+      setHTML(body, helpIndexHTML(groups) + (g ? '<button class="btn hp-more" data-all="1">ほかの項目</button>' : ''));
       body.scrollTop = 0;
       return;
     }
     const [id, part] = v.split('#');
-    body.innerHTML = helpTopicHTML(id) + '<button class="btn hp-more" data-all="1">ほかの項目</button>';
+    setHTML(body, helpTopicHTML(id) + '<button class="btn hp-more" data-all="1">ほかの項目</button>');
     body.scrollTop = 0;
     const sec = part && $(`[data-part="${part}"]`, body);
     if (sec) {
@@ -1307,7 +1308,7 @@ export function showShop(upper = false) {
       sh.addEventListener('click', (e) => {
         const b = e.target.closest('[data-sact]');
         if (!b || b.disabled) return;
-        if (act(it)) { const g = sh.querySelector('.sht-grab').outerHTML; sh.innerHTML = g + body(); render(); }
+        if (act(it)) { setHTML(sh, body()); render(); }
       });
     });
   };
@@ -1678,7 +1679,8 @@ export function showZukan(tab = save.tabs.zukan, ch = save.tabs.zukanCh) {
     </div>`);
   show(node);
   $('#back', node).onclick = () => { audio.tap(); showHub('archive'); };
-  node.querySelectorAll('.tab').forEach((b) => (b.onclick = () => { audio.tap(); showZukan(b.dataset.t); }));
+  // 今のタブを押しても作り直さない
+  node.querySelectorAll('.tab').forEach((b) => (b.onclick = () => { audio.tap(); if (b.dataset.t !== tab) showZukan(b.dataset.t); }));
   const zl = $('#zl', node);
   if (tab === 'gems') {
     for (const id of WEAPON_IDS) {
@@ -1716,7 +1718,7 @@ export function showZukan(tab = save.tabs.zukan, ch = save.tabs.zukanCh) {
   } else if (tab === 'enemies') {
     // 章ごとのタブ
     const sub = el(`<div class="tabs">${CHAPTERS.map((c) => `<button class="tab ${c.no === ch ? 'on' : ''}" data-c="${c.no}">${c.name}</button>`).join('')}</div>`);
-    sub.querySelectorAll('.tab').forEach((b) => (b.onclick = () => { audio.tap(); showZukan('enemies', +b.dataset.c); }));
+    sub.querySelectorAll('.tab').forEach((b) => (b.onclick = () => { audio.tap(); if (+b.dataset.c !== ch) showZukan('enemies', +b.dataset.c); }));
     zl.appendChild(sub);
     // 新グラと旧グラ（描き直す前の絵）の切り替え。save.tabs.monOld に覚える
     const mode = el(`<div class="tabs sub mon-mode">${[[0, '新グラ'], [1, '旧グラ']].map(([k, n]) => `<button class="tab ${!!k === !!save.tabs.monOld ? 'on' : ''}" data-m="${k}">${n}</button>`).join('')}</div>`);

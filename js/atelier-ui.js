@@ -5,7 +5,7 @@ import { DMG_SHOW } from './legends-data.js';
 import { GEMS, CHARACTERS, charUnlockText } from './data.js';
 import { GEM_FACTS } from './gem-facts.js';
 import { gemIcon, roughIcon, drawRough } from './render.js';
-import { fmt, rand } from './util.js';
+import { fmt, rand, setHTML, reuseImgs } from './util.js';
 import { audio } from './audio.js';
 import { save, persist } from './save.js';
 import {
@@ -43,6 +43,7 @@ export function showAtelier(tab = 'polish') {
       ${topbar(en, jp, undefined, tab === 'auction2' ? 'auction' : tab)}
       <div id="at"></div>
     </div>`);
+  const prev = $('#screens > .screen:not(.dim)');
   show(node);
   firstHint(node, tab === 'auction2' ? 'auction' : tab);
   $('#back', node).onclick = () => { audio.tap(); showHub('jewel'); };
@@ -52,6 +53,7 @@ export function showAtelier(tab = 'polish') {
   else if (tab === 'auction2') renderAuction(box, true);
   else if (tab === 'beasts') renderBeasts(box);
   else renderCollection(box);
+  reuseImgs(prev, node);
 }
 // 同じタブを描き直す（スクロールの位置はそのまま）
 function reopen(tab) {
@@ -64,7 +66,8 @@ function reopen(tab) {
 
 // ---------------------------------------------------------------- 研磨タブ
 function renderPolish(box) {
-  box.innerHTML = '';
+  const old = el('<div></div>');
+  old.append(...box.childNodes);
   // 初回のみ金アクセントで強調（ボタン幅・高さは固定）
   const tut = el(`<button class="btn tut-btn ${save.seen.polishTut ? '' : 'fresh'}">TUTORIAL<span class="sub">${save.seen.polishTut ? '研磨の練習' : '研磨の練習（原石消費なし）'}</span></button>`);
   tut.onclick = () => {
@@ -110,6 +113,7 @@ function renderPolish(box) {
     }
     box.appendChild(pl);
   }
+  reuseImgs(old, box);
 }
 
 // 一括の自動研磨
@@ -592,35 +596,43 @@ function renderBeasts(box) {
 
 function beastDetail(id) {
   const B = BEASTS[id], g = GEMS[id];
-  const lv = beastLevel(id), n = jewelStock(id);
-  const now = lv ? statText(B.stat, beastValue(id)) : '—';
-  const next = statText(B.stat, beastValue(id, lv + 1));
-  const ov = el(`<div class="screen dim at-over">
-    <div class="panel gem-detail beast-detail" style="--c:${gemColor(id)}">
-      <div class="bd-art ${lv ? '' : 'none'}"><img src="${beastIcon(id, 200)}"></div>
+  const ov = el(`<div class="screen dim at-over"><div class="panel gem-detail beast-detail" style="--c:${gemColor(id)}"></div></div>`);
+  const box = $('.panel', ov);
+  // 強化しても画面は出し直さず、変わったところだけ書き換える
+  const draw = () => {
+    const lv = beastLevel(id), n = jewelStock(id);
+    setHTML(box, `<div class="bd-art ${lv ? '' : 'none'}"><img src="${beastIcon(id, 200)}"></div>
       <div class="gd-name">${B.name}</div>
       <div class="rrow2"><span>レベル</span><b>${lv ? `Lv ${lv}` : '未召喚'}</b></div>
-      <div class="rrow2"><span>効果</span><b>${now}</b></div>
-      <div class="rrow2"><span>${lv ? '強化後' : '召喚後'}</span><b>${next}</b></div>
+      <div class="rrow2"><span>効果</span><b>${lv ? statText(B.stat, beastValue(id)) : '—'}</b></div>
+      <div class="rrow2"><span>${lv ? '強化後' : '召喚後'}</span><b>${statText(B.stat, beastValue(id, lv + 1))}</b></div>
       <div class="rrow2"><span>${g.jp}の所持数</span><b>${n}</b></div>
       <div class="pfoot"><button class="btn big primary" id="bup" ${n >= BEAST_COST ? '' : 'disabled'}>${lv ? '強化' : '召喚'}<span class="sub">${g.jp} ×${BEAST_COST}</span></button>
-      <button class="btn" id="ok">閉じる</button></div>
-    </div></div>`);
+      <button class="btn" id="ok">閉じる</button></div>`);
+  };
+  draw();
   $('#screens').appendChild(ov);
-  const close = () => { ov.remove(); reopen('beasts'); };
-  $('#ok', ov).onclick = () => { audio.tap(); close(); };
-  cornerBtn(ov, $('#ok', ov));
-  ov.onclick = (e) => { if (e.target === ov) close(); };
-  $('#bup', ov).onclick = () => {
+  // 何も変えていなければ、後ろの一覧はそのまま
+  let changed = false;
+  const close = () => { audio.tap(); ov.remove(); if (changed) reopen('beasts'); };
+  cornerBtn(ov, close);
+  ov.onclick = (e) => {
+    if (e.target === ov || e.target.closest('#ok')) { close(); return; }
+    const b = e.target.closest('#bup');
+    if (!b || b.disabled) return;
+    const first = !beastLevel(id);
     if (!raiseBeast(id)) return;
+    changed = true;
     persist();
     metaAch();
     haptic();
-    lv ? audio.levelUp() : audio.bigWin();
-    ov.remove();
-    beastDetail(id);
-    const art = $('.bd-art', $('#screens').lastElementChild);
-    if (art) art.classList.add('pop');
+    first ? audio.bigWin() : audio.levelUp();
+    draw();
+    // 召喚は影から現れる動き、強化は絵が軽く弾む動き
+    const art = $('.bd-art', box);
+    art.classList.remove('pop', 'bump');
+    void art.offsetWidth;
+    art.classList.add(first ? 'pop' : 'bump');
   };
 }
 
@@ -681,7 +693,7 @@ function auctionTabs(box, black) {
     <button class="tab ${black ? '' : 'on'}" data-t="auction">オークション</button>
     <button class="tab ${black ? 'on' : ''}" data-t="auction2">裏オークション${!black && save.auction2 && save.auction2.lots && save.auction2.lots[save.auction2.cur] && !save.auction2.seen ? '<i class="tab-new">NEW</i>' : ''}</button>
   </div>`);
-  t.querySelectorAll('.tab').forEach((b) => (b.onclick = () => { audio.tap(); showAtelier(b.dataset.t); }));
+  t.querySelectorAll('.tab').forEach((b) => (b.onclick = () => { audio.tap(); if (!b.classList.contains('on')) showAtelier(b.dataset.t); }));
   box.appendChild(t);
 }
 
