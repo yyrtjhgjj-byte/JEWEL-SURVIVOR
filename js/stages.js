@@ -451,12 +451,12 @@ for (const st of STAGES) {
 export const STAGE_BY_ID = Object.fromEntries(STAGES.map((s) => [s.id, s]));
 
 // ヒートを入れた通常のランの敵の強さ（heatMods を掛ける前）。ヒートが高いほど、ほかのステージもいちばん強いステージの強さに近づける
-// （育ちきっていても、ヒートを上げればどのステージでも歯ごたえが出るように）。HEAT_PULL：最大のヒートで近づく割合
+// （育ちきっていても、ヒートを上げればどのステージでも歯ごたえが出るように）。HEAT_PULL：HEAT_FULL で近づく割合（それより上のヒートでは増えない）
 const HEAT_PULL = 0.5;
 // いちばん敵の硬いステージ（最後のステージとは限らない）
 const TOP_RUN = STAGES.reduce((a, s) => (s.run.hp > a.run.hp ? s : a)).run;
 export function runPower(st, heat) {
-  const L = TOP_RUN, k = HEAT_PULL * Math.min(1, heat / HEAT_MAX);
+  const L = TOP_RUN, k = HEAT_PULL * Math.min(1, heat / HEAT_FULL);
   const up = (L.hp / st.run.hp) ** k;
   return { ...st.run, hp: st.run.hp * up, dmg: st.run.dmg * (L.dmg / st.run.dmg) ** k, boss: Object.fromEntries(Object.entries(st.run.boss).map(([id, v]) => [id, v * up])) };
 }
@@ -541,15 +541,17 @@ export function enemyChapter(id) {
   return 1;
 }
 
-// ヒート（難易度上昇）。レベルごとの補正
-export const HEAT_MAX = 20;
+// ヒート（難易度上昇）。レベルごとの補正。
+// HEAT_FULL より上は、HP・攻撃力・コインだけが伸びる（速さと湧く数まで伸ばすと、避けようがなくなり、重くもなる）
+export const HEAT_MAX = 99, HEAT_FULL = 20;
 export function heatMods(h) {
+  const m = Math.min(h, HEAT_FULL);
   return {
     hp: 1 + 0.25 * h,
     dmg: 1 + 0.12 * h,
     // 敵の速さは HEAT 10 を超えると伸びを緩める（速すぎると逃げ場がなくなる）
-    speed: 1 + 0.05 * Math.min(h, 10) + 0.02 * Math.max(0, h - 10),
-    spawn: 1 + 0.1 * h,
+    speed: 1 + 0.05 * Math.min(m, 10) + 0.02 * Math.max(0, m - 10),
+    spawn: 1 + 0.1 * m,
     coin: 1 + 0.3 * h,
   };
 }

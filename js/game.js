@@ -6,7 +6,7 @@ import {
   charmLbMax, charmLbPer,
 } from './data.js';
 import { TAU, rand, randi, pick, chance, weightedPick, mix, ease } from './util.js';
-import { STAGES, STAGE_BY_ID, HEAT_MAX, heatMods, runPower, TIME_SCALE, rushStep } from './stages.js';
+import { STAGES, STAGE_BY_ID, HEAT_FULL, heatMods, runPower, TIME_SCALE, rushStep } from './stages.js';
 import { AI, onEnemyKilled, thiefTick, spillEaten, spawnWall, tickWalls, moveInWall } from './enemies.js';
 import { FORM2, harmless, drawOuroboros, drawDevour } from './ouroboros.js';
 import { SERPENT_WARM, warmSerpent } from './serpent.js';
@@ -239,7 +239,7 @@ export class Game {
     this.stageTime = this.stage.time;
     // 時間で進むラン（BOSS モード・トレーニングではない）の敵の強さ（stages.js の RUN）。
     // CHAOS は全ステージのクリア後なので、前のステージも最後のステージの強さに近づけておく（最大のヒートのときと同じ割合）
-    this.run = opts.rush || opts.train ? null : runPower(this.stage, this.chaos ? HEAT_MAX : this.heat);
+    this.run = opts.rush || opts.train ? null : runPower(this.stage, this.chaos ? HEAT_FULL : this.heat);
     this.stageDmg = (this.run || this.stage).dmg * this.heatM.dmg;
     this.lasers = [];
     this.warns = [];
