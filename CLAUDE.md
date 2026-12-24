@@ -96,7 +96,7 @@
 | sw.js | Service Worker（ネットワーク優先） |
 | tools/test/ | Playwright のテストと計測（§7） |
 | TODO-gems.md | 未実装の宝石の候補（ユーザーのリスト）と、元ネタのジュエルパワー |
-| TODO-beasts.md | 百獣の宿題（エゾヒグマの能力の候補・3D モデルの作り直し） |
+| TODO-beasts.md | 百獣の宿題（被ダメージの天井の案・3D モデルの作り直し） |
 | TODO-legends.md | 伝説の宝石の下調べ（出典・換算・本物のカット。光線追跡で足すもの） |
 | ISSUES.md | 未解決の事案（原因がわからず、再発したら直すもの） |
 
