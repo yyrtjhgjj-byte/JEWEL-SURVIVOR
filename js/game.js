@@ -2164,6 +2164,14 @@ export class Game {
     this.fx.ring(x, y, 4, 40, 0.35, '#ffe39a', 4);
   }
 
+  // ボスと戦っている間か
+  fighting() {
+    return this.enemies.some((e) => e.alive && e.boss);
+  }
+  // ステージのギミックの知らせ。ボスと戦っている間は字を出さない（ボスの知らせを埋もれさせない。予告の絵と音は出る）
+  gimmickBanner(text, kind, sub) {
+    if (!this.fighting()) this.hooks.banner(text, kind, sub);
+  }
   startFever() {
     this.feverDur = 10 + this.stats.feverUp; // 上位工房「フィーバー延長」
     this.feverT = this.feverDur;
@@ -2172,7 +2180,7 @@ export class Game {
     this.feverNeed = Math.round(this.feverNeed * 1.35);
     audio.fever();
     audio.tempoMul = FEVER_TEMPO;
-    this.hooks.fever(true, this.feverDur);
+    this.hooks.fever(true, this.feverDur, this.fighting());
     this.fx.confetti(this.player.x, this.player.y, 50, 420);
   }
 
