@@ -883,7 +883,7 @@ export class Game {
     e.atk2 = 5;
     this.boss = e;
     this.hooks.bossBar(e);
-    this.hooks.banner(ENEMIES[ev.enemy].name, 'boss', `${lap + 1} 周目 ・ ${(this.rushKills % n) + 1} / ${n}${lap ? ` ・ ×${rushStep(this.stage) ** lap}` : ''}`);
+    this.hooks.banner(ENEMIES[ev.enemy].name, 'boss', `${lap + 1} 周目 ・ ${(this.rushKills % n) + 1} / ${n}`);
     // keepBgm のステージ（アザトース）は、目覚めの曲のまま次の周に入らないよう、ボスが出るたびにステージの曲へ戻す
     audio.playBgm(hs.keepBgm ? hs.bgm : this.bossBgm(ev.enemy, hs));
     this.fx.shake(12);
@@ -1103,7 +1103,7 @@ export class Game {
       this.sideBanner('SURROUNDED', 'swarm', '包囲された');
     } else if (ev.type === 'wall') {
       spawnWall(this, ev.enemy);
-      this.sideBanner('WALL', 'swarm', '敵の壁 — 穴を開けて通り抜けて');
+      this.sideBanner('WALL', 'swarm', '敵の壁が迫る');
       audio.whoosh();
     } else if (ev.type === 'thief') {
       const a = rand(TAU), d = this.viewR * 0.55;
@@ -1847,7 +1847,7 @@ export class Game {
     this.fx.ring(e.x, e.y, e.r, e.r * 3, 0.5, '#ffe39a', 10);
     this.fx.burst(e.x, e.y, '#ffe39a', 30, 320, 0.7, 14);
     this.fx.shake(10);
-    this.hooks.banner('BREAK', 'break', `${BREAK_TIME}秒間 被ダメージ×2`);
+    this.hooks.banner('BREAK', 'break');
     audio.bossBreak();
   }
 
@@ -1951,7 +1951,7 @@ export class Game {
       audio.evolve();
     }
     // 渾沌は七つ目の穴（口）が開いて死ぬ
-    this.hooks.banner(e.ai === 'konton' ? '七日ニシテ渾沌死ス' : e.ai === 'ouroboros' ? '賢者の石、成れり' : 'BOSS DEFEATED', 'victory', ENEMIES[e.type].name + ' 撃破');
+    this.hooks.banner(e.ai === 'konton' ? '七日ニシテ渾沌死ス' : e.ai === 'ouroboros' ? '賢者の石、成れり' : 'BOSS DEFEATED', 'victory');
     // BOSS モードは宝箱を拾わず、撃破の演出のあとそのまま BOSS TREASURE の画面を開く
     // 中身はそれまでに倒した数だけ多い（1 体目 +0、2 体目 +1 …。ユーザーの指定）
     if (this.rush) {
@@ -1976,7 +1976,7 @@ export class Game {
       this.rushRough(e, false);
       if (this.rushKills % this.rushOrder.length === 0) {
         this.rushRough(e, true);
-        this.hooks.banner(`${this.rushKills / this.rushOrder.length} 周 達成`, 'victory', `次の周は ×${this.rushMul()}`);
+        this.hooks.banner(`${this.rushKills / this.rushOrder.length} 周 達成`, 'victory');
       }
     }
     this.lasers.length = 0;
@@ -1988,7 +1988,7 @@ export class Game {
     this.ebullets.length = 0;
     if (last) {
       if (this.endless) {
-        this.hooks.banner('STAGE CLEAR', 'victory', 'ENDLESS 続行');
+        this.hooks.banner('ENDLESS 突入', 'victory');
         return;
       }
       // 残っている敵と予告も、その場で消す（倒した数・経験値・コインには入れない）
@@ -2113,7 +2113,6 @@ export class Game {
         if (pk.kind === 'chest' || pk.kind === 'bigchest') { pk.x = p.x + rand(-50, 50); pk.y = p.y + rand(-50, 50); }
         else pk.vac = true;
       }
-      this.sideBanner('LODESTONE', 'item', 'すべてを引き寄せた');
       audio.magnet();
     }
     // 呪われた宝石：1 分ごとにエリート
@@ -2135,7 +2134,7 @@ export class Game {
     // 黄金の天秤
     if (this.goldFeverT > 0) {
       this.goldFeverT -= dt;
-      if (this.goldFeverT <= 0) this.sideBanner('GOLD FEVER END', 'item', '');
+      if (this.goldFeverT <= 0) this.sideBanner('GOLD FEVER END', 'item');
     }
     this.goldFeverCd = Math.max(0, this.goldFeverCd - dt);
   }
@@ -2144,7 +2143,7 @@ export class Game {
     if (this.goldFeverCd <= 0 && chance(0.06)) {
       this.goldFeverT = 8;
       this.goldFeverCd = 30;
-      this.sideBanner('GOLD FEVER', 'fever', '8秒間 敵がコインを落とし、コインで回復');
+      this.sideBanner('GOLD FEVER', 'fever', 'コインで回復');
       audio.bigWin();
     }
   }
@@ -2177,7 +2176,7 @@ export class Game {
     this.feverNeed = Math.round(this.feverNeed * 1.35);
     audio.fever();
     audio.tempoMul = FEVER_TEMPO;
-    this.hooks.fever(true, this.feverDur, this.fighting());
+    this.hooks.fever(true, this.fighting());
     this.fx.confetti(this.player.x, this.player.y, 50, 420);
   }
 
@@ -2241,7 +2240,7 @@ export class Game {
       p.iT = 2.5;
       p.reviveT = 2.5; // 溶岩など、無敵時間を無視するダメージも受けない
       this.reviveFlash();
-      this.hooks.banner('REVIVE', 'victory', mal ? 'マラカイトが砕けた' : '光は再び灯る');
+      this.hooks.banner('REVIVE', 'victory', mal ? 'マラカイトが砕けた' : '復活');
       audio.heal();
       return;
     }
@@ -2364,7 +2363,7 @@ export class Game {
         break;
       case 'magnet':
         for (const q of this.pickups) if (q.kind === 'xp' || q.kind === 'coin') q.vac = true;
-        this.sideBanner('MAGNET', 'item', '全経験値を回収');
+        this.sideBanner('MAGNET', 'item');
         audio.magnet();
         break;
       case 'rough': {
@@ -2380,7 +2379,7 @@ export class Game {
         break;
       case 'clock':
         this.timeStopT = 6;
-        this.sideBanner('TIME STOP', 'item', '6秒間 ボス以外の敵が停止');
+        this.sideBanner('TIME STOP', 'item');
         audio.timeStop();
         break;
       case 'chest':
@@ -2429,7 +2428,7 @@ export class Game {
     gemBlast(this.fx, p.x, p.y, this.viewR);
     this.fx.shake(8);
     audio.gemBomb();
-    this.sideBanner('JEWEL FLASH', 'item', '画面内の敵を一掃');
+    this.sideBanner('JEWEL FLASH', 'item');
   }
   // 画面内の敵を一掃し、敵弾を消す
   clearView() {

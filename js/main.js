@@ -11,7 +11,7 @@ import { isBiz2, fromOld, runBoost } from './biz.js';
 import { checkPast } from './rebirth.js';
 import { ACHIEVEMENTS, CHAR_IDS, GEMS, ENEMIES, SHOP, UPPER_SHOP, shopCost, refundCut } from './data.js';
 import { openByGem } from './atelier.js';
-import { STAGES, STAGE_BY_ID, stageTag, rushStep, GATES, GATE_NAME, gateOpen, noteOpened, openedBefore, showable } from './stages.js';
+import { STAGES, STAGE_BY_ID, stageTag, GATES, GATE_NAME, gateOpen, noteOpened, openedBefore, showable } from './stages.js';
 import { starSprite, clearEnemySprites, warmEnemySprites, readyBossArt, playerArt } from './render.js';
 import { dropBossArt } from './boss-art.js';
 import { near30, preloadImages } from './util.js';
@@ -180,7 +180,7 @@ const hooks = {
   hud: (g) => UI.hud(g),
   banner: (t, k, s) => UI.banner(t, k, s),
   bossBar: (e) => UI.bossBar(e),
-  fever: (on, sec, quiet) => UI.feverUI(on, sec, quiet),
+  fever: (on, quiet) => UI.feverUI(on, quiet),
   coinPop: () => UI.coinPop(),
   haptic: () => UI.haptic(),
   levelUp: (g, done) => UI.levelUp(g, done),
@@ -268,7 +268,7 @@ function startGame(charId, opt = {}) {
     UI.banner('TRAINING', 'start', opt.train.target === 'crowd' ? '群れ' : '木人');
   } else if (opt.rush) {
     // 最高記録の続きから始めるときは、まとめの画面（rushWarp）が開くのでバナーは出さない
-    if (!game.rushFrom) UI.banner('BOSS RUSH', 'start', `${stage.finale ? `第${stage.finale}章の最終ボス` : `STAGE ${stage.no} のボス`} ${game.rushOrder.length} 体 ・ 1 周ごとに ×${rushStep(stage)}`);
+    if (!game.rushFrom) UI.banner('BOSS RUSH', 'start', `${stage.finale ? `第${stage.finale}章の最終ボス` : `STAGE ${stage.no} のボス`} ${game.rushOrder.length} 体`);
     save.stats.runs++;
   } else {
     UI.banner(stage.en, 'start', `${game.chaos ? 'CHAOS ・ ' : ''}${m}:00 — ${ENEMIES[stage.finalBoss].name}を撃破せよ`);

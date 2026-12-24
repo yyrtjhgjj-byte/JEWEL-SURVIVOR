@@ -38,12 +38,12 @@ const RAINBOW = ['#ff5f7a', '#ffb03d', '#ffe85f', '#7fff8a', '#5fd0ff', '#9a7fff
 
 // 渾沌の穴（竅）が開いたときの説明
 const HOLE_TEXT = [
-  '目が開いた — 狙って撃ってくる',
+  '目が開いた',
   'もう一つの目が開いた',
-  '耳が開いた — 足音を聴いて狙ってくる',
+  '耳が開いた',
   'もう一つの耳が開いた',
-  '鼻が開いた — 吸い込んで、吐き出す',
-  'もう一つの鼻が開いた — 残るは口ひとつ',
+  '鼻が開いた',
+  'もう一つの鼻が開いた',
 ];
 
 // 檮杌の洪水：画面の外から、隙間（弾 5 つぶん）のある水の弾の壁が押し寄せる。怒ると 2 枚
@@ -64,7 +64,7 @@ function floodWall(g, e, enraged) {
       g.ebullets.push({ x: cx + nx * k, y: cy + ny * k, vx: ux * 115, vy: uy * 115, r: 9, dmg: e.dmg * 0.6, life: 12, color: '#3fd8b0' });
     }
   }
-  g.hooks.banner('FLOOD', 'warning', '洪水が押し寄せる — 隙間を抜けろ');
+  g.hooks.banner('FLOOD', 'warning', '洪水が押し寄せる');
   audio.whoosh();
 }
 
@@ -585,7 +585,7 @@ export const AI = {
       e.pipers[0].pipeN = n;
       g.boss = e.pipers[0];
       g.hooks.bossBar(g.boss);
-      g.hooks.banner('THE OUTER PIPERS', 'boss', '眠れる王を取り巻く奏者を倒せ');
+      g.hooks.banner('THE OUTER PIPERS', 'boss', '奏者を倒せ');
     }
     if (!e.azWoke) {
       mv.spd = 0;
@@ -700,10 +700,10 @@ export const AI = {
       e.qkPat = (e.qkPat + 1) % 3;
       if (e.qkPat === 0) {
         e.pounce = enraged ? 3 : 2;
-        g.hooks.banner('POUNCE', 'warning', '続けざまに飛びかかってくる');
+        g.hooks.banner('POUNCE', 'warning', '飛びかかってくる');
       } else if (e.qkPat === 1) {
         e.northT = 3.4;
-        g.hooks.banner('NORTH WIND', 'warning', '北風 — 上から風の刃が降る');
+        g.hooks.banner('NORTH WIND', 'warning', '風の刃が降る');
         audio.whoosh();
       } else {
         const R = g.viewR * 0.8;
@@ -815,7 +815,7 @@ export const AI = {
       e.ttPat = (e.ttPat + 1) % 3;
       if (e.ttPat === 0) {
         e.devourT = 3.2;
-        g.hooks.banner('DEVOUR', 'warning', '吸い込まれる — 食べたものはダウンで吐き出す');
+        g.hooks.banner('DEVOUR', 'warning', '吸い込まれる');
         audio.warning();
       } else if (e.ttPat === 1) {
         const R = g.viewR * 0.8;
@@ -901,7 +901,7 @@ export const AI = {
         e.kn4 = 7;
         e.breathT = 2.2;
         e.blown = false;
-        g.hooks.banner('BREATH', 'warning', '吸い込んで、吐き出す');
+        g.hooks.banner('BREATH', 'warning', '吸い込み、吐き出す');
       }
     }
     if (e.breathT > 0) {
@@ -963,7 +963,7 @@ export const AI = {
       e.lrPat = (e.lrPat + 1) % 4;
       if (e.lrPat === 0) {
         e.breathT = 2.2;
-        g.hooks.banner('FIRE BREATH', 'warning', '炎の息 — 首を振りながら火を吐く');
+        g.hooks.banner('FIRE BREATH', 'warning', '炎の息');
         audio.warning();
       } else if (e.lrPat === 1) {
         // 焼ける地面：自機の周りの輪が燃え上がり、少し遅れて足元も燃える
@@ -977,11 +977,11 @@ export const AI = {
             if (Math.hypot(g2.player.x - x, g2.player.y - y) < 48 + g2.player.r) g2.hurtPlayer(e.dmg * 0.9);
           }, e);
         }
-        g.hooks.banner('CALCINATIO', 'warning', '焼ける地面 — 周りの輪と足元が燃え上がる');
+        g.hooks.banner('CALCINATIO', 'warning', '焼ける地面');
         audio.whoosh();
       } else if (e.lrPat === 2) {
         e.pounce = enraged ? 3 : 2;
-        g.hooks.banner('POUNCE', 'warning', '続けざまに飛びかかってくる');
+        g.hooks.banner('POUNCE', 'warning', '飛びかかってくる');
       } else {
         const R = g.viewR * 0.8;
         for (let i = 0; i < (enraged ? 4 : 3); i++) { const a = rand(TAU); g.spawnEnemy('hinoko', p.x + Math.cos(a) * R, p.y + Math.sin(a) * R); }
@@ -1020,7 +1020,7 @@ export const AI = {
             if (Math.hypot(g2.player.x - x, g2.player.y - y) < 44 + g2.player.r) g2.hurtPlayer(e.dmg * 0.85);
           }, e);
         }
-        g.hooks.banner('ACID RAIN', 'warning', '呑んだ太陽を溶かした酸が降る');
+        g.hooks.banner('ACID RAIN', 'warning', '酸が降る');
       }
       return;
     }
@@ -1035,7 +1035,7 @@ export const AI = {
       e.lvPat = (e.lvPat + 1) % 4;
       if (e.lvPat === 0) {
         e.devourT = 2.6;
-        g.hooks.banner('DEVOUR THE SUN', 'warning', '太陽を呑み込む — このあと酸が降る');
+        g.hooks.banner('DEVOUR THE SUN', 'warning', '太陽を呑む');
         audio.warning();
       } else if (e.lvPat === 1) {
         // 溶媒の輪：隙間のある遅い輪を重ねる
@@ -1069,7 +1069,7 @@ export const AI = {
       e.eagle = o;
       g.fx.burst(e.x, e.y - e.r, '#f4f8ff', 30, 260, 0.7, 12);
       g.fx.shake(12);
-      g.hooks.banner('SEPARATIO', 'boss', '白鷲が飛び立った — 天のものと地のものが分かれる');
+      g.hooks.banner('SEPARATIO', 'boss', '白鷲が飛び立った');
       audio.evolve();
     }
     mv.spd *= 0.7;
@@ -1097,7 +1097,7 @@ export const AI = {
       if (e.bfPat === 0) {
         startDash(e, p, 0.8);
         e.leapLand = true;
-        g.hooks.banner('LEAP', 'warning', '跳びかかり — 着地で泥の輪');
+        g.hooks.banner('LEAP', 'warning', '跳びかかり');
       } else if (e.bfPat === 1) {
         // 舌：自機の方へ一直線（予告のあと伸びる）
         laser(g, e, Math.atan2(p.y - e.y, p.x - e.x), { tele: 0.8, dur: 0.5, w: 22, len: 520, color: '#ff8aa0', mul: 0.9 });
@@ -1138,14 +1138,14 @@ export const AI = {
     if (!enraged && e.rbSwap <= 0) {
       e.rbSwap = 7;
       e.rbMode = 1 - e.rbMode;
-      g.hooks.banner(e.rbMode ? 'LUNA' : 'SOL', 'warning', e.rbMode ? '月の頭が目覚めた — 三日月の波' : '日の頭が目覚めた — 光の輪');
+      g.hooks.banner(e.rbMode ? 'LUNA' : 'SOL', 'warning', e.rbMode ? '月の頭が目覚めた' : '日の頭が目覚めた');
     }
     if (enraged && !e.rbBoth) {
       e.rbBoth = true;
       g.ebullets.length = 0;
       // 名前と光は、ステージの得する合体（CONIUNCTIO、金の光）と分ける。RES BINA はレビスの語源「二つのもの」
       g.fx.screenFlash(0.5, '#7f8cff');
-      g.hooks.banner('RES BINA', 'boss', '両方の頭が目覚めた — 光の輪と三日月の波');
+      g.hooks.banner('RES BINA', 'boss', '両頭が目覚めた');
       audio.evolve();
     }
     const sun = enraged || e.rbMode === 0, moon = enraged || e.rbMode === 1;
@@ -1207,7 +1207,7 @@ export const AI = {
           laser(g, e, a0 + k * 0.42, { tele: 1.0, dur: 1.4, w: 14, len: 640, color: RAINBOW[(i * 2) % 6], mul: 0.7, va: k * 0.05 });
         }
         // 得する色の輪（CAUDA PAVONIS）と名前を分ける。百の目を持つアルゴスの目が、孔雀の尾の模様になった
-        g.hooks.banner('OCULI ARGI', 'warning', '尾を広げた — 目玉模様から光線');
+        g.hooks.banner('OCULI ARGI', 'warning', '尾を広げた');
         audio.warning();
       } else if (e.pvPat === 1) {
         // 羽根の雨：自機の周りに羽根が刺さる
@@ -1244,7 +1244,7 @@ export const AI = {
       if (st === 2) {
         g.ebullets.length = 0;
         for (let i = 0; i < 24; i++) shoot(g, e, (i / 24) * TAU, rand(140, 220), 7, { color: '#e8f8ff', mul: 0.5, life: 2.5 });
-        g.hooks.banner('THE FLASK SHATTERS', 'boss', 'フラスコが割れた — ホムンクルスが外へ出る');
+        g.hooks.banner('THE FLASK SHATTERS', 'boss', 'フラスコが割れた');
         audio.evolve();
       } else {
         g.hooks.banner('CRACK', 'warning', 'フラスコにひびが入った');
@@ -1277,7 +1277,7 @@ export const AI = {
             if (Math.hypot(g2.player.x - x, g2.player.y - y) < 42 + g2.player.r) g2.hurtPlayer(e.dmg * 0.85);
           }, e);
         }
-        g.hooks.banner('ASCENDIT ・ DESCENDIT', 'warning', '湯気が昇り、雫になって降る');
+        g.hooks.banner('ASCENDIT ・ DESCENDIT', 'warning', '雫が降る');
       } else if (e.hmPat === 1) {
         // 泡の輪：大きくて遅い泡（外へ出たあとは突進も）
         const n = 12, off = rand(TAU);
