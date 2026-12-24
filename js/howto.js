@@ -9,7 +9,7 @@ import { ELEMENTS, GEM_ELEMENT } from './elements.js';
 import { gemIcon, roughIcon, shopIcon, pickaxeIcon, gavelIcon, enemyIcon, artifactIcon, itemSprite, xpSprite, coinIcon } from './render.js';
 import { hasRaw } from './gem-gl.js';
 import { ROUGH } from './atelier.js';
-import { beastIcon, BEAST_BULK } from './beasts.js';
+import { beastIcon, BEAST_BULK, BEAST_COST, BEAST_STAGE } from './beasts.js';
 import { BREAK_TIME, RUSH_GAP, THIEF_LIFE } from './game.js';
 import { GATES, GATE_NAME, HEAT_MAX, HEAT_JUMP, RUSH_JUMP, hidden } from './stages.js';
 import { save } from './save.js';
@@ -280,9 +280,9 @@ export function helpTopics() {
     },
     beasts: {
       en: 'BEASTS', jp: '百獣', icon: () => beastIcon('sapphire'),
-      lead: '同じ宝石を 10 個消費し、対応する宝石彫刻を召喚・強化します。',
+      lead: '同じ宝石を使って、対応する宝石彫刻を召喚・強化します。',
       parts: [
-        { h: '召喚・強化とボーナス', p: `召喚と 10 個ごとの強化で固有永続ボーナスが上昇（上限なし）。Lv ${BEAST_BULK} を超えると、持っている宝石の分をまとめて強化します。さらに召喚済み 1 種につき与ダメージ +5%。使用してもコレクション練度は下がりません。` },
+        { h: '召喚・強化とボーナス', p: `召喚と強化で固有の永続ボーナスが上がります（上限なし）。必要な宝石は ${BEAST_COST} 個からで、${BEAST_STAGE} レベルごとに 2 倍になります。Lv ${BEAST_BULK} を超えると、持っている宝石の分をまとめて強化します。さらに召喚済み 1 種につき与ダメージ +5%。使用してもコレクション練度は下がりません。` },
         { h: '移動速度の調節', p: 'パピヨンは、詳細のつまみで使う値を下げられます。' },
       ],
     },
