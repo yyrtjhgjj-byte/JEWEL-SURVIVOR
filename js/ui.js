@@ -2886,7 +2886,6 @@ export function results(res, cleared, extra) {
     ...(res.rush ? [] : [['レベル', 'LV ' + res.level, extra.newBest.level]]),
     ['総ダメージ', fmt(res.damage), extra.newBest.damage],
     ['最大コンボ', fmt(res.maxCombo), false],
-    ['進化', String(res.evolved), false],
     ...(res.rush ? [] : [['フィーバー', String(res.fevers), false]]),
   ];
   rows.forEach(([k, v, nb]) => rowsEl.appendChild(el(`<div class="rrow"><span>${k}</span><b>${v}${nb ? '<span class="new">NEW RECORD</span>' : ''}</b></div>`)));

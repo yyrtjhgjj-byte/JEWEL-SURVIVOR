@@ -15,7 +15,8 @@
 // 13. コマ送り：画面の更新の時刻が丸められたり揺れたりして届いても、どのコマも同じだけ進み、時間もずれないか
 // 14. 凍結と時間停止：ボスとその胴には効かず、雑魚には効くか
 // 15. 敵の壁：横へ動いても端が見えず、空いた穴の位置が動かず、通り過ぎたら消えるか。逃げ続けたら崩れるか。時間停止で止まるか
-// 16. 最終ボスの撃破：残りの敵・弾・予告がその場で消え、新しく出ず、宝箱は出ずに中のコインだけ増えるか。ENDLESS では変わらないか
+// 16. 最終ボスの撃破：残りの敵・弾・予告がその場で消え、新しく出ず、宝箱は出ずに中のコインだけ増えるか。
+//     時計が止まり、レベルアップの画面もフィーバーも出ないか。ENDLESS では変わらないか
 const { chromium } = require('playwright');
 const BASE = process.env.BASE || 'http://localhost:8123';
 const KEY = 'jewel-survivor-save-v1', PAST = 'jewel-survivor-past-v1';
@@ -618,7 +619,8 @@ const freeze = () => {
     const p = await page('?auto=ruby&god&stage=wastes' + (endless ? '&endless' : ''), freeze);
     const r = await p.evaluate(() => {
       const g = window.__game, P = g.player, live = () => g.enemies.filter((e) => e.alive && !e.prop).length;
-      const step = (n) => { let m = 0; for (let i = 0; i < n; i++) { g.modalQueue.length = 0; g.state = 'play'; P.x = 9000; g.update(1 / 60); m = Math.max(m, live()); } return m; };
+      let modals = 0;
+      const step = (n) => { let m = 0; for (let i = 0; i < n; i++) { modals += g.modalQueue.length + (g.state === 'modal' ? 1 : 0); g.modalQueue.length = 0; g.state = 'play'; g.update(1 / 60); m = Math.max(m, live()); } return m; };
       g.time = g.clock = g.stageTime; g.eventIdx = g.stage.events.length;
       g.runEvent({ type: 'boss', enemy: 'boss2' });
       g.runEvent({ type: 'boss', enemy: g.stage.finalBoss });
@@ -628,14 +630,20 @@ const freeze = () => {
       g.ebullets.push({ x: 50, y: 50, vx: 0, vy: 0, r: 8, dmg: 1, life: 9 });
       g.warns.push({ x: 0, y: 0, r: 30, t: 0, T: 9, color: '#fff', fn() {}, owner: null });
       const bars = [], bar = g.hooks.bossBar; g.hooks.bossBar = (e) => { bars.push(e ? e.type : null); bar(e); };
-      const before = live();
+      g.modalQueue.push({ type: 'level' });
+      g.feverT = 0; g.feverGauge = g.feverNeed - 1;
+      const before = live(), fv = g.fevers, lv = g.level, t0 = g.time;
       g.damage(b, 1e12, { fixed: true });
       const out = { 前: before, 直後: live(), 弾: g.ebullets.length, 予告: g.warns.length, 宝箱: g.pickups.filter((x) => x.kind === 'bigchest').length, ボスの表示: bars.at(-1) };
+      // 落ちた経験値を全部拾う。エリートの宝箱も 1 つ置く
+      g.dropPickup('chest', P.x, P.y);
+      for (const k of g.pickups) { k.x = P.x; k.y = P.y; k.vx = k.vy = 0; }
       out.しばらく後 = step(150);
+      out.画面 = modals; out.フィーバー = g.fevers - fv; out.上がったレベル = g.level - lv; out.時計の進み = +(g.time - t0).toFixed(1);
       out.リザルトだけのコイン = g.results().coins - g.coins;
       return out;
     });
-    const ok = endless ? r.直後 > 40 && r.宝箱 === 1 && r.ボスの表示 === 'boss2' && r.リザルトだけのコイン === 0 : r.直後 === 0 && r.しばらく後 === 0 && r.予告 === 0 && r.宝箱 === 0 && r.ボスの表示 === null && r.リザルトだけのコイン >= 450;
+    const ok = endless ? r.直後 > 40 && r.宝箱 === 1 && r.画面 > 0 && r.フィーバー === 1 && r.時計の進み > 2 && r.ボスの表示 === 'boss2' && r.リザルトだけのコイン === 0 : r.直後 === 0 && r.しばらく後 === 0 && r.画面 === 0 && r.フィーバー === 0 && r.上がったレベル > 0 && r.時計の進み === 0 && r.予告 === 0 && r.宝箱 === 0 && r.ボスの表示 === null && r.リザルトだけのコイン >= 450;
     say(ok && r.前 > 60 && r.弾 === 0, '最終ボスの撃破' + (endless ? '（ENDLESS）' : ''), r);
     await p.context().close();
   };
