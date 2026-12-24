@@ -231,7 +231,7 @@ export class Hazards {
       }
       for (const r of this.rifts) {
         r.t += dt;
-        if (r.n < Math.floor(r.t / 0.9) && r.t < r.T - 0.5) {
+        if (r.n < Math.floor(r.t / 0.9) && r.t < r.T - 0.5 && !g.won()) {
           r.n++;
           for (let i = 0; i < 2; i++) g.spawnEnemy('phantom', r.x + rand(-20, 20), r.y + rand(-20, 20));
         }
