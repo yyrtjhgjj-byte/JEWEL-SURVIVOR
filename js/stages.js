@@ -2,6 +2,7 @@
 //  ステージ定義
 //  waves: [開始秒, 出現する敵, 同時出現上限, 1秒あたりの出現数]
 // =====================================================================
+import { canBeast, BEASTS, BEAST_IDS } from './beasts.js';
 
 // ステージ1（従来）の出現表
 const WAVES_WASTES = [
@@ -489,11 +490,11 @@ export function runPower(st, heat) {
 
 // 画面・モード・上位工房の一部を少しずつ開く：何番のステージをクリアすると開くか（表の順に、遊び方とリザルトにも出る）。
 // ステージのクリアでないものは { t: 条件の文, ok: 開いているか }
-// hide：開くまで、画面のどこにも名前や置き場所を出さない（hidden で見る）。百獣は全ステージをクリアしたあとのお楽しみ（ユーザーの指定）
+// hide：開くまで、画面のどこにも名前や置き場所を出さない（hidden で見る）。beasts2（あとから足した百獣）は全ステージをクリアしたあとのお楽しみ（ユーザーの指定）
 const allCleared = (s) => STAGES.every((st) => clearedNo(s, st.no));
-export const GATES = { mining: 1, exchange: 1, train: 1, boss: 2, auction: 3, biz: 4, masterworks: 5, beasts: { t: '全ステージをクリア', ok: allCleared, hide: true }, slot: 8, blackAuction: 10, hurry: 11, hyper: 11, endless: 11, legends: 12, mine100: 14 };
+export const GATES = { mining: 1, exchange: 1, train: 1, boss: 2, auction: 3, biz: 4, masterworks: 5, beasts: { t: '研磨を沢山行う', ok: (s) => canBeast(s, allCleared(s)) }, beasts2: { t: '全ステージをクリアする', ok: (s) => allCleared(s) && canBeast(s, true), hide: true }, slot: 8, blackAuction: 10, hurry: 11, hyper: 11, endless: 11, legends: 12, mine100: 14 };
 export const GATE_NAME = {
-  mining: '採掘', exchange: '交換所', train: 'トレーニング', boss: 'BOSS モード', auction: 'オークション', hurry: 'HURRY', biz: '経営', masterworks: '上位工房', beasts: '百獣',
+  mining: '採掘', exchange: '交換所', train: 'トレーニング', boss: 'BOSS モード', auction: 'オークション', hurry: 'HURRY', biz: '経営', masterworks: '上位工房', beasts: '百獣', beasts2: '新しい百獣',
   hyper: 'HYPER', slot: 'ジュエル・スロット', endless: 'ENDLESS', blackAuction: '裏オークション', legends: '伝説の宝石', mine100: '採掘 100 連',
 };
 export const gateText = (id) => GATES[id].t || `STAGE ${GATES[id]} をクリアで解放`;
@@ -501,6 +502,8 @@ const clearedNo = (s, no) => !!((s.stages || {})[STAGES[no - 1].id] || {}).clear
 // 開いているか。一度開いたものは save.opened に書いてあり、GATES の番号をあとから変えても閉じない
 export const gateOpen = (save, id) => !GATES[id] || !!(save.opened || {})[id] || (GATES[id].ok ? GATES[id].ok(save) : clearedNo(save, GATES[id]));
 export const hidden = (save, id) => !!(GATES[id] && GATES[id].hide) && !gateOpen(save, id);
+// 画面に並べる百獣。あとから足したものは、全ステージをクリアするまで数にも入れない（もう召喚してあるものは出す）
+export const beastIds = (save) => BEAST_IDS.filter((id) => !BEASTS[id].late || gateOpen(save, 'beasts2') || ((save.beasts || {})[id] || 0) > 0);
 // 開いているものを save.opened に書く。新しく書いたものを返す
 export function noteOpened(save) {
   const o = save.opened || (save.opened = {});
@@ -515,7 +518,7 @@ export function openedBefore(s, reborn) {
   const all = !reborn && (s.gates === undefined ? ((s.stats || {}).runs || 0) > 0 : !s.gates);
   const any = STAGES.some((st) => clearedNo(s, st.no)), upper = !!s.upperShop || has(1, 5);
   const now = {
-    mining: all || has(1), exchange: all || has(1), auction: all || has(2), beasts: all || Object.keys(s.beasts || {}).length > 0, biz: all || has(4) || !!s.biz,
+    mining: all || has(1), exchange: all || has(1), auction: all || has(2), beasts: all || has(3), biz: all || has(4) || !!s.biz,
     train: has(1), boss: has(1), hurry: any, hyper: any, endless: any, masterworks: upper, blackAuction: upper, mine100: upper, slot: has(6, 11), legends: has(12, 15),
   };
   return Object.fromEntries(Object.keys(now).filter((id) => now[id]).map((id) => [id, true]));
@@ -529,7 +532,7 @@ export const chaosOpen = (save) => save.chaosOpen || (save.chaosOpen = clearedNo
 
 // 開いたときに、置き場所まで連れて行って見せるもの（js/unlock.js。見せるかどうかはユーザーが 1 つずつ決めた）。並びは見せる順。
 // GATES に無いもの：heat（最初のクリアの 1 回だけ）・chaos・philos
-export const UNLOCK_SHOW = ['heat', 'hurry', 'hyper', 'endless', 'chaos', 'mining', 'exchange', 'auction', 'slot', 'legends', 'beasts', 'masterworks', 'philos', 'biz'];
+export const UNLOCK_SHOW = ['heat', 'hurry', 'hyper', 'endless', 'chaos', 'mining', 'exchange', 'auction', 'slot', 'legends', 'beasts', 'beasts2', 'masterworks', 'philos', 'biz'];
 const SHOW_OK = { heat: (s) => STAGES.some((st) => clearedNo(s, st.no)), chaos: chaosOpen, philos: philosOpen };
 export const showable = (save) => UNLOCK_SHOW.filter((id) => (SHOW_OK[id] ? SHOW_OK[id](save) : gateOpen(save, id)));
 

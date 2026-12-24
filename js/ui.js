@@ -9,13 +9,13 @@ import { gemIcon, chestIcon, coinIcon, roughIcon, artifactIcon, enemyImg, setEne
 import { mountLiveGem, liveId, GEM_LOOK } from './gem-gl.js';
 import { diagCrashes, diagLaunches, diagNotes, clearDiag, diagNote, diagNow } from './diag.js';
 import { ARTIFACTS, ARTIFACT_BY_ID, artifactUnlocked, unlockedArtifacts, artifactByAch, artNew, artSeen } from './artifacts.js';
-import { STAGES, STAGE_BY_ID, TUT_STAGE, HEAT_MAX, HEAT_FULL, heatTop, heatMods, runPower, CHAPTERS, enemyChapter, FINALE_STAGES, stageTag, rushStep, gateOpen, gateText, hidden, philosOpen, chaosOpen as chaosDone } from './stages.js';
+import { STAGES, STAGE_BY_ID, TUT_STAGE, HEAT_MAX, HEAT_FULL, heatTop, heatMods, runPower, CHAPTERS, enemyChapter, FINALE_STAGES, stageTag, rushStep, gateOpen, gateText, beastIds, philosOpen, chaosOpen as chaosDone } from './stages.js';
 import { playUnlocks, hasUnlocks, unlocking } from './unlock.js';
 import { fmt, fmtTime, pick, todayStr, setHTML, imgUrl } from './util.js';
 import { ELEMENTS, elemOf, elementMul } from './elements.js';
 import { rankClass, rankNeed, rankCoinMul, rankState } from './rank.js';
 import { lootList, lootOf, lootImg } from './loot.js';
-import { RARITY_ORDER, HOWTO_LOOP, helpGroups, helpTopicHTML, helpIndexHTML, flowMapHTML } from './howto.js';
+import { RARITY_ORDER, HOWTO_LOOP, HELP_GROUPS, helpTopicHTML, helpIndexHTML, flowMapHTML } from './howto.js';
 import { audio } from './audio.js';
 import { save, persist, resetSave, exportSave, parseBackup, importSave } from './save.js';
 import { ROUGH, ROUGH_IDS, totalRough, GRADES, COLLECTION_IDS, pickKey, pickRoughs } from './atelier.js';
@@ -379,7 +379,7 @@ function showHowTo() {
       node.scrollTop = 0;
     } else {
       // 最初は流れと「まず読む」項目だけ。残りは「くわしく」を開くと見出しごとに出す
-      const all = helpGroups().reduce((n, g) => n + g.ids.length, 0);
+      const all = HELP_GROUPS.reduce((n, g) => n + g.ids.length, 0);
       setHTML(box, `<div class="panel hp-loop">${HOWTO_LOOP.map((s, i) => `<div class="hl-step"><i>${i + 1}</i><div><b>${s.t}</b><p>${s.b}</p></div></div>`).join('')}</div>
         ${helpIndexHTML([{ en: 'FIRST', jp: 'まず読む', ids: HOWTO_FIRST }])}
         <button class="btn hp-more" id="hmore">${howtoMore ? 'くわしくを閉じる' : `くわしく<span class="sub">全 ${all} 項目</span>`}</button>
@@ -447,7 +447,7 @@ export function openHelp(spec) {
     ov.classList.toggle('deep', stack.length > 1);
     if (v[0] === '@') {
       const g = v.slice(1);
-      const groups = g ? helpGroups().filter((x) => x.id === g) : helpGroups();
+      const groups = g ? HELP_GROUPS.filter((x) => x.id === g) : HELP_GROUPS;
       setHTML(body, helpIndexHTML(groups) + (g ? '<button class="btn hp-more" data-all="1">ほかの項目</button>' : ''));
       body.scrollTop = 0;
       return;
@@ -1894,8 +1894,8 @@ export function achGain(a, art = true) {
   const r = art && artifactByAch(a.id);
   return [a.coins && `+${fmt(a.coins)} コイン`, a.unlock && `${GEMS[a.unlock].jp} 解放`, r && `秘宝「${r.name}」解放`].filter(Boolean);
 }
-// 実績の画面に並べるもの：まだ開いていない百獣の実績は、数にも入れない（取ってあるものは出す）
-export const achList = () => ACHIEVEMENTS.filter((a) => !(a.id.startsWith('beast') && hidden(save, 'beasts')) || save.achievements[a.id]);
+// 実績の画面に並べるもの：まだ現れていない百獣の実績（beast_宝石の id）は、数にも入れない（取ってあるものは出す）
+export const achList = () => { const pack = beastIds(save); return ACHIEVEMENTS.filter((a) => !a.id.startsWith('beast_') || pack.includes(a.id.slice(6)) || save.achievements[a.id]); };
 // 実績のメダル（data.js の ACHIEVEMENTS の m の順）
 const MEDALS = [['bronze', 'ブロンズ'], ['copper', 'カッパー'], ['silver', 'シルバー'], ['gold', 'ゴールド']];
 

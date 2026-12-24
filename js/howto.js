@@ -50,11 +50,8 @@ export const HOWTO_LOOP = [
   { t: '持ち帰る', b: 'コインと原石で工房強化・宝石研磨を進める。' },
 ];
 
-// 百獣は、開くまで名前を出さない（stages.js の hidden）
-const beast = (t) => (hidden(save, 'beasts') ? '' : t);
-
 // 項目の並び（遊び方の一覧の見出しごと）
-const HELP_GROUPS = [
+export const HELP_GROUPS = [
   { id: 'run', en: 'RUN', jp: 'ラン', ids: ['basics', 'levelup', 'gear', 'elements', 'items', 'flow', 'fever', 'artifacts'] },
   { id: 'stage', en: 'STAGE', jp: 'ステージ', ids: ['jewels', 'stages', 'bossrush', 'training'] },
   { id: 'power', en: 'POWER', jp: '強化', ids: ['workshop'] },
@@ -62,7 +59,6 @@ const HELP_GROUPS = [
   { id: 'biz', en: 'BUSINESS', jp: '経営', ids: ['biz'] },
   { id: 'more', en: 'ARCHIVE', jp: '記録・その他', ids: ['records', 'save', 'rebirth'] },
 ];
-export const helpGroups = () => HELP_GROUPS.map((g) => ({ ...g, ids: g.ids.filter((id) => !hidden(save, id)) }));
 
 // つながりの図（HOW TO PLAY の「くわしく」の先頭）：ランで得たものが、どこで何に変わり、どう強くなるか
 export function flowMapHTML() {
@@ -72,7 +68,7 @@ export function flowMapHTML() {
   const rows = [
     [n(gemIcon('ruby'), 'ラン'), a, n(coin, 'コイン'), n(rough, '原石')],
     [n(coin, 'コイン'), a, n(shopIcon('might', 40), '工房・上位工房'), a, strong],
-    [n(rough, '原石'), a, n(roughIcon('mystic', ROUGH.mystic.color, 40), '研磨'), a, n(gemIcon('sapphire'), '宝石'), a, n('', `練度${beast('・百獣')}`), a, strong],
+    [n(rough, '原石'), a, n(roughIcon('mystic', ROUGH.mystic.color, 40), '研磨'), a, n(gemIcon('sapphire'), '宝石'), a, n('', '練度・百獣'), a, strong],
     [n(coin, 'コイン'), a, n(pickaxeIcon(40), '採掘'), a, n(rough, '原石'), n('', 'ジェムダスト')],
     [n('', 'ジェムダスト'), a, n('', '交換所'), a, n(rough, '原石')],
     [n(coin, 'コイン'), a, n(gavelIcon(40), 'オークション'), a, n(gemIcon('emerald'), '宝石・原石')],
@@ -241,7 +237,7 @@ export function helpTopics() {
       parts: [
         { h: '強化と返金', p: '攻撃力・HP・クールダウン・リロール・リバイブなどを強化。「全額返金」で消費コインを全回収できます（工房と上位工房は別管理）。上位工房は最大強化後に ON／OFF 切替可。' },
         { id: 'upper', h: '上位工房（MASTERWORKS）', p: `STAGE ${GATES.masterworks} をクリアすると解放。開始時レベルアップ・選択肢 +1・秘宝枠 +1・チャーム LB・オートコレクト・宝箱自動回収・採掘 100 連〜10000 連（STAGE ${GATES.mine100}）・裏オークション（STAGE ${GATES.blackAuction}）などを解放します。` },
-        { h: 'ダメージと上限超過', p: `ラン外強化（キャラ・工房・コレクション${beast('・百獣')}）とラン内強化（チャーム・秘宝）は乗算。クールダウン（下限 0.35 倍）・範囲（上限 2 倍、実効 8 割）・軽減（60%）・会心率（100%）の超過分は攻撃力へ変換（範囲は超過分の 1/5）。画面外の敵へのダメージは半減。` },
+        { h: 'ダメージと上限超過', p: 'ラン外強化（キャラ・工房・コレクション・百獣）とラン内強化（チャーム・秘宝）は乗算。クールダウン（下限 0.35 倍）・範囲（上限 2 倍、実効 8 割）・軽減（60%）・会心率（100%）の超過分は攻撃力へ変換（範囲は超過分の 1/5）。画面外の敵へのダメージは半減。' },
       ],
     },
     mining: {
@@ -389,7 +385,7 @@ export function helpTopics() {
         { h: '前世との統合', p: '現在の周回を終了し、前世データへ合算します。',
           rows: [
             [null, '合算', 'コイン・原石・ダスト・宝石所持/研磨数・撃破数・プレイ回数・ランク経験値'],
-            [null, '返還して合算', `工房/上位工房の消費コイン${beast('・百獣消費宝石')}`],
+            [null, '返還して合算', '工房/上位工房の消費コイン・百獣消費宝石'],
             [null, '最高値採用', 'ステージクリア/最長・HEAT・BOSS モード・CHAOS・各種最高記録'],
             [null, '解放維持', 'ジュエル・実績・図鑑・ジュークボックス・画面とモード・CHAOS'],
           ] },
@@ -425,7 +421,7 @@ export function helpTopicHTML(id) {
 }
 
 // 項目のカードを見出しごとに並べる。groups を省くと全部
-export function helpIndexHTML(groups = helpGroups()) {
+export function helpIndexHTML(groups = HELP_GROUPS) {
   const T = helpTopics();
   return groups.map((g) => `<div class="hp-group"><div class="hp-gh"><span>${g.en}</span>${g.jp}</div>
     <div class="hp-tiles">${g.ids.map((id) => `<button class="hp-tile" data-topic="${id}">${iconHTML(T[id], 'hp-tic')}<span>${T[id].jp.replace(/[との]/g, '$&<wbr>')}</span></button>`).join('')}</div></div>`).join('');

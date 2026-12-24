@@ -18,7 +18,8 @@ import { showHub } from './menu.js';
 import { mountLiveGem, liveGemOk, hasRaw } from './gem-gl.js';
 import { openGemView, LOUPE, facePick, bindFace, syncFace } from './gem-view.js';
 import { currentSession, awardLot, rivalsOf, rivalMax, startPrice, settleWithoutYou, wantLabel } from './auction.js';
-import { BEASTS, BEAST_IDS, BEAST_COST, BEAST_BULK, beastSteps, jewelStock, beastLevel, beastValue, beastUse, beastStats, raiseBeast, beastIcon } from './beasts.js';
+import { beastIds } from './stages.js';
+import { BEASTS, BEAST_COST, BEAST_BULK, beastSteps, jewelStock, beastLevel, beastValue, beastUse, beastStats, raiseBeast, beastIcon } from './beasts.js';
 
 const TAU = Math.PI * 2;
 
@@ -571,14 +572,14 @@ function gemDetail(id) {
 // ---------------------------------------------------------------- 百獣
 function renderBeasts(box) {
   box.innerHTML = '';
-  const bs = beastStats();
-  const sum = el(`<div class="panel coll-sum"><div class="coll-count"><b>${BEAST_IDS.filter((id) => beastLevel(id)).length}</b> / ${BEAST_IDS.length}<small>召喚</small></div>
+  const bs = beastStats(), pack = beastIds(save);
+  const sum = el(`<div class="panel coll-sum"><div class="coll-count"><b>${pack.filter((id) => beastLevel(id)).length}</b> / ${pack.length}<small>召喚</small></div>
     <button class="chip" id="bbonus">百獣のボーナス ›</button></div>`);
   // 与ダメージは画面にだけ 5 倍で出す（legends-data.js の DMG_SHOW）
   $('#bbonus', sum).onclick = () => { audio.tap(); bonusSheet('百獣のボーナス', bs.dmgUp ? { ...bs, dmgUp: bs.dmgUp * DMG_SHOW } : bs); };
   box.appendChild(sum);
   const grid = el('<div class="beast-grid"></div>');
-  for (const id of BEAST_IDS) {
+  for (const id of pack) {
     const lv = beastLevel(id);
     const n = jewelStock(id);
     const cell = el(`<button class="beast-cell ${lv ? '' : 'none'} ${n >= BEAST_COST ? 'ready' : ''}" style="--c:${gemColor(id)}">

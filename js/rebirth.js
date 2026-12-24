@@ -8,7 +8,7 @@ import { openArts } from './artifacts.js';
 import { rankNeed } from './rank.js';
 import { refundCut } from './data.js';
 import { BEAST_COST } from './beasts.js';
-import { STAGES, openedBefore, hidden } from './stages.js';
+import { STAGES, openedBefore } from './stages.js';
 import { fmt } from './util.js';
 import { isBiz2, refundLegend } from './biz.js';
 import { audio } from './audio.js';
@@ -227,8 +227,6 @@ export function showRebirth(back) {
   const R = P ? mergeLives(P, save) : null;
   const n = lifeOf(save).n;
   const busy = !!save.pendingRun;
-  // 百獣は、今の人生でも前世でも開いていなければ書かない
-  const bst = (t) => (hidden(save, 'beasts') && !(P && !hidden(P, 'beasts')) ? '' : t);
   const rows = (s) => SUM_ROWS.map(([k, f]) => `<div class="rb-row"><span>${k}</span><b>${f(s)}</b></div>`).join('');
   const node = el(`
     <div class="screen rebirth-screen" data-nav="more">
@@ -237,14 +235,14 @@ export function showRebirth(back) {
       <div class="rb-life">転生 <b>${n}</b> 周目</div>
       <div class="panel rb-panel"><div class="rb-h">前世データ</div>${rows(P)}</div>
       <div class="panel rb-panel"><div class="rb-h">統合後の見込み</div>${SUM_ROWS.map(([k, f]) => `<div class="rb-row"><span>${k}</span><b><small>${f(save)} →</small> ${f(R)}</b></div>`).join('')}</div>
-      <p class="rb-note">統合すると現在の周回を終了し、前世データへ合算します。工房の消費コイン${bst('・百獣の消費宝石')}も返還・合算されます。</p>
+      <p class="rb-note">統合すると現在の周回を終了し、前世データへ合算します。工房の消費コイン・百獣の消費宝石も返還・合算されます。</p>
       <button class="btn big primary rb-go" id="rb-merge" ${busy ? 'disabled' : ''}>前世と統合する</button>
       <button class="btn small rb-again" id="rb-again" ${busy ? 'disabled' : ''}>統合して再転生</button>`
       : `
       <div class="panel rb-panel">
         <p class="rb-lead">現在のデータを「前世」に退避し、初期状態から再開します。前世とはいつでも統合できます。</p>
         <div class="rb-h">初期化される項目</div>
-        <p class="rb-p rb-list">コイン・工房・ステージ・画面の解放・ジュエル・宝石と原石${bst('・百獣')}・スロット・実績・図鑑・ユーザーランク 等</p>
+        <p class="rb-p rb-list">コイン・工房・ステージ・画面の解放・ジュエル・宝石と原石・百獣・スロット・実績・図鑑・ユーザーランク 等</p>
         <div class="rb-h">引き継ぐ項目</div>
         <p class="rb-p rb-list">経営・ログインボーナス・設定・スロットの JP 積立</p>
       </div>

@@ -370,7 +370,7 @@ const freeze = () => {
       await p.waitForFunction(() => window.__save);
       return open();
     };
-    const all = await p.evaluate(async () => Object.keys((await import('/js/stages.js')).GATES).join(' '));
+    const all = await p.evaluate(async () => Object.keys((await import('/js/stages.js')).GATES).filter((id) => id !== 'beasts2').join(' '));
     const vet = old({ stats: { ...base.stats, runs: 300 }, stages: done(22), upperShop: true, biz, coins: 5e6, slot: { pool: 765432100, spins: 90, jp: 2, free: 5, freeBet: 10000 } });
     const slot = () => p.evaluate(async () => { const s = (await import('/js/slot.js')).slotState(); return [s.pool, s.spins, s.jp, s.free].join(' '); });
     const is = (name, got, want) => say(got === want, `画面の解放：${name}`, got === want ? got || 'なし' : { 今: got, 正: want });
@@ -400,6 +400,12 @@ const freeze = () => {
     is('百獣（ルビー 10 個）', await beasts({ stages: {}, jewels: { ruby: { n: 10, best: 1, ct: 1, have: 10 } } }), 'true');
     is('百獣（動物のいない宝石が 10 個）', await beasts({ stages: {}, jewels: { coal: { n: 10, best: 1, ct: 1, have: 10 } } }), 'false');
     is('百獣（召喚して宝石を使った）', await beasts({ stages: {}, beasts: { ruby: 1 }, jewels: { ruby: { n: 10, best: 1, ct: 1, have: 0 } } }), 'true');
+    // あとから足した百獣：全ステージのクリアで現れる。それまでは宝石があっても数にも入らない。召喚してあった人は開いたまま
+    const last = await p.evaluate(async () => (await import('/js/stages.js')).STAGES.length);
+    const late = async (o) => { const g = (await see({ ...now6, ...o })).split(' ').includes('beasts2'); return p.evaluate(async (g) => `${g} ${(await import('/js/stages.js')).beastIds(window.__save).length}`, g); };
+    is('あとの百獣（最後のステージの手前まで・サンゴ 10 個）', await late({ stages: done(last - 1), jewels: { coral: { n: 10, best: 1, ct: 1, have: 10 } } }), 'false 7');
+    is('あとの百獣（全ステージ）', await late({ stages: done(last), jewels: { coral: { n: 10, best: 1, ct: 1, have: 10 } } }), 'true 11');
+    is('あとの百獣（クリア前に召喚してあった）', await late({ stages: done(6), beasts: { coral: 2 } }), 'true 11');
     // ジュエルの解放：宝石を持っていれば使える。覚醒に使ったジェムダストは 1 度だけ戻る。NEW は新しく使えるようになったものだけ
     const news = () => p.evaluate(async () => {
       (await import('/js/ui.js')).showCharSelect();

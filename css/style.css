@@ -884,6 +884,8 @@ button { font-family: inherit; cursor: pointer; color: inherit; }
 .heat-q.w5 > .btn.small { font-size: 11px; padding-left: 1px; padding-right: 1px; }
 .heat-q .btn:disabled { opacity: 0.35; }
 .heat-val { display: inline-block; font-size: 26px; min-width: 30px; text-align: center; }
+/* 5 桁の HEAT（いちばん狭い 320 幅でも ＋ がはみ出さない大きさ） */
+@media (max-width: 350px) { .heat-ctl { gap: 5px; } .heat-ctl .heat-val { font-size: 19px; } }
 .heat-val.h1, .heat-val.h2 { color: #ffd23d; }
 .heat-val.h3, .heat-val.h4 { color: #ff8a3d; text-shadow: 0 0 10px #ff6a3d; }
 .heat-val.h5 { color: #ff2d55; text-shadow: 0 0 14px #ff2d55; }
