@@ -1089,7 +1089,7 @@ export class Game {
         const e = this.spawnEnemy(ev.enemy, cx + rand(-80, 80), cy + rand(-80, 80), { soft: true });
         e.swarm = { vx: -Math.cos(a), vy: -Math.sin(a), t: 7 };
       }
-      this.hooks.banner('SWARM', 'swarm', '大群接近');
+      this.sideBanner('SWARM', 'swarm', '大群接近');
       audio.whoosh();
     } else if (ev.type === 'ring') {
       const R = this.viewR * 0.95;
@@ -1097,7 +1097,7 @@ export class Game {
         const a = (i / ev.n) * TAU;
         this.spawnEnemy(ev.enemy, p.x + Math.cos(a) * R, p.y + Math.sin(a) * R);
       }
-      this.hooks.banner('SURROUNDED', 'swarm', '包囲された');
+      this.sideBanner('SURROUNDED', 'swarm', '包囲された');
     } else if (ev.type === 'wall') {
       // 横一列の壁になって画面を横切る大群
       const a = rand(TAU), ux = Math.cos(a), uy = Math.sin(a);
@@ -1108,7 +1108,7 @@ export class Game {
         const e = this.spawnEnemy(ev.enemy, cx - uy * k + rand(-6, 6), cy + ux * k + rand(-6, 6), { soft: true });
         e.swarm = { vx: ux, vy: uy, t: 9 };
       }
-      this.hooks.banner('WALL', 'swarm', '大群の壁が迫る');
+      this.sideBanner('WALL', 'swarm', '大群の壁が迫る');
       audio.whoosh();
     } else if (ev.type === 'vortex') {
       // 渦を巻きながら中心へ迫る大群（中心は出現時の自機の位置）
@@ -1119,7 +1119,7 @@ export class Game {
         const e = this.spawnEnemy(ev.enemy, p.x + Math.cos(a) * r, p.y + Math.sin(a) * r, { soft: true });
         e.vortex = { cx: p.x, cy: p.y, a, r, t: 11 };
       }
-      this.hooks.banner('VORTEX', 'swarm', '渦を巻く大群');
+      this.sideBanner('VORTEX', 'swarm', '渦を巻く大群');
       audio.whoosh();
     } else if (ev.type === 'thief') {
       const a = rand(TAU), d = this.viewR * 0.55;
@@ -2106,7 +2106,7 @@ export class Game {
     this.computeStats();
     if (!silent) {
       const a = ARTIFACT_BY_ID[id];
-      this.hooks.banner(a.name, 'item', '秘宝を獲得');
+      this.sideBanner(a.name, 'item', '秘宝を獲得');
     }
   }
   updateArtifacts(dt) {
@@ -2118,7 +2118,7 @@ export class Game {
         if (pk.kind === 'chest' || pk.kind === 'bigchest') { pk.x = p.x + rand(-50, 50); pk.y = p.y + rand(-50, 50); }
         else pk.vac = true;
       }
-      this.hooks.banner('LODESTONE', 'item', 'すべてを引き寄せた');
+      this.sideBanner('LODESTONE', 'item', 'すべてを引き寄せた');
       audio.magnet();
     }
     // 呪われた宝石：1 分ごとにエリート
@@ -2140,7 +2140,7 @@ export class Game {
     // 黄金の天秤
     if (this.goldFeverT > 0) {
       this.goldFeverT -= dt;
-      if (this.goldFeverT <= 0) this.hooks.banner('GOLD FEVER END', 'item', '');
+      if (this.goldFeverT <= 0) this.sideBanner('GOLD FEVER END', 'item', '');
     }
     this.goldFeverCd = Math.max(0, this.goldFeverCd - dt);
   }
@@ -2149,7 +2149,7 @@ export class Game {
     if (this.goldFeverCd <= 0 && chance(0.06)) {
       this.goldFeverT = 8;
       this.goldFeverCd = 30;
-      this.hooks.banner('GOLD FEVER', 'fever', '8秒間 敵がコインを落とし、コインで回復');
+      this.sideBanner('GOLD FEVER', 'fever', '8秒間 敵がコインを落とし、コインで回復');
       audio.bigWin();
     }
   }
@@ -2168,8 +2168,8 @@ export class Game {
   fighting() {
     return this.enemies.some((e) => e.alive && e.boss);
   }
-  // ステージのギミックの知らせ。ボスと戦っている間は字を出さない（ボスの知らせを埋もれさせない。予告の絵と音は出る）
-  gimmickBanner(text, kind, sub) {
+  // ボスに関わらない知らせ（ギミック・大群・アイテム・秘宝）。ボスと戦っている間は字を出さない（絵と音は出る）
+  sideBanner(text, kind, sub) {
     if (!this.fighting()) this.hooks.banner(text, kind, sub);
   }
   startFever() {
@@ -2367,7 +2367,7 @@ export class Game {
         break;
       case 'magnet':
         for (const q of this.pickups) if (q.kind === 'xp' || q.kind === 'coin') q.vac = true;
-        this.hooks.banner('MAGNET', 'item', '全経験値を回収');
+        this.sideBanner('MAGNET', 'item', '全経験値を回収');
         audio.magnet();
         break;
       case 'rough': {
@@ -2383,7 +2383,7 @@ export class Game {
         break;
       case 'clock':
         this.timeStopT = 6;
-        this.hooks.banner('TIME STOP', 'item', '6秒間 敵が停止');
+        this.sideBanner('TIME STOP', 'item', '6秒間 敵が停止');
         audio.timeStop();
         break;
       case 'chest':
@@ -2430,7 +2430,7 @@ export class Game {
     gemBlast(this.fx, p.x, p.y, this.viewR);
     this.fx.shake(8);
     audio.gemBomb();
-    this.hooks.banner('JEWEL FLASH', 'item', '画面内の敵を一掃');
+    this.sideBanner('JEWEL FLASH', 'item', '画面内の敵を一掃');
   }
   // 画面内の敵を一掃し、敵弾を消す
   clearView() {
