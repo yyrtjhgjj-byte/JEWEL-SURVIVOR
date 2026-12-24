@@ -515,6 +515,20 @@ class AudioEngine {
       this.tone(90, 0.3, { type: 'square', vol: 0.05, slide: 40 });
     });
   }
+  // ジュエルシーフの登場：忍び足の低いつま弾き 4 つと、抱えた原石がきらっと光る音
+  thief() {
+    this.sample('thief', 0.95, () => {
+      [[0, 57], [0.11, 60], [0.22, 59], [0.33, 63]].forEach(([at, n]) => {
+        this.tone(mtof(n), 0.13, { type: 'triangle', vol: 0.2, when: at });
+        this.tone(mtof(n + 12), 0.07, { type: 'square', vol: 0.035, when: at });
+        this.noise(0.025, { vol: 0.09, freq: 1500, q: 1.2, when: at });
+      });
+      [[0.5, 95], [0.58, 102]].forEach(([at, n]) => {
+        this.tone(mtof(n), 0.32, { type: 'sine', vol: 0.075, when: at });
+        this.tone(mtof(n) * 2.76, 0.1, { type: 'sine', vol: 0.025, when: at });
+      });
+    });
+  }
   whoosh() {
     if (!this.throttle('whoosh', 120)) return;
     this.sample('whoosh', 0.3, () => this.noise(0.25, { vol: 0.08, freq: 600, slide: 3000, q: 3 }));

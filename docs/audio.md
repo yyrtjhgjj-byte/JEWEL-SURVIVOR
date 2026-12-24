@@ -5,7 +5,7 @@
 ## BGM 音源・楽譜・旋律
 
 - 音量制御：大きい音（爆発・MIRACLE）は `audio.js` の `voice('loud', 3, …)` で同時数抑制。復活・合体は `bomb(true)` で必ず鳴らし、灼熱鉱脈の噴火は `bomb(false, 2)`。
-- 効果音は出来事ごとに分ける（ほかの場面の音を流用すると、何が起きたか紛らわしい。ユーザーの希望）：`bigWin` は撃破などの大きな勝ち、ブレイクは `bossBreak`。`levelUp` はレベルアップだけ、マグネット・ロードストーンは `magnet`、タイムストップは `timeStop`、アイテムのボムは `gemBomb`。`coin` は拾ったときだけ、コハクの金貨の着地は `coinDrop`。
+- 効果音は出来事ごとに分ける（ほかの場面の音を流用すると、何が起きたか紛らわしい。ユーザーの希望）：`bigWin` は撃破などの大きな勝ち、ブレイクは `bossBreak`。`levelUp` はレベルアップだけ、マグネット・ロードストーンは `magnet`、タイムストップは `timeStop`、アイテムのボムは `gemBomb`、ジュエルシーフの登場は `thief`。`coin` は拾ったときだけ、コハクの金貨の着地は `coinDrop`。
 - 再生方式：`js/chip.js` の音源で `js/songs.js` の楽譜（MML）を合成。AudioWorklet 1 ノード（`audio.chip`、非対応ブラウザは ScriptProcessor）で鳴らし、曲切替・停止・フィーバー速さ（`tempoMul`）は `port` で送信。
 - 音色は 2 種類（ユーザーの希望）：
   - 8bit 風チップ音源（タイトル・第1章（ボス含む）・リザルト・経営）：type は `pulse`・`tri`・`saw`・`drum`、音量 0〜15、マクロ 1/60 秒。

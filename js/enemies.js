@@ -1384,7 +1384,9 @@ export function thiefTick(g, e, dt) {
   if (e.life > 0) return false;
   e.alive = false;
   g.fx.burst(e.x, e.y, '#ffd24a', 14, 220, 0.5, 10);
-  g.hooks.banner('ESCAPED', 'item', 'ジュエルシーフに逃げられた');
+  // 画面の外で消えたときも読めるように、画面の端へ寄せる
+  const p = g.player, near = (v, c, m) => Math.max(c - m, Math.min(c + m, v));
+  g.fx.text(near(e.x, p.x, g.viewW / 2 - 58), near(e.y - e.r - 12, p.y, g.viewH / 2 - 90), '逃げられた', { size: 14, color: '#d9c48a', life: 1.4, vy: -18, pri: true });
   return true;
 }
 

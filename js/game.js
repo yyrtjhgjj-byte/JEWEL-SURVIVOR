@@ -136,6 +136,8 @@ const BREAK_GROW = 1.5;
 const BREAK_EASE = 0.85;
 // ブレイクでダウンしている秒数
 export const BREAK_TIME = 3;
+// ジュエルシーフが逃げるまでの秒数
+export const THIEF_LIFE = 15;
 // ダウンが明けてから、ゲージがたまり始めるまでの秒数（早く倒せるほどブレイクの回数が減る。ずっとダウンしているように見えないように）
 const BREAK_LOCK = 10;
 // 相手がいなくても決まった間隔で弾を出すウェポン（weaponWatch で見張る）
@@ -1080,7 +1082,6 @@ export class Game {
     if (ev.type === 'elite') {
       const [x, y] = this.ringPos();
       this.spawnEnemy(ev.enemy, x, y, { elite: true });
-      this.hooks.banner('ELITE', 'elite', '強敵出現 — 撃破で宝箱');
     } else if (ev.type === 'swarm') {
       const a = rand(TAU);
       const cx = p.x + Math.cos(a) * (this.viewR + 60), cy = p.y + Math.sin(a) * (this.viewR + 60);
@@ -1123,9 +1124,9 @@ export class Game {
     } else if (ev.type === 'thief') {
       const a = rand(TAU), d = this.viewR * 0.55;
       const e = this.spawnEnemy('thief', p.x + Math.cos(a) * d, p.y + Math.sin(a) * d);
-      e.life = 15;
+      e.life = THIEF_LIFE;
       e.restT = -1;
-      this.hooks.banner('JEWEL THIEF', 'elite', '撃破で原石と宝箱');
+      audio.thief();
     } else if (ev.type === 'warning') {
       this.hooks.banner('WARNING', 'warning', '強大な反応が接近中');
       audio.warning();
@@ -1899,7 +1900,6 @@ export class Game {
         this.dropPickup('chest', e.x, e.y);
         this.fx.confetti(e.x, e.y, 40);
         this.fx.shake(6);
-        this.hooks.banner('THIEF DEFEATED', 'item', '');
       }
       if (e.elite) {
         const t = eliteDrop(this.stats.roughUp);
@@ -2127,7 +2127,6 @@ export class Game {
       const types = this.wave()[1];
       const [x, y] = this.ringPos();
       this.spawnEnemy(pick(types), x, y, { elite: true });
-      this.hooks.banner('ELITE', 'elite', '呪われた宝石が強敵を呼んだ');
     }
     // 分光プリズム：攻撃範囲の変動を反映。範囲だけは毎コマ（とびとびに計算すると、回る石や光の輪の大きさがガクガク変わって見える）
     if (this.artSet.has('prism')) {
@@ -3352,11 +3351,15 @@ export class Game {
     const items = [];
     if (this.boss && this.boss.alive) items.push({ x: this.boss.x, y: this.boss.y, color: '#ff3ddc', label: 'BOSS' });
     for (const pk of this.pickups) if (pk.kind === 'chest' || pk.kind === 'bigchest') items.push({ x: pk.x, y: pk.y, color: '#ffc21a', label: 'CHEST' });
-    for (const e of this.enemies) if (e.alive && e.ai === 'thief') items.push({ x: e.x, y: e.y, color: '#ffd24a', label: 'THIEF' });
+    for (const e of this.enemies) if (e.alive && e.ai === 'thief') items.push({ x: e.x, y: e.y, color: '#ffd24a', label: 'THIEF', left: e.life / THIEF_LIFE, top: e.r + 26 });
     const hw = this.viewW / 2 - 18, hh = this.viewH / 2 - 60;
     for (const it of items) {
       const dx = it.x - camX, dy = it.y - camY;
-      if (Math.abs(dx) < hw + 10 && Math.abs(dy) < hh + 50) continue;
+      if (Math.abs(dx) < hw + 10 && Math.abs(dy) < hh + 50) {
+        // 画面の中にいるジュエルシーフは、頭の上に名前と、逃げるまでの残り時間の線を出す
+        if (it.left !== undefined) this.drawTag(ctx, it, it.x, it.y - it.top);
+        continue;
+      }
       const s = Math.min(hw / Math.abs(dx || 1e-3), hh / Math.abs(dy || 1e-3));
       const x = camX + dx * s, y = camY + dy * s;
       const a = Math.atan2(dy, dx);
@@ -3372,14 +3375,23 @@ export class Game {
       ctx.fill();
       ctx.stroke();
       ctx.restore();
-      ctx.font = '700 11px "Rajdhani", sans-serif';
-      ctx.textAlign = 'center';
-      ctx.lineWidth = 3;
-      ctx.strokeStyle = 'rgba(0,0,0,0.8)';
-      ctx.strokeText(it.label, x - Math.cos(a) * 18, y - Math.sin(a) * 18);
-      ctx.fillStyle = it.color;
-      ctx.fillText(it.label, x - Math.cos(a) * 18, y - Math.sin(a) * 18);
+      this.drawTag(ctx, it, x - Math.cos(a) * 18, y - Math.sin(a) * 18);
     }
   }
+  // 矢印と頭の上の名前。left（残り時間の割合）があれば、下に細い線で出す（残り 1/3 で赤）
+  drawTag(ctx, it, x, y) {
+    ctx.font = '700 11px "Rajdhani", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = 'rgba(0,0,0,0.8)';
+    ctx.strokeText(it.label, x, y);
+    ctx.fillStyle = it.color;
+    ctx.fillText(it.label, x, y);
+    if (it.left === undefined) return;
+    const w = 34, k = Math.max(0, it.left);
+    ctx.fillStyle = 'rgba(0,0,0,0.7)';
+    ctx.fillRect(x - w / 2 - 1, y + 5, w + 2, 4);
+    ctx.fillStyle = k < 1 / 3 ? '#ff5a6e' : '#ffffff';
+    ctx.fillRect(x - w / 2, y + 6, w * k, 2);
+  }
 }
-
