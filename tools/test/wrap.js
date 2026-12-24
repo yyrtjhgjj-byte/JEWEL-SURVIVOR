@@ -135,7 +135,8 @@ async function fullSave(p) {
         const n = await p.$$eval(sel, (e) => e.length);
         for (let i = 0; i < n; i++) { await p.$$eval(sel, (e, i) => e[i].click(), i); await check(`${label}#${i}`); }
       };
-      const back = async () => { await p.evaluate(() => document.querySelector('#back')?.click()); await p.waitForTimeout(250); };
+      // 鍵のかかった項目を押したときはハブのまま。ハブの ‹ はホームへ行くので、そこでは押さない
+      const back = async () => { await p.evaluate(() => document.querySelector('.screen:not(.hub-screen) #back')?.click()); await p.waitForTimeout(250); };
       await p.goto(BASE + '/');
       if (mode === 'full') { await fullSave(p); await p.goto(BASE + '/'); }
       await p.waitForTimeout(1200);

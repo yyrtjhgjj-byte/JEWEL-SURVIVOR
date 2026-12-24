@@ -12,7 +12,7 @@ import { STAGES, openedBefore } from './stages.js';
 import { fmt } from './util.js';
 import { isBiz2, refundLegend } from './biz.js';
 import { audio } from './audio.js';
-import { show, el, $, topbar, coinPill, showTitle, notice, exportBackup, getApp } from './ui.js';
+import { show, el, $, topbar, cornerBtn, coinPill, showTitle, notice, exportBackup, getApp } from './ui.js';
 
 const num = (v) => (typeof v === 'number' && isFinite(v) ? v : 0);
 const clone = (o) => JSON.parse(JSON.stringify(o));
@@ -278,6 +278,7 @@ function confirmBox(kind, back) {
   let armed = false;
   $('#rb-bk', ov).onclick = async () => { audio.tap(); if (await exportBackup()) $('#rb-bk', ov).textContent = '書き出し完了'; };
   $('#rb-no', ov).onclick = () => { audio.tap(); ov.remove(); };
+  cornerBtn(ov, $('#rb-no', ov));
   $('#rb-yes', ov).onclick = () => {
     if (!armed) { armed = true; audio.tap(); $('#rb-yes', ov).textContent = '再タップで実行'; return; }
     const ok = C.run();

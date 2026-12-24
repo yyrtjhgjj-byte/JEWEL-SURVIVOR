@@ -107,11 +107,21 @@ async function copyText(text) {
 }
 
 // 下から上がるシート（一覧の行を押すと、くわしい中身と操作をここに出す。UI 2.0 の共通の部品）。
+// 重ねて開いた画面の左上の印。ページの ‹（topbar）とまったく同じ位置に置く（1 つ前に戻る・閉じるは、どの画面でも左上）。
+// ✕ は重ねて開いたものを閉じる、‹ は前の画面に戻る。go は閉じ方：関数か、押したのと同じにする下のボタン。
+// ms は開いた直後に受けない時間（画面全体に guard が付いていれば要らない）
+export function cornerBtn(ov, go, mark = '✕', ms = 0) {
+  const b = el(`<button class="iconbtn ov-x" aria-label="${mark === '✕' ? '閉じる' : '戻る'}">${mark}</button>`);
+  b.onclick = (e) => { e.stopPropagation(); if (typeof go === 'function') go(); else go.click(); };
+  ov.prepend(b);
+  if (ms) guard(b, ms);
+  return b;
+}
 // html はシートの中身。閉じる関数を返す。bind(sheet, close) で中のボタンをつなぐ
 const SHEET_GUARD = 400;
 export function openSheet(html, bind) {
   const t0 = performance.now();
-  const ov = el(`<div class="screen dim sht-over"><div class="bsheet"><div class="sht-grab"></div><button class="sht-x" data-close aria-label="閉じる">✕</button>${html}</div></div>`);
+  const ov = el(`<div class="screen dim sht-over"><button class="iconbtn ov-x" data-close aria-label="閉じる">✕</button><div class="bsheet">${html}</div></div>`);
   screens().appendChild(ov);
   const sh = $('.bsheet', ov);
   requestAnimationFrame(() => ov.classList.add('on'));
@@ -174,6 +184,15 @@ export function initUI(a) {
   setupHaptic();
   setupWordBreaks();
   // ヘルプの ?：先に受けて、下の画面の押し方（バニッシュの選択など）には渡さない
+  // 左上の ✕ のすぐ下には、もとの画面の ‹ がある。素早く 2 回押しても 1 つしか戻らないようにする
+  let backAt = -1e9;
+  screens().addEventListener('click', (e) => {
+    if (!e.isTrusted || !e.target.closest('.ov-x, #back')) return;
+    // 画面が重いときも正しく測れるように、押した時刻（timeStamp）で比べる
+    const t = e.timeStamp;
+    if (t - backAt < 300) { e.stopPropagation(); e.preventDefault(); return; }
+    backAt = t;
+  }, true);
   screens().addEventListener('click', (e) => {
     const b = e.target.closest('[data-help]');
     if (!b) return;
@@ -317,6 +336,7 @@ export function showRank() {
   $('#screens').appendChild(ov);
   for (const b of ov.querySelectorAll('.loot-slot')) b.onclick = () => { audio.tap(); lootCard(loot.find((l) => l.id === b.dataset.id)); };
   $('#ok', ov).onclick = () => { audio.tap(); ov.remove(); };
+  cornerBtn(ov, $('#ok', ov));
   ov.onclick = (e) => { if (e.target === ov) ov.remove(); };
 }
 // 戦利品のカード（まだ取っていないものは、影と取り方だけ）
@@ -334,6 +354,7 @@ function lootCard(l) {
   $('#screens').appendChild(ov);
   const close = () => { audio.tap(); ov.remove(); };
   $('.btn', ov).onclick = close;
+  cornerBtn(ov, close);
   ov.onclick = (e) => { if (e.target === ov) close(); };
 }
 
@@ -406,12 +427,14 @@ export function firstHint(node, key) {
   h.onclick = () => { audio.tap(); h.remove(); };
 }
 
-// ヘルプ（各画面の ?）：今の画面の上に重ねて項目を開く。下の「ほかの項目」で一覧へ、‹ で 1 つ前へ
+// ヘルプ（各画面の ?）：今の画面の上に重ねて項目を開く。下の「ほかの項目」で一覧へ。
+// 左上は、開いた最初の項目では ✕、その先では ‹（1 つ前へ）と、その隣の ✕
 // spec：'topic'・'topic#part'（その見出しへ移って光らせる）・'@group'（その見出しの項目の一覧。'@' だけなら全部）
 export function openHelp(spec) {
   const ov = el(`<div class="screen dim help-over">
+    <button class="iconbtn ov-x" id="hback" aria-label="戻る">‹</button><button class="iconbtn ov-x" id="hx" aria-label="閉じる">✕</button>
     <div class="help-box">
-      <div class="help-bar"><button class="iconbtn" id="hback" aria-label="戻る">‹</button><span>HELP</span><button class="iconbtn" id="hx" aria-label="閉じる">×</button></div>
+      <div class="help-bar"><span>HELP</span></div>
       <div class="help-body" id="hbody"></div>
     </div>
   </div>`);
@@ -420,7 +443,7 @@ export function openHelp(spec) {
   const stack = [];
   const go = (v) => {
     stack.push(v);
-    $('#hback', ov).style.visibility = stack.length > 1 ? '' : 'hidden';
+    ov.classList.toggle('deep', stack.length > 1);
     if (v[0] === '@') {
       const g = v.slice(1);
       const groups = g ? HELP_GROUPS.filter((x) => x.id === g) : HELP_GROUPS;
@@ -1587,6 +1610,7 @@ export function showExchange(onClose) {
   screens().appendChild(ov);
   firstHint(ov, 'exchange');
   $('#xok', ov).onclick = () => { audio.tap(); ov.remove(); if (onClose) onClose(); };
+  cornerBtn(ov, $('#xok', ov));
 }
 
 // 選べる原石の宝石を選ぶ画面（その宝石の最高品質も出す）。交換したら done で交換所を描き直す
@@ -1614,6 +1638,7 @@ function pickRoughDialog(tier, done) {
     $('#pg', ov).disabled = false;
   }));
   $('#pc', ov).onclick = () => { audio.tap(); ov.remove(); };
+  cornerBtn(ov, $('#pc', ov));
   $('#pg', ov).onclick = () => {
     const n = q.n;
     if (!sel || (save.dust || 0) < cost * n) return;
@@ -1852,6 +1877,7 @@ function monsterDetail(id) {
   $('#screens').appendChild(ov);
   if (ov.querySelector('[data-enemy]')) fillEnemyIcons($('#screens'));
   $('#ok', ov).onclick = () => { audio.tap(); ov.remove(); };
+  cornerBtn(ov, $('#ok', ov));
   ov.onclick = (ev) => { if (ev.target === ov) ov.remove(); };
 }
 // 実績でもらえる物の文（コインはゴールドだけ）。art を false にすると秘宝を入れない
@@ -2862,6 +2888,7 @@ export function pauseMenu(g, onResume, onQuit) {
   screens().appendChild(node);
   node.querySelectorAll('.pl-row').forEach((r) => (r.onclick = () => { audio.tap(); r.classList.toggle('open'); }));
   $('#resume', node).onclick = () => { audio.tap(); node.remove(); onResume(); };
+  cornerBtn(node, $('#resume', node));
   $('#set', node).onclick = () => { audio.tap(); showSettings(null, true); };
   const as = $('#autosel', node);
   if (as) as.onclick = () => { audio.tap(); g.autoPick = !g.autoPick; as.textContent = `オートコレクト ${g.autoPick ? 'ON' : 'OFF'}`; as.classList.toggle('on', g.autoPick); };

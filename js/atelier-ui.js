@@ -13,7 +13,7 @@ import {
   mastery, nextMilestone, collectionStats, gemBonusText, statText, nextGem, rollCarat, applyPolish, autoGrade,
   collectionCount, pickRoughs, pickKey,
 } from './atelier.js';
-import { show, el, $, topbar, gemColor, wordTag, refreshCoinPill, guard, haptic, getApp, upperLv, toast, openSheet, firstHint, fitText } from './ui.js';
+import { show, el, $, topbar, cornerBtn, gemColor, wordTag, refreshCoinPill, guard, haptic, getApp, upperLv, toast, openSheet, firstHint, fitText } from './ui.js';
 import { showHub } from './menu.js';
 import { mountLiveGem, liveGemOk, hasRaw } from './gem-gl.js';
 import { openGemView, LOUPE, facePick, bindFace, syncFace } from './gem-view.js';
@@ -145,6 +145,7 @@ function autoPolish(tier, count, box) {
   }
   $('#screens').appendChild(ov);
   guard($('#ok', ov), 400);
+  cornerBtn(ov, $('#ok', ov), '✕', 400);
   $('#ok', ov).onclick = () => { audio.tap(); ov.remove(); renderPolish(box); };
 }
 
@@ -210,6 +211,7 @@ export function polishMini(o) {
   const tip = (t) => { const e = $('#pt', node); if (e) e.innerHTML = t; };
   // やめる：チュートリアルはいつでも。本番は始める前だけ（原石とコインは研磨が終わったときに使うので、何も減らない）
   $('#tq', node).onclick = (e) => { e.stopPropagation(); audio.tap(); st.done = true; o.quit(); };
+  const corner = cornerBtn(node, $('#tq', node), '‹');
   const place = () => { st.target = st.ang + rand(1.8, 4.3); };
   place();
 
@@ -246,7 +248,8 @@ export function polishMini(o) {
     if (!st.ready) {
       st.ready = true;
       st.goT = 0.8;
-      if (!tut) $('#tq', node).remove(); // 始めたら本番はやめられない
+      // 始めたら本番はやめられない
+      if (!tut) { $('#tq', node).remove(); corner.remove(); }
       audio.select();
       $('#ph', node).textContent = tut ? '' : '光る面に針が重なったらタップ';
       if (tut) tip(`<div>${TUT_HINT[0]}</div>`);
@@ -407,6 +410,7 @@ function tutorialResult(score, grade) {
   if (grade >= 3) audio.levelUp(); else audio.chestOpen();
   $('#again', node).onclick = () => { audio.select(); startPolish('shard', true); };
   $('#back2', node).onclick = () => { audio.tap(); showAtelier('polish'); };
+  cornerBtn(node, $('#back2', node), '‹', 900);
 }
 
 // ---------------------------------------------------------------- 研磨結果
@@ -450,6 +454,7 @@ function reveal(res, score) {
   refreshCoinPill();
   $('#again', node).onclick = () => { audio.select(); startPolish(res.tier, false, res.pick ? res.gemId : null); };
   $('#back2', node).onclick = () => { audio.tap(); showAtelier('polish'); };
+  cornerBtn(node, $('#back2', node), '‹', 900);
 }
 
 // ---------------------------------------------------------------- コレクションタブ
@@ -545,6 +550,7 @@ function gemDetail(id) {
     </div></div>`);
   $('#screens').appendChild(ov);
   $('#ok', ov).onclick = () => { audio.tap(); ov.remove(); };
+  cornerBtn(ov, $('#ok', ov));
   ov.onclick = (e) => { if (e.target === ov) ov.remove(); };
   // 持っている宝石は、その場で描いて揺らす。虫眼鏡（と宝石）を押すと鑑賞モード
   if (!has) return;
@@ -603,6 +609,7 @@ function beastDetail(id) {
   $('#screens').appendChild(ov);
   const close = () => { ov.remove(); reopen('beasts'); };
   $('#ok', ov).onclick = () => { audio.tap(); close(); };
+  cornerBtn(ov, $('#ok', ov));
   ov.onclick = (e) => { if (e.target === ov) close(); };
   $('#bup', ov).onclick = () => {
     if (!raiseBeast(id)) return;

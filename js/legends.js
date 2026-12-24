@@ -10,7 +10,7 @@ import { gemImage, mountLiveGem, liveGemOk } from './gem-gl.js';
 import { openGemView, LOUPE } from './gem-view.js';
 import { fmt } from './util.js';
 import { audio } from './audio.js';
-import { show, el, $, topbar, coinPill, refreshCoinPill, haptic, getApp, guard, firstHint } from './ui.js';
+import { show, el, $, topbar, cornerBtn, coinPill, refreshCoinPill, haptic, getApp, guard, firstHint } from './ui.js';
 import { polishMini } from './atelier-ui.js';
 
 export function legendState(id) {
@@ -229,6 +229,7 @@ function stepResult(ok, score, G) {
   $('#screens').appendChild(ov);
   guard(ov, 400);
   $('#lgok', ov).onclick = () => { audio.tap(); ov.remove(); };
+  cornerBtn(ov, $('#lgok', ov));
 }
 
 // 完成のお披露目

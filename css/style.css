@@ -1254,7 +1254,6 @@ button { font-family: inherit; cursor: pointer; color: inherit; }
 .help-over { justify-content: center; z-index: 30; }
 .help-box { width: 100%; max-width: 520px; max-height: 100%; display: flex; flex-direction: column; background: rgba(14, 13, 24, 0.97); border: 1px solid var(--line2); border-radius: 18px; box-shadow: 0 12px 40px rgba(0, 0, 0, 0.6); overflow: hidden; }
 .help-bar { display: flex; align-items: center; justify-content: space-between; padding: 8px; border-bottom: 1px solid var(--line); flex: none; }
-.help-bar .iconbtn { width: 36px; height: 36px; border-radius: 10px; font-size: 20px; }
 .help-bar span { font: 700 14px var(--font); letter-spacing: 0.3em; color: var(--muted); }
 .help-body { position: relative; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; touch-action: pan-y; padding: 14px 16px 16px; }
 .help-body > * { flex-shrink: 0; }
@@ -2110,11 +2109,7 @@ button { font-family: inherit; cursor: pointer; color: inherit; }
 .screen.dim.sht-over.on { background: rgba(3,3,8,0.6); }
 .bsheet { width: 100%; max-width: 560px; margin: 0 auto; max-height: 82%; display: flex; flex-direction: column; gap: 12px; padding: 8px max(18px, var(--safe-l)) calc(var(--safe-b) + 18px) max(18px, var(--safe-r)); border-radius: 22px 22px 0 0; background: #13121f; border-top: 1px solid var(--line2); transform: translateY(100%); transition: transform 0.24s cubic-bezier(.2,.8,.2,1); overflow-y: auto; }
 .sht-over.on .bsheet { transform: none; }
-/* 右上の閉じるボタン（どのシートにも付く） */
 .bsheet { position: relative; }
-.sht-x { position: absolute; top: 10px; right: max(12px, var(--safe-r)); z-index: 2; width: 34px; height: 34px; border-radius: 50%; background: var(--panel); border: 1px solid var(--line2); color: var(--muted); font-size: 18px; line-height: 1; display: flex; align-items: center; justify-content: center; }
-.bsheet > .sht-head { padding-right: 40px; }
-.sht-grab { flex: none; width: 40px; height: 4px; border-radius: 3px; background: var(--line2); align-self: center; }
 .sht-head { display: flex; align-items: center; gap: 14px; }
 .sht-ico { width: 60px; height: 60px; flex: none; }
 .sht-head .medal.sht-ico { width: 56px; height: 56px; }
@@ -2777,16 +2772,7 @@ html.lite .sl-marquee::before, html.lite .sl-marquee::after { animation: none; }
   border-top: 2px solid var(--acc);
   padding-top: 18px;
 }
-.bsheet::before, .sht-grab { display: none; }
-.sht-x {
-  top: 12px; right: max(14px, var(--safe-r));
-  border-radius: 0;
-  clip-path: none;
-  border: 1px solid var(--line2);
-  background: var(--panel2);
-  color: var(--muted);
-  font-size: 15px;
-}
+.bsheet::before { display: none; }
 .sht-kv {
   border-radius: 0;
   clip-path: none;
@@ -3480,3 +3466,29 @@ html.lite .sl-marquee::before, html.lite .sl-marquee::after { animation: none; }
 .qty .iconbtn:disabled, .qty .btn:disabled { opacity: 0.35; }
 .pk-foot { position: sticky; bottom: -14px; z-index: 4; display: grid; gap: 8px; margin: 4px -16px -14px; padding: 10px 16px 12px; background: #0d0f17; border-top: 1px solid var(--line); }
 .pk-foot .pk-btns { position: static; padding: 0; background: none; }
+
+/* 左上の印（✕・‹）：ページの ‹（.topbar の先頭）と同じ位置。重ねて開く画面はその下から始める */
+.ov-x { position: absolute; z-index: 3; top: calc(var(--safe-t) + 12px); left: max(calc(var(--safe-l) + 16px), calc(50% - 280px)); font-size: 16px; }
+.ov-x#hback { font-size: 18px; }
+/* 押せる範囲は見た目より広く（画面の隅まで） */
+.ov-x::after, .topbar > #back::after, .hub-top > #back::after, .bx-r1 > #back::after { content: ''; position: absolute; inset: -12px -4px -8px -16px; }
+.topbar > #back, .hub-top > #back, .bx-r1 > #back { position: relative; flex: none; }
+/* 画面が上がって出る動き（screenIn）の間も、左上の印だけは動かさない（逆向きに同じだけ動かす） */
+.screen:not(.dim):not(.redraw) > :is(.topbar, .hub-top) > #back, .screen:not(.dim):not(.redraw) > .bx-top #back, .screen:not(.dim):not(.redraw) > .ov-x { animation: backStay 0.22s ease-out; }
+@keyframes backStay { from { transform: translateY(-8px); } }
+.at-over, .help-over { padding-top: calc(var(--safe-t) + 58px); }
+.at-over > .panel { max-height: 100%; }
+.help-over > #hback { display: none; }
+.help-over.deep > #hback { display: block; }
+.help-over.deep > #hx { left: calc(max(calc(var(--safe-l) + 16px), calc(50% - 280px)) + 46px); }
+.help-bar { justify-content: center; min-height: 40px; }
+.hub-top > .help-btn { margin-right: auto; }
+.bx-top { padding: calc(var(--safe-t) + 12px) calc(var(--safe-r) + 16px) 8px calc(var(--safe-l) + 16px); }
+.bx-r1 { min-height: 38px; }
+/* 幅の狭い端末の経営：階級名が長いと、右のコインがはみ出す */
+@media (max-width: 359px) {
+  .bx-r1 { gap: 4px; }
+  .bx-r1 .bx-rank, .bx-r1 .bx-star { font-size: 10px; letter-spacing: 0; padding: 5px 4px; }
+  .bx-r1 .bx-help { width: 28px; }
+  .bx-r1 .coinpill { padding-left: 6px; padding-right: 6px; gap: 4px; font-size: 11px; }
+}

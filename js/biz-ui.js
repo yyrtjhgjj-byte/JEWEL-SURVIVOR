@@ -6,7 +6,7 @@
 import { save, persist, avgRunCoins } from './save.js';
 import { audio } from './audio.js';
 import { fmt, todayStr, setHTML } from './util.js';
-import { show, el, $, coinPill, refreshCoinPill, haptic, getApp, toast, gemColor, openSheet, helpBtn, fitLine } from './ui.js';
+import { show, el, $, coinPill, refreshCoinPill, haptic, getApp, toast, gemColor, openSheet, helpBtn, fitLine, showTitle } from './ui.js';
 import { gemIcon, coinIcon, roughIcon } from './render.js';
 import { mountLiveGem } from './gem-gl.js';
 import { GEMS } from './data.js';
@@ -79,6 +79,7 @@ export function showBiz() {
   const node = el(`<div class="screen biz-screen" data-nav="biz">
     <div class="bx-top">
       <div class="bx-r1">
+        <button class="iconbtn" id="back" aria-label="ホームへ戻る">‹</button>
         <span class="bx-rank" id="bxrank"></span><span class="bx-star" id="bxstar"></span>
         <span class="bx-sp"></span>${helpBtn('biz', 'bx-help')}${coinPill()}
       </div>
@@ -108,6 +109,7 @@ export function showBiz() {
     <div class="bx-deck" id="bxdeck"></div>
   </div>`);
   show(node);
+  $('#back', node).onclick = () => { audio.tap(); showTitle(); };
   if (!mapCv) { mapCv = document.createElement('canvas'); cacheCv = document.createElement('canvas'); }
   mapCv.className = 'bx-cv';
   $('#bxmap', node).prepend(mapCv);
