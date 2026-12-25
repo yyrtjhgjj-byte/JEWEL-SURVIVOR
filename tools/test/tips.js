@@ -1,13 +1,14 @@
 // 照らす説明（tips.js・nest-tut.js）の点検。第5章：画面に収まるか・照らした所（箱など）に重ならないかを、画面の大きさ × 掘ったあとに歩く向きで見る。
-// ランの基本：1 つずつ出る場面を作り、収まるか・閉じて続くか・2 度目は出ないか・見たことにする印と「もう一度見る」
-// 使い方：NODE_PATH=/opt/node22/lib/node_modules node tools/test/tips.js [画像を残すフォルダ]
+// ランの基本：1 つずつ出る場面を作り、収まるか・閉じて続くか・2 度目は出ないか・見たことにする印と「もう一度見る」。ステージの仕掛け：歩いて 2 分以内に出るか
+// 使い方：NODE_PATH=/opt/node22/lib/node_modules node tools/test/tips.js [画像を残すフォルダ]（1 分ほど。PART=nest・run・stage でそこだけ）
 const { chromium } = require('playwright');
 const BASE = process.env.BASE || 'http://localhost:8123', OUT = process.argv[2];
 const SIZES = [[320, 568], [375, 667], [375, 600], [390, 844], [430, 932]], WALK = [[0, 0], [0, 1], [0, -1], [1, 0], [-1, 0]];
 (async () => {
   const b = await chromium.launch();
   let bad = 0, seen = 0;
-  const jobs = SIZES.flatMap(([w, h]) => ['puchai', 'otoshi', 'huisne'].map((st) => [w, h, st]));
+  const PART = process.env.PART, part = (k, list) => (!PART || PART === k ? list : []);
+  const jobs = part('nest', SIZES).flatMap(([w, h]) => ['puchai', 'otoshi', 'huisne'].map((st) => [w, h, st]));
   await Promise.all([0, 1, 2, 3].map(async () => {
     while (jobs.length) {
       const [w, h, st] = jobs.shift();
@@ -65,7 +66,7 @@ const SIZES = [[320, 568], [375, 667], [375, 600], [390, 844], [430, 932]], WALK
     }
   }));
   // ランの基本（tips.js の RUN と CARD）
-  const RUN_IDS = ['move', 'level', 'elite', 'evolve', 'break', 'fever', 'thief', 'warn', 'limit'], left = [[320, 568], [375, 667], [390, 844]].flatMap((z) => RUN_IDS.map((id) => [z, id]));
+  const RUN_IDS = ['move', 'level', 'elite', 'evolve', 'break', 'fever', 'thief', 'warn', 'limit'], left = part('run', [[320, 568], [375, 667], [390, 844]]).flatMap((z) => RUN_IDS.map((id) => [z, id]));
   await Promise.all([0, 1, 2, 3].map(async () => {
     for (let j; (j = left.shift());) {
       const [[w, h], id] = j, p = await (await b.newContext({ viewport: { width: w, height: h }, serviceWorkers: 'block' })).newPage();
@@ -121,6 +122,35 @@ const SIZES = [[320, 568], [375, 667], [375, 600], [390, 844], [430, 932]], WALK
       if (OUT) await p.screenshot({ path: `${OUT}/run_${id}_${w}.png` });
       if (r.err || r.top < 0 || r.bottom < 0 || r.over > 12) { bad++; console.log(`✗ ${id} ${w}x${h}`, JSON.stringify(r)); }
       await p.context().close();
+    }
+  }));
+  // ステージの仕掛け：自動で歩かせて、2 分以内に出て、収まるか（地形しだいなので、出なければもう 1 度だけ試す）
+  const kinds = (await import('../../js/stages.js')).STAGES.filter((s) => s.no >= 6 && s.no <= 22), todo = part('stage', [[320, 568], [390, 844]]).flatMap((z) => kinds.map((s) => [z, s, 1]));
+  await Promise.all([0, 1, 2, 3].map(async () => {
+    for (let j; (j = todo.shift());) {
+      const [[w, h], st, again] = j, p = await (await b.newContext({ viewport: { width: w, height: h }, serviceWorkers: 'block' })).newPage();
+      p.on('pageerror', (e) => { bad++; console.log('ERR', st.id, e.message); });
+      await p.goto(`${BASE}/?auto=ruby&tips&god&stage=${st.id}`);
+      await p.waitForFunction(() => window.__game);
+      const r = await p.evaluate(async (id) => {
+        const s = window.__save, g = window.__game, T = await import('/js/tips.js'), q = (x) => document.querySelector(x);
+        if (q('.nt')) { q('.nt').remove(); g.state = 'play'; }
+        T.tipsKnown(s);
+        s.settings.bgm = s.settings.sfx = 0;
+        for (let k = 0; k < 6900 && !q('.nt'); k++) {
+          if (g.state === 'modal') { q('#screens').innerHTML = ''; g.state = 'play'; }
+          g.modalQueue.length = g.pendingLevels = 0;
+          if (k % 150 < 10) q('#banners').innerHTML = q('#toasts').innerHTML = '';
+          g.botInput(); g.update(1 / 60);
+        }
+        if (!q('.nt')) return { none: true };
+        const a = q('.nt-hole').getBoundingClientRect(), c = q('.nt-card').getBoundingClientRect();
+        return { top: Math.round(c.top), bottom: Math.round(innerHeight - c.bottom), over: Math.max(0, Math.round(Math.min(a.bottom, c.bottom) - Math.max(a.top, c.top))), mark: !!s.seen.tips[id] };
+      }, st.hazard);
+      await p.context().close();
+      if (r.none && again) { todo.push([[w, h], st, 0]); continue; }
+      seen++;
+      if (r.none || !r.mark || r.top < 0 || r.bottom < 0 || r.over > 12) { bad++; console.log(`✗ STAGE ${st.no} ${w}x${h}`, JSON.stringify(r)); }
     }
   }));
   console.log(bad ? `NG ${bad}（説明 ${seen} 回）` : `ok 説明 ${seen} 回、全部画面に収まり、照らした所に重ならない`);

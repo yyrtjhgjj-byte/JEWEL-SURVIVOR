@@ -5,6 +5,7 @@
 import { audio } from './audio.js';
 import { save, persist } from './save.js';
 import { WEAPONS, WEAPON_MAX, MAX_WEAPONS, MAX_CHARMS } from './data.js';
+import { STAGES } from './stages.js';
 import { BREAK_TIME } from './game.js';
 
 const Q = (s) => document.querySelector(s);
@@ -18,8 +19,8 @@ export function toScreen(g, x, y, r) {
 }
 export const boxOf = (n, px = 0, py = px) => { const b = n.getBoundingClientRect(); return { x: b.left - px, y: b.top - py, w: b.width + px * 2, h: b.height + py * 2 }; };
 
-// 文は文節で折り返す（ひらがなの続きのあとと、句読点のあと。板の p は keep-all）
-const fold = (h) => h.replace(/([ぁ-ゖ]+)(?=(?:<\/?b[^>]*>)*[^ぁ-ゖー、。，．」』）)\s・…—<])/g, '$1<wbr>');
+// 文は文節で折り返す（ひらがなの続きのあとと、句読点のあと。板の p は keep-all）。数字と単位の間では折らない
+const fold = (h) => h.replace(/(\d|LV) (?=\S)/g, '$1\u00a0').replace(/([ぁ-ゖ]+)(?=(?:<\/?b[^>]*>)*[^ぁ-ゖー、。，．」』）)\s・…—<])/g, '$1<wbr>');
 // rect（画面の座標）を照らして説明の板を出し、押したら閉じて then を呼ぶ
 export function spot(rect, title, body, btn, then) {
   const H = innerHeight;
@@ -47,9 +48,25 @@ const GAP = 20;
 // 画面の中（計器に隠れない所）に全部入っているか
 const inside = (g, r) => r.x > 6 && r.x + r.w < g.W - 6 && r.y > 108 && r.y + r.h < g.H - 20;
 const seat = (g, e, r, top = 0) => { const q = toScreen(g, e.x, e.y, r), t = top * g.zoom; q.y -= t; q.h += t; return inside(g, q) ? q : null; };
+// list の中で、いちばん近くて画面に全部入っているもの。r は照らす半径（省くと、そのものの半径）、top は上に足す分
+const near = (g, list, r = 0, top = 0) => {
+  const p = g.player, L = list.filter(Boolean).sort((a, b) => (a.x - p.x) ** 2 + (a.y - p.y) ** 2 - (b.x - p.x) ** 2 - (b.y - p.y) ** 2);
+  for (const o of L) { const q = seat(g, o, r || o.r + 8, top); if (q) return q; }
+  return null;
+};
+// いくつかの点をまとめて囲む四角
+const group = (g, list, r) => {
+  const Q4 = list.map((o) => toScreen(g, o.x, o.y, r)), x = Math.min(...Q4.map((q) => q.x)), y = Math.min(...Q4.map((q) => q.y));
+  const q = { x, y, w: Math.max(...Q4.map((a) => a.x + a.w)) - x, h: Math.max(...Q4.map((a) => a.y + a.h)) - y };
+  // 大きすぎると板に重なるので、画面の 4 割まで
+  return inside(g, q) && q.h < g.H * 0.4 ? q : null;
+};
+// 地形（いつもある仕掛け）のうち、画面のあたりにあるもの
+const land = (g) => g.hazards.inView(g.player.x, g.player.y, []);
 const mouse = () => matchMedia('(hover: hover) and (pointer: fine)').matches;
 
 // when：照らす所（画面の四角）を返したら出す。null なら待つ ／ boss：ボスと戦っている間にも出す ／ now：前の説明からの間を空けない
+// kind：そのギミックのステージだけ ／ quick：すぐ消える場面なので、大きな文字が出ていても（消して）出す
 const RUN = {
   move: {
     now: true, t: '移動と攻撃',
@@ -94,6 +111,92 @@ const RUN = {
     when: (g) => { const w = g.warns.find((q) => !q.owner && q.t < q.T * 0.4 && inside(g, toScreen(g, q.x, q.y, q.r + 6))); return w ? toScreen(g, w.x, w.y, w.r + 6) : null; },
     b: () => '<p>光った所に攻撃が来る。円の中が埋まる前に、<b>外へ出る</b>。</p>',
   },
+  // ---- ステージの仕掛け（1 つのステージに 1 つ。使うと得するもの）
+  bubbles: {
+    kind: 'bubbles', t: '泡の噴出口',
+    when: (g) => near(g, land(g), 0, 30),
+    b: () => '<p>乗ると、少しの間<b>速く泳げる</b>。その間は渦にも引き込まれない。</p>',
+  },
+  portals: {
+    kind: 'portals', t: '歪んだ門',
+    when: (g) => near(g, land(g), 44),
+    b: () => '<p>入ると、矢印の先の<b>離れた所へ出る</b>。出た所の雑魚は弾き飛ばす。</p>',
+  },
+  teatime: {
+    kind: 'teatime', t: 'お茶会の席',
+    when: (g) => near(g, land(g).filter((o) => o.cd <= 0)),
+    b: () => '<p>中に <b>3 秒</b>いると、10 秒間、回復しながら攻撃力が上がる。</p>',
+  },
+  blackstars: {
+    kind: 'blackstars', t: '黄の印',
+    when: (g) => near(g, g.hazards.s.signs, 44),
+    b: () => '<p>踏むと、まわりの雑魚がしばらく<b>逃げ惑う</b>。夜の間だけ現れる。</p><p>夜は敵が増えるが、経験値は 2 倍。</p>',
+  },
+  meteor: {
+    kind: 'meteor', t: 'モノリス',
+    when: (g) => near(g, [g.hazards.s.mono], 34, 24),
+    b: () => '<p>触れると 15 秒間、<b>攻撃力・攻撃速度・移動速度</b>が上がる。</p><p>画面の外にあるときは、端に矢印が出る。</p>',
+  },
+  chaos: {
+    kind: 'chaos', t: '混沌の泡',
+    when: (g) => near(g, land(g).filter((o) => !o.popped), 32),
+    b: () => '<p>触れると弾けて、<b>アイテム</b>が 1 つ出る。</p>',
+  },
+  whirl: {
+    kind: 'whirl', t: 'つむじ風',
+    when: (g) => near(g, g.hazards.s.whirls.filter((w) => w.t > 0.8 && w.t < w.T - 4), 64, 24),
+    b: () => '<p>乗ると、少しの間<b>速く走れる</b>。</p><p>雑魚を巻き上げ、経験値も集めてくれる。</p>',
+  },
+  flood: {
+    kind: 'flood', quick: true, t: '鉄砲水',
+    when: (g) => { const w = g.hazards.s.wave; return w && w.t < 0.8 ? near(g, land(g), 0, 6) : null; },
+    b: () => '<p>光っている側から大波が来る。<b>大岩の反対側</b>に隠れると流されない。</p>',
+  },
+  cauldron: {
+    kind: 'cauldron', t: '鼎',
+    when: (g) => near(g, land(g).filter((o) => o.store > 0 && o.cd <= 0), 34, 10),
+    b: () => '<p>近くの経験値を吸い込んでためる。触れると、<b>1.5 倍</b>にして吐き出す。</p>',
+  },
+  dance: {
+    kind: 'dance', t: '舞の輪',
+    when: (g) => near(g, g.hazards.s.rings, 88),
+    b: () => '<p>中にいると、曲の<b>小節の頭</b>で衝撃波が出る。続けるほど強くなる。</p>',
+  },
+  athanor: {
+    kind: 'athanor', t: '炉',
+    when: (g) => near(g, land(g).filter((o) => o.cd <= 0), 34, 14),
+    b: () => '<p>触れると火を噴いて、まわりの雑魚が<b>燃え尽きる</b>。</p><p>炎の中にいると自分も削られるので、すぐ離れる。</p>',
+  },
+  solvent: {
+    kind: 'solvent', quick: true, t: '満ち潮',
+    when: (g) => { const t = g.hazards.s.tide; return t && t.t < t.warn + t.T - 3 ? near(g, land(g).filter((o) => o.island)) : null; },
+    b: () => '<p>潮が満ちている間は、自分の動きも遅くなる。<b>塩の島</b>の上なら遅くならない。</p>',
+  },
+  sieve: {
+    kind: 'sieve', t: '分離の環',
+    when: (g) => near(g, land(g).filter((o) => o.cd <= 0)),
+    b: () => '<p>中に <b>1 秒</b>いると、雑魚を押し返し、経験値を引き寄せる。</p>',
+  },
+  sunmoon: {
+    kind: 'sunmoon', t: '太陽と月',
+    when: (g) => { const P = g.hazards.s.pair; return P ? group(g, [P.sun, P.moon], 40) || near(g, [P.sun, P.moon], 44) : null; },
+    b: () => '<p>太陽のそばは攻撃力が上がり、月のそばは回復する。</p><p>体で押して <b>2 つを結ぶ</b>と、画面の敵を焼き払う。</p>',
+  },
+  ferment: {
+    kind: 'ferment', t: '孔雀の尾',
+    when: (g) => { const Z = g.hazards.s.zones; return Z.length ? group(g, Z, 52) || near(g, Z, 54) : null; },
+    b: () => '<p>入ると、その色の力が 10 秒続く。<b>いくつも重ねられる</b>。</p>',
+  },
+  vapor: {
+    kind: 'vapor', quick: true, t: '雫の雨',
+    when: (g) => near(g, g.hazards.s.drops.filter((o) => o.t < 0.5)),
+    b: () => '<p>円の所に雫が落ちる。浴びた雑魚は<b>凍って固まる</b>。</p><p>自分が浴びると痛いので、外へ出る。</p>',
+  },
+  gold: {
+    kind: 'gold', t: '金の像',
+    when: (g) => near(g, g.enemies.filter((e) => e.alive && e.gold), 26),
+    b: () => '<p>黄金の波に触れた雑魚は、金の像になって止まる。</p><p><b>体当たりで砕く</b>と、コインと経験値が出る。</p>',
+  },
 };
 // レベルアップの画面の説明（カードを照らす）
 const CARD = {
@@ -112,10 +215,11 @@ export function stepTips(g, dt) {
   if (g.stage.count && g.hazards.s.tut < 99) return false;
   // 大きな文字や実績の知らせが出ている間は待つ（照らした所や板に重なる）
   const busy = Q('#banners').children.length + Q('#toasts').children.length > 0;
-  const S = seen(), fight = g.fighting(), rest = g.clock - (g.tipAt ?? -GAP) >= GAP;
+  const S = seen(), kind = g.stage.hazard, fight = g.fighting(), rest = g.clock - (g.tipAt ?? -GAP) >= GAP;
   for (const id in RUN) {
     const o = RUN[id];
-    if (S[id] || (fight && !o.boss) || (!rest && !o.now) || (busy && id !== 'move')) continue;
+    // ステージの仕掛けは、始まりの数秒を待つ
+    if (S[id] || (o.kind && (o.kind !== kind || g.rush || g.clock < 5)) || (fight && !o.boss) || (!rest && !o.now) || (busy && !o.quick && id !== 'move')) continue;
     const r = o.when(g);
     if (!r) continue;
     S[id] = true;
@@ -124,6 +228,7 @@ export function stepTips(g, dt) {
     g.input.x = g.input.y = 0;
     g.stillDrawn = false;
     if (id === 'move') Q('#movehint').classList.add('hidden');
+    if (o.quick) Q('#banners').innerHTML = '';
     spot(r, o.t, o.b(g), 'OK', () => {
       if (g.state === 'over') return;
       g.tipAt = g.clock;
@@ -151,7 +256,10 @@ export function cardTip(g, node, cards) {
 
 // ---------------------------------------------------------------- 見た印
 // 前から遊んでいたセーブ：もう知っている説明は見たことにする（ランの途中で続けて止まらないように）
-export function tipsKnown(s) { s.seen.tips = { ...(s.seen.tips || {}), ...Object.fromEntries([...Object.keys(RUN), ...Object.keys(CARD)].map((k) => [k, true])) }; }
+const know = (s, ids) => { s.seen.tips = { ...(s.seen.tips || {}), ...Object.fromEntries(ids.map((k) => [k, true])) }; };
+export const tipsKnown = (s) => know(s, [...Object.keys(RUN).filter((k) => !RUN[k].kind), ...Object.keys(CARD)]);
+// ステージの仕掛けは、クリアしたステージの分だけ
+export const stageTipsKnown = (s) => know(s, STAGES.filter((st) => RUN[st.hazard] && RUN[st.hazard].kind && (s.stages[st.id] || {}).cleared).map((st) => st.hazard));
 // 設定の「もう一度見る」：第5章の説明も含めて、次に出会ったときからまた出す
 export function tipsAgain() {
   save.seen.tips = {};
