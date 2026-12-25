@@ -15,12 +15,12 @@ import { fmt, fmtTime, pick, todayStr, setHTML, imgUrl } from './util.js';
 import { ELEMENTS, elemOf, elementMul } from './elements.js';
 import { rankClass, rankNeed, rankCoinMul, rankState } from './rank.js';
 import { lootList, lootOf, lootImg } from './loot.js';
-import { RARITY_ORDER, HOWTO_LOOP, HELP_GROUPS, helpTopicHTML, helpIndexHTML, flowMapHTML } from './howto.js';
+import { RARITY_ORDER, HOWTO_LOOP, HELP_GROUPS, helpIds, helpTopicHTML, helpIndexHTML, flowMapHTML } from './howto.js';
 import { audio } from './audio.js';
 import { save, persist, resetSave, exportSave, parseBackup, importSave } from './save.js';
 import { ROUGH, ROUGH_IDS, totalRough, GRADES, COLLECTION_IDS, pickKey, pickRoughs } from './atelier.js';
 import { syncNav, refreshNav, showHub, NAV } from './menu.js';
-import { gearState, sixReady } from './gear.js';
+import { gearState, gearOpen, sixReady, gearStrip } from './gear.js';
 import { GEAR6_COST } from './gear-core.js';
 import { stageScene, stageSceneCached } from './scene-art.js';
 import { showcaseBack, showcaseFront } from './case-art.js';
@@ -381,7 +381,7 @@ function showHowTo() {
       node.scrollTop = 0;
     } else {
       // 最初は流れと「まず読む」項目だけ。残りは「くわしく」を開くと見出しごとに出す
-      const all = HELP_GROUPS.reduce((n, g) => n + g.ids.length, 0);
+      const all = HELP_GROUPS.reduce((n, g) => n + helpIds(g).length, 0);
       setHTML(box, `<div class="panel hp-loop">${HOWTO_LOOP.map((s, i) => `<div class="hl-step"><i>${i + 1}</i><div><b>${s.t}</b><p>${s.b}</p></div></div>`).join('')}</div>
         ${helpIndexHTML([{ en: 'FIRST', jp: 'まず読む', ids: HOWTO_FIRST }])}
         <button class="btn hp-more" id="hmore">${howtoMore ? 'くわしくを閉じる' : `くわしく<span class="sub">全 ${all} 項目</span>`}</button>
@@ -1917,8 +1917,11 @@ export function achGain(a, art = true) {
   const r = art && artifactByAch(a.id);
   return [a.coins && `+${fmt(a.coins)} コイン`, a.unlock && `${GEMS[a.unlock].jp} 解放`, r && `秘宝「${r.name}」解放`].filter(Boolean);
 }
-// 実績の画面に並べるもの：まだ現れていない百獣の実績（beast_宝石の id）は、数にも入れない（取ってあるものは出す）
-export const achList = () => { const pack = beastIds(save); return ACHIEVEMENTS.filter((a) => !a.id.startsWith('beast_') || pack.includes(a.id.slice(6)) || save.achievements[a.id]); };
+// 実績の画面に並べるもの：まだ現れていない百獣（beast_宝石の id）・アクセサリー・★6（need）の実績は、数にも入れない（取ってあるものは出す）
+export const achList = () => {
+  const pack = beastIds(save), need = { gear: gearOpen(), six: gearOpen() && (sixReady() || !!save.gear.six) };
+  return ACHIEVEMENTS.filter((a) => save.achievements[a.id] || (a.id.startsWith('beast_') ? pack.includes(a.id.slice(6)) : !a.need || need[a.need]));
+};
 // 実績のメダル（data.js の ACHIEVEMENTS の m の順）
 const MEDALS = [['bronze', 'ブロンズ'], ['copper', 'カッパー'], ['silver', 'シルバー'], ['gold', 'ゴールド']];
 
@@ -3032,6 +3035,7 @@ export function results(res, cleared, extra) {
         <button class="btn" id="home">TITLE</button>
       </div>
     </div>`);
+  if (extra.gear) $('#rows', node).before(gearStrip(extra.gear));
   show(node);
   guard($('.rbtns', node), 1500);
   // 初めて開いた画面・モードがあれば、押した先へ行く前に見せる

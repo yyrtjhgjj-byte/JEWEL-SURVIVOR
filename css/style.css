@@ -3566,7 +3566,7 @@ html.lite .sl-marquee::before, html.lite .sl-marquee::after { animation: none; }
 #mnav button.gone { display: none; }
 .r1 { --rc: #8d93a8; } .r2 { --rc: #6fdca0; } .r3 { --rc: #6fb8ff; } .r4 { --rc: #c38bff; } .r5 { --rc: #f0c252; } .r6 { --rc: #ff5d68; }
 .gs { color: var(--rc); letter-spacing: 0.04em; line-height: 1; white-space: nowrap; font: 700 9px/1 var(--font-jp); }
-.gear-screen { overflow: hidden; }
+.gear-screen { overflow: hidden; overflow: clip; }
 .gear-screen > * { flex-shrink: 0; width: 100%; max-width: 520px; }
 .gw-count { font: 500 12px var(--font-mono); color: var(--muted); white-space: nowrap; }
 .gw-count b { font-size: 17px; font-weight: 700; color: var(--text); }
@@ -3726,6 +3726,16 @@ html.lite .sl-marquee::before, html.lite .sl-marquee::after { animation: none; }
 .gw-card.lost .ft { opacity: 0.35; }
 .gw-sunk { min-height: 18px; font: 500 12px var(--font-jp); color: var(--muted); }
 .gw-rev #gwall { width: min(320px, 100%); box-shadow: none; }
+/* リザルトの帯：ケースが並び、押すと鑑定 */
+.gw-strip { --acc: #ff9ab8; position: relative; flex-shrink: 0; display: flex; align-items: center; gap: 10px; width: min(420px, 100%); min-height: 54px; padding: 6px 12px; border: 1px solid rgba(255,154,184,0.5); border-left: 3px solid var(--acc); background: rgba(255,154,184,0.08); text-align: left; }
+.gw-strip:active { transform: translateY(1px); }
+.gw-sl { flex: none; display: grid; gap: 3px; font: 600 12px/1.1 var(--font-jp); color: #e9ecf6; } .gw-sl b { font: 700 15px/1 var(--font-mono); }
+.gw-sc { flex: 1; min-width: 0; display: flex; justify-content: center; }
+.gw-sc > i { position: relative; flex: 0 1 38px; min-width: 0; aspect-ratio: 1 / 0.94; } .gw-sc > i > img { display: block; width: 100%; }
+.gw-sc .seam { bottom: 25%; height: 2px; }
+.gw-sg { flex: none; font: 700 14px var(--font-jp); color: var(--acc); white-space: nowrap; } .gw-sg:empty { display: none; }
+.gw-strip.done { border-color: var(--line); border-left-color: var(--acc); background: none; }
+.gw-strip.done .gw-sc { justify-content: flex-end; }
 /* 1 つを大きく見せる */
 .gw-show { position: absolute; inset: 0; z-index: 3; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 11px; padding: var(--safe-t) 0 var(--safe-b); overflow: hidden; background: #040409; animation: gwDark 0.25s ease-out; }
 .gw-show.out { opacity: 0; transition: opacity 0.2s; }

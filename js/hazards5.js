@@ -3,7 +3,8 @@
 //  nest（お通しの竜）：3 分のカウントダウン。瓦礫の上にとどまると金の宝箱が出て、開けると中身は運しだい、代わりに残り時間が飛ぶ。
 //  0 になると竜が来て、一対一になる（duel.js）
 // =====================================================================
-import { TAU, rand, randi, pick, chance, weightedPick } from './util.js';
+import { TAU, rand, randi, pick, chance, weightedPick, imgUrl } from './util.js';
+import { GEAR_COLORS } from './gear-core.js';
 import { bakedArt, softSprite, starSprite } from './render.js';
 import { audio } from './audio.js';
 import { hashRng, paintGoldBox } from './gimmick-kit.js';
@@ -95,9 +96,55 @@ function rays(z) {
     for (let i = 0; i < 12; i++) { const a = (i / 12) * TAU, w = i % 2 ? 0.05 : 0.11; x.beginPath(); x.moveTo(0, 0); x.arc(0, 0, i % 2 ? 56 : 76, a - w, a + w); x.closePath(); x.fill(); }
   });
 }
+// アクセサリーのケース：箱を開けると飛び出して、自機へ飛んでくる。中身は見せず、合わせ目から漏れる光と★の数だけでレア度がわかる（鑑定はリザルト）
+const CASE = { hop: 0.42, fly: 0.42, w: 46 };
+let casePic = null;
+function dropCase(h, b) {
+  // 頭の上は中身のリールが出るので、左右の下へ交互に飛び出す
+  const it = h.g.gainGear(), side = h.s.opens % 2 ? 1 : -1;
+  if (it) h.s.cases.push({ x0: b.x, y0: b.y - 14, x1: b.x + side * rand(66, 84), y1: b.y + rand(14, 30), x: b.x, y: b.y, t: -h.s.cases.length * 0.06, r: it.r });
+}
+function moveCases(h, dt) {
+  const g = h.g, s = h.s, p = g.player;
+  if (!s.cases.length) return;
+  for (const c of s.cases) {
+    c.t += dt;
+    const k = Math.max(0, Math.min(1, c.t / CASE.hop)), q = Math.max(0, Math.min(1, (c.t - CASE.hop - 0.12) / CASE.fly)), e = q * q;
+    const x = c.x0 + (c.x1 - c.x0) * k, y = c.y0 + (c.y1 - c.y0) * k - Math.sin(k * Math.PI) * 44;
+    c.x = x + (p.x - x) * e;
+    c.y = y + (p.y - y) * e;
+    c.k = 1 - 0.55 * e;
+    if (q < 1) continue;
+    c.gone = true;
+    const col = GEAR_COLORS[c.r - 1];
+    g.fx.text(p.x, p.y + 44, '★'.repeat(c.r), { color: col, size: 15 + c.r, life: 1.1, vy: -14, pri: true });
+    g.fx.ring(p.x, p.y, 8, 40 + c.r * 16, 0.4, col, 3 + c.r * 0.5);
+    if (c.r >= 4) g.fx.burst(p.x, p.y, col, 8 + c.r * 5, 260, 0.6, 10);
+    if (c.r >= 5) audio.capsule(c.r - 2);
+    else audio.cardFlip(c.r);
+  }
+  s.cases = s.cases.filter((c) => !c.gone);
+}
+function drawCases(h, ctx) {
+  for (const c of h.s.cases) {
+    const w = CASE.w * (c.k ?? 1), hh = w * 0.94, col = GEAR_COLORS[c.r - 1], y = c.y + hh * 0.24;
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = 0.75;
+    ctx.drawImage(softSprite(col), c.x - w * 0.95, c.y - w * 0.95, w * 1.9, w * 1.9);
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
+    if (casePic && casePic.naturalWidth) ctx.drawImage(casePic, c.x - w / 2, c.y - hh / 2, w, hh);
+    // 合わせ目から漏れる光
+    ctx.fillStyle = col;
+    ctx.fillRect(c.x - w * 0.34, y - 1.5, w * 0.68, 3);
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(c.x - w * 0.24, y - 0.6, w * 0.48, 1.2);
+  }
+}
 // 金の宝箱：飛び出す・触れると開く・竜が持っていく
 function moveBoxes(h, dt) {
   const g = h.g, s = h.s, p = g.player;
+  moveCases(h, dt);
   for (const b of s.boxes) {
     b.t += dt;
     if (b.take !== undefined) {
@@ -123,7 +170,8 @@ const NEST = {
   init(h) {
     // dug：掘り終えた瓦礫（途中保存から戻っても、もう一度掘れないように）
     // skip：これから飛ぶ秒数、opens：開けた数、boxes：盤面の金の宝箱、reel：中身を決めているところ、wait：0 になり、中身が決まるのを待っている
-    h.s = { skip: 0, rate: 0, opens: 0, boxes: [], reels: [], reel: null, dig: null, wait: false, fly: null, sec: 999, dug: new Set(), tut: 99, aim: null, sets: new Map(), setNo: 0 };
+    h.s = { skip: 0, rate: 0, opens: 0, boxes: [], cases: [], reels: [], reel: null, dig: null, wait: false, fly: null, sec: 999, dug: new Set(), tut: 99, aim: null, sets: new Map(), setNo: 0 };
+    if (!casePic) { casePic = new Image(); casePic.src = imgUrl('img/gear/case_0.webp'); }
     tutStart(h);
   },
   terrain(h, r, ox, oy, c) {
@@ -260,6 +308,8 @@ const NEST = {
     s.opens++;
     const pool = LOOTS.filter((l) => l.id !== 'evo' || canEvo(g));
     s.reels.push({ ...spin(weightedPick(pool, (l) => l.w).id), set: b.set || 0 });
+    // 箱 1 つにつき、アクセサリーも 1 つ（ユーザーの指定）
+    dropCase(h, b);
     g.hooks.skipPop(Math.round(cost));
     g.fx.burst(b.x, b.y, '#ffe07a', 30, 360, 0.7, 13);
     for (let i = 0; i < 16; i++) g.fx.add(b.x, b.y - 8, rand(-160, 160), rand(-360, -160), 0.9, rand(5, 9), pick(['#ffd24a', '#fff0b0', '#f2a81e']), 'conf', { g: 640, drag: 0.98 });
@@ -352,6 +402,7 @@ const NEST = {
   },
   // 中身のリール（自機の頭の上。数字に隠れないように、いちばん上に描く）
   top(h, ctx) {
+    drawCases(h, ctx);
     const p = h.g.player, R = h.s.reel;
     if (h.g.stage.trio) drawTrio(h, ctx);
     else if (R) drawReel(ctx, R, p.x, p.y - 84, h.t);

@@ -43,6 +43,7 @@ const PLACES = {
   masterworks: hub('power'),
   philos: { cat: 'power', name: '賢者の石の精製', f: '上位工房に追加', el: (id) => $(`.lrow[data-id="${id}"]`), at: () => showShop(true) },
   biz: { cat: 'biz', f: '鉱山と店を広げて、留守の間も稼ぐ', el: () => $('#nav-biz'), at: () => showTitle() },
+  gear: { cat: 'gear', name: 'アクセサリー', f: '指輪・首飾り・耳飾りを着けて強くなる', el: () => $('#nav-gear'), at: () => showTitle() },
 };
 const nameOf = (id) => PLACES[id].name || GATE_NAME[id];
 

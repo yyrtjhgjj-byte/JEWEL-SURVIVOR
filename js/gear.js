@@ -1,62 +1,64 @@
 // =====================================================================
 //  アクセサリー（指輪・首飾り・耳飾り）の画面：3 つの枠と真ん中の泉（入口）、一覧（着替え・泉に投げる）、鑑定。中身の計算は gear-core.js
 // =====================================================================
-import { GEAR_SLOTS, GEAR_SLOT_NAME, GEAR_FX, GEAR_MAX, RESONANCE, gearLevel, gearOdds, gearTotal, wellGain, gearVal, gearSorter, gearMatch, filterCount, viewDefault } from './gear-core.js';
+import { GEAR_SLOTS, GEAR_SLOT_NAME, GEAR_FX, GEAR_MAX, RESONANCE, gearLevel, gearOdds, gearTotal, wornOf, trimGear, FIVE_NEED, wellGain, gearVal, gearSorter, gearMatch, filterCount, viewDefault } from './gear-core.js';
 import { GEMS } from './data.js';
 import { save, persist } from './save.js';
 import { fmt, setHTML, imgUrl } from './util.js';
 import { gemIcon } from './render.js';
 import { audio } from './audio.js';
-import { show, el, $, topbar, openSheet, haptic, wait, showTitle } from './ui.js';
+import { getApp, show, el, $, topbar, openSheet, haptic, wait, showTitle } from './ui.js';
 import { refreshNav } from './menu.js';
 
-// セーブ：n 次の番号、list 持ち物、on 着けているもの（部位 → 番号）、well 泉の恵み、auto 自動で泉へ落とすレア度の上限、five 部位ごとの★5 の入手数、seen 部位ごとに見た最後の番号（NEW の印）、v 一覧の並べ替えと絞り込み
+// セーブ：n 次の番号（手に入れた数）、top 手に入れた最高のレア度、tossed 泉に投げた・落ちた数、list 持ち物、on 着けているもの（部位 → 番号）、well 泉の恵み、auto 自動で泉へ落とすレア度の上限、five 部位ごとの★5 の入手数、seen 部位ごとに見た最後の番号（NEW の印）、v 一覧の並べ替えと絞り込み
 export function gearState() {
   const g = save.gear && typeof save.gear === 'object' ? save.gear : (save.gear = {});
   if (!Array.isArray(g.list)) g.list = [];
-  for (const k of ['n', 'well', 'auto']) if (typeof g[k] !== 'number') g[k] = 0;
+  for (const k of ['n', 'well', 'auto', 'top', 'tossed']) if (typeof g[k] !== 'number') g[k] = 0;
   for (const k of ['on', 'five', 'seen']) if (!g[k] || typeof g[k] !== 'object') g[k] = {};
   return g;
 }
 export const gearOpen = () => !!(save.gear && save.gear.n > 0);
 const byId = (id) => gearState().list.find((x) => x.i === id);
-export const wornGear = () => GEAR_SLOTS.map((s) => byId(gearState().on[s])).filter(Boolean);
+export const wornGear = () => wornOf(gearState());
 export const wornTotal = (gem = save.selected) => gearTotal(wornGear(), gem);
-// ★6 の存在がわかる条件：どの部位も★5 を FIVE_NEED 個以上手に入れた
-export const FIVE_NEED = 10;
 export const sixReady = () => GEAR_SLOTS.every((s) => (gearState().five[s] || 0) >= FIVE_NEED);
-export const sixOn = () => !!(save.gear && save.gear.six);
+// 上位工房に★6 の行が現れて、まだ押していない
+export const sixNew = () => gearOpen() && !save.gear.six && !save.seen.gear6 && sixReady();
 
 // 手に入れる：番号を振って持ち物へ。auto 以下のものと、いっぱいで入りきらない分（レア度の低い順）は泉へ落ちる
 export function addGear(items) {
   const g = gearState(), sunk = [];
   for (const it of items) {
     it.i = ++g.n;
+    g.top = Math.max(g.top, it.r);
     if (it.r === 5) g.five[it.s] = (g.five[it.s] || 0) + 1;
     (it.r <= g.auto ? sunk : g.list).push(it);
   }
-  if (g.list.length > GEAR_MAX) {
-    const free = g.list.filter((x) => !x.k && g.on[x.s] !== x.i).sort((a, b) => a.r - b.r || a.i - b.i).slice(0, g.list.length - GEAR_MAX), gone = new Set(free.map((x) => x.i));
-    g.list = g.list.filter((x) => !gone.has(x.i));
-    sunk.push(...free);
-  }
+  sunk.push(...trimGear(g));
   g.well += wellGain(sunk);
+  g.tossed += sunk.length;
   persist();
   return { sunk, gain: wellGain(sunk) };
 }
 // まだ見ていない★4 以上があるか（枠と下のメニューの印。その部位の一覧を開いたら消える）
 export const gearFresh = (s) => gearState().list.some((x) => (!s || x.s === s) && x.r >= 4 && x.i > (gearState().seen[x.s] || 0));
+// 着けた・投げたときに取れる実績
+const metaAch = () => { const a = getApp(); if (a && a.checkMetaAchievements) a.checkMetaAchievements(); };
 const canSink = (it) => !it.k && gearState().on[it.s] !== it.i;
 function sink(items) {
   const g = gearState(), gone = new Set(items.map((x) => x.i));
   g.list = g.list.filter((x) => !gone.has(x.i));
   g.well += wellGain(items);
+  g.tossed += items.length;
   persist();
+  metaAch();
 }
 
 // ---------------------------------------------------------------- 見せ方
 export const gearImg = (it) => imgUrl(`img/gear/${it.s}_${it.g}_${it.m}.webp`);
-export const gearName = (it) => `${GEMS[it.g].jp}の${GEAR_SLOT_NAME[it.s]}`;
+// 長い名前は「の」のあとで折り返す
+export const gearName = (it) => `<span class="nw">${GEMS[it.g].jp}の</span><wbr><span class="nw">${GEAR_SLOT_NAME[it.s]}</span>`;
 const pct = (v) => `${v < 0 ? '−' : '+'}${(Math.abs(v) * 100).toFixed(1)}%`;
 const sign = (v) => (v < 0 ? 'dn' : 'up');
 const stars = (r) => `<span class="gs r${r}">${'★'.repeat(r)}</span>`;
@@ -77,7 +79,7 @@ const sumSheet = () => {
 export function showGear(toss = null) {
   const g = gearState();
   const node = el(`<div class="screen gear-screen" data-nav="gear">
-    ${topbar('ACCESSORY', 'アクセサリー', '<div class="gw-count" id="gwn"></div>', 'gear')}
+    ${topbar('ACCESSORY', 'アクセサリー', '<div class="gw-count" id="gwn"></div>', 'accessory')}
     <div class="gw-stage" id="gwstage">
       <div class="gw-room"><i class="gw-hall" style="background-image:url('${imgUrl('img/gear/hall.webp')}')"></i>
         <button class="gw-pool" id="gwpool" aria-label="泉に投げる"></button>
@@ -209,7 +211,7 @@ export function showGearList(slot) {
     else if (D.auto) { audio.tap(); g.auto = +D.auto; persist(); draw(); }
     else if (D.sink !== undefined) { const P = g.list.filter((x) => picked.has(x.i) && canSink(x)).sort((a, b) => b.r - a.r); if (P.length) { sink(P); showGear(P); } }
     else if (D.lock !== undefined && cur) { audio.tap(); cur.k = cur.k ? 0 : 1; persist(); draw(); }
-    else if (D.wear !== undefined && cur) { audio.select(); haptic(); if (g.on[slot] === cur.i) delete g.on[slot]; else g.on[slot] = cur.i; persist(); draw(); }
+    else if (D.wear !== undefined && cur) { audio.select(); haptic(); if (g.on[slot] === cur.i) delete g.on[slot]; else g.on[slot] = cur.i; persist(); metaAch(); draw(); }
     else if (D.i) {
       const it = byId(+D.i);
       if (!it) return;
@@ -306,7 +308,7 @@ export function gearSheet(it) {
       const b = e.target.closest('button');
       if (!b) return;
       if (b.dataset.lock !== undefined) { it.k = it.k ? 0 : 1; audio.tap(); persist(); draw(); }
-      else if (b.dataset.wear !== undefined) { if (g.on[it.s] === it.i) delete g.on[it.s]; else g.on[it.s] = it.i; audio.select(); haptic(); persist(); close(); }
+      else if (b.dataset.wear !== undefined) { if (g.on[it.s] === it.i) delete g.on[it.s]; else g.on[it.s] = it.i; audio.select(); haptic(); persist(); metaAch(); close(); }
     });
   });
 }
@@ -363,6 +365,21 @@ export function revealGear(items, sunk = [], done = () => {}) {
     end();
   });
   return ov;
+}
+// リザルトの帯：手に入れた分のケースが並び、押すと鑑定が開く。鑑定したら中身の絵に変わり、もう押せない。got：{ items, sunk }
+export function gearStrip(got) {
+  const items = got.items.slice().sort((a, b) => a.r - b.r), N = 8;
+  const b = el(`<button class="gw-strip"><span class="gw-sl">アクセサリー<b>×${fmt(items.length)}</b></span><span class="gw-sc">${items.slice(-N).map((it) => `<i class="r${it.r}">${caseImg(0)}<i class="seam"></i></i>`).join('')}</span><span class="gw-sg">鑑定 ›</span></button>`);
+  b.onclick = () => {
+    if (b.classList.contains('done')) return;
+    audio.select();
+    revealGear(got.items, got.sunk, () => {
+      b.classList.add('done');
+      $('.gw-sc', b).innerHTML = items.slice(-N).map((it) => `<i class="r${it.r}">${pic(it)}</i>`).join('');
+      $('.gw-sg', b).textContent = '';
+    });
+  };
+  return b;
 }
 // 1 つを大きく見せる：ケースが震えて光が漏れ → 開いて光の筋と菱形の破片 → 石が浮かび、★が 1 つずつ刻まれ、効果を数え上げる。
 // 途中で押すと最後まで飛ばし、見せ終わってから押すと閉じる

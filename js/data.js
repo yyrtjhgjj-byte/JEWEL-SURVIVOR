@@ -7,6 +7,7 @@ const bizStat = (s, k) => { const b = bizOf(s); return (b && b.stat && b.stat[k]
 import { STAGE_BY_ID } from './stages.js';
 import { LEGENDS, legendsDone } from './legends-data.js';
 import { drawCounts } from './util.js';
+import { GEAR_SLOTS, FIVE_NEED, wornOf } from './gear-core.js';
 
 export const GEMS = {
   // ---------- 武器になるジュエル ----------
@@ -799,6 +800,7 @@ export const UPPER_SHOP = [
 //  実績
 // ---------------------------------------------------------------------
 // BOSS モードの最高記録（倒したボスの数）を、何周ぶんかに直す
+const gearOf = (s) => s.gear || {};
 const rushLaps = (s, id) => Math.floor(((s.bossRush || {})[id] || 0) / STAGE_BY_ID[id].events.filter((e) => e.type === 'boss').length);
 export const ACHIEVEMENTS = [
   // 並び順がそのまま実績の画面の順。同じ系統をまとめて、易しい順に並べる
@@ -943,6 +945,21 @@ export const ACHIEVEMENTS = [
   { id: 'beast_obsidian', m: 1, meta: true, name: '『ディアン』', t: '百獣のメイクーンを召喚する', check: (r, s) => ((s.beasts || {}).obsidian || 0) >= 1 },
   { id: 'beast7', m: 2, meta: true, name: 'アニマル・キングダム', t: '百獣を7種類召喚する', check: (r, s) => Object.keys(s.beasts || {}).length >= 7 },
   { id: 'beast10', m: 2, meta: true, name: 'ビースト・ロード', t: 'いずれかの百獣を Lv10 にする', check: (r, s) => Object.values(s.beasts || {}).some((v) => v >= 10) },
+  // アクセサリー。need：それまで一覧にも数にも出さない（gear 初めて手に入れるまで ／ six 上位工房に★6 が現れるまで。ui.js の achList）
+  { id: 'gear1', m: 0, meta: true, need: 'gear', name: 'アンボックス', t: 'アクセサリーを手に入れる', check: (r, s) => gearOf(s).n >= 1 },
+  { id: 'gearSet', m: 0, meta: true, need: 'gear', name: 'フル・コーディネート', t: 'アクセサリーを3つとも着ける', check: (r, s) => wornOf(s.gear).length >= 3 },
+  { id: 'gearReso', m: 0, meta: true, need: 'gear', name: 'レゾナンス', t: '使うジュエルと同じ宝石のアクセサリーを着ける', check: (r, s) => wornOf(s.gear).some((x) => x.g === s.selected) },
+  { id: 'well1', m: 0, meta: true, need: 'gear', name: 'ウィッシング・ウェル', t: 'アクセサリーを泉に投げる', check: (r, s) => gearOf(s).tossed >= 1 },
+  { id: 'gear100', m: 1, meta: true, need: 'gear', name: 'ジュエリー・ボックス', t: 'アクセサリーを100個手に入れる', check: (r, s) => gearOf(s).n >= 100 },
+  { id: 'gear4', m: 1, meta: true, need: 'gear', name: 'ファイン・ジュエリー', t: '★4 のアクセサリーを手に入れる', check: (r, s) => gearOf(s).top >= 4 },
+  { id: 'gearParure', m: 1, meta: true, need: 'gear', name: 'パリュール', t: '3つとも同じ宝石のアクセサリーを着ける', check: (r, s) => { const w = wornOf(s.gear); return w.length >= 3 && w.every((x) => x.g === w[0].g); } },
+  { id: 'gearGreed', m: 1, need: 'gear', name: 'グリード', t: '1回のプレイで金の宝箱を7個開ける', check: (r) => r.boxes >= 7 },
+  { id: 'well200', m: 1, meta: true, need: 'gear', name: 'トレヴィ', t: 'アクセサリーを泉に200個投げる', check: (r, s) => gearOf(s).tossed >= 200 },
+  { id: 'gear5', m: 2, meta: true, need: 'gear', name: 'ハイ・ジュエリー', t: '★5 のアクセサリーを手に入れる', check: (r, s) => gearOf(s).top >= 5 },
+  { id: 'gearCrown', m: 2, meta: true, need: 'gear', name: 'クラウン・ジュエルズ', t: '★5 のアクセサリーを3つとも着ける', check: (r, s) => { const w = wornOf(s.gear); return w.length >= 3 && w.every((x) => x.r >= 5); } },
+  { id: 'gear500', m: 2, meta: true, need: 'gear', name: 'ドラゴンズ・ホード', t: 'アクセサリーを500個手に入れる', check: (r, s) => gearOf(s).n >= 500 },
+  { id: 'gearFive', m: 2, meta: true, need: 'gear', name: 'プラス・ヴァンドーム', t: '★5 をどの部位も10個ずつ手に入れる', check: (r, s) => GEAR_SLOTS.every((k) => (gearOf(s).five || {})[k] >= FIVE_NEED) },
+  { id: 'gear6', m: 3, meta: true, need: 'six', name: 'アンドヴァラナウト', t: '★6 のアクセサリーを手に入れる', coins: 100000, check: (r, s) => gearOf(s).top >= 6 },
   // オークション
   { id: 'auction1', m: 1, meta: true, name: 'ハンマー・プライス', t: 'オークションで落札する', check: (r, s) => (s.stats.auctionWins || 0) >= 1 },
   { id: 'auction10', m: 2, meta: true, name: 'コレクターズ・アイ', t: 'オークションで10回落札する', check: (r, s) => (s.stats.auctionWins || 0) >= 10 },
@@ -980,7 +997,7 @@ export const ACHIEVEMENTS = [
   { id: 'kills100k', m: 2, meta: true, name: '十万の骸', t: '累計で10万体撃破', check: (r, s) => s.stats.kills >= 1e5 },
 ];
 // 実績の画面の見出し（[見出し, その見出しの最初の実績の id]）。ACHIEVEMENTS の並びで、次の見出しの手前までがその見出しの中
-export const ACH_GROUPS = [['撃破数', 'kill1'], ['レベル', 'lv10'], ['生存時間', 'time3'], ['ステージクリア', 'clear'], ['ヒート・モード', 'heat1'], ['縛りクリア', 'solo'], ['ボス', 'boss1'], ['最終ボス連戦', 'finale1_3'], ['装備・進化', 'full'], ['フィーバー・コンボ', 'fever'], ['ダメージ', 'dmg1m'], ['戦い方', 'miracle'], ['コイン', 'coin500'], ['研磨工房', 'polish1'], ['採掘・伝説・スロット', 'gacha100'], ['百獣', 'beast1'], ['オークション', 'auction1'], ['工房', 'backroom'], ['経営', 'biz1'], ['やり込み', 'allchars']];
+export const ACH_GROUPS = [['撃破数', 'kill1'], ['レベル', 'lv10'], ['生存時間', 'time3'], ['ステージクリア', 'clear'], ['ヒート・モード', 'heat1'], ['縛りクリア', 'solo'], ['ボス', 'boss1'], ['最終ボス連戦', 'finale1_3'], ['装備・進化', 'full'], ['フィーバー・コンボ', 'fever'], ['ダメージ', 'dmg1m'], ['戦い方', 'miracle'], ['コイン', 'coin500'], ['研磨工房', 'polish1'], ['採掘・伝説・スロット', 'gacha100'], ['百獣', 'beast1'], ['アクセサリー', 'gear1'], ['オークション', 'auction1'], ['工房', 'backroom'], ['経営', 'biz1'], ['やり込み', 'allchars']];
 
 // ---------------------------------------------------------------------
 //  ガチャ

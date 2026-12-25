@@ -83,6 +83,7 @@
 | js/unlock.js | 解放の演出（初めて開いた画面・モードを、置き場所まで連れて行って見せる） |
 | js/atelier.js / atelier-ui.js / auction.js / beasts.js | 宝石の研磨・コレクション・オークション・百獣（atelier-ui.js の showAtelier(tab) が各画面） |
 | js/artifacts.js / rank.js / loot.js | 秘宝、ユーザーランク、戦利品（章ごとの記念品。ランクの画面に並ぶ） |
+| js/gear-core.js / gear.js / img/gear/ / tools/gear/ | アクセサリー（指輪・首飾り・耳飾り。第5章の宝箱から落ちる）の計算 / 画面と鑑定 / 書き出した画像 / 絵を描く計算 |
 | js/jukebox.js | ジュークボックス（BGM を聴く画面） |
 | js/biz-data.js / biz.js / biz-map.js / biz-ui.js | 経営（地名と施設の定義・放置の計算・大陸の形・画面）。biz.js は DOM もセーブも読まないので Node から動かせる（tools/test/biz-sim.js） |
 | js/diag.js | 動作の記録（落ちたら次の起動で直前の様子を残す。画質が自動で下がったときの記録も。設定画面で見る・コピーする） |
@@ -108,7 +109,7 @@
 |---|---|---|
 | `index.html`・`css/style.css`・`js/ui.js`・`js/menu.js`・`js/unlock.js`・`js/howto.js`・`js/util.js`（`setHTML`・`imgUrl`・`preloadImages`）・`js/render.js`・`js/*-art.js`・`js/serpent.js`・`js/gem-gl.js`・`js/mughal-art.js`・`js/gem-view.js`・`js/gem-spec.js`・`js/loot.js`・`tools/loot/`・`img/` | `docs/ui.md` | 各画面の UI 仕様・UI 2.0 から戻した好み・描画・宝石の光線追跡・鑑賞・WebGL／低負荷の重さ対策 |
 | `js/game.js`・`js/stages.js`・`js/weapons.js`・`js/enemies.js`・`js/ouroboros.js`・`js/hazards*.js`・`js/duel.js`・`js/zmey.js`・`js/rubble.js`・`js/nest-tut.js`・`js/gimmick-kit.js`・`js/elements.js`・`js/fx.js`・`js/input.js`・`js/main.js`（ラン・途中保存）・`js/data.js`（武器・敵・LB） | `docs/battle.md` | ステージ一覧・BOSS／トレーニング・第2〜4章・バランス・武器／チャーム・ボス／フィーバー・途中保存と再開・戦闘の注意・調整値 |
-| `js/biz*.js`・`js/atelier*.js`・`js/auction.js`・`js/beasts.js`・`js/artifacts.js`・`js/rank.js`・`js/jukebox.js`・`js/rebirth.js`・`js/slot*.js`・`js/legends*.js`・`js/gem-facts.js`・`js/save.js`・`js/data.js`（工房・採掘・実績・宝石追加）・`js/main.js`（`migrateSave`） | `docs/meta.md` | 工房・採掘・研磨・百獣・オークション・ジュークボックス・転生・スロット・伝説の宝石・経営・セーブ移行／バックアップ・宝石追加手順・経営の調整値 |
+| `js/biz*.js`・`js/atelier*.js`・`js/auction.js`・`js/beasts.js`・`js/artifacts.js`・`js/rank.js`・`js/jukebox.js`・`js/rebirth.js`・`js/slot*.js`・`js/legends*.js`・`js/gear*.js`・`tools/gear/`・`js/gem-facts.js`・`js/save.js`・`js/data.js`（工房・採掘・実績・宝石追加）・`js/main.js`（`migrateSave`） | `docs/meta.md` | 工房・採掘・研磨・百獣・オークション・アクセサリー・ジュークボックス・転生・スロット・伝説の宝石・経営・セーブ移行／バックアップ・宝石追加手順・経営の調整値 |
 | `js/audio.js`・`js/chip.js`・`js/songs.js`・`js/bgm-old.js` | `docs/audio.md` | 効果音・BGM の音源と楽譜（MML）・旋律の書き方・第4章の東方風 BGM・AudioWorklet 録音・音の見張り |
 | `js/diag.js`・重い／落ちる原因の調査（iPhone 落ちなど） | `docs/ui.md`・`docs/audio.md`・`docs/battle.md` | 重さ対策の 3 か所（`ui.md`：WebGL・低負荷・キャンバス、`audio.md`：音の録音・ノード・見張り、`battle.md`：重さ対策（戦闘）） |
 | `tools/test/fuzz-*.js`・`boss-resume.js`・`settle.js`・デバッグ用 URL パラメータ（`main.js` の `DEBUG`） | `docs/test.md` | デバッグ用 URL パラメータ一覧・`window.__game`・コード精査用のファズテスト |
@@ -134,7 +135,7 @@
 ## 6. リリース手順
 
 1. 作業ブランチはセッションで指定されたもの。main に取り込むときに origin/main から作り直すので、先に `git status` で未コミットの新規ファイルを確認する。
-2. sw.js の `CACHE` の版数を 1 つ上げる（現在 `jewel-survivor-v402`）。新しいファイルは `ASSETS`（ボスの絵は `BOSS_PICS`）にも足す。**そのあと毎回** `PRELOAD=1 node tools/test/files.js` を実行する（index.html の JS の URL に、同じ版の番号 `?v=` が付く。番号が変わらないと、iPhone はアプリを終了するまでメモリにある古い JS を使い続ける）。
+2. sw.js の `CACHE` の版数を 1 つ上げる（現在 `jewel-survivor-v403`）。新しいファイルは `ASSETS`（ボスの絵は `BOSS_PICS`）にも足す。**そのあと毎回** `PRELOAD=1 node tools/test/files.js` を実行する（index.html の JS の URL に、同じ版の番号 `?v=` が付く。番号が変わらないと、iPhone はアプリを終了するまでメモリにある古い JS を使い続ける）。
 3. `node --check` と、変えた箇所だけのテスト。`files.js`・`fonts.js`・`quality.js`（§7。合わせて 15 秒ほど）は毎回回す。
 4. 取り込み：
    ```sh
@@ -178,6 +179,9 @@ node tools/test/gem-bake.js all beasts             # 百獣の絵だけ書き出
 node tools/test/boss-bake.js [kyuki,konton]       # ボスの絵を書き出す（img/bosses。省くと全部）
 node tools/test/loot-bake.js [crown,gold]          # 戦利品の絵を書き出す（img/loot。省くと全部。7 分ほど）
 node tools/test/biz-sim.js 50 1500                 # 経営のバランス（日数、1 ランの平均コイン。OFF=route,shop… で仕組みを外す・SET='{…}' で B2 を上書き・QUIET=1 で合否だけ。ブラウザ不要）
+node tools/test/gear.js [フォルダ]                   # アクセサリーの点検（箱の数だけ手に入るか・途中保存・鑑定・解放の演出・ステータスへの掛かり方・合流・実績。gear*.js・第5章の箱・精算・途中保存を変えたとき。30 秒ほど）
+node tools/test/gear-sim.js                        # アクセサリーの出やすさと火力の目安（ブラウザ不要）
+node tools/test/gear-bake.js ring,neck,ear ruby      # アクセサリーの絵を書き出す（img/gear。all で全部、hall で入口の画面、case で鑑定のケース）
 node tools/test/slot-sim.js 3000000 0              # ジュエル・スロットの還元率（回数、賭け金の番号。RIG=1 で不正モードの収支。ブラウザ不要）
 node tools/test/audit.js <フォルダ> [375x667,375x600,390x844]   # 全画面の点検（文字の切れ・単語の途中の折れ・はみ出し・重なり・横スクロール。桁の大きい所持数で回す。画像も残す）
 node tools/test/enemy-sheet.js 出力.png rebis:2,slime@#3a8fb8 [列数] [マスの大きさ]   # 敵の絵の一覧（名前[:コマ][@色]。all で全部。右下はラン中の大きさ）

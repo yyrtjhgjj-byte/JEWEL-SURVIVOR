@@ -57,11 +57,15 @@ export const HOWTO_LOOP = [
 export const HELP_GROUPS = [
   { id: 'run', en: 'RUN', jp: 'ラン', ids: ['basics', 'levelup', 'gear', 'elements', 'items', 'flow', 'fever', 'artifacts'] },
   { id: 'stage', en: 'STAGE', jp: 'ステージ', ids: ['jewels', 'stages', 'bossrush', 'training'] },
-  { id: 'power', en: 'POWER', jp: '強化', ids: ['workshop'] },
+  { id: 'power', en: 'POWER', jp: '強化', ids: ['workshop', 'accessory'] },
   { id: 'jewel', en: 'JEWEL', jp: '宝石', ids: ['polish', 'mining', 'collection', 'beasts', 'auction', 'legends', 'slot'] },
   { id: 'biz', en: 'BUSINESS', jp: '経営', ids: ['biz'] },
   { id: 'more', en: 'ARCHIVE', jp: '記録・その他', ids: ['records', 'save', 'rebirth'] },
 ];
+
+// 初めて手に入れるまで、存在を見せない項目
+const gotGear = () => !!save.gear && save.gear.n > 0;
+export const helpIds = (g) => g.ids.filter((id) => id !== 'accessory' || gotGear());
 
 // つながりの図（HOW TO PLAY の「くわしく」の先頭）：ランで得たものが、どこで何に変わり、どう強くなるか
 export function flowMapHTML() {
@@ -76,6 +80,7 @@ export function flowMapHTML() {
     [n('', 'ジェムダスト'), a, n('', '交換所'), a, n(rough, '原石')],
     [n(coin, 'コイン'), a, n(gavelIcon(40), 'オークション'), a, n(gemIcon('emerald'), '宝石・原石')],
     [n(coin, 'コイン'), a, n(gemIcon('emerald'), '伝説の宝石'), a, strong],
+    ...(gotGear() ? [[n('', '金の宝箱'), a, n(imgUrl('img/gear/ring_diamond_gold.webp'), 'アクセサリー'), a, strong]] : []),
     [n(coin, 'コイン'), '<i class="fm-a">⇄</i>', n('', '経営（会社資金）')],
   ];
   return `<div class="panel fm-map"><div class="fm-h">強化の流れ</div>${rows.map((r) => `<div class="fm-row">${r.join('')}</div>`).join('')}</div>`;
@@ -367,7 +372,7 @@ export function helpTopics() {
         { h: '加工ミニゲーム', p: '「磨く」「割る」「彫る」は精度 60% 以上で成功。失敗時は再支払いが必要（開始前の離脱は返金）。' },
       ],
     },
-    gear: {
+    accessory: {
       en: 'ACCESSORY', jp: 'アクセサリー', icon: () => imgUrl('img/gear/ring_diamond_gold.webp'),
       lead: '金の宝箱から手に入る指輪・首飾り・耳飾りを、1 つずつ着けて強くなります。',
       parts: [
@@ -437,5 +442,5 @@ export function helpTopicHTML(id) {
 export function helpIndexHTML(groups = HELP_GROUPS) {
   const T = helpTopics();
   return groups.map((g) => `<div class="hp-group"><div class="hp-gh"><span>${g.en}</span>${g.jp}</div>
-    <div class="hp-tiles">${g.ids.map((id) => `<button class="hp-tile" data-topic="${id}">${iconHTML(T[id], 'hp-tic')}<span>${T[id].jp.replace(/[との]/g, '$&<wbr>')}</span></button>`).join('')}</div></div>`).join('');
+    <div class="hp-tiles">${helpIds(g).map((id) => `<button class="hp-tile" data-topic="${id}">${iconHTML(T[id], 'hp-tic')}<span>${T[id].jp.replace(/[との]/g, '$&<wbr>')}</span></button>`).join('')}</div></div>`).join('');
 }

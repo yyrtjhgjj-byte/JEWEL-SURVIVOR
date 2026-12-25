@@ -32,6 +32,9 @@ async function richSave(p) {
     D.ACHIEVEMENTS.forEach((a, i) => { if (i % 2) s.achievements[a.id] = true; });
     s.stats.runs = 80; s.stats.runCoins = 80 * 40000; s.stats.clears = 40;
     s.seen.polishTut = true;
+    // アクセサリー：60 個（★1〜6）を持ち、3 つ着けている
+    const C = await import('/js/gear-core.js'), gems = Object.keys(D.GEMS);
+    s.gear = { n: 60, list: Array.from({ length: 60 }, (_, i) => ({ ...C.rollGear([gems[(i * 7) % gems.length]], 0, 6, { slot: C.GEAR_SLOTS[i % 3], rank: 1 + (i * 5) % 6 }), i: i + 1 })), on: { ring: 58, neck: 59, ear: 60 }, five: { ring: 12, neck: 11, ear: 10 }, seen: {}, well: 123456, auto: 0 };
     s.settings.lite = true;
     persist();
   });
@@ -148,6 +151,11 @@ const SCREENS = [
   ['jukebox', `(async()=>{const M=await import('/js/menu.js');M.showHub('archive');document.querySelector('#h-jukebox').click();})()`],
   ['settings', `(async()=>{const M=await import('/js/menu.js');M.showHub('more');document.querySelector('#h-settings').click();})()`],
   ['rebirth', `(async()=>{const M=await import('/js/menu.js');M.showHub('more');document.querySelector('#h-rebirth').click();})()`],
+  ['gear', imp('gear', 'showGear')],
+  ['gearlist', imp('gear', 'showGearList', 'ring')],
+  ['gearwell', imp('gear', 'showGearList', '')],
+  ['gearsheet', `(async()=>{(await import('/js/gear.js')).showGear();await new Promise(r=>setTimeout(r,300));document.querySelector('#gwsum').click();})()`],
+  ['gearhelp', `(async()=>{(await import('/js/ui.js')).openHelp('accessory');})()`],
   ['biz', `(async()=>{document.querySelector('#mnav [data-c="biz"]').click();})()`],
   ['select', imp('ui', 'showCharSelect')],
   ['stage', imp('ui', 'showStageSelect')],
