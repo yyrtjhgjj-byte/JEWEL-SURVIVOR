@@ -15,7 +15,7 @@ import { GATES, GATE_NAME, HEAT_MAX, HEAT_JUMP, RUSH_JUMP, hidden } from './stag
 import { save } from './save.js';
 import { SLOT_RIG, jpOdds } from './slot-core.js';
 import { GEAR_MAX, GEAR_GATE } from './gear-core.js';
-import { imgUrl } from './util.js';
+import { imgUrl, manOku } from './util.js';
 
 // レア度・品質の色の並び（良い順）。遊び方とレベルアップ画面で使う
 export const RARITY_ORDER = `<span class="rar-order"><b class="prism-text">虹</b> › <b style="color:#f0c252">金</b> › <b style="color:#c792ff">紫</b> › <b style="color:#7fd0ff">青</b> › <b style="color:#5be0a4">緑</b> › <b style="color:#e8e6f2">白</b></span>`;
@@ -256,7 +256,7 @@ export function helpTopics() {
         { h: '採掘', rows: [
           [null, '1 回', `${GACHA_COST} コイン。`],
           [null, '10 回', `${GACHA10_COST} コイン。大原石以上 1 点確定。`],
-          ...GACHA_BULK.map((b) => [null, `${b.n >= 1e4 ? `${b.n / 1e4} 万` : b.n} 回`, `${b.cost.toLocaleString()} コイン。秘石 ${b.ur} 点確定、残りの回は通常の確率（上位工房で解放）。`]),
+          ...GACHA_BULK.map((b) => [null, manOku(b.n, '回'), `${b.cost.toLocaleString()} コイン。秘石 ${manOku(b.ur, '点確定')}、残りの回は通常の確率（上位工房で解放）。`]),
         ] },
         { id: 'exchange', h: '交換所', p: 'ジェムダストを秘石・大原石・指定原石へ、個数を選んでまとめて交換できます。指定原石は宝石を指定して交換でき、研磨画面の「指定原石」から手動研磨します。' },
       ],

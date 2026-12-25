@@ -121,12 +121,16 @@ const ok = (name, v, note = '') => { if (!v) bad++; console.log(`${v ? 'ok ' : '
     await shot(p, 'list');
     await p.evaluate(async () => {
       const G = await import('/js/gear.js'), C = await import('/js/gear-core.js'), s = window.__save;
-      s.gear.five = { ring: 10, neck: 10, ear: 10 };
-      window.__before = (await import('/js/ui.js')).achList().some((a) => a.id === 'gear6');
+      const { showable } = await import('/js/stages.js'), seen = async () => [(await import('/js/ui.js')).achList().some((a) => a.id === 'gear6'), showable(s).includes('gear6'), G.sixReady()].join();
+      for (const st of (await import('/js/stages.js')).STAGES) (s.stages[st.id] ||= {}).cleared = true;
+      s.gear.five = { ring: 39 };
+      const near = await seen();
+      s.gear.five = { ring: 38, ear: 2 };
+      window.__before = near === 'false,false,false' && await seen() === 'true,true,true';
       G.addGear([C.rollGear(['ruby'], 0, 6, { rank: 6 })]);
       (await import('/js/ui.js')).getApp().checkMetaAchievements();
     });
-    ok('★6 の実績', await have('gear6') && await have('gearFive') && await p.evaluate(() => window.__before));
+    ok('★6 の実績と条件（★5 を合わせて 40 個）', await have('gear6') && await have('gearFive') && await p.evaluate(() => window.__before));
     await p.waitForTimeout(200);
     await p.evaluate(async () => (await import('/js/ui.js')).showZukan('trophy'));
     await p.waitForTimeout(700);

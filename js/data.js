@@ -7,7 +7,7 @@ const bizStat = (s, k) => { const b = bizOf(s); return (b && b.stat && b.stat[k]
 import { STAGE_BY_ID } from './stages.js';
 import { LEGENDS, legendsDone } from './legends-data.js';
 import { drawCounts } from './util.js';
-import { GEAR_SLOTS, FIVE_NEED, wornOf } from './gear-core.js';
+import { FIVE_NEED, fiveDone, wornOf } from './gear-core.js';
 
 export const GEMS = {
   // ---------- 武器になるジュエル ----------
@@ -796,7 +796,7 @@ export const UPPER_SHOP = [
   { id: 'chestAuto', name: '宝箱の自動回収', max: 1, cost: [300000], per: { chestAuto: 1 }, t: '盤面の宝箱を自動で引き寄せ' },
   // ここから下はラン外の強化（採掘・研磨工房）。効果は ui.js ／ atelier-ui.js で upperLv を見て切り替える
   // tl：レベルごとに中身が違う強化の、1 レベルずつの説明
-  { id: 'mine100', name: '採掘の極意', max: 5, cost: [30000, 300000, 3000000, 30000000, 300000000], per: {}, t: '採掘 100 連解放（秘石 5 確定）', tl: ['採掘 100 連解放（秘石 5 確定）', '採掘 1000 連解放（秘石 50 確定）', '採掘 10000 連解放（秘石 500 確定）', '採掘 10 万連解放', '採掘 100 万連解放'] },
+  { id: 'mine100', name: '採掘の極意', max: 7, cost: [30000, 300000, 3000000, 30000000, 300000000, 3000000000, 30000000000], per: {}, t: '採掘 100 連解放（秘石 5 確定）', tl: ['採掘 100 連解放（秘石 5 確定）', '採掘 1000 連解放（秘石 50 確定）', '採掘 10000 連解放（秘石 500 確定）', '採掘 10 万連解放', '採掘 100 万連解放', '採掘 1000 万連解放', '採掘 1 億連解放'] },
   { id: 'blackAuction', name: '裏オークション', max: 1, cost: [50000], per: {}, t: '高品質の裏オークション解放' },
 ];
 
@@ -963,7 +963,7 @@ export const ACHIEVEMENTS = [
   { id: 'gear5', m: 2, meta: true, need: 'gear', name: 'ハイ・ジュエリー', t: '★5 のアクセサリーを手に入れる', check: (r, s) => gearOf(s).top >= 5 },
   { id: 'gearCrown', m: 2, meta: true, need: 'gear', name: 'クラウン・ジュエルズ', t: '★5 のアクセサリーを3つとも着ける', check: (r, s) => { const w = wornOf(s.gear); return w.length >= 3 && w.every((x) => x.r >= 5); } },
   { id: 'gear500', m: 2, meta: true, need: 'gear', name: 'ドラゴンズ・ホード', t: 'アクセサリーを500個手に入れる', check: (r, s) => gearOf(s).n >= 500 },
-  { id: 'gearFive', m: 2, meta: true, need: 'gear', name: 'プラス・ヴァンドーム', t: '★5 をどの部位も10個ずつ手に入れる', check: (r, s) => GEAR_SLOTS.every((k) => (gearOf(s).five || {})[k] >= FIVE_NEED) },
+  { id: 'gearFive', m: 2, meta: true, need: 'gear', name: 'プラス・ヴァンドーム', t: `★5 を${FIVE_NEED}個手に入れる`, check: (r, s) => fiveDone(gearOf(s)) },
   { id: 'gear6', m: 3, meta: true, need: 'six', name: 'アンドヴァラナウト', t: '★6 のアクセサリーを手に入れる', coins: 100000, check: (r, s) => gearOf(s).top >= 6 },
   // オークション
   { id: 'auction1', m: 1, meta: true, name: 'ハンマー・プライス', t: 'オークションで落札する', check: (r, s) => (s.stats.auctionWins || 0) >= 1 },
@@ -1010,8 +1010,8 @@ export const ACH_GROUPS = [['撃破数', 'kill1'], ['レベル', 'lv10'], ['生�
 export const GACHA_COST = 300;
 export const GACHA10_COST = 2700;
 // まとめて掘る回数と値段。lv：上位工房「採掘の極意」の要るレベル、ur：秘石（UR）の確定の数（残りの回はふつうに引く）。
-// 値段は、まとめるほど無料になる分の割合が増える：10 連 10%・100 連 15%・1000 連 20%・10000 連 25%・10 万連 30%・100 万連 35%
-export const GACHA_BULK = [{ n: 100, cost: 25500, lv: 1, ur: 5 }, { n: 1000, cost: 240000, lv: 2, ur: 50 }, { n: 10000, cost: 2250000, lv: 3, ur: 500 }, { n: 100000, cost: 21000000, lv: 4, ur: 5000 }, { n: 1000000, cost: 195000000, lv: 5, ur: 50000 }];
+// 値段は、まとめるほど無料になる分の割合が増える：10 連 10%・100 連 15%・1000 連 20%・10000 連 25%・10 万連 30%・100 万連 35%・1000 万連 40%・1 億連 45%
+export const GACHA_BULK = [{ n: 100, cost: 25500, lv: 1, ur: 5 }, { n: 1000, cost: 240000, lv: 2, ur: 50 }, { n: 10000, cost: 2250000, lv: 3, ur: 500 }, { n: 100000, cost: 21000000, lv: 4, ur: 5000 }, { n: 1000000, cost: 195000000, lv: 5, ur: 50000 }, { n: 10000000, cost: 1800000000, lv: 6, ur: 500000 }, { n: 100000000, cost: 16500000000, lv: 7, ur: 5000000 }];
 // ガチャの中身は原石。引くたびにジェムダストが貯まり、交換所で使える
 export const GACHA_TABLE = [
   { rank: 'UR', p: 0.03, tier: 'mystic', n: 1, dust: 10 },

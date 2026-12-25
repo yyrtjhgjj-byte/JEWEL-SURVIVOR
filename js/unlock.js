@@ -42,6 +42,7 @@ const PLACES = {
   beasts2: hub('jewel', { el: () => card('beasts'), f: '召喚できる百獣が増える' }),
   masterworks: hub('power'),
   philos: { cat: 'power', name: '賢者の石の精製', f: '上位工房に追加', el: (id) => $(`.lrow[data-id="${id}"]`), at: () => showShop(true) },
+  gear6: { cat: 'gear', name: '★6 アクセサリー', f: '上位工房に追加', el: (id) => $(`.lrow[data-id="${id}"]`), at: () => showShop(true) },
   biz: { cat: 'biz', f: '鉱山と店を広げて、留守の間も稼ぐ', el: () => $('#nav-biz'), at: () => showTitle() },
   gear: { cat: 'gear', name: 'アクセサリー', f: '指輪・首飾り・耳飾りを着けて強くなる', el: () => $('#nav-gear'), at: () => showTitle() },
 };

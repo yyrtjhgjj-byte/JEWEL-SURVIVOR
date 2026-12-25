@@ -22,6 +22,8 @@ export function fmt(n) {
   return n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 }
 
+// 採掘の回数など、きりのよい大きな数：1000・1万・100万・1億。u：続ける言葉（数字で終わるときだけ、間を空ける）
+export const manOku = (n, u = '') => (n >= 1e8 ? `${n / 1e8}億${u}` : n >= 1e4 ? `${n / 1e4}万${u}` : `${n}${u && ` ${u}`}`);
 // ダメージ数字は「ドパ」っぽく K / M / B / T 表記もする
 export function fmtShort(n) {
   n = Math.floor(n);

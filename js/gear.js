@@ -1,7 +1,7 @@
 // =====================================================================
 //  アクセサリー（指輪・首飾り・耳飾り）の画面：3 つの枠と真ん中の泉（入口）、一覧（着替え・泉に投げる）、鑑定。中身の計算は gear-core.js
 // =====================================================================
-import { GEAR_SLOTS, GEAR_SLOT_NAME, GEAR_FX, GEAR_MAX, RESONANCE, gearLevel, gearOdds, gearTotal, wornOf, trimGear, FIVE_NEED, wellGain, gearVal, gearSorter, gearMatch, filterCount, viewDefault } from './gear-core.js';
+import { GEAR_SLOTS, GEAR_SLOT_NAME, GEAR_FX, GEAR_MAX, RESONANCE, gearLevel, gearOdds, gearTotal, wornOf, trimGear, fiveDone, wellGain, gearVal, gearSorter, gearMatch, filterCount, viewDefault } from './gear-core.js';
 import { GEMS } from './data.js';
 import { save, persist } from './save.js';
 import { fmt, setHTML, imgUrl } from './util.js';
@@ -22,7 +22,7 @@ export const gearOpen = () => !!(save.gear && save.gear.n > 0);
 const byId = (id) => gearState().list.find((x) => x.i === id);
 export const wornGear = () => wornOf(gearState());
 export const wornTotal = (gem = save.selected) => gearTotal(wornGear(), gem);
-export const sixReady = () => GEAR_SLOTS.every((s) => (gearState().five[s] || 0) >= FIVE_NEED);
+export const sixReady = () => fiveDone(gearState());
 // 上位工房に★6 の行が現れて、まだ押していない
 export const sixNew = () => gearOpen() && !save.gear.six && !save.seen.gear6 && sixReady();
 

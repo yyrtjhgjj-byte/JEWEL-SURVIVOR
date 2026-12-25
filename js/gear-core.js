@@ -70,8 +70,9 @@ export function gearTotal(items, gem) {
   for (const it of items) if (it) for (const [k, v] of it.fx) t[k] = (t[k] || 0) + (it.g === gem ? v * RESONANCE : v);
   return t;
 }
-// ★6 の存在がわかる条件：どの部位も★5 を FIVE_NEED 個以上手に入れた（ユーザーの指定）
-export const FIVE_NEED = 10;
+// ★6 の存在がわかる条件：★5 を、部位を問わず合わせて FIVE_NEED 個手に入れた（部位ごとの数にすると、偏ったときにいつまでも開かない。ユーザーの指定）
+export const FIVE_NEED = 40;
+export const fiveDone = (G) => GEAR_SLOTS.reduce((a, s) => a + (((G || {}).five || {})[s] || 0), 0) >= FIVE_NEED;
 // 着けているもの。G：save.gear（まだ無ければ undefined）
 export const wornOf = (G) => (G && Array.isArray(G.list) ? GEAR_SLOTS.map((s) => G.list.find((x) => x.i === (G.on || {})[s])).filter(Boolean) : []);
 // 合計 t を、ラン中のステータス s に掛ける（ステータス ×（1 + 合計））。上限で頭打ちにする前に呼ぶ（超えた分が攻撃力に変わるように）

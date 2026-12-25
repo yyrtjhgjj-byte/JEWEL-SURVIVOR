@@ -11,7 +11,7 @@ import { diagCrashes, diagLaunches, diagNotes, clearDiag, diagNote, diagNow } fr
 import { ARTIFACTS, ARTIFACT_BY_ID, artifactUnlocked, unlockedArtifacts, artifactByAch, artNew, artSeen } from './artifacts.js';
 import { STAGES, STAGE_BY_ID, TUT_STAGE, HEAT_MAX, HEAT_FULL, heatTop, heatMods, runPower, CHAPTERS, enemyChapter, FINALE_STAGES, stageTag, rushStep, gateOpen, gateText, beastIds, philosOpen, chaosOpen as chaosDone } from './stages.js';
 import { playUnlocks, hasUnlocks, unlocking } from './unlock.js';
-import { fmt, fmtTime, pick, todayStr, setHTML, imgUrl } from './util.js';
+import { fmt, fmtTime, pick, todayStr, setHTML, imgUrl, manOku } from './util.js';
 import { ELEMENTS, elemOf, elementMul } from './elements.js';
 import { rankClass, rankNeed, rankCoinMul, rankState } from './rank.js';
 import { lootList, lootOf, lootImg } from './loot.js';
@@ -20,7 +20,7 @@ import { audio } from './audio.js';
 import { save, persist, resetSave, exportSave, parseBackup, importSave } from './save.js';
 import { ROUGH, ROUGH_IDS, GRADES, COLLECTION_IDS, pickKey, pickRoughs } from './atelier.js';
 import { syncNav, refreshNav, showHub, NAV } from './menu.js';
-import { gearState, gearOpen, sixReady, gearStrip, revealGear } from './gear.js';
+import { gearState, gearOpen, gearImg, wornGear, sixReady, gearStrip, revealGear } from './gear.js';
 import { cardTip, pageTip, tipsAgain } from './tips.js';
 import { GEAR6_COST } from './gear-core.js';
 import { stageScene, stageSceneCached } from './scene-art.js';
@@ -1194,17 +1194,16 @@ export function checkUpperShop() {
     persist();
   }
 }
-// 賢者の石を精製した画面
-function stoneScene() {
-  const G = GEMS[PHILOS.id];
+// 上位工房で大きなものを手に入れた瞬間の全画面（賢者の石の精製・★6 の解放）。art は真ん中の絵
+function grandScene({ art, from, name, desc }) {
   audio.evolve();
   haptic();
   const node = el(`
     <div class="screen dark evo-screen">
-      <img class="evo-gem" src="${gemIcon(PHILOS.id, 200)}" alt="" style="filter:drop-shadow(0 0 40px ${gemColor(PHILOS.id)})">
-      <div class="evo-from">${G.en}</div>
-      <div class="evo-name">${G.jp}</div>
-      <div class="evo-desc">初期ウェポン石に追加</div>
+      ${art}
+      <div class="evo-from">${from}</div>
+      <div class="evo-name">${name}</div>
+      <div class="evo-desc">${desc}</div>
       <div class="tap-hint" id="tap">TAP TO CONTINUE</div>
       <div class="flash"></div>
     </div>`);
@@ -1213,6 +1212,13 @@ function stoneScene() {
   guard(node, 1300);
   setTimeout(() => { const t = $('#tap', node); if (t) t.style.opacity = 1; }, 1300);
   node.onclick = () => { audio.tap(); node.remove(); };
+}
+const stoneScene = () => grandScene({ art: `<img class="evo-gem" src="${gemIcon(PHILOS.id, 200)}" alt="" style="filter:drop-shadow(0 0 40px ${gemColor(PHILOS.id)})">`, from: GEMS[PHILOS.id].en, name: GEMS[PHILOS.id].jp, desc: '初期ウェポン石に追加' });
+// 並ぶ 3 つは、着けているもの（空いている部位は代わりの絵）
+function sixScene() {
+  const w = wornGear(), spare = { ring: 'ruby', neck: 'sapphire', ear: 'diamond' };
+  const pic = (k) => { const it = w.find((x) => x.s === k); return `<img class="evo-gem ${k}" src="${it ? gearImg(it) : imgUrl(`img/gear/${k}_${spare[k]}_gold.webp`)}" alt="">`; };
+  grandScene({ art: `<div class="six-trio">${['ring', 'neck', 'ear'].map(pic).join('')}</div><div class="six-stars">★★★★★★</div>`, from: 'ACCESSORY', name: '★6 解放', desc: '宝箱から★6 が出るようになる' });
 }
 export function showShop(upper = false) {
   const up = upper ? save.upgrades2 : save.upgrades;
@@ -1283,7 +1289,8 @@ export function showShop(upper = false) {
     if (max) return `<button class="lbtn max ${upOff[it.id] ? 'off' : ''}" data-act>${upOff[it.id] ? 'OFF' : 'MAX ON'}</button>`;
     if (shut(it)) return '<button class="lbtn gold" disabled>🔒</button>';
     const cost = costOf(it, lv);
-    return `<button class="lbtn gold" data-act ${save.coins < cost ? 'disabled' : ''}>${coinIco}${fmt(cost)}</button>`;
+    // 10 億からは短く書く（桁を全部出すと、名前がつぶれる。シートには全部出す）
+    return `<button class="lbtn gold" data-act ${save.coins < cost ? 'disabled' : ''}>${coinIco}${cost >= 1e9 ? manOku(cost) : fmt(cost)}</button>`;
   };
   // 行を押すと、くわしい中身をシートで出す
   const detail = (it) => {
@@ -1315,7 +1322,7 @@ export function showShop(upper = false) {
           <div class="lr-line"><span class="lr-val">${stoneGot() ? GEMS[PHILOS.id].jp : '初期ウェポン石を精製'}</span></div></div>
         ${stoneGot() ? '<span class="lbtn max">精製済</span>' : `<button class="lbtn gold" ${save.coins < PHILOS.cost ? 'disabled' : ''}>${coinIco}${fmt(PHILOS.cost)}</button>`}</div>`;
   };
-  // ★6 のアクセサリー：どの部位も★5 を一定の数手に入れるまで行そのものを出さない（1 回きり。返金・実績・最大の数には入らない）
+  // ★6 のアクセサリー：★5 を一定の数手に入れるまで行そのものを出さない（1 回きり。返金・実績・最大の数には入らない）
   const six = gearState();
   const sixRow = () => (!upper || !(six.six || sixReady()) ? '' : `<div class="lrow stone-row six-row" data-id="gear6" role="button" tabindex="0">
         <img class="lr-ico" src="${imgUrl('img/gear/ring_ruby_gold.webp')}" alt="">
@@ -1334,11 +1341,10 @@ export function showShop(upper = false) {
         save.coins -= GEAR6_COST;
         six.six = true;
         persist();
-        audio.bigWin();
-        haptic();
         refreshCoinPill();
-        close();
         render();
+        close();
+        sixScene();
       });
     });
   };
@@ -1411,13 +1417,13 @@ function burst(node, color, at) {
 }
 export function showGacha() {
   // 掘る回数：下の行ほど深く掘る
-  const pulls = [{ n: 1, cost: GACHA_COST, t: '' }, { n: 10, cost: GACHA10_COST, t: '大原石以上 1 枠確定' }, ...GACHA_BULK.filter((b) => upperLv('mine100') >= b.lv).map((b) => ({ ...b, t: `秘石 ${b.ur} 個以上確定` }))];
+  const pulls = [{ n: 1, cost: GACHA_COST, t: '' }, { n: 10, cost: GACHA10_COST, t: '大原石以上 1 枠確定' }, ...GACHA_BULK.filter((b) => upperLv('mine100') >= b.lv).map((b) => ({ ...b, t: `秘石 ${manOku(b.ur, '個以上確定')}` }))];
   const node = el(`
     <div class="screen gacha-screen" data-nav="jewel">
       ${topbar('MINING', '採掘', undefined, 'mining')}
       <div class="mine-stage"><div class="altar" id="altar"><div class="ring"></div><div class="ring r2"></div><img class="core" src="${pickaxeIcon(160)}"></div>
         <div id="gres" class="center-col"></div></div>
-      <div class="mine-rows" id="gbtns">${pulls.map((b) => `<button class="mrow" id="g${b.n}" data-n="${b.n}"><b>×${b.n}</b><span>${b.t}</span><em><div>${coinIco}${fmt(b.cost)}</div>${b.n > 1 ? `<small>${Math.round((1 - b.cost / (GACHA_COST * b.n)) * 100)}% OFF</small>` : ''}</em></button>`).join('')}</div>
+      <div class="mine-rows" id="gbtns">${pulls.map((b) => `<button class="mrow" id="g${b.n}" data-n="${b.n}"><b>×${manOku(b.n)}</b><span>${b.t}</span><em><div>${coinIco}${fmt(b.cost)}</div>${b.n > 1 ? `<small>${Math.round((1 - b.cost / (GACHA_COST * b.n)) * 100)}% OFF</small>` : ''}</em></button>`).join('')}</div>
       <button class="btn dust-btn" id="gex" ${gateOpen(save, 'exchange') ? '' : 'disabled'}>EXCHANGE<span class="sub">${gateOpen(save, 'exchange') ? '交換所' : gateText('exchange')} ／ ジェムダスト <b id="dustn">${fmt(save.dust || 0)}</b></span></button>
       <div class="odds"><span class="nw">UR 3%：秘石</span> ／ <span class="nw">SSR 10%：大原石</span> ／ <span class="nw">SR 27%：原石</span> ／ <span class="nw">R 60%：原石の欠片 ×2</span></div>
     </div>`);
@@ -1506,7 +1512,7 @@ async function gachaStacks(box, groups, pulls) {
     return s;
   });
   const dust = groups.reduce((a, g) => a + g.dust, 0);
-  box.appendChild(el(`<div class="gs-sum">${fmt(pulls)} 連 ／ ジェムダスト +${fmt(dust)}</div>`));
+  box.appendChild(el(`<div class="gs-sum">${manOku(pulls, '連')} ／ ジェムダスト +${fmt(dust)}</div>`));
   for (let i = groups.length - 1; i >= 0; i--) {
     const s = nodes[i], g = groups[i];
     s.style.visibility = '';

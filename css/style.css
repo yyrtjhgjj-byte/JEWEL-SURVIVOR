@@ -3511,6 +3511,8 @@ html.lite .sl-marquee::before, html.lite .sl-marquee::after { animation: none; }
 }
 /* 幅 320 の端末の一覧：名前や値段の桁が長い行は、段の印や説明を次の行へ送る */
 @media (max-width: 350px) {
+  .mrow { padding-left: 18px; padding-right: 10px; }
+  .mrow em { font-size: 12.5px; }
   .lrow .lr-line { flex-wrap: wrap; row-gap: 3px; }
   .rough-row .lr-ico { width: 28px; height: 28px; }
   .rough-row .lr-sub { white-space: normal; }
@@ -3753,3 +3755,10 @@ html.lite .sl-marquee::before, html.lite .sl-marquee::after { animation: none; }
 @media (max-width: 350px) { .gw-bless { font-size: 11px; } .gw-fxs .sht-kv { padding: 5px 10px; font-size: 12px; } .gw-fxs .sht-kv span { font-size: 12px; white-space: nowrap; letter-spacing: -0.04em; }  }
 /* 白いボタンの上の値段 */
 .bsheet .btn.primary:not(:disabled) .sht-cost { color: #7a5200; }
+
+/* ★6 を解放した瞬間：首飾りを真ん中に、指輪と耳飾りを両脇へ */
+.six-trio { position: relative; display: flex; justify-content: center; align-items: center; }
+.six-trio img { width: min(27vw, 150px); height: min(27vw, 150px); object-fit: contain; filter: drop-shadow(0 0 22px rgba(255, 93, 104, 0.75)); }
+.six-trio .neck { order: 1; width: min(38vw, 200px); height: min(38vw, 200px); }
+.six-trio .ear { order: 2; }
+.six-stars { margin-top: 6px; color: #ff5d68; font: 700 26px/1 var(--font-jp); letter-spacing: 0.12em; text-shadow: 0 0 16px rgba(255, 93, 104, 0.8); }
