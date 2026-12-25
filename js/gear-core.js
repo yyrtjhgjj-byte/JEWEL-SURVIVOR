@@ -75,6 +75,17 @@ export const FIVE_NEED = 40;
 export const fiveDone = (G) => GEAR_SLOTS.reduce((a, s) => a + (((G || {}).five || {})[s] || 0), 0) >= FIVE_NEED;
 // 着けているもの。G：save.gear（まだ無ければ undefined）
 export const wornOf = (G) => (G && Array.isArray(G.list) ? GEAR_SLOTS.map((s) => G.list.find((x) => x.i === (G.on || {})[s])).filter(Boolean) : []);
+// 第5章の竜の討伐（ユーザーの指定）：倒すと WIN_GEAR 個もらえる。倒せずに終わると（死亡・リタイア・中断の精算）、そのランで手に入れた分の半分（端数は残す）を失う
+export const WIN_GEAR = 3;
+export function loseHalf(items, rng = Math.random) {
+  const pool = items.slice(), lost = [];
+  while (lost.length < Math.floor(items.length / 2)) lost.push(pool.splice(Math.floor(rng() * pool.length), 1)[0]);
+  return { kept: pool, lost };
+}
+// マイセット：{ t 名前, on 部位 → 番号 } の並び（G.sets）。入っているものは、鍵をかけたものと同じく泉に落ちない
+export const SET_MAX = 20;
+export const setIds = (G) => new Set((G.sets || []).flatMap((x) => Object.values(x.on)));
+export const sameOn = (a, b) => GEAR_SLOTS.every((s) => (a[s] || 0) === (b[s] || 0));
 // 合計 t を、ラン中のステータス s に掛ける（ステータス ×（1 + 合計））。上限で頭打ちにする前に呼ぶ（超えた分が攻撃力に変わるように）
 export function gearApply(s, t) {
   // 1 を基準にした倍率のステータス
@@ -96,6 +107,7 @@ export function mergeGear(P, N) {
   const map = (o, f) => Object.fromEntries(Object.entries(o || {}).map(([k, v]) => [k, f(v)]));
   for (const x of b.list) x.i += d;
   const g = { ...b, n: d + b.n, list: [...a.list, ...b.list], on: { ...a.on, ...map(b.on, (v) => v + d) }, seen: { ...a.seen, ...map(b.seen, (v) => v + d) }, well: num(a.well) + num(b.well), five: { ...a.five } };
+  g.sets = [...(b.sets || []).map((x) => ({ ...x, on: map(x.on, (v) => v + d) })), ...(a.sets || [])];
   for (const k in b.five || {}) g.five[k] = num(g.five[k]) + num(b.five[k]);
   if (a.six) g.six = true;
   g.top = Math.max(num(a.top), num(b.top));
@@ -104,10 +116,10 @@ export function mergeGear(P, N) {
   g.well += wellGain(cut);
   return { gear: g, back: a.six && b.six ? GEAR6_COST : 0 };
 }
-// 持てる数を超えた分を、レア度の低いものから外して返す（着けているものと鍵をかけたものは残す）
+// 持てる数を超えた分を、レア度の低いものから外して返す（着けているもの・鍵をかけたもの・マイセットに入っているものは残す）
 export function trimGear(g) {
   if (g.list.length <= GEAR_MAX) return [];
-  const out = g.list.filter((x) => !x.k && g.on[x.s] !== x.i).sort((a, b) => a.r - b.r || a.i - b.i).slice(0, g.list.length - GEAR_MAX), gone = new Set(out.map((x) => x.i));
+  const kept = setIds(g), out = g.list.filter((x) => !x.k && g.on[x.s] !== x.i && !kept.has(x.i)).sort((a, b) => a.r - b.r || a.i - b.i).slice(0, g.list.length - GEAR_MAX), gone = new Set(out.map((x) => x.i));
   g.list = g.list.filter((x) => !gone.has(x.i));
   return out;
 }

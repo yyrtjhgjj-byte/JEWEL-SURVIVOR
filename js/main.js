@@ -12,6 +12,7 @@ import { checkPast } from './rebirth.js';
 import { ACHIEVEMENTS, CHAR_IDS, GEMS, ENEMIES, SHOP, UPPER_SHOP, shopCost, refundCut } from './data.js';
 import { openByGem } from './atelier.js';
 import { addGear, revealGear } from './gear.js';
+import { loseHalf } from './gear-core.js';
 import { tipsKnown, stageTipsKnown, pagesKnown } from './tips.js';
 import { refreshNav } from './menu.js';
 import { STAGES, STAGE_BY_ID, stageTag, GATES, GATE_NAME, gateOpen, noteOpened, openedBefore, showable, HEAT_MAX, heatTop, heatJump } from './stages.js';
@@ -362,8 +363,9 @@ function settleRun(res, cleared) {
   if (cleared) save.stats.clears++;
   for (const [k, v] of Object.entries(res.killsByType)) save.kills[k] = (save.kills[k] || 0) + v;
   for (const [t, n] of Object.entries(res.roughGot || {})) save.rough[t] = (save.rough[t] || 0) + n;
-  // アクセサリー：ここで持ち物に入れて、鑑定はリザルトで見せる
-  const gear = (res.gear || []).length ? { items: res.gear, ...addGear(res.gear) } : null;
+  // アクセサリー：ここで持ち物に入れて、鑑定はリザルトで見せる。竜を倒せなかったときは、手に入れた分の半分を失う
+  const got = res.gear || [], { kept, lost } = cleared ? { kept: got, lost: [] } : loseHalf(got);
+  const gear = kept.length ? { items: kept, lost, win: res.gearWin || 0, ...addGear(kept) } : null;
   refreshLot();
   const newBest = {};
   // 全体の最高記録（記録の画面）は、CHAOS では更新しない（装備も敵の強さも別物なので）
@@ -405,7 +407,7 @@ function recoverPendingRun() {
       UI.pendingUnlocks();
     };
     // 手に入れていたアクセサリーは、ここで鑑定する
-    if (r.gear) revealGear(r.gear.items, r.gear.sunk, () => { refreshNav(); after(); }); else after();
+    if (r.gear) revealGear(r.gear, () => { refreshNav(); after(); }); else after();
   };
   if (res.resume && (!res.cleared || res.endless) && STAGE_BY_ID[res.stageId]) {
     UI.resumePrompt(res, () => {

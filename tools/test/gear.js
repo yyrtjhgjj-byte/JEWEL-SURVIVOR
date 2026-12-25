@@ -1,4 +1,4 @@
-// アクセサリーの点検：箱を開けた数だけ手に入るか・途中保存と再開・リザルトの鑑定・解放の演出・ステータスへの掛かり方・転生の合流。1 分ほど
+// アクセサリーの点検：箱を開けた数だけ手に入るか・途中保存と再開・リザルトの鑑定・討伐の成否での増減・解放の演出・ステータスへの掛かり方・転生の合流・マイセット。1 分ほど
 // 使い方：node tools/test/gear.js [画像を残すフォルダ]   （gear*.js・第5章の箱・精算・途中保存を変えたとき）
 const { chromium } = require('playwright');
 const BASE = process.env.BASE || 'http://localhost:8123', DIR = process.argv[2];
@@ -62,22 +62,29 @@ const ok = (name, v, note = '') => { if (!v) bad++; console.log(`${v ? 'ok ' : '
     await p.click('#rs-go');
     await p.waitForFunction(() => window.__game && ['play', 'modal'].includes(window.__game.state));
     ok('再開しても同じ中身', JSON.stringify(await p.evaluate(() => window.__game.gearGot)) === JSON.stringify(got));
-    // ★5 を 1 つ混ぜて、リタイア
-    await p.evaluate(async () => { const C = await import('/js/gear-core.js'); const g = window.__game; g.gearGot[5] = C.rollGear(['ruby'], 0, 6, { slot: 'ring', rank: 5, gem: 'ruby' }); g.modalQueue.length = 0; g.curModal = null; g.state = 'play'; document.querySelectorAll('#screens > *').forEach((x) => x.remove()); });
+    // ★5 を 4 つ混ぜて、リタイア（倒せずに終わるので、6 個のうち 3 個を失う。残りに必ず★5 がある）
+    await p.evaluate(async () => { const C = await import('/js/gear-core.js'); const g = window.__game; for (const i of [2, 3, 4, 5]) g.gearGot[i] = C.rollGear(['ruby'], 0, 6, { slot: 'ring', rank: 5, gem: 'ruby' }); g.modalQueue.length = 0; g.curModal = null; g.state = 'play'; document.querySelectorAll('#screens > *').forEach((x) => x.remove()); });
     await p.click('#pausebtn');
     await p.waitForTimeout(300);
     // 1 回目の押しで確認、2 回目で終わる
     await p.click('#quit');
     await p.waitForTimeout(500);
+    ok('リタイアの前に、失う数を知らせる', /6 個のうち、3 個/.test(await p.evaluate(() => (document.querySelector('.gear-risk') || {}).textContent || '')));
+    await shot(p, 'retire');
     if (await p.$('#quit')) await p.click('#quit');
     await p.waitForSelector('.gw-rev', { timeout: 8000 });
     await p.waitForTimeout(1200);
     await shot(p, 'result1');
     const c = await st(p);
-    ok('精算で持ち物に入る', c.gear && c.gear.list.length === 6 && !c.pend && c.gear.n === 6);
+    ok('倒せずに終わると、半分だけ持ち物に入る', c.gear && c.gear.list.length === 3 && !c.pend && c.gear.n === 3);
     ok('解放の演出が控えている', c.q.includes('gear'));
     // 鑑定を終えるまで、リザルトのボタンは押せない
     ok('鑑定が先に開き、飛ばして進めない', await p.evaluate(() => { const r = document.querySelector('#again').getBoundingClientRect(), e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!e.closest('.gw-rev'); }));
+    await p.waitForSelector('#gwgo:not([disabled])', { timeout: 8000 });
+    await shot(p, 'lose');
+    ok('失った数', await p.evaluate(() => document.querySelectorAll('.gw-card.gone').length === 3 && /^3 個/.test(document.querySelector('.gw-sunk').textContent)));
+    await p.click('#gwgo');
+    await p.waitForTimeout(900);
     await p.click('#gwall');
     await p.waitForSelector('.gw-show', { timeout: 15000 });
     await p.waitForTimeout(500);
@@ -89,7 +96,7 @@ const ok = (name, v, note = '') => { if (!v) bad++; console.log(`${v ? 'ok ' : '
     await p.click('#gwall');
     await p.waitForTimeout(3200);
     await shot(p, 'result4');
-    ok('鑑定のあとにリザルト', await p.evaluate(() => !document.querySelector('.gw-rev') && document.querySelectorAll('.gw-sc img').length === 6 && document.querySelectorAll('.rrow.show').length > 4));
+    ok('鑑定のあとにリザルト', await p.evaluate(() => !document.querySelector('.gw-rev') && document.querySelectorAll('.gw-sc img').length === 3 && document.querySelectorAll('.rrow.show').length > 4));
     // ホームへ：タブの解放
     await p.click('#home');
     await p.waitForSelector('.ul', { timeout: 8000 });
@@ -154,10 +161,10 @@ const ok = (name, v, note = '') => { if (!v) bad++; console.log(`${v ? 'ok ' : '
     await p.waitForTimeout(900);
     ok('精算だけのときも鑑定が開く', !!await p.$('.gw-rev'));
     const a = await st(p);
-    ok('精算だけでも 1 回だけ入る', a.gear && a.gear.list.length === 3 && !a.pend);
+    ok('精算だけでも 1 回だけ入る（3 個のうち 1 個を失う）', a.gear && a.gear.list.length === 2 && !a.pend);
     await p.goto(BASE + '/');
     await p.waitForTimeout(900);
-    ok('読み込み直しても増えない', (await st(p)).gear.list.length === 3);
+    ok('読み込み直しても増えない', (await st(p)).gear.list.length === 2);
     // ステータス：着ける前と後の比
     const R = await p.evaluate(async () => {
       const C = await import('/js/gear-core.js'), { Game } = await import('/js/game.js'), { STAGES } = await import('/js/stages.js');
@@ -198,7 +205,66 @@ const ok = (name, v, note = '') => { if (!v) bad++; console.log(`${v ? 'ok ' : '
     ok('転生の合流', m.on === 'topaz,opal' && m.n === 6 && m.ids === '1,4,6' && m.five === '{"ring":3,"neck":1}' && m.well === 15 && m.six && m.back === 500000000 && m.only === 2 && !m.none, JSON.stringify(m));
     await p.close();
   };
-  await Promise.all([run(), calc()]);
+  // 竜を倒すと 3 個追加。マイセットの保存・着替え・編集・削除と、泉に落ちないこと・合流
+  const win = async () => {
+    const p = await open();
+    const nest = await p.evaluate(async () => (await import('/js/stages.js')).STAGES[26].id);
+    await p.goto(`${BASE}/?auto=ruby&god&stage=${nest}`);
+    await p.waitForFunction(() => window.__game && window.__game.state === 'play');
+    await openBoxes(p, 4);
+    await p.evaluate(() => { const g = window.__game; g.autoPick = true; g.startDuel(); });
+    await p.waitForFunction(() => { const g = window.__game; g.modalQueue.length = 0; return g.duel && !g.duel.cine && g.state === 'play'; }, null, { timeout: 20000 });
+    await p.evaluate(() => window.__game.damage(window.__game.boss, 1e15, { fixed: true }));
+    await p.waitForTimeout(1100);
+    await shot(p, 'spoils');
+    ok('倒した竜からケースが 3 つ飛び出す', await p.evaluate(() => window.__game.gearGot.length === 7 && window.__game.hazards.s.cases.length > 0));
+    await p.waitForSelector('.gw-rev', { timeout: 15000 });
+    await p.waitForTimeout(900);
+    await shot(p, 'winrev');
+    ok('討伐ボーナスの表示と、全部手に入ること', await p.evaluate(() => /\+3/.test(document.querySelector('.gw-rt em').textContent) && window.__save.gear.list.length === 7));
+    // タブの解放の演出は run() で見るので、ここでは出さない
+    await p.evaluate(async () => { window.__save.unlockQ = []; (await import('/js/save.js')).persist(); });
+    await p.goto(BASE + '/');
+    await p.waitForFunction(() => window.__save);
+    await p.evaluate(async () => {
+      const G = await import('/js/gear.js'), C = await import('/js/gear-core.js'), g = G.gearState(), U = await import('/js/ui.js');
+      window.__save.unlockQ = []; window.__save.seen.tips = new Proxy({}, { get: () => true });
+      g.list.length = 0; g.n = 0; g.on = {};
+      G.addGear([0, 1, 2, 3, 4, 5].map((i) => C.rollGear(['ruby'], 0, 5, { slot: C.GEAR_SLOTS[i % 3], rank: 1 + i % 2 })));
+      g.on = { ring: 1, neck: 2, ear: 3 };
+      U.clearScreens(); G.showGear();
+    });
+    await p.waitForTimeout(600);
+    const tap = async (q, ms = 650) => { await p.click(q); await p.waitForTimeout(ms); };
+    const sets = () => p.evaluate(() => JSON.stringify([window.__save.gear.on, window.__save.gear.sets]));
+    await tap('#gwsets'); await tap('[data-add]');
+    await p.click('.gs-in'); await p.keyboard.type('<b>周回'); await p.keyboard.press('Enter'); await p.waitForTimeout(650);
+    ok('マイセット：名前を付けて保存', await sets() === '[{"ring":1,"neck":2,"ear":3},[{"t":"<b>周回","on":{"ring":1,"neck":2,"ear":3}}]]' && await p.evaluate(() => document.querySelector('.gs-go b').firstChild.data === '<b>周回'), await sets());
+    await p.evaluate(() => { window.__save.gear.on = { ring: 4, neck: 5 }; });
+    await tap('.sht-over .ov-x'); await tap('#gwsets'); await tap('[data-add]'); await tap('[data-ok]'); await tap('[data-go="0"]');
+    ok('マイセット：まとめて着替える', (await sets()).startsWith('[{"ring":1,"neck":2,"ear":3},[') && await p.evaluate(() => window.__save.gear.sets[1].t === 'セット 2' && document.querySelectorAll('.gw-slot img').length === 3));
+    await tap('#gwsets'); await tap('[data-go="1"]');
+    ok('マイセット：空けた部位は外れる', (await sets()).startsWith('[{"ring":4,"neck":5},['));
+    ok('マイセットに入っているものは泉に落ちない', await p.evaluate(async () => {
+      const C = await import('/js/gear-core.js'), G = await import('/js/gear.js'), g = window.__save.gear;
+      G.showGearList(''); const shown = [...document.querySelectorAll('.gw-cell')].map((x) => +x.dataset.i).join();
+      const big = { ...g, list: [...g.list, ...Array.from({ length: C.GEAR_MAX + 5 }, (_, i) => ({ i: 100 + i, s: 'ring', r: 5, fx: [] }))] }, cut = C.trimGear(big).map((x) => x.i);
+      return shown === '6' && cut.length && cut[0] === 6 && ![1, 2, 3, 4, 5].some((i) => cut.includes(i));
+    }));
+    ok('マイセット：転生の合流で番号が付け直る', await p.evaluate(async () => {
+      const C = await import('/js/gear-core.js'), A = (i) => ({ i, s: 'ring', g: 'ruby', m: 'gold', r: 1, fx: [] });
+      const M = C.mergeGear({ n: 3, list: [A(2)], on: {}, sets: [{ t: 'a', on: { ring: 2 } }] }, { n: 2, list: [A(1)], on: { ring: 1 }, sets: [{ t: 'b', on: { ring: 1 } }] }).gear;
+      return JSON.stringify(M.sets) === '[{"t":"b","on":{"ring":4}},{"t":"a","on":{"ring":2}}]';
+    }));
+    await p.evaluate(async () => { (await import('/js/gear.js')).showGear(); });
+    await p.waitForTimeout(400);
+    await tap('#gwsets'); await tap('[data-ed="0"]'); await tap('[data-swap]', 150); await tap('[data-ok]'); await tap('[data-ed="1"]'); await tap('[data-del]', 150); await tap('[data-del]');
+    ok('マイセット：入れ替えと削除', await sets() === '[{"ring":4,"neck":5},[{"t":"<b>周回","on":{"ring":4,"neck":5}}]]', await sets());
+    // 自動で泉へ：★4 まで
+    ok('自動で泉へ入れる上限に★4', await p.evaluate(async () => { const G = await import('/js/gear.js'), C = await import('/js/gear-core.js'); G.showGearList(''); document.querySelector('[data-auto="4"]').click(); const n = window.__save.gear.list.length, x = G.addGear([4, 5].map((k) => C.rollGear(['ruby'], 0, 5, { rank: k }))); return window.__save.gear.auto === 4 && x.sunk.length === 1 && window.__save.gear.list.length === n + 1; }));
+    await p.close();
+  };
+  await Promise.all([run(), calc(), win()]);
   await b.close();
   console.log(bad ? `NG ${bad} 件` : '全部 ok');
   process.exit(bad ? 1 : 0);

@@ -3632,7 +3632,7 @@ html.lite .sl-marquee::before, html.lite .sl-marquee::after { animation: none; }
 .gl-q { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; }
 .gear-list .gl-q .chip { padding: 8px 0; }
 .gl-foot { display: grid; gap: 8px; padding-top: 9px; border-top: 1px solid var(--line2); }
-.gear-list .gw-auto { grid-template-columns: 1fr; } .gear-list .gw-auto .chip { min-height: 32px; padding: 6px 10px; }
+.gear-list .gw-auto { grid-template-columns: 1fr; } .gear-list .gw-auto div { display: grid; grid-template-columns: repeat(5, 1fr); } .gear-list .gw-auto .chip { min-height: 32px; padding: 6px 0; }
 .gl-sheet { overflow-y: auto; gap: 8px; max-height: 58vh; }
 .gl-sheet h4 { margin: 8px 0 0; font: 600 12.5px var(--font-jp); color: var(--muted); display: flex; align-items: baseline; gap: 10px; } .gl-sheet h4 small { font: 500 11px var(--font-jp); }
 .gl-sheet .chip { min-height: 38px; padding: 8px 10px; position: relative; }
@@ -3656,6 +3656,32 @@ html.lite .sl-marquee::before, html.lite .sl-marquee::after { animation: none; }
 .gw-lock.on { background: #fff; } .gw-lock.on::before { background: #0b0c12; } .gw-lock.on::after { border-color: #0b0c12; transform: none; }
 .gw-fxs { gap: 4px; } .gw-fxs .sht-kv { padding: 7px 12px; }
 .gw-two { display: grid; grid-template-columns: 1.5fr 1fr; gap: 8px; } .gw-two .btn { margin: 0; }
+/* マイセット：入口の右上のボタン・一覧・名前を付けるシート（キーボードに隠れないよう、画面の上から出す） */
+.gw-sets { position: absolute; right: 0; top: 12px; min-height: 36px; background-color: rgba(8,9,14,0.72); }
+.gw-slot.swap .gw-set { animation: gsSeat 0.42s cubic-bezier(.2,.8,.3,1) both; } .gw-slot.ring.swap .gw-set { animation-delay: 0.07s; } .gw-slot.ear.swap .gw-set { animation-delay: 0.14s; }
+@keyframes gsSeat { 0% { transform: translateY(-16px); opacity: 0; } }
+.gw-two.gs-ed { grid-template-columns: 2.1fr 1fr; } .sht-over.up .gw-two .btn { white-space: nowrap; padding-left: 4px; padding-right: 4px; letter-spacing: 0.02em; }
+.btn.big.gs-add { white-space: nowrap; letter-spacing: 0.04em; font-size: 16px; padding-left: 8px; padding-right: 8px; }
+.gs-list { gap: 8px; overflow-y: auto; min-height: 0; }
+.gs-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: stretch; border: 1px solid var(--line2); background: #0c0e15; }
+.gs-row.on { border-color: var(--acc); }
+.gs-go { display: grid; gap: 8px; padding: 11px 12px; border: 0; background: none; text-align: left; min-width: 0; }
+.gs-go:active { background: rgba(255,255,255,0.06); }
+.gs-go b { display: flex; align-items: center; gap: 9px; min-width: 0; font: 700 15px/1.3 var(--font-jp); color: #fff; overflow-wrap: anywhere; }
+.gs-go em { flex: none; padding: 3px 6px; background: #fff; color: #0b0c12; font: 700 10px/1 var(--font-jp); }
+.gs-row > .chip { align-self: center; margin-right: 10px; }
+.gs-pics { display: flex; gap: 6px; }
+.gs-pics i { width: 52px; height: 52px; display: grid; place-items: center; border: 1px solid color-mix(in srgb, var(--rc) 55%, #1a1d28); background: color-mix(in srgb, var(--rc) 8%, #0a0b11); }
+.gs-pics i.no { border: 1px dashed var(--line2); background: none; }
+.gs-pics img { width: 92%; }
+.gs-in { width: 100%; height: 48px; padding: 0 14px; border: 1px solid var(--line2); border-radius: 0; background: #08090e; color: #fff; font: 700 17px var(--font-jp); outline: none; -webkit-user-select: text; user-select: text; -webkit-appearance: none; appearance: none; }
+.gs-in:focus { border-color: var(--acc); }
+.gs-in::selection { background: var(--acc); color: #0b0c12; }
+.screen.dim.sht-over.up { justify-content: flex-start; }
+.sht-over.up .ov-x { display: none; }
+.sht-over.up .bsheet { transform: translateY(-100%); padding-top: calc(var(--safe-t) + 16px); padding-bottom: 18px; }
+.sht-over.up.on .bsheet { transform: none; }
+.gw-s { position: absolute; left: 5px; top: 17px; width: 8px; height: 11px; background: #d8dbe8; clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 68%, 0 100%); }
 .gw-fxs .sht-kv, .gw-cmp { display: grid; grid-template-columns: minmax(0, 1fr) 74px; align-items: center; }
 .gw-fxs:has(.gw-cmp) .sht-kv, .gw-cmp { grid-template-columns: minmax(0, 1fr) 74px 74px; }
 .gw-fxs b { font: 700 14.5px var(--font-mono); letter-spacing: -0.02em; }
@@ -3698,8 +3724,15 @@ html.lite .sl-marquee::before, html.lite .sl-marquee::after { animation: none; }
 .gw-card.still, .gw-card.still * { animation: none !important; }
 .gw-card.away { opacity: 0.2; }
 .gw-card.lost .ft { opacity: 0.35; }
+.gw-rt em { padding: 5px 9px; border: 1px solid var(--acc); color: var(--acc); font: 700 12px/1 var(--font-jp); }
+/* 竜を倒せなかったときに失うケース：震えて、暗くなって落ちる（明るさは絵の方に掛ける。箱に掛けると、iPhone は箱からはみ出した絵を切る） */
+.gw-card.gone { animation: gwLose 0.85s cubic-bezier(.4,0,.8,.5) forwards; }
+.gw-card.gone .cs { animation: gwDark 0.85s linear forwards; } .gw-card.gone .seam { opacity: 0; transition: opacity 0.3s 0.2s; }
+@keyframes gwLose { 0%, 40% { transform: none; } 10% { transform: translateX(-5px) rotate(-3deg); } 20% { transform: translateX(5px) rotate(3deg); } 30% { transform: translateX(-4px) rotate(-2deg); } 40% { opacity: 1; } 100% { transform: translateY(90px) rotate(14deg) scale(0.85); opacity: 0; } }
+@keyframes gwDark { 0% { filter: none; } 30% { filter: brightness(1.7); } 45% { filter: brightness(0.5); } 100% { filter: brightness(0.2); } }
+.hint.gear-risk { color: #ff7d86; }
 .gw-sunk { min-height: 18px; font: 500 12px var(--font-jp); color: var(--muted); }
-.gw-rev #gwall { width: min(320px, 100%); box-shadow: none; }
+.gw-rev :is(#gwall, #gwgo) { width: min(320px, 100%); box-shadow: none; }
 /* リザルトの帯：鑑定した中身 */
 .gw-strip { position: relative; flex-shrink: 0; display: flex; align-items: center; gap: 10px; width: min(420px, 100%); min-height: 54px; padding: 6px 12px; border: 1px solid var(--line); }
 .gw-sl { flex: none; display: grid; gap: 3px; font: 600 12px/1.1 var(--font-jp); color: #e9ecf6; } .gw-sl b { font: 700 15px/1 var(--font-mono); }

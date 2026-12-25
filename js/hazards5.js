@@ -4,7 +4,7 @@
 //  0 になると竜が来て、一対一になる（duel.js）
 // =====================================================================
 import { TAU, rand, randi, pick, weightedPick, imgUrl } from './util.js';
-import { GEAR_COLORS } from './gear-core.js';
+import { GEAR_COLORS, WIN_GEAR } from './gear-core.js';
 import { bakedArt, softSprite, starSprite } from './render.js';
 import { audio } from './audio.js';
 import { paintGoldBox, inBeam } from './gimmick-kit.js';
@@ -282,6 +282,15 @@ const NEST = {
     moveBoxes(h, dt);
     if (over) { s.boxes.length = s.cases.length = 0; s.fly = null; }
   },
+  // 竜を倒した：体からケースが飛び出す
+  spoils(h, e) {
+    for (let i = 0; i < WIN_GEAR; i++) {
+      const it = h.g.gainGear(), a = Math.PI / 2 + (i - (WIN_GEAR - 1) / 2) * 0.9;
+      if (!it) return;
+      h.g.gearWin++;
+      h.s.cases.push({ x0: e.x, y0: e.y, x1: e.x + Math.cos(a) * 120, y1: e.y + Math.sin(a) * 96, x: e.x, y: e.y, t: -0.12 * i, r: it.r });
+    }
+  },
   // 途中保存：開けた数・掘った瓦礫・まだ開けていない箱（戻ったら自機のそばに置く。竜が来たあとは、持っていかれたので残さない）・まだ決まっていない中身
   save(h) {
     const s = h.s;
@@ -314,7 +323,8 @@ const NEST = {
   },
   update(h, dt) {
     const g = h.g, p = g.player, s = h.s;
-    if (g.duel) return;
+    // 竜を倒したあとは、もらったケースが飛んでくる
+    if (g.duel) { if (g.won()) moveCases(h, dt); return; }
     const left = Math.max(0, g.stageTime - g.time);
     // 数字が飛ぶ音と、最後の 10 秒の秒読み
     const sec = Math.ceil(left);
