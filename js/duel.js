@@ -14,7 +14,7 @@ import { hashRng, inBeam, drawBeamWarn, warnLine } from './gimmick-kit.js';
 const DUEL = { cam: 0.64, top: 84, bottom: 40, side: 9 };
 // 竜ごと：glow 体の光、floor 床の光（中・外）、wall 囲いの炎（外・芯・線）、mouth(e) 咆哮の口、decor 囲いの縁に積む絵、
 // begin(e, 段) 戦い始め・再開、fall(g, e, 段) 体力が 2/3・1/3 を切ったとき、stop(e) ブレイクで技をやめる、die(g, e) 倒したとき、
-// under・warn・over 描く（床・敵の下・囲いの上）、avoid 自動プレイ
+// under・warn・over・after 描く（床・敵の下・囲いの上・倒したあと）、avoid 自動プレイ、at 構える高さ（囲いの上から。省くと奥）、rise 空からではなく地面から生えてくる
 export const DRAGON = {};
 const kind = (g) => DRAGON[(g.duel.cine ? g.duel.cine.e : g.boss || {}).type] || DRAGON[g.duel.type] || DRAGON.gehenna;
 const Q = (s) => document.querySelector(s);
@@ -117,14 +117,15 @@ export function coinRain(g) {
 // 倒したとき（game.js の bossDefeated）
 export function duelWon(g, e) { const K = DRAGON[e.type]; if (K && K.die) K.die(g, e); }
 // ボスを置く所：囲いの奥の真ん中
-const perch = (A) => ({ x: (A.x0 + A.x1) / 2, y: A.y0 + (A.y1 - A.y0) * 0.3 });
+const perch = (A, type) => ({ x: (A.x0 + A.x1) / 2, y: A.y0 + (A.y1 - A.y0) * (DRAGON[type].at ?? 0.3) });
 // 戦っている間の姿勢（着地した所から）
 const stance = (e, cd, lv = 0) => { e.air = e.asleep = e.holdFace = false; e.invulnT = 0; e.nd = { mode: 'roam', t: 0, z: 0, cd, i: 0, fan: 1, x: e.x, y: e.y }; if (DRAGON[e.type].begin) DRAGON[e.type].begin(e, lv); };
 
 // ボスが来る：雑魚を消し、場面を始める。囲いの中で次のボスが来るとき（BOSS モード）は、場面なしで空から降りてくる。spawn はボスを作る関数
 export function beginDuel(g, spawn) {
   if (g.duel) {
-    const at = perch(g.duel.arena), e = spawn(at.x, at.y);
+    const e = spawn(0, 0), at = perch(g.duel.arena, e.type);
+    e.x = at.x; e.y = at.y;
     e.glow = DRAGON[e.type].glow;
     e.faceTo = e.face = 1;
     e.nd = { mode: 'air', t: 0.7, z: 1, cd: 1, i: 0, fan: 1, x: at.x, y: at.y, goal: at };
@@ -144,7 +145,8 @@ export function beginDuel(g, spawn) {
   g.timeScale = 1;
   p.moving = false;
   p.iT = 0;
-  const land = perch(d.arena), e = spawn(land.x, land.y);
+  const e = spawn(0, 0), land = perch(d.arena, e.type);
+  e.x = land.x; e.y = land.y;
   d.type = e.type;
   e.air = e.asleep = true;
   e.invulnT = 99;
@@ -166,7 +168,7 @@ export function beginDuel(g, spawn) {
 }
 // 途中保存から戻ったとき：場面なしで、囲いの中の戦いから始める
 export function resumeDuel(g, e) {
-  const d = (g.duel = layout(g)), at = perch(d.arena), left = e.hp / e.maxHp;
+  const d = (g.duel = layout(g)), at = perch(d.arena, e.type), left = e.hp / e.maxHp;
   g.cam = { ...d.to };
   setCam(g, DUEL.cam);
   d.wall = 1;
@@ -201,11 +203,14 @@ export function stepScene(g, dt) {
   g.cam.y = c.from.y + (c.to.y - c.from.y) * z;
   once('wind', 0.5, () => { audio.whoosh(); });
   // 影が下から上へ横切る
-  c.fly = span(t, 0.7, 1.95);
+  const rise = kind(g).rise;
+  c.fly = rise ? 0 : span(t, 0.7, 1.95);
   once('wing', 1.2, () => { audio.roar(0.4); g.fx.shake(5); });
+  // 地面から生えてくる竜：足もとが割れて、土と葉が噴き出す
+  if (rise && t > 1.1 && t < T.hit) { const k = span(t, 1.1, T.hit); if (Math.random() < 0.3 + k) g.fx.shake(2 + 8 * k); for (let i = 0; i < 1 + 4 * k; i++) g.fx.add(c.land.x + rand(-90, 90) * (0.4 + k), c.land.y + 70 + rand(-16, 22), rand(-120, 120), rand(-420, -90) * (0.5 + k), rand(0.5, 1), rand(4, 10), pick(['#6a5a48', '#3a2c20', '#38905a', '#7ed08a', '#ffd24a']), 'conf', { g: 760, drag: 0.98 }); }
   if (t > 0.6 && t < 2 && Math.random() < 0.8) g.fx.add(g.cam.x + rand(-g.viewW / 2, g.viewW / 2), g.cam.y + g.viewH / 2, rand(-30, 30), rand(-900, -500), 0.8, rand(3, 7), pick(['#ffd24a', '#a4968a', '#fff0b0']), 'conf', { g: 0, drag: 0.99 });
   // 落ちてくる
-  n.z = 1 - span(t, ...T.fall) ** 2;
+  n.z = rise ? 1 - smooth(span(t, 1.5, T.hit)) : 1 - span(t, ...T.fall) ** 2;
   once('hit', T.hit, () => {
     g.fx.shake(30);
     g.fx.ring(e.x, e.y + 20, 20, 420, 0.6, '#ffd08a', 14);
@@ -297,8 +302,14 @@ export function drawDuelFloor(g, ctx) {
   if (K.under && g.boss && g.boss.nd && !c) K.under(ctx, g, g.boss);
   if (c && c.fly > 0 && c.fly < 1) drawShadow(ctx, c.e.type, C.x + 30, C.y + (0.5 - c.fly) * (g.viewH + 1100), 860, -Math.PI / 2, 0.8);
   const e = g.boss;
-  if (c && t > T.fall[0] - 0.35 && t < T.hit) drawShadow(ctx, c.e.type, c.land.x, c.land.y + 16, (6.2 - 1.9 * span(t, ...T.fall)) * e.r, Math.PI, 0.35 + 0.45 * span(t, T.fall[0] - 0.35, T.hit));
+  if (c && K.rise) { if (t > 1.1 && t < T.hit) crack(ctx, c.land.x, c.land.y + 74, span(t, 1.1, T.hit)); } else if (c && t > T.fall[0] - 0.35 && t < T.hit) drawShadow(ctx, c.e.type, c.land.x, c.land.y + 16, (6.2 - 1.9 * span(t, ...T.fall)) * e.r, Math.PI, 0.35 + 0.45 * span(t, T.fall[0] - 0.35, T.hit));
   else if (e && e.alive && e.nd) dragonGround(ctx, e);
+}
+// 地面の割れ目（生えてくる竜の足もと）
+function crack(ctx, x, y, k) {
+  ctx.strokeStyle = 'rgba(0,0,0,0.75)'; ctx.lineWidth = 4; ctx.lineJoin = ctx.lineCap = 'round';
+  for (let i = 0; i < 13; i++) { const a = (i / 13) * TAU + 0.3, L = (56 + ((i * 7) % 5) * 13) * k; ctx.beginPath(); ctx.moveTo(x, y); for (let j = 1; j <= 4; j++) ctx.lineTo(x + Math.cos(a + (j % 2 ? 0.16 : -0.14)) * L * (j / 4) * 1.5, y + Math.sin(a + (j % 2 ? 0.16 : -0.14)) * L * (j / 4) * 0.62); ctx.stroke(); }
+  ctx.fillStyle = 'rgba(0,0,0,0.7)'; ctx.beginPath(); ctx.ellipse(x, y, 96 * k, 34 * k, 0, 0, TAU); ctx.fill();
 }
 // 囲い：竜の後ろから左右に走って、下で閉じる炎の線
 export function drawDuelWall(g, ctx) {
@@ -352,6 +363,7 @@ export function drawDuelWall(g, ctx) {
     ctx.restore();
   }
   if (d.bits.length) d.bits = d.bits.filter((o) => o.t < 1.3);
+  if (K.after) K.after(ctx, g, dt);
 }
 // 場面の間だけ：咆哮の線と、竜の名前、上下の黒い帯（画面の座標）
 export function drawScene(g, ctx, CW, CH, dpr) {
@@ -463,7 +475,7 @@ AI.gehenna = (g, e, dt, dist, mv) => {
     for (let i = 0; i < 3; i++) g.fx.add(e.x + rand(-40, 40), e.y + rand(-40, 40), rand(-40, 40), rand(-60, 20), 0.7, rand(16, 30), pick(['#ff7a3d', '#ffb84a', '#ff4a1f']), 'dot');
     if (!n.hit && inBeam(p.x, p.y, L.x, L.y, L.a, L.len * k, L.w, p.r) && !inBeam(p.x, p.y, L.x, L.y, L.a, L.len * Math.max(0, k - 0.25), L.w, p.r)) { n.hit = true; g.hurtPlayer(e.dmg, { src: 'gehenna' }); }
     while (n.dropped < Math.floor(k * 9)) { n.dropped++; for (const q of [-1, 1]) g.ebullets.push({ x: e.x, y: e.y, vx: -Math.sin(L.a) * q * 120, vy: Math.cos(L.a) * q * 120, r: 12, dmg: e.dmg * 0.5, life: 6, color: '#ff8a3d' }); }
-    if (k >= 1) { n.mode = 'air'; n.L = null; n.hit = false; n.ang = undefined; n.goal = perch(A); n.x = n.goal.x; n.y = n.goal.y; n.t = UP; }
+    if (k >= 1) { n.mode = 'air'; n.L = null; n.hit = false; n.ang = undefined; n.goal = perch(A, e.type); n.x = n.goal.x; n.y = n.goal.y; n.t = UP; }
     return;
   }
   if (n.mode === 'charge') {
@@ -552,7 +564,7 @@ AI.gehenna = (g, e, dt, dist, mv) => {
 function dragonGround(ctx, e) {
   const n = e.nd;
   if (!e.air) { ctx.fillStyle = 'rgba(0,0,0,0.42)'; ctx.beginPath(); ctx.ellipse(e.x, e.y + e.r * 1.55, e.r * 1.75, e.r * 0.42, 0, 0, TAU); ctx.fill(); }
-  if (e.air && n.mode === 'air') { const z = n.z || 0; drawShadow(ctx, e.type, n.x, n.y + 10, (3.4 + 1.9 * z) * e.r, (e.faceTo || 1) > 0 ? Math.PI : 0, 0.75 - 0.15 * z); }
+  if (e.air && n.mode === 'air' && !(DRAGON[e.type] || {}).rise) { const z = n.z || 0; drawShadow(ctx, e.type, n.x, n.y + 10, (3.4 + 1.9 * z) * e.r, (e.faceTo || 1) > 0 ? Math.PI : 0, 0.75 - 0.15 * z); }
   if (e.air && n.mode === 'fly' && n.ang !== undefined) drawShadow(ctx, e.type, e.x + 10, e.y + e.r, 4.4 * e.r, n.ang, 0.6);
 }
 // 竜の予告（攻撃の上・竜の下）。カメラを引いているので、線を太くする
@@ -576,6 +588,18 @@ export function dragonAir(ctx, e) {
   const n = e.nd, z = n.z || 0;
   if (z >= 0.985) return;
   const spr = enemySprite(e.type, e.r, 0), b = spr.box, far = n.mode === 'cine' ? 1100 : 560, k = (1 + z * (n.mode === 'cine' ? 1.5 : 0.5)) * (n.sc || 1);
+  // 地面から生えてくる：根もとを留めて、下から伸びる
+  if ((DRAGON[e.type] || {}).rise) {
+    const foot = e.y + b[1] + b[3] * 0.93, s = n.sc || 1;
+    // BOSS モードで次に来るとき（登場の場面では drawDuelGround が描く）
+    if (n.mode === 'air') crack(ctx, e.x, foot - 4, Math.min(1, 0.55 + 1.5 * (1 - z)));
+    ctx.save();
+    ctx.beginPath(); ctx.rect(e.x - 400, foot - 700, 800, 700 + 8 * (1 - z)); ctx.clip();
+    ctx.translate(e.x, foot); ctx.scale(s, s);
+    ctx.drawImage(spr, b[0], b[1] - (foot - e.y) + z * b[3] * 0.95, b[2], b[3]);
+    ctx.restore();
+    return;
+  }
   ctx.save();
   ctx.translate(e.x, e.y - z * far);
   if (n.ang !== undefined) pose(ctx, n.ang);

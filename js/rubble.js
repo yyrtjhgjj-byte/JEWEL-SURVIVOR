@@ -253,11 +253,71 @@ function otter(x, r, k) {
   heath(x, r, -38, 26, 20, 4); heath(x, r, 40, 26, 18, 4);
 }
 
+// ---- 番人の竜（ラードーン）：ヘスペリデスの園の林檎の木・アトラスが支えていた天の柱（星の付いた天のかけらが載る）・ヘラクレスが蹴って湧かせた泉
+// 小さな金の林檎
+export function gold(x, px, py, R) {
+  x.beginPath(); x.moveTo(px, py - R * 0.7); x.bezierCurveTo(px + R * 0.5, py - R * 1.15, px + R * 1.15, py - R * 0.7, px + R, py + R * 0.1); x.bezierCurveTo(px + R * 0.9, py + R * 0.86, px + R * 0.36, py + R * 1.06, px, py + R * 0.88); x.bezierCurveTo(px - R * 0.36, py + R * 1.06, px - R * 0.9, py + R * 0.86, px - R, py + R * 0.1); x.bezierCurveTo(px - R * 1.15, py - R * 0.7, px - R * 0.5, py - R * 1.15, px, py - R * 0.7); x.closePath();
+  const g = x.createRadialGradient(px - R * 0.35, py - R * 0.35, R * 0.05, px, py, R * 1.25); g.addColorStop(0, '#fffff0'); g.addColorStop(0.3, '#ffe68a'); g.addColorStop(0.65, '#f0ac28'); g.addColorStop(1, '#9a5a08');
+  x.fillStyle = g; x.fill(); x.lineWidth = Math.max(1.2, R * 0.15); x.strokeStyle = '#3a1c02'; x.stroke();
+  x.beginPath(); x.moveTo(px, py - R * 0.66); x.quadraticCurveTo(px + R * 0.05, py - R * 1.05, px + R * 0.28, py - R * 1.28); x.lineWidth = Math.max(1.3, R * 0.17); x.strokeStyle = '#3a2412'; x.stroke();
+}
+// 葉むら：下から上へ、葉を 1 枚ずつ
+function bush(x, r, cx, cy, w, h, n) {
+  x.fillStyle = '#04140e'; x.beginPath(); x.ellipse(cx, cy, w * 0.94, h * 0.92, 0, 0, TAU); x.fill();
+  const L = Array.from({ length: n }, () => { const a = r() * TAU, d = Math.sqrt(r()); return [cx + Math.cos(a) * w * d, cy + Math.sin(a) * h * d, a, d]; }).sort((a, b) => a[1] - b[1]);
+  for (const [px, py, a, d] of L) { const o = a + (r() - 0.5) * 1.8, l = 6 + r() * 4, up = -Math.sin(a) * d + r() * 0.5; x.save(); x.translate(px, py); x.rotate(o); x.beginPath(); x.moveTo(-2, 0); x.quadraticCurveTo(l * 0.3, -2.8, l, 0); x.quadraticCurveTo(l * 0.3, 2.8, -2, 0); x.closePath(); x.fillStyle = up > 0.75 ? '#7ed08a' : up > 0.3 ? '#38905a' : up > -0.2 ? '#1c6242' : '#0e3e2c'; x.fill(); x.lineWidth = 0.8; x.strokeStyle = 'rgba(2,14,10,0.85)'; x.stroke(); x.restore(); }
+}
+const grass = (x, r, cx, cy, w, n) => { for (let i = 0; i < n; i++) { const q = cx + (r() - 0.5) * w, h = 6 + r() * 8, t = (r() - 0.5) * 8; x.strokeStyle = ['#1c5a40', '#2f8058', '#0f3c2c'][i % 3]; x.lineWidth = 1.6; x.beginPath(); x.moveTo(q, cy + r() * 5); x.quadraticCurveTo(q + t * 0.3, cy - h * 0.6, q + t, cy - h); x.stroke(); if (i % 5 === 0) { x.fillStyle = '#ffe9b0'; x.beginPath(); x.arc(q + t, cy - h, 1.6, 0, TAU); x.fill(); } } };
+function appletree(x, r, k) {
+  const C = '#120a06', bark = lin(x, -14, 0, 14, 0, '#a07a50', '#5e4028', '#2a1a10');
+  soft(x, 0, -14, 60, `rgba(255,200,80,${0.2 + k * 0.08})`);
+  x.lineJoin = 'round'; x.lineWidth = 2.2; x.strokeStyle = C;
+  // 幹：掘るにつれて傾き、最後は折れて倒れる
+  x.save(); x.translate(0, 18); x.rotate([0, 0.14, 0][k]);
+  x.beginPath(); x.moveTo(-17, 4); x.quadraticCurveTo(-8, -6, -7, -22); x.lineTo(k === 2 ? -4 : -20, k === 2 ? -28 : -42); x.lineTo(k === 2 ? 1 : -14, k === 2 ? -20 : -45); x.lineTo(0, -30); x.lineTo(k === 2 ? 6 : 15, k === 2 ? -30 : -46); x.lineTo(k === 2 ? 8 : 21, k === 2 ? -20 : -42); x.lineTo(8, -22); x.quadraticCurveTo(9, -6, 19, 4); x.quadraticCurveTo(0, 9, -17, 4); x.closePath(); x.fillStyle = bark; x.fill(); x.stroke();
+  x.strokeStyle = 'rgba(20,10,4,0.6)'; x.lineWidth = 1.2; for (const q of [-4, 0, 4]) { x.beginPath(); x.moveTo(q * 1.6, 2); x.quadraticCurveTo(q, -10, q * 1.1, -22); x.stroke(); }
+  if (k < 2) { bush(x, r, -20, -46, 23, 16, 70 - k * 22); bush(x, r, 20, -46, 23, 16, 70 - k * 22); bush(x, r, 0, -56, 27, 17, 90 - k * 30); [[-26, -42], [22, -40], [-6, -50], [13, -60], [-16, -60]].slice(0, 5 - k * 2).forEach(([a, b]) => gold(x, a, b, 6)); }
+  x.restore();
+  if (k === 2) { bush(x, r, 32, 10, 24, 13, 60); bush(x, r, -34, 14, 16, 9, 34); [[24, 8], [40, 12], [-34, 12]].forEach(([a, b]) => gold(x, a, b, 5.5)); }
+  grass(x, r, -34, 24, 30, 12); grass(x, r, 34, 26, 30, 12);
+}
+function skypillar(x, r, k) {
+  const C = '#0a0e16', M = (a, b) => lin(x, a, 0, b, 0, '#f0ece0', '#a8a498', '#565a62');
+  soft(x, 0, -20, 58, `rgba(110,150,255,${0.24 - k * 0.04})`);
+  x.lineJoin = 'round'; x.lineWidth = 2.2; x.strokeStyle = C;
+  const drum = (cx, cy, w, h, a) => { x.save(); x.translate(cx, cy); x.rotate(a); poly(x, [[-w, -h], [w, -h], [w, h], [-w, h]]); x.fillStyle = M(-w, w); x.fill(); x.stroke(); x.strokeStyle = 'rgba(30,34,44,0.5)'; x.lineWidth = 1.6; for (let i = -2; i <= 2; i++) { x.beginPath(); x.moveTo((i * w) / 2.7, -h); x.lineTo((i * w) / 2.7, h); x.stroke(); } x.strokeStyle = C; x.lineWidth = 2.2; x.beginPath(); x.ellipse(0, -h, w, w * 0.26, 0, 0, TAU); x.fillStyle = '#d8d4c8'; x.fill(); x.stroke(); x.restore(); };
+  // 台座 → 柱の輪切り
+  poly(x, [[-26, 22], [-22, 10], [22, 10], [26, 22]]); x.fillStyle = M(-26, 26); x.fill(); x.stroke();
+  if (k < 2) { drum(0, 0, 15, 11, 0); drum(k * 3, -21, 14, 11, k * 0.1); if (!k) drum(0, -40, 13, 9, 0); else drum(34, 14, 13, 9, 1.3); } else { drum(-30, 16, 14, 9, 1.4); drum(30, 18, 13, 9, -1.2); drum(2, 2, 14, 8, 0.1); }
+  // 天のかけら：星の付いた、半球の割れ端
+  const sk = [[0, -52, 0, 1], [6, -40, 0.24, 1], [0, 0, 0.5, 0.86]][k];
+  x.save(); x.translate(sk[0], sk[1]); x.rotate(sk[2]); x.scale(sk[3], sk[3]);
+  poly(x, [[-34, 6], [-30, -10], [-14, -19], [4, -21], [22, -16], [34, -4], [30, 9], [12, 5], [-4, 11], [-20, 5]]); x.fillStyle = lin(x, 0, -20, 0, 12, '#3a5ae0', '#16246e', '#080c2c'); x.fill(); x.lineWidth = 2.4; x.strokeStyle = C; x.stroke();
+  const st = Array.from({ length: 9 }, () => [-26 + r() * 52, -13 + r() * 15, 0.8 + r() * 1.5]); x.strokeStyle = 'rgba(190,214,255,0.6)'; x.lineWidth = 0.9; x.beginPath(); st.slice(0, 5).sort((a, b) => a[0] - b[0]).forEach(([a, b]) => x.lineTo(a, b)); x.stroke();
+  for (const [a, b, q] of st) { x.fillStyle = '#ffffff'; x.beginPath(); for (let i = 0; i < 8; i++) { const t = i * 0.7854, d = i % 2 ? q * 0.5 : q * 2; x.lineTo(a + Math.cos(t) * d, b + Math.sin(t) * d); } x.closePath(); x.fill(); }
+  x.restore();
+  grass(x, r, -32, 26, 28, 9); grass(x, r, 34, 26, 26, 9);
+}
+function spring(x, r, k) {
+  const C = '#0a1012', R = [[[-42, 18], [-40, -6], [-26, -28], [-8, -36], [-2, -14], [-8, 20]], [[4, 20], [-1, -12], [6, -36], [26, -30], [42, -8], [42, 20]], [[-22, 26], [-16, 8], [6, 4], [24, 12], [26, 28]]];
+  soft(x, 0, -4, 58, `rgba(90,240,220,${0.24 + k * 0.05})`);
+  // 割れ目から噴く水
+  const jet = [22, 34, 44][k]; x.fillStyle = lin(x, 0, -jet - 16, 0, 18, 'rgba(230,255,250,0.95)', '#7af0e0', '#1a9a98'); x.beginPath(); x.moveTo(-7 - k * 3, 16); x.quadraticCurveTo(-3, -12, -9 - k * 2, -jet - 8); x.quadraticCurveTo(0, -jet - 20, 9 + k * 2, -jet - 8); x.quadraticCurveTo(4, -12, 7 + k * 3, 16); x.closePath(); x.fill();
+  x.lineJoin = 'round';
+  R.forEach((p, i) => { const o = k * (i === 0 ? -8 : i === 1 ? 8 : 0), q = p.map(([a, b]) => [a * (1 - k * 0.06) + o, b * (1 - k * 0.26) + k * 4]); poly(x, q.map(([a, b]) => [a, b + 5])); x.fillStyle = '#10181a'; x.fill(); poly(x, q); x.fillStyle = lin(x, q[0][0], -34, q[q.length - 1][0], 24, '#b0bcb4', '#5e6c68', '#2a3634'); x.fill(); x.lineWidth = 2.2; x.strokeStyle = C; x.stroke();
+    x.save(); poly(x, q); x.clip(); x.strokeStyle = 'rgba(8,16,16,0.55)'; x.lineWidth = 1.3; for (let j = 0; j < 3; j++) { const a = q[0][0] + 8 + j * 12; x.beginPath(); x.moveTo(a, -36); x.lineTo(a + 7, -10); x.lineTo(a - 2, 20); x.stroke(); } x.fillStyle = 'rgba(70,170,110,0.5)'; for (let j = 0; j < 5; j++) { x.beginPath(); x.ellipse(q[1][0] + r() * 34, q[2][1] + 4 + r() * 24, 4 + r() * 5, 2 + r() * 2, 0, 0, TAU); x.fill(); } x.restore(); });
+  // 溜まりとしぶき
+  x.fillStyle = 'rgba(60,210,200,0.6)'; x.beginPath(); x.ellipse(0, 26, 30 + k * 9, 8 + k * 2, 0, 0, TAU); x.fill(); x.strokeStyle = 'rgba(220,255,250,0.8)'; x.lineWidth = 1.3; for (const q of [0.5, 0.8]) { x.beginPath(); x.ellipse(0, 26, (30 + k * 9) * q, (8 + k * 2) * q, 0, 0.3, 2.6); x.stroke(); }
+  for (let i = 0; i < 18 + k * 8; i++) { const a = -Math.PI / 2 + (r() - 0.5) * 1.8, d = jet * (0.5 + r() * 0.8); x.fillStyle = i % 3 ? '#a8fff0' : '#ffffff'; x.beginPath(); x.arc(Math.cos(a) * d * 0.8, -4 + Math.sin(a) * d, 1 + r() * 1.7, 0, TAU); x.fill(); }
+  grass(x, r, -38, 28, 22, 8); grass(x, r, 40, 28, 20, 8);
+}
+
 // 絵の並びと、掘ったときに飛び散るかけらの色
 const KINDS = {
   stone: [[(x, r, v, k) => stone(x, r, v, k)], [['#a4968a', '#655a52', '#3a332f']]],
   ark: [[(x, r, v, k) => bridge(x, r, k), (x, r, v, k) => ark(x, r, k), (x, r, v, k) => mill(x, r, k)], [['#9aa090', '#4a5046', '#5a9e2e'], ['#a87a48', '#5a3a20', '#d8bc84'], ['#b08450', '#4e3018', '#6fe0c8']]],
   heath: [[(x, r, v, k) => irondoor(x, r, k), (x, r, v, k) => moor(x, r, k), (x, r, v, k) => otter(x, r, k)], [['#8c95a6', '#3c4350', '#a85a20'], ['#a59cae', '#4a4454', '#b05ab8'], ['#d2a274', '#6a4024', '#ffe39a']]],
+  garden: [[(x, r, v, k) => appletree(x, r, k), (x, r, v, k) => skypillar(x, r, k), (x, r, v, k) => spring(x, r, k)], [['#38905a', '#5e4028', '#ffe39a'], ['#d8d4c8', '#565a62', '#5a7aff'], ['#b0bcb4', '#3a4a48', '#7af0e0']]],
   river: [[(x, r, v, k) => burnt(x, r, k), (x, r, v, k) => frozen(x, r, k), (x, r, v, k) => riven(x, r, k)], [['#3a2c26', '#1c1614', '#ff7a2a'], ['#bdeeff', '#5ab4d4', '#ffffff'], ['#d8b070', '#4a3626', '#ffe95a']]],
 };
 export const rubble = (kind, z, v, k) => bakedArt(`nestrub:${kind}:${v}:${k}`, 76, z, (x) => {

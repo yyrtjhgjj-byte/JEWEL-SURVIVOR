@@ -293,7 +293,7 @@ function song(name, make) {
 // add は後半から（head を書けば前半にも）加わるチャンネル。intro は前奏の小節数
 function more(name, { chords, ch = {}, add = [], intro = 4 }) {
   const s = SONGS[name];
-  const rest = (n) => (s.meter === 3 ? 'r2. | ' : 'r1 | ').repeat(n);
+  const rest = (n) => (s.meter === 3 ? 'r2. | ' : s.meter === 3.5 ? 'r2. r8 | ' : 'r1 | ').repeat(n);
   const n = barsOf(chords).length;
   const half = barsOf(s.chords).length - intro;
   s.chords += ` ${chords}`;
@@ -4577,6 +4577,197 @@ song('fafnir', () => {
         ${HOC} ${rep('v7 h4 h4 h4 h4 |', 3)} ${HOC} ${rep('v7 h4 h4 h4 h4 |', 3)}
         ${HC} ${rep(H8, 3)} ${HC} ${rep(H8, 3)}
         ${HOC} ${rep(HO, 3)} ${HOC} ${rep(HO, 2)} v12 c4 c4 c2 |`,
+    },
+  });
+});
+
+// 番人の竜（ラードーン）：ギリシアの輪踊りカラマティアノスの拍子（7/8。3＋2＋2）。前半は D の上のヒジャーズ（D E♭ F# G）、サビで G 短調にひらく。
+// 後半は「百の頭、ありとあらゆる声」：同じ節を 2 小節ごとに違う楽器が歌い、前の声は残ったまま重なっていく（竪琴 → 牛の角笛 → 笛 → 子犬の笛 → 弦 → ギター → 合唱 → 全員）。
+// 最後のサビは全音上。終わりは F→E→E♭ と半音ずつ下がって、頭の D に戻る
+song('ladon', () => {
+  const PRE = 'D D Eb D';
+  const A = 'D D Eb D Cm Eb D D D D Eb D Gm F Eb D';
+  const CH = 'Eb F Gm Gm Eb F Bb D Eb F Gm Bb Cm Eb D D';
+  const T1 = `o5 d8 d+8 f+8 g4 f+4 | a4. g8 f+8 g4 | a+8 a8 g8 a+4 g4 | f+4. d2 |
+          o5 g4 a8 g4 d+4 | a+4 a8 g4 a+4 | a8. g16 f+8 g8 f+8 d+8 f+8 | d2^8 r8 a8 |`;
+  const T2 = `o6 d4. c8 o5 a+8 a4 | a8 a+8 o6 c8 d4 o5 a4 | a+4 o6 c8 d+4 d4 | d2^8 r8 o5 a8 |
+          o5 a+8. a16 g8 a+4 o6 d4 | c4. o5 a4 f4 | g8 a8 a+8 o6 c8 d8 d+4 | d4. o5 a8 a+8 o6 c8 d8 |`;
+  const T2L = `o5 a4. a8 g8 f+4 | f+8 g8 a8 a4 f+4 | g4 a8 a+4 a+4 | a2^8 r4 |
+          o5 g8. f16 d8 g4 a+4 | a4. f4 c4 | d+8 f8 g8 a8 a+8 a+4 | f+4. r2 |`;
+  const LCH = `o6 d+4. d8 c8 o5 a+4 | o6 c4. o5 a4 o6 c4 | d8 c8 d8 o5 a+4 g4 | g2 r8 a8 a+8 |
+          o6 c4 o5 a+8 o6 d+4 g4 | f4. d+8 d8 c4 | d8. d+16 f8 d4 o5 a+4 | o6 d2 r8 o5 a8 o6 c8 |
+          o6 d+4. f8 g8 d+4 | f4. c4 f4 | g4 a8 g4 d4 | f8 d+8 d8 o5 a+4 o6 d4 |
+          o6 d+8. d16 c8 g4 d+4 | d+8 d8 d+8 c4 o5 a+4 | a4. a+8 o6 c8 d4 | f+4. d8 c8 o5 a+8 a8 |`;
+  const HCH = `o5 a+4. o6 d8 d+8 o5 a+4 | o6 c4. o5 a4 o6 c4 | d4 d8 d4 o5 a+4 | o6 d8 c8 o5 a+8 f4 a+4 |
+          o6 c8. o5 a+16 g8 d+4 g4 | a+8 o6 c8 o5 a+8 g4 g4 | f+4. g8 a8 a4 | a4. r2 |`;
+  const LOW = `o4 g4. a+2 | a4. f2 | a+4. g2 | d4. g4 a+4 | a+4. g2 | a4. o5 c2 | d4. o4 a+2 | a4. f+2 |
+          o4 g4. a+2 | a4. o5 c2 | d4. o4 a+2 | o5 d4. f2 | d+4. c2 | o4 a+4. g2 | f+4. a2 | a4. f+2 |`;
+  const REST = 'r2. r8 |';
+  const cut = (x, a, n) => `${x.split('|').slice(a, a + n).join('|')}|`;
+  const down = (x) => x.replace(/o(\d)/g, (_, n) => `o${n - 1}`);
+  const V = 'D D Eb Eb Cm Cm D D Gm Gm F F Eb Eb E E';
+  // 全音上のサビ。最後の 1 小節だけ E♭ にして、頭の D へ半音で落とす
+  const C2 = `${shift(CH.split(' ').slice(0, 15).join(' '), 2)} Eb`;
+  const last = (x, end) => `k2 ${cut(x, 0, 15)} k0 ${end}`;
+  const PAT = [0, 1, 2, 3, 2, 1, 2, 3, 4, 3, 2, 3, 1, 2];
+  const GAL = 'X8 x16 x16 x8 X8 x16 x16 X8 x16 x16';
+  const OPEN = 'X4. X4 X8 x8';
+  const CREEP = 'X4. r8 x8 x8 x16 x16';
+  const HALF = { rh: ['4.', '2'] };
+  const KG = 'v11 k8 k16 k16 k8 k8 k16 k16 k8 k16 k16 |';
+  const KR = `v11 ${rep('k16 k16', 7)} |`;
+  const KM = 'v12 k4. k4 k8 k16 k16 |';
+  const S24 = 'r4. v12 s4 s4 |';
+  const SG = 'r4. v12 s8 v7 s16 s16 v12 s8. v7 s16 |';
+  const SF = 'r4. v12 s16 s16 t16 t16 m16 m16 f16 f16 |';
+  const SFF = 'v10 s8 s16 s16 v11 s8 v12 t16 t16 t16 t16 m16 m16 f16 f16 |';
+  // 枠太鼓：ドゥム・テケ・テケ
+  const TB = 'v11 f4. m8 m16 m16 f8 m8 |';
+  const TS = 'v12 j4. v10 f8 m8 f8 m8 |';
+  const H7 = 'v8 h8 h8 h8 o8 h8 o8 h8 |';
+  const HC = 'v11 c4 v8 h8 o8 h8 o8 h8 |';
+  const HO = 'v8 o4. o4 o4 |';
+  const HOC = 'v12 c4. v8 o4 o4 |';
+  SONGS.ladon = {
+    bpm: 160,
+    meter: 3.5,
+    melody: ['au', 'fd', 'ld', 'br', 'fl'],
+    chords: `${PRE} ${A} ${CH}`,
+    reverb: { size: 0.72, damp: 0.4 },
+    gain: 0.7,
+    ch: [
+      { id: 'au', type: 'inst', pan: 0.2, rev: 0.28, poly: 2, gain: 1, mml: `
+        @suona q8 ${REST} ${REST} v12 r4. o5 a+8 a8 g4 | f+4. r8 a8 a+8 o6 c8 | L
+        v13 ${T1}
+        v11 ${T2L}
+        ${rep(REST, 8)}
+        v11 ${HCH}` },
+      { id: 'fd', type: 'inst', pan: 0.12, rev: 0.26, poly: 2, gain: 1.15, mml: `
+        @violin q8 [${REST}]4 L
+        ${rep(REST, 7)} r2. o5 a8 | v14 ${T2}
+        v14 ${LCH}` },
+      { id: 'fl', type: 'inst', pan: -0.28, rev: 0.34, poly: 2, gain: 1, mml: `
+        @dizi q8 [${REST}]4 L
+        ${rep(REST, 3)} r4. v11 o6 f+16 g16 a16 a+16 a8 f+8 | ${rep(REST, 3)} r4. v11 o6 d16 d+16 f+16 g16 a8 a+8 |
+        ${rep(REST, 3)} r4. v11 o6 f+16 g16 a16 a+16 a8 f+8 | ${rep(REST, 4)}
+        ${rep(REST, 3)} r4. v11 o6 g16 a16 a+16 o7 d16 o6 a+8 g8 | ${rep(REST, 3)} r4. v11 o6 f+16 g16 a16 a+16 a8 f+8 | ${rep(REST, 8)}` },
+      { id: 'bz', type: 'inst', pan: -0.4, rev: 0.2, poly: 4, gain: 1.05, mml: `
+        @harp q8 v13 ${arp(PRE, { lo: 50, pat: PAT })} L
+        @pipa q7 v12 ${arp(A, { lo: 57, pat: PAT })}
+        v11 ${arp(CH, { lo: 58, pat: PAT })}` },
+      { id: 'ld', type: 'inst', pan: -0.06, rev: 0.2, poly: 2, gain: 2, drive: 5, mml: `
+        @glead q8 [${REST}]4 L
+        ${rep(REST, 3)} r4. v12 o4 a4 f+4 | ${rep(REST, 3)} r2 v13 o4 f+8 g8 a8 | v13 ${down(T2)}
+        v14 ${down(LCH)}` },
+      { id: 'cho', type: 'inst', pan: 0, rev: 0.5, poly: 8, gain: 0.5, mml: `
+        @cho q8 v13 ${blocks(PRE, { lo: 43, ...HALF })} L
+        v11 ${blocks('D D Eb D Cm Eb D D', { lo: 45, ...HALF })}
+        v13 @cha q7 ${blocks('D D Eb D Gm F Eb D', { lo: 54, rh: ['4.', '4', '4'] })}
+        q8 v14 ${blocks(CH, { lo: 58, ...HALF })}` },
+      { id: 'br', type: 'inst', pan: -0.2, rev: 0.32, poly: 3, gain: 1.1, mml: `
+        @horn q8 v14 o3 d4. a2 | d4. o4 d2 | o3 d+4. a+2 | a4. f+2 | L
+        @brs q7 ${rep(REST, 3)} r4. v12 o4 {d f+}8 {d f+}16 {d f+}16 {d f+}4 | ${rep(REST, 3)} r4. o4 {d f+}4 {d f+}4 |
+        ${rep(REST, 3)} r4. o4 {d f+}8 {d f+}16 {d f+}16 {d f+}4 | ${rep(REST, 3)} o3 {a o4 d}4. {a o4 d}4 {a o4 d}4 |
+        @horn q8 v13 ${LOW}` },
+      { id: 'g1', type: 'inst', pan: -0.7, rev: 0.06, poly: 3, gain: 1.45, drive: 7, mml: `
+        v13 ${chug('D D', 'X4. r4 r8 x16 x16')} ${chug('Eb D', GAL)} L
+        ${chug(A, GAL)}
+        ${chug(CH, OPEN)}` },
+      { id: 'g2', type: 'inst', pan: 0.7, rev: 0.06, poly: 3, gain: 1.45, drive: 6, mml: `
+        v13 D7 ${chug('D D', 'X4. r4 r8 x16 x16')} ${chug('Eb D', GAL)} L
+        ${chug(A, GAL)}
+        ${chug(CH, OPEN)}` },
+      { id: 'bs', type: 'inst', pan: 0, rev: 0, poly: 2, gain: 0.8, mml: `
+        @ebass q6 v13 ${bass('D D', 'R4. r4 R8 R8', { lo: 26, hi: 38 })} ${bass('Eb D', 'R8 R16 R16 F8 R8 R16 R16 F8 O8', { lo: 26, hi: 38 })} L
+        ${bass(A, 'R8 R16 R16 F8 R8 R16 R16 F8 O8', { lo: 26, hi: 38 })}
+        ${bass(CH, 'R8 R8 R8 O8 R8 F8 O8', { lo: 26, hi: 38 })}` },
+      { id: 'kk', type: 'perc', pan: 0, rev: 0.05, gain: 1.1, mml: `
+        v13 k4. r2 | k4. r4 k8 k16 k16 | ${KG} ${KR} L
+        ${rep(KG, 7)} ${KR} ${rep(KG, 7)} ${KR}
+        ${rep(KM, 3)} ${KR} ${rep(KM, 3)} ${KR} ${rep(KR, 3)} ${KG} ${rep(KR, 4)}` },
+      { id: 'sn', type: 'perc', pan: 0, rev: 0.16, gain: 1.7, mml: `
+        ${REST} ${REST} ${S24} ${SFF} L
+        ${rep(SG, 7)} ${SF} ${rep(SG, 7)} ${SFF}
+        ${rep(S24, 7)} ${SF} ${rep(S24, 7)} ${SFF}` },
+      { id: 'tb', type: 'perc', pan: -0.18, rev: 0.24, gain: 1.35, mml: `
+        v13 j4. v11 f8 m8 f8 m8 | v13 j4. v11 f8 m8 f8 m8 | ${TB} ${TB} L
+        ${rep(TB, 16)}
+        ${rep(TS, 16)}` },
+      { id: 'hh', type: 'perc', pan: 0.12, rev: 0.12, gain: 2, mml: `
+        v12 c4. r2 | v8 h4. h4 h4 | ${HOC} v10 c4. c2 | L
+        ${HC} ${rep(H7, 7)} ${HC} ${rep(H7, 7)}
+        ${HOC} ${rep(HO, 3)} ${HOC} ${rep(HO, 3)} ${HOC} ${rep(HO, 3)} ${HOC} ${rep(HO, 3)}` },
+    ],
+  };
+  more('ladon', {
+    chords: `${V} ${C2}`,
+    ch: {
+      bz: `
+        @harp q8 v15 {o4 d o5 d}8 {o4 d+ o5 d+}8 {o4 f+ o5 f+}8 {o4 a o5 a}4 {o4 g o5 g}4 | {o4 f+ o5 f+}4. {o4 d o5 d}4 r4 |
+        v13 ${arp(V.split(' ').slice(2).join(' '), { lo: 50, pat: PAT })}
+        @pipa q7 v11 ${arp(C2, { lo: 60, pat: PAT })}`,
+      br: `
+        ${rep(REST, 2)}
+        @horn q8 v15 o3 d+8 f8 g8 a+4 g4 | d+4. g2 |
+        v13 o3 c4. o2 g2 | o3 c4. o3 g2 | o3 d4. a2 | d4. o2 a2 | g4. o3 d2 | g4. d2 | o3 f4. c2 | f4. a2 |
+        @brs q7 v13 o3 {a+ o4 d+}8 {a+ o4 d+}8 {a+ o4 d+}8 {a+ o4 d+}4 {a+ o4 d+}4 | {a+ o4 d+}4. {a+ o4 d+}4 {a+ o4 d+}4 | o3 {b o4 e}8 {b o4 e}8 {b o4 e}8 {b o4 e}4 {b o4 e}4 | {b o4 e}4. {b o4 e}4 {b o4 e}4 |
+        @horn q8 v14 ${last(LOW, 'o4 g4. d+2 |')}`,
+      au: `
+        ${rep(REST, 4)}
+        v13 o5 c8 d8 d+8 g4 d+4 | d4. c2 |
+        v11 r4. o5 f+4 d4 | r4. a4 f+4 | r4. o5 d4 g4 | r4. a+4 g4 | r4. o5 f4 a4 | r4. o5 c4 f4 |
+        v13 o5 d+8 f8 g8 a+4 g4 | a+4. g8 a+8 o6 d+4 | o5 e8 g+8 b8 o6 e4 d4 | o5 b8 o6 c8 d8 e8 d8 c8 o5 b8 |
+        ${rep(REST, 8)}
+        v12 k2 ${cut(HCH, 0, 7)} k0 o5 a+4. a+8 g8 r4 |`,
+      fl: `
+        ${rep(REST, 6)}
+        q5 v13 o6 d8 d+8 f+8 a4 g4 | f+4. d2 |
+        v11 r8 o6 d8 d8 r8 g8 r8 d8 | r8 d8 d8 r8 a+8 g8 d8 | r8 o6 c8 c8 r8 f8 r8 c8 | r8 c8 c8 r8 a8 f8 c8 |
+        v12 o6 d+8 f8 g8 a+4 g4 | a+4. g8 a+8 g4 | o6 e8 e8 g+8 b4 g+4 | q8 r4. o6 g+16 a16 b16 o7 c16 d8 e8 |
+        k2 ${rep(REST, 3)} r4. v12 o6 g16 a16 a+16 o7 d16 o6 a+8 g8 | ${rep(REST, 3)} r4. v12 o6 f+16 g16 a16 a+16 a8 f+8 | ${rep(REST, 8)} k0`,
+      fd: `
+        ${rep(REST, 8)}
+        @violin q8 v14 o5 g8 a8 a+8 o6 d4 c4 | o5 a+4. g2 |
+        @strst q6 v12 ${'o5 f16 f16 a16 a16 o6 c16 c16 c16 c16 o5 a16 a16 a16 a16 f16 f16 |'} ${'o5 a16 a16 o6 c16 c16 f16 f16 f16 f16 c16 c16 c16 c16 o5 a16 a16 |'}
+        @violin q8 v14 o5 d+8 f8 g8 a+4 g4 | a+4. g8 a+8 o6 d+4 | o5 e8 g+8 b8 o6 e4 d4 | o5 b8 o6 c8 d8 e8 f8 g+8 e8 |
+        v15 ${last(LCH, 'o6 d+4. c8 o5 a+8 g8 d+8 |')}`,
+      ld: `
+        ${rep(REST, 10)}
+        v14 o4 f8 g8 a8 o5 c4 o4 a+4 | a4. f2 | o4 d+8 f8 g8 a+4 g4 | a+4. g8 a+8 o5 d+4 | o4 e8 g+8 b8 o5 e4 d4 | o4 b8 o5 c8 d8 e8 f8 g+8 e8 |
+        v14 ${last(down(LCH), 'o5 d+4. c8 o4 a+8 g8 d+8 |')}`,
+      cho: `
+        ${rep(REST, 8)}
+        @cho q8 v11 ${blocks('Gm Gm F F', { lo: 46, ...HALF })}
+        @cha q7 v14 ${blocks('Eb Eb E E', { lo: 56, rh: ['4.', '4', '4'] })}
+        q8 v15 ${blocks(C2, { lo: 60, ...HALF })}`,
+      g1: `
+        ${chug('D D Eb Eb Cm Cm D D', CREEP)}
+        ${chug('Gm Gm F F Eb Eb E E', GAL)}
+        ${chug(C2, OPEN)}`,
+      g2: `
+        ${chug('D D Eb Eb Cm Cm D D', CREEP)}
+        ${chug('Gm Gm F F Eb Eb E E', GAL)}
+        ${chug(C2, OPEN)}`,
+      bs: `
+        ${bass('D D Eb Eb Cm Cm D D', 'R4. r8 R8 F8 O8', { lo: 26, hi: 38 })}
+        ${bass('Gm Gm F F Eb Eb E E', 'R8 R16 R16 F8 R8 R16 R16 F8 O8', { lo: 26, hi: 38 })}
+        ${bass(C2, 'R8 R8 R8 O8 R8 F8 O8', { lo: 26, hi: 38 })}`,
+      kk: `
+        ${rep('v12 k4. r4 k8 k16 k16 |', 7)} ${KR}
+        ${rep(KG, 6)} ${KR} ${KR}
+        ${rep(KR, 14)} ${KG} v12 k8 k8 k8 k4 k4 |`,
+      sn: `
+        ${rep('r4. r4 v13 s4 |', 7)} ${SF}
+        ${rep(SG, 6)} ${SF} ${SFF}
+        ${rep(S24, 7)} ${SF} ${rep(S24, 7)} v12 s8 s8 s8 t16 t16 m16 m16 f4 |`,
+      tb: `
+        ${rep('v11 j4 v9 f16 f16 m8 m8 f8 m8 |', 8)}
+        ${rep(TB, 8)}
+        ${rep(TS, 16)}`,
+      hh: `
+        ${rep(`${HOC} v7 h4. h4 h4 |`, 4)}
+        ${HC} ${rep(H7, 3)} ${HC} ${rep(H7, 3)}
+        ${HOC} ${rep(HO, 3)} ${HOC} ${rep(HO, 3)} ${HOC} ${rep(HO, 3)} ${HOC} ${rep(HO, 2)} v12 c4. c4 c4 |`,
     },
   });
 });

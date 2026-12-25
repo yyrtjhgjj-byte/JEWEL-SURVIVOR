@@ -32,6 +32,7 @@ import { drawCircleWarn, warnLine } from './gimmick-kit.js';
 import './zmey.js';
 import { drawNeedles } from './peluda.js';
 import { drawBaugar } from './fafnir.js';
+import './ladon.js';
 import { beginDuel, resumeDuel, stepScene, stepArena, drawDuelFloor, drawDuelWall, drawScene, duelWon, dragonAir, dragonWarn, duelAvoid } from './duel.js';
 import { diagNote, diagQuality } from './diag.js';
 import { save } from './save.js';
@@ -1416,7 +1417,8 @@ export class Game {
 
   bossAI(e, dt, dist, mv) {
     const p = this.player;
-    if (e.ai === 'piper') { AI.piper(this, e, dt, dist, mv); return; } // 奏者はアザトースの周りを回るだけ
+    // 奏者はアザトースの周りを回るだけ、ラードーンの頭（的）は本体が置く
+    if (e.ai === 'piper' || e.ai === 'ladonhead') { AI[e.ai](this, e, dt, dist, mv); return; }
     // にげても ワープで おいかけてくる
     if (dist > this.viewR * 0.95 && !(e.dash > 0)) {
       e.warpT = (e.warpT || 0) + dt;
