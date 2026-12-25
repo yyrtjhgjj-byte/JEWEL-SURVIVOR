@@ -7,7 +7,7 @@ const { openPage, SCREENS } = require('./audit.js');
 const ONLY = process.argv[2] ? process.argv[2].split(',') : null;
 const PAR = +(process.env.PAR || 4);
 // 押さないもの：データを消す・外へ出る・ランを始めるもの
-const SKIP = /^(今すぐ更新|RESET|リセット|転生する|書き出す|読み込む|コピー|もう一度見る|START|DEPLOY|NEXT|バックアップ.*|全部止める)$/;
+const SKIP = /^(今すぐ更新|RESET|リセット|転生する|書き出す|読み込む|コピー|再表示を有効化|START|DEPLOY|NEXT|バックアップ.*|全部止める)$/;
 const CLICKABLE = 'button, .chip, .tab, .lrow, .arow, [data-tab], .coll-cell, .beast-cell, .stage-card, .zitem.tap, .zrow, .zstage, .mon, .jb-row, .lg-card, .hub-card, label.chk';
 
 // ページの中で動く道具

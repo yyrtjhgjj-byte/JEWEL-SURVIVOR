@@ -594,7 +594,7 @@ function migrateSave() {
     stageTipsKnown(save);
     persist();
   }
-  // ラン以外の画面の説明も足した：もう使っていた画面の分は見たことにする（「もう一度見る」を押した直後のセーブはそのまま）
+  // ラン以外の画面の説明も足した：もう使っていた画面の分は見たことにする（設定で再表示を有効にした直後のセーブはそのまま）
   if (!mig.tips3) {
     mig.tips3 = true;
     if ((save.seen.tips || {}).move) pagesKnown(save);

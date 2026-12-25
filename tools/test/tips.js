@@ -1,5 +1,5 @@
 // 照らす説明（tips.js・nest-tut.js）の点検。第5章：画面に収まるか・照らした所（箱など）に重ならないかを、画面の大きさ × 掘ったあとに歩く向きで見る。
-// ランの基本：1 つずつ出る場面を作り、収まるか・閉じて続くか・2 度目は出ないか・見たことにする印と「もう一度見る」。ステージの仕掛け：歩いて 2 分以内に出るか。ラン以外の画面：順に出て、2 度目は出ないか
+// ランの基本：1 つずつ出る場面を作り、収まるか・閉じて続くか・2 度目は出ないか・見たことにする印と再表示。ステージの仕掛け：歩いて 2 分以内に出るか。ラン以外の画面：順に出て、2 度目は出ないか
 // 使い方：NODE_PATH=/opt/node22/lib/node_modules node tools/test/tips.js [画像を残すフォルダ]（1 分ほど。PART=nest・run・stage・page でそこだけ）
 const { chromium } = require('playwright');
 const BASE = process.env.BASE || 'http://localhost:8123', OUT = process.argv[2];
@@ -115,7 +115,7 @@ const SIZES = [[320, 568], [375, 667], [375, 600], [390, 844], [430, 932]], WALK
         if (g.state !== (lv ? 'modal' : 'play')) return { err: `閉じたあとの状態が ${g.state}` };
         if (!s.seen.tips[id]) return { err: '見た印が付かない' };
         T.tipsAgain();
-        if (s.seen.tips[id]) return { err: '「もう一度見る」で戻らない' };
+        if (s.seen.tips[id]) return { err: '再表示を有効にしても戻らない' };
         return o;
       }, id);
       seen++;

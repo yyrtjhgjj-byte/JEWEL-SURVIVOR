@@ -17,6 +17,7 @@
 // 15. 敵の壁：横へ動いても端が見えず、空いた穴の位置が動かず、通り過ぎたら消えるか。逃げ続けたら崩れるか。時間停止で止まるか
 // 16. 最終ボスの撃破：残りの敵・弾・予告がその場で消え、新しく出ず、宝箱は出ずに中のコインだけ増えるか。
 //     時計が止まり、レベルアップの画面もフィーバーも出ないか。ENDLESS では変わらないか
+// 17. 返金：上位工房を全部上げたセーブを何度起動しても、コインが増えないか。値下げの前に買ったセーブには 1 度だけ差額が返るか
 const { chromium } = require('playwright');
 const BASE = process.env.BASE || 'http://localhost:8123';
 const KEY = 'jewel-survivor-save-v1', PAST = 'jewel-survivor-past-v1';
@@ -765,10 +766,30 @@ const freeze = () => {
     await p.context().close();
   };
 
+  // 起動のたびに返金されないか（払った額が大きいだけのセーブ）
+  const refund = async () => {
+    const p = await page('');
+    const put = (over) => p.evaluate(async (over) => {
+      const { UPPER_SHOP } = await import('/js/data.js'), s = window.__save;
+      s.coins = 1000;
+      for (const it of UPPER_SHOP) s.upgrades2[it.id] = over && it.id === 'mine100' ? 1 : it.max;
+      s.shopPaid = { front: 0, upper: UPPER_SHOP.reduce((a, it) => a + it.cost.slice(0, s.upgrades2[it.id]).reduce((x, y) => x + y, 0), 0) + over };
+      (await import('/js/save.js')).persist();
+    }, over);
+    const boot = async () => { await p.reload(); await p.waitForFunction(() => window.__save); return p.evaluate(() => window.__save.coins); };
+    await put(0);
+    const now = [await boot(), await boot(), await boot()];
+    await put(4700000);
+    const old = [await boot(), await boot()];
+    say(now.every((v) => v === 1000), '起動のたびに返金されない（上位工房を全部上げたセーブ）', now);
+    say(old.every((v) => v === 4701000), '値下げの前に買ったセーブには 1 度だけ返る', old);
+    await p.context().close();
+  };
+
   const jobs = [
     ...['sapphire', 'opal', 'moonstone'].map((id) => () => hurry(id)),
     () => overlap('wastes', 'ruby,sapphire,garnet,opal'), () => overlap('rlyeh', 'diamond,kyanite,aquamarine,amethyst:evo'), () => overlap('coagulatio', 'emerald,alexandrite,tourmaline,pectolite:evo'),
-    limitBreak, stick, doubleTap, saves, training, biz, gates, notices, () => longBody('magma', 'worm'), () => longBody('coagulatio', 'ouroboros'), () => immune('magma', 'worm'), () => immune('coagulatio', 'ouroboros'), () => immune('void'), () => wall(370, 801), () => wall(801, 500), () => finalKill(false), () => finalKill(true), soundStop,
+    refund, limitBreak, stick, doubleTap, saves, training, biz, gates, notices, () => longBody('magma', 'worm'), () => longBody('coagulatio', 'ouroboros'), () => immune('magma', 'worm'), () => immune('coagulatio', 'ouroboros'), () => immune('void'), () => wall(370, 801), () => wall(801, 500), () => finalKill(false), () => finalKill(true), soundStop,
     () => pace('60 回', 60, false, 0, /^1+$/), () => pace('60 回・丸めと揺れ', 60, true, 2, /^1+$/), () => pace('30 回・丸めと揺れ', 30, true, 2, /^2+$/), () => pace('120 回', 120, false, 0, /^0?(10)+1?$/),
     () => pace('低負荷・60 回・丸めと揺れ', 60, true, 2, /^0?(20)+2?$/, true), () => pace('低負荷・30 回・丸めと揺れ', 30, true, 2, /^2+$/, true),
   ];
