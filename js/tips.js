@@ -79,12 +79,12 @@ const RUN = {
   elite: {
     t: 'エリート',
     when: (g) => { const e = g.enemies.find((q) => q.alive && q.elite && !q.boss && seat(g, q, q.r + 10, 8)); return e ? seat(g, e, e.r + 10, 8) : null; },
-    b: () => '<p>金色に光る、硬い敵。倒すと<b>宝箱</b>を落とす。</p><p>宝箱を拾うと、持っている装備がまとめて強くなる。</p>',
+    b: () => '<p>金色に光る強い敵。倒すと<b>宝箱</b>を落とす。</p>',
   },
   thief: {
     t: 'ジュエルシーフ',
     when: (g) => { const e = g.enemies.find((q) => q.alive && q.ai === 'thief' && seat(g, q, q.r + 14, 30)); return e ? seat(g, e, e.r + 14, 30) : null; },
-    b: () => '<p>頭の上の<b>白い線</b>がなくなると逃げる。</p><p>その前に倒すと、原石や宝箱を落とす。</p>',
+    b: () => '<p>一定時間で逃げてしまう敵。</p><p>その前に倒すと、原石や宝箱を落とす。</p>',
   },
   // 進化の相方のチャームがそろって、左上の枠が金色になったとき
   evolve: {
@@ -101,7 +101,7 @@ const RUN = {
       const a = boxOf(Q('#bossbar .btrack')), z = boxOf(Q('#bossbar .bbreak'));
       return { x: a.x - 8, y: a.y - 6, w: a.w + 16, h: z.y + z.h - a.y + 12 };
     },
-    b: () => `<p>HP の下の細いゲージは、攻撃を当てるとたまる。<b>近くで戦うほど速い</b>。</p><p>満タンで <b>BREAK</b>。${BREAK_TIME} 秒間動けなくなり、ダメージが <b>2 倍</b>になる。</p>`,
+    b: () => `<p>HP の下の細いゲージは攻撃を当てるとたまる。<b>近くで戦うほど速い</b>。</p><p>満タンで <b>BREAK</b>。${BREAK_TIME} 秒間動けなくなり、ダメージが <b>2 倍</b>になる。</p>`,
   },
   fever: {
     t: 'フィーバー',
@@ -112,13 +112,13 @@ const RUN = {
   warn: {
     t: '予告',
     when: (g) => { const w = g.warns.find((q) => !q.owner && q.t < q.T * 0.4 && inside(g, toScreen(g, q.x, q.y, q.r + 6))); return w ? toScreen(g, w.x, w.y, w.r + 6) : null; },
-    b: () => '<p>光った所に攻撃が来る。円の中が埋まる前に、<b>外へ出る</b>。</p>',
+    b: () => '<p>光った所に攻撃が来る。円の中が埋まる前に<b>外へ出る</b>。</p>',
   },
   // ---- ステージの仕掛け（1 つのステージに 1 つ。使うと得するもの）
   bubbles: {
     kind: 'bubbles', t: '泡の噴出口',
     when: (g) => near(g, land(g), 0, 30),
-    b: () => '<p>乗ると、少しの間<b>速く泳げる</b>。その間は渦にも引き込まれない。</p>',
+    b: () => '<p>乗ると少しの間<b>速く泳げる</b>。その間は渦にも引き込まれない。</p>',
   },
   portals: {
     kind: 'portals', t: '歪んだ門',
@@ -148,7 +148,7 @@ const RUN = {
   whirl: {
     kind: 'whirl', t: 'つむじ風',
     when: (g) => near(g, g.hazards.s.whirls.filter((w) => w.t > 0.8 && w.t < w.T - 4), 64, 24),
-    b: () => '<p>乗ると、少しの間<b>速く走れる</b>。</p><p>雑魚を巻き上げ、経験値も集めてくれる。</p>',
+    b: () => '<p>乗ると少しの間<b>速く走れる</b>。</p><p>雑魚を巻き上げ、経験値も集めてくれる。</p>',
   },
   flood: {
     kind: 'flood', quick: true, t: '鉄砲水',
@@ -158,7 +158,7 @@ const RUN = {
   cauldron: {
     kind: 'cauldron', t: '鼎',
     when: (g) => near(g, land(g).filter((o) => o.store > 0 && o.cd <= 0), 34, 10),
-    b: () => '<p>近くの経験値を吸い込んでためる。触れると、<b>1.5 倍</b>にして吐き出す。</p>',
+    b: () => '<p>近くの経験値を吸い込んでためる。触れると <b>1.5 倍</b>にして吐き出す。</p>',
   },
   dance: {
     kind: 'dance', t: '舞の輪',
@@ -168,43 +168,43 @@ const RUN = {
   athanor: {
     kind: 'athanor', t: '炉',
     when: (g) => near(g, land(g).filter((o) => o.cd <= 0), 34, 14),
-    b: () => '<p>触れると火を噴いて、まわりの雑魚が<b>燃え尽きる</b>。</p><p>炎の中にいると自分も削られるので、すぐ離れる。</p>',
+    b: () => '<p>触れると火を噴いて、まわりの雑魚が<b>燃え尽きる</b>。</p><p>炎の中にいると自分も削られる。</p>',
   },
   solvent: {
     kind: 'solvent', quick: true, t: '満ち潮',
     when: (g) => { const t = g.hazards.s.tide; return t && t.t < t.warn + t.T - 3 ? near(g, land(g).filter((o) => o.island)) : null; },
-    b: () => '<p>潮が満ちている間は、自分の動きも遅くなる。<b>塩の島</b>の上なら遅くならない。</p>',
+    b: () => '<p>潮が満ちている間は自分の動きも遅くなる。<b>塩の島</b>の上なら遅くならない。</p>',
   },
   sieve: {
     kind: 'sieve', t: '分離の環',
     when: (g) => near(g, land(g).filter((o) => o.cd <= 0)),
-    b: () => '<p>中に <b>1 秒</b>いると、雑魚を押し返し、経験値を引き寄せる。</p>',
+    b: () => '<p>中に <b>1 秒</b>いると、雑魚を押し返し経験値を引き寄せる。</p>',
   },
   sunmoon: {
     kind: 'sunmoon', t: '太陽と月',
     when: (g) => { const P = g.hazards.s.pair; return P ? group(g, [P.sun, P.moon], 40) || near(g, [P.sun, P.moon], 44) : null; },
-    b: () => '<p>太陽のそばは攻撃力が上がり、月のそばは回復する。</p><p>体で押して <b>2 つを結ぶ</b>と、画面の敵を焼き払う。</p>',
+    b: () => '<p>太陽のそばは攻撃力が上がり、月のそばは回復する。</p><p>体で押して <b>2 つを結ぶ</b>と画面の敵を焼き払う。</p>',
   },
   ferment: {
     kind: 'ferment', t: '孔雀の尾',
     when: (g) => { const Z = g.hazards.s.zones; return Z.length ? group(g, Z, 52) || near(g, Z, 54) : null; },
-    b: () => '<p>入ると、その色の力が 10 秒続く。<b>いくつも重ねられる</b>。</p>',
+    b: () => '<p>触れると色に応じた強化を得る。<b>いくつも重ねられる</b>。</p>',
   },
   vapor: {
     kind: 'vapor', quick: true, t: '雫の雨',
     when: (g) => near(g, g.hazards.s.drops.filter((o) => o.t < 0.5)),
-    b: () => '<p>円の所に雫が落ちる。浴びた雑魚は<b>凍って固まる</b>。</p><p>自分が浴びると痛いので、外へ出る。</p>',
+    b: () => '<p>円の所に雫が落ちる。浴びた雑魚は<b>凍って固まる</b>。</p><p>自分が浴びるとダメージを受ける。</p>',
   },
   gold: {
     kind: 'gold', t: '金の像',
     when: (g) => near(g, g.enemies.filter((e) => e.alive && e.gold), 26),
-    b: () => '<p>黄金の波に触れた雑魚は、金の像になって止まる。</p><p><b>体当たりで砕く</b>と、コインと経験値が出る。</p>',
+    b: () => '<p>黄金の波に触れた雑魚は、金の像になって止まる。</p><p><b>体当たりで砕く</b>とコインと経験値が出る。</p>',
   },
 };
 // レベルアップの画面の説明（カードを照らす）
 const CARD = {
   level: { t: 'レベルアップ', when: () => 0, b: () => `<p>この中から <b>1 枚</b>選ぶ。ウェポンは ${MAX_WEAPONS} つ、チャームは ${MAX_CHARMS} つまで持てる。</p><p>持っているものを選ぶと、レベルが上がる。</p>` },
-  limit: { t: 'リミットブレイク', when: (cs) => cs.findIndex((c) => c.type === 'lb' || c.type === 'plb'), b: () => '<p>最大レベルの装備を、さらに強くするカード。選ぶたびに<b>重ねて</b>伸びる。</p>' },
+  limit: { t: 'リミットブレイク', when: (cs) => cs.findIndex((c) => c.type === 'lb' || c.type === 'plb'), b: () => '<p>最大レベルの装備をさらに強くするカード。選ぶたびに<b>重ねて</b>伸びる。</p>' },
 };
 
 // 説明を出すランか。自動のテストと、成績を残さないラン（トレーニング・第5章のチュートリアル）では出さない
@@ -260,34 +260,33 @@ export function cardTip(g, node, cards) {
 // ---------------------------------------------------------------- ラン以外の画面の説明
 // 初めて開いた画面で、el（その画面の中の要素か、画面の四角）を順に照らす。q は pageTip に渡したもの
 const PAGE = {
-  workshop: [{ el: '#list .lrow', t: '工房', b: '<p>コインで強くする。<b>すべてのラン</b>に効く。</p><p>使ったコインは、いつでも全額戻せる。</p>' }],
-  masterworks: [{ el: '#list .lrow', t: '上位工房', b: '<p>始めのレベルアップや選択肢の追加など、<b>ランの遊び方が変わる</b>強化。</p><p>最大まで上げると、<span class="nw">ON／OFF</span> を切り替えられる。</p>' }],
-  mining: [{ el: '#gbtns', t: '採掘', b: '<p>コインで<b>原石</b>を掘る。まとめて掘るほど安くなる。</p><p>原石は「研磨」で宝石になる。</p>' }],
-  exchange: [{ el: '#xl .exch-row', t: '交換所', b: '<p>採掘でたまる<b>ジェムダスト</b>を、原石と交換する。</p><p>指定原石は、欲しい宝石を選べる。</p>' }],
-  beasts: [{ el: (n) => n.querySelector('.beast-cell.ready') || n.querySelector('.beast-cell'), t: '百獣', b: '<p>同じ宝石を使って<b>召喚・強化</b>する。ボーナスはすべてのランに効く。</p><p>宝石を使っても、練度は下がらない。</p>' }],
+  workshop: [{ el: '#list .lrow', t: '工房', b: '<p>コインを使って強化ができる。</p>' }],
+  masterworks: [{ el: '#list .lrow', t: '上位工房', b: '<p>始めのレベルアップや選択肢の追加など、<b>ランの遊び方が変わる</b>強化。</p>' }],
+  mining: [{ el: '#gbtns', t: '採掘', b: '<p>コインで<b>原石</b>を掘る。</p><p>原石は「研磨」で宝石になる。</p>' }],
+  exchange: [{ el: '#xl .exch-row', t: '交換所', b: '<p>採掘でたまる<b>ジェムダスト</b>を原石と交換できる。</p><p>指定原石は欲しい宝石を選べる。</p>' }],
+  beasts: [{ el: (n) => n.querySelector('.beast-cell.ready') || n.querySelector('.beast-cell'), t: '百獣', b: '<p>宝石を使って<b>召喚・強化</b>する。</p><p>宝石を使っても、練度は下がらない。</p>' }],
   // 見出しと、上の 2 段（全部だと板を置く場所がない）
-  rush: [{ el: (n) => [n.querySelector('#opts .rp-head'), ...[...n.querySelectorAll('#opts .rush-pick .rp')].slice(0, 8)], t: 'BOSS モード', b: `<p>ウェポン ${MAX_WEAPONS} つとチャーム ${MAX_CHARMS} つを選んで、<b>ボスだけ</b>と続けて戦う。</p><p>LV 1 から始まり、倒すたびに宝箱で育つ。</p>` }],
-  train: [{ el: '#opts .tr-row', t: 'トレーニング', b: '<p>装備・LV・進化を自由に決めて、<b>威力を試せる</b>。</p><p>自機は倒れない。報酬や記録は付かない。</p>' }],
+  rush: [{ el: (n) => [n.querySelector('#opts .rp-head'), ...[...n.querySelectorAll('#opts .rush-pick .rp')].slice(0, 8)], t: 'BOSS モード', b: '<p>装備を選んで<b>ボスだけ</b>と戦うモード。</p>' }],
   auction: [
-    { el: '.cat-lot.cur', t: '今の品', b: '<p>1 回の開催で 3 品が順に出る。<b>予想</b>は、落札される値段の目安。</p>' },
-    { el: '.seats', t: 'ライバル', b: '<p>予算は開催ごとに決まっていて、落札するたびに減る。先の品で使わせると、<b>あとの品が安くなる</b>。</p><p>見送った品は、ライバルのものになる。</p>' },
+    { el: '.cat-lot.cur', t: '今の品', b: '<p>1 回の開催で 3 品が順に出る。『<b>予想</b>』は落札される値段の目安。</p>' },
+    { el: '.seats', t: 'ライバル', b: '<p>予算は開催ごとに決まっていて、落札するたびに減る。先の品で使わせると、<b>あとの品が安くなる</b>。</p>' },
   ],
-  bid: [{ el: '#ab', t: '競り', b: '<p>入札すると、ハンマーの時間が戻る。<b>時間が切れたときの最高額</b>で落札。</p><p>大きく競り上げると、ライバルが降りることがある。</p>' }],
+  bid: [{ el: '#ab', t: '競り', b: '<p>入札すると、ハンマーの時間が戻る。<b>時間が切れたときの最高額</b>で落札。</p>' }],
   gear: [
-    { el: '.gw-slot.ring', t: '台座', b: '<p>押すと、着けるものを選べる。3 つの効果を<b>足し合わせて</b>、すべてのランに効く。</p>' },
-    { el: '#gwpool', t: '泉', b: '<p>押すと、要らないものを投げ込める。投げるほど<b>泉の恵み</b>が増えて、レアなものが出やすくなる。</p>' },
+    { el: '.gw-slot.ring', t: '台座', b: '<p>押すと着けるものを選べる。</p>' },
+    { el: '#gwpool', t: '泉', b: '<p>押すと要らないアクセサリーを投げ込める。投げるほど<b>泉の恵み</b>が増えて、レアなものが出やすくなる。</p>' },
   ],
   biz: [
-    { el: '#bxmap', t: '地図', b: '<p><b>タップ</b>すると、会社の資金が少し入る。まずは鉱山を開く分をためる。</p>' },
+    { el: '#bxmap', t: '地図', b: '<p>地図を<b>タップ</b>すると、会社の資金が少し入る。まずは鉱山を開く分をためる。</p>' },
     { el: '#bxdeck .bx-card', t: '鉱山', b: '<p>資金で開いて、強くする。アプリを<b>閉じている間も稼ぐ</b>。</p><p>開くときに、磨いてもらう工場を選ぶ。</p>' },
-    { el: '.bx-tabs [data-tab="net"]', t: '市場・航路', b: '<p>都市に直営店を出すと、1 店ごとに<b>会社全体の稼ぎが掛け算で</b>増える。</p>' },
+    { el: '.bx-tabs [data-tab="net"]', t: '市場・航路', b: '<p>都市に直営店を出すと<b>会社の稼ぎが増える</b>。</p>' },
   ],
-  bizfin: [{ el: '#bxdeck > *', t: '財務・名石', b: '<p>会社の資金を、<b>配当でコイン</b>に換える。</p><p>掘り当てた名石も、ここで磨く。</p>' }],
+  bizfin: [{ el: '#bxdeck > *', t: '財務・名石', b: '<p>会社の資金を、<b>配当でコイン</b>に換える。</p><p>掘り当てた名石もここで磨く。</p>' }],
   bizipo: [{ el: '#bxdeck > *', t: '上場', b: '<p>会社を最初からやり直す代わりに、稼ぎに応じて <b>★</b> をもらう。</p><p>★ 1 つにつき、全体の稼ぎが 5% 増える。</p>' }],
-  polish: [{ el: (n) => n.querySelector('.rough-row:not(.off)') || n.querySelector('.rough-row'), t: '研磨', b: '<p><b>研磨</b>は自分の手で磨く。うまいほど品質が上がる。</p><p><b>自動</b>はまとめて磨く。品質は C か B になる。</p>' }],
+  polish: [{ el: (n) => n.querySelector('.rough-row:not(.off)') || n.querySelector('.rough-row'), t: '研磨', b: '<p><b>研磨</b>は自分の手で磨き、うまいほど品質が上がる。</p><p><b>自動</b>はまとめて磨き、品質は C か B になる。</p>' }],
   // 研磨のミニゲーム（始める前）。q.band は光っている面の四角、q.grade は品質が付くとき
   cut: [
-    { el: (n, q) => q.band(), t: '磨く面', b: '<p>針が<b>光っている面</b>に重なった瞬間にタップする。</p><p>真ん中の白い帯ほど、高い評価になる。</p>' },
+    { el: (n, q) => q.band(), t: '磨く面', b: '<p>針が<b>光っている面</b>に重なった瞬間にタップする。</p><p>中心ほど高い評価になる。</p>' },
     { el: (n, q) => (q.grade ? n.querySelector('.facets') : null), t: '面の数', b: '<p>この数だけくり返すと完成。平均の出来で<b>品質</b>が決まる。</p>' },
   ],
   // 研磨の練習の 2 面目
@@ -349,7 +348,6 @@ export function pagesKnown(s) {
   if (s.biz) ids.push('biz', 'bizfin', 'bizipo');
   if (s.gear && s.gear.n > 0) ids.push('gear');
   if (Object.keys(s.bossRush || {}).length) ids.push('rush');
-  if (Object.values(s.stages || {}).filter((x) => x && x.cleared).length >= 5) ids.push('train');
   know(s, ids);
 }
 // 設定の「もう一度見る」：第5章の説明も含めて、次に出会ったときからまた出す

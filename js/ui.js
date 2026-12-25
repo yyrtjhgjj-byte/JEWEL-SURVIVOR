@@ -942,7 +942,6 @@ export function showStageSelect() {
     if (tch) tch.onclick = () => { tc.chaos = !tc.chaos; audio.tap(); persist(); render(); renderTrain(); };
     artWire(renderTrain);
     $('#go', node).disabled = !L.w.length;
-    pageTip(node, 'train');
   };
   // ラン開始時に渡す設定：CHAOS なら CHAOS 側の装備を w・p に入れる
   const trainStartCfg = () => {
