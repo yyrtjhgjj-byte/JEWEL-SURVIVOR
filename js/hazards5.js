@@ -3,11 +3,11 @@
 //  nest（お通しの竜）：3 分のカウントダウン。瓦礫の上にとどまると金の宝箱が出て、開けると中身は運しだい、代わりに残り時間が飛ぶ。
 //  0 になると竜が来て、一対一になる（duel.js）
 // =====================================================================
-import { TAU, rand, randi, pick, chance, weightedPick, imgUrl } from './util.js';
+import { TAU, rand, randi, pick, weightedPick, imgUrl } from './util.js';
 import { GEAR_COLORS } from './gear-core.js';
 import { bakedArt, softSprite, starSprite } from './render.js';
 import { audio } from './audio.js';
-import { hashRng, paintGoldBox } from './gimmick-kit.js';
+import { paintGoldBox } from './gimmick-kit.js';
 import { heap, drawShadow, wing } from './duel.js';
 import { rubble, dust } from './rubble.js';
 import { tutStart, tutStep, tutDraw } from './nest-tut.js';
@@ -205,15 +205,19 @@ const NEST = {
   },
   // 0 になった：リールが回っている間は待ってから、竜の場面に入る
   arrive(h) { h.s.wait = true; },
-  // 竜の場面の間：開けていない箱は竜が持っていく
-  duelStep(h, dt, landed) {
-    if (landed) for (const b of h.s.boxes) if (b.take === undefined) b.take = 0;
+  // 竜の場面の間：開けていない箱は竜が持っていく。over：場面の終わり（タップで飛ばしたときは、持っていく途中でもここで片づける。
+  // 戦いの間は update が動かないので、残すと固まったまま床に出続ける）
+  duelStep(h, dt, landed, over) {
+    const s = h.s;
+    if (s.fly) { s.fly.t += dt; if (s.fly.t > s.fly.T) s.fly = null; }
+    if (landed) for (const b of s.boxes) if (b.take === undefined) b.take = 0;
     moveBoxes(h, dt);
+    if (over) { s.boxes.length = s.cases.length = 0; s.fly = null; }
   },
-  // 途中保存：開けた数・掘った瓦礫・まだ開けていない箱（戻ったら自機のそばに置く）・まだ決まっていない中身
+  // 途中保存：開けた数・掘った瓦礫・まだ開けていない箱（戻ったら自機のそばに置く。竜が来たあとは、持っていかれたので残さない）・まだ決まっていない中身
   save(h) {
     const s = h.s;
-    return { opens: s.opens, skip: s.skip, wait: s.wait, boxes: s.boxes.filter((b) => b.take === undefined && b.wash === undefined).map((b) => (b.pick ? [b.set, b.pick.id] : b.set || 0)), reels: [...(s.reel && !s.reel.done ? [s.reel] : []), ...s.reels].map((r) => [r.id, r.set || 0]), sets: [...s.sets].map(([k, S]) => [k, S.got]), dug: [...s.dug] };
+    return { opens: s.opens, skip: s.skip, wait: s.wait, boxes: h.g.duel ? [] : s.boxes.filter((b) => b.take === undefined && b.wash === undefined).map((b) => (b.pick ? [b.set, b.pick.id] : b.set || 0)), reels: [...(s.reel && !s.reel.done ? [s.reel] : []), ...s.reels].map((r) => [r.id, r.set || 0]), sets: [...s.sets].map(([k, S]) => [k, S.got]), dug: [...s.dug] };
   },
   load(h, v) {
     const s = h.s, p = h.g.player;

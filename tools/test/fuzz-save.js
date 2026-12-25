@@ -42,6 +42,11 @@ const BASE = process.env.BASE || 'http://localhost:8123';
     s.rank = { lv: 20, xp: 100 };
     s.artSel = 'grail'; s.endless = true; s.hyper = true; s.chaos = true; s.heatSels = { wastes: 3 };
     s.trainCfg = { target: 'dummy', stage: 3, crowdHp: 1500, low: false, chaos: true, w: [{ id: 'ruby', lv: 8, evo: true, lb: 3 }], p: [{ id: 'topaz', lv: 5, lb: 1 }] };
+    // アクセサリー：各レア度をまぜて持たせ、2 か所に着ける
+    const GC = await import('/js/gear-core.js'), GE = await import('/js/gear.js');
+    GE.addGear(Array.from({ length: 24 }, (_, i) => GC.rollGear(Object.keys(D.GEMS).filter((id) => id !== 'philos'), 3, 6, { rank: 1 + (i % 6) })));
+    for (const k of ['ring', 'ear']) s.gear.on[k] = s.gear.list.find((x) => x.s === k).i;
+    s.gear.six = true;
     s.rushLoadout = { w: ['ruby', 'opal'], p: ['topaz'] };
     persist();
     // いくつかの画面を一度開いて、その画面が作るデータ（経営・オークション・スロット・伝説）を入れる
@@ -104,6 +109,7 @@ const BASE = process.env.BASE || 'http://localhost:8123';
         await visit('settings', () => UI.showSettings(() => {}));
         for (const c of ['power', 'jewel', 'archive', 'more']) await visit('hub:' + c, () => M.showHub(c));
         for (const t of ['polish', 'auction', 'collection', 'beasts']) await visit('atelier:' + t, () => AT.showAtelier(t));
+        for (const k of ['', 'ring', 'neck', 'ear']) await visit('gear:' + k, async () => { const G = await import('/js/gear.js'); G.showGear(); G.showGearList(k); });
         await visit('biz', async () => (await import('/js/biz-ui.js')).showBiz());
         await visit('rebirth', async () => (await import('/js/rebirth.js')).showRebirth(() => {}));
         await visit('slot', async () => (await import('/js/slot.js')).showSlot(() => {}));

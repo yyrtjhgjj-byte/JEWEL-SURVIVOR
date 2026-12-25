@@ -9,7 +9,6 @@ import { gemIcon } from './render.js';
 import { audio } from './audio.js';
 import { getApp, show, el, $, topbar, openSheet, haptic, wait, showTitle } from './ui.js';
 import { pageTip } from './tips.js';
-import { refreshNav } from './menu.js';
 
 // セーブ：n 次の番号（手に入れた数）、top 手に入れた最高のレア度、tossed 泉に投げた・落ちた数、list 持ち物、on 着けているもの（部位 → 番号）、well 泉の恵み、auto 自動で泉へ落とすレア度の上限、five 部位ごとの★5 の入手数、seen 部位ごとに見た最後の番号（NEW の印）、v 一覧の並べ替えと絞り込み
 export function gearState() {

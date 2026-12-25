@@ -27,6 +27,7 @@ PAR=4 node tools/test/fuzz-run.js ruby:wastes opal:void:chaos,heat20 garnet:fina
 node tools/test/boss-resume.js [void …]            # 最終ボス戦の途中で中断 → 再開 → 撃破 → クリアまで（全ステージ。通常と ENDLESS）
 node tools/test/settle.js                          # 中断・再開・精算でコインが二重に入らないか（実際の再読み込み）
 STEPS=1500 PAGES=2 MODE=rich node tools/test/fuzz-ui.js   # 画面のでたらめ操作（MODE：new・rich・full・play・wild。POOR=1 で所持金を少なく）
+STEPS=700 PAGES=1 MODE=full TIPS=1 node tools/test/fuzz-ui.js   # 照らす説明も出して回す（ふだんのテストでは出ない）
 node tools/test/fuzz-save.js                       # 古いセーブの再現（項目を 1 つずつ欠けさせて読み込み、全画面と短いランを通す）
 ```
 
