@@ -316,7 +316,7 @@ const MANY = 15, SHOW_MAX = 3;
 const caseImg = (n) => `<img class="cs c${n}" src="${imgUrl(`img/gear/case_${n}.webp`)}" alt="">`;
 export function revealGear(items, sunk = [], done = () => {}) {
   const lost = new Set(sunk.map((x) => x.i)), many = items.length > MANY;
-  const top = many ? items.filter((x) => x.r >= 4).sort((a, b) => b.r - a.r).slice(0, MANY) : items.slice().sort((a, b) => a.r - b.r);
+  const top = many ? items.slice().sort((a, b) => b.r - a.r).slice(0, MANY) : items.slice().sort((a, b) => a.r - b.r);
   const count = [6, 5, 4, 3, 2, 1].map((r) => [r, items.filter((x) => x.r === r).length]).filter(([, n]) => n);
   const big = new Set(top.filter((x) => x.r >= 5).sort((a, b) => b.r - a.r).slice(0, SHOW_MAX).map((x) => x.i));
   const ov = el(`<div class="screen dim at-over gw-rev"><div class="gw-rt"><b>鑑定</b><span>${fmt(items.length)} 個</span></div>

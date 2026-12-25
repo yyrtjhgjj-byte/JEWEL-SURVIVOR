@@ -39,16 +39,20 @@ export const GEAR_RANKS = [
 // 出やすさの段：HEAT は桁ごと。幸運（ステータスの値。1 が +0%）は 2 倍ごと、泉は桁ごとに、少しだけ効く。STEP^(レア度 × 段) を重みに掛ける
 const STEP = 1.2, LUCK_K = 0.2, WELL_K = 0.16;
 export const gearLevel = (heat, luck = 1, well = 0) => Math.log10(1 + heat) + LUCK_K * Math.log2(Math.max(1, luck)) + WELL_K * Math.log10(1 + well / 10);
-// レア度ごとの確率。six：★6 が出るか
-export function gearOdds(level, six = false) {
-  const w = GEAR_RANKS.map((r, i) => (i === 5 && !six ? 0 : r.w * STEP ** (i * level))), sum = w.reduce((a, b) => a + b, 0);
+// HEAT ごとの、出るレア度の上限：[この HEAT から, ★いくつまで]。攻略の段階（低い HEAT）では、弱く、運のブレも小さくする。
+// やり込むほど上が開くので、最大の強さは削らない（ユーザーの希望）
+export const GEAR_GATE = [[0, 2], [10, 3], [100, 4], [1000, 5]];
+export const gearCap = (heat, six = false) => { const r = GEAR_GATE.filter(([h]) => heat >= h).pop()[1]; return r === 5 && six ? 6 : r; };
+// レア度ごとの確率。cap：出るレア度の上限
+export function gearOdds(level, cap = 5) {
+  const w = GEAR_RANKS.map((r, i) => (i >= cap ? 0 : r.w * STEP ** (i * level))), sum = w.reduce((a, b) => a + b, 0);
   return w.map((x) => x / sum);
 }
 // 1 個を作る。o：{ slot, metal, rank } で決め打ち（省くと抽選）
-export function rollGear(gems, level, six = false, o = {}, rng = Math.random) {
+export function rollGear(gems, level, cap = 5, o = {}, rng = Math.random) {
   const pick = (a) => a[Math.min(a.length - 1, Math.floor(rng() * a.length))];
   let r = o.rank ? o.rank - 1 : 0;
-  if (!o.rank) { const p = gearOdds(level, six); let x = rng(); while (r < 5 && (x -= p[r]) >= 0) r++; while (r > 0 && !p[r]) r--; }
+  if (!o.rank) { const p = gearOdds(level, cap); let x = rng(); while (r < 5 && (x -= p[r]) >= 0) r++; while (r > 0 && !p[r]) r--; }
   const R = GEAR_RANKS[r], ids = FX_IDS.slice(), fx = [];
   for (let i = 0; i < R.n; i++) {
     const id = ids.splice(Math.floor(rng() * ids.length), 1)[0];

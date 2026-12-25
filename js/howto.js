@@ -14,7 +14,7 @@ import { BREAK_TIME, RUSH_GAP, THIEF_LIFE } from './game.js';
 import { GATES, GATE_NAME, HEAT_MAX, HEAT_JUMP, RUSH_JUMP, hidden } from './stages.js';
 import { save } from './save.js';
 import { SLOT_RIG, jpOdds } from './slot-core.js';
-import { GEAR_MAX } from './gear-core.js';
+import { GEAR_MAX, GEAR_GATE } from './gear-core.js';
 import { imgUrl } from './util.js';
 
 // レア度・品質の色の並び（良い順）。遊び方とレベルアップ画面で使う
@@ -372,7 +372,7 @@ export function helpTopics() {
       lead: '金の宝箱から手に入る指輪・首飾り・耳飾りを、1 つずつ着けて強くなります。',
       parts: [
         { h: '効果', p: '同じ効果は 3 つの分を足して、ステータスに掛けます。使っているジュエルと同じ宝石なら、効果が少し増えます。金と銀は見た目だけの違いです。' },
-        { h: 'レア度', p: '★が多いほど効果の数と値が大きくなります。HEAT が高いほど良いものが出やすくなります。幸運のステータスも少しだけ効きます。' },
+        { h: 'レア度', p: `★が多いほど効果の数と値が大きくなります。HEAT が高いほど良いものが出やすくなります。出るレア度は HEAT で決まり、${GEAR_GATE.map(([h, r]) => `HEAT ${h}${h ? ' から' : ' '}は★${r}`).join('、')} までです。幸運のステータスも少しだけ効きます。` },
         { h: '泉', p: `要らないアクセサリーを投げると、良いものが少しずつ出やすくなります。レア度の高いものほど効きます。着けているものと鍵をかけたものは投げられません。${GEAR_MAX} 個を超えた分は、レア度の低いものから泉に落ちます。` },
       ],
     },
