@@ -5,7 +5,9 @@
 //  1. index.html の JS の一覧（import の対応表・先読み・main.js）に、sw.js と同じ版の番号が付いているか。
 //     先読みに、main.js から import をたどって起動に要る JS が全部あるか（抜けると、その 1 本だけサーバーとの往復を待つ）
 //  2. js/・css/ の全ファイルが sw.js の ASSETS にあるか（抜けるとオフラインで動かない）。無いファイルを書いていないか
+//  3. 端末に保存したまま取り直さない絵（img/bosses・img/gear）を描き直したとき、sw.js の REDRAWN に足したか（origin/main と比べる）
 const fs = require('fs'), path = require('path');
+const { execFileSync } = require('child_process');
 const ROOT = path.resolve(__dirname, '../..');
 const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
 
@@ -37,6 +39,17 @@ if (!html.includes(block) || !html.includes(start)) bad.push('index.html の JS 
 const saved = [...read('sw.js').matchAll(/'\.\/((?:js|css|icons)\/[^']+)'/g)].map((m) => m[1]);
 for (const d of ['js', 'css']) for (const f of fs.readdirSync(path.join(ROOT, d))) if (/\.(js|css)$/.test(f) && !saved.includes(`${d}/${f}`)) bad.push(`sw.js の ASSETS に ${d}/${f} が無い`);
 for (const f of saved) if (!fs.existsSync(path.join(ROOT, f))) bad.push(`sw.js の ASSETS にある ${f} が無い`);
+
+// 描き直した絵：REDRAWN に無く、PICS の番号も同じなら、前の絵を見たことのある端末では古い絵のままになる
+const git = (...a) => { try { return execFileSync('git', a, { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }); } catch { return ''; } };
+const picsNo = (s) => (s.match(/jewel-survivor-bosses-(\d+)/) || [])[1];
+const old = git('show', 'origin/main:sw.js');
+if (old && picsNo(old) === picsNo(read('sw.js'))) {
+  const redrawn = (read('sw.js').match(/const REDRAWN = \[([^\]]*)\]/) || ['', ''])[1];
+  for (const p of git('diff', '--name-only', '--diff-filter=M', 'origin/main', '--', 'img/bosses', 'img/gear').split('\n').filter(Boolean)) {
+    if (!redrawn.includes(`'./${p}'`)) bad.push(`${p} を描き直したのに、sw.js の REDRAWN に無い（前の絵を見た端末で古い絵のままになる）`);
+  }
+}
 
 bad.forEach((x) => console.log('✗ ' + x));
 console.log(bad.length ? `${bad.length} 件` : `ok（v${V}、起動に要る JS ${need.length} 本）`);
