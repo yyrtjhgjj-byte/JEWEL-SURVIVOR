@@ -4,8 +4,8 @@
 //  足すとき：OBJS に { cam, tgt, fov, map, mat }（GLSL）を書く。材質は mat() で色・金属か・粗さ・光を返す
 // =====================================================================
 // 金属は周りの明るさがそのまま写るので、品物ごとに明るい幕（tent）を足す
-const TENTS = { none: 'vec3(0.0)', gold: 'vec3(1.0, 0.95, 0.88) * (0.05 + 0.42 * pow(smoothstep(-0.8, 1.0, dot(d, normalize(vec3(-0.7, 0.1, 0.8)))), 1.6) * (0.3 + 0.7 * smoothstep(-0.8, 0.3, d.y)) + 1.15 * pow(smoothstep(0.35, 1.0, dot(d, normalize(vec3(-0.85, 0.7, -0.45)))), 1.5))' };
-const COMMON = `#version 300 es
+export const TENTS = { none: 'vec3(0.0)', gold: 'vec3(1.0, 0.95, 0.88) * (0.05 + 0.42 * pow(smoothstep(-0.8, 1.0, dot(d, normalize(vec3(-0.7, 0.1, 0.8)))), 1.6) * (0.3 + 0.7 * smoothstep(-0.8, 0.3, d.y)) + 1.15 * pow(smoothstep(0.35, 1.0, dot(d, normalize(vec3(-0.85, 0.7, -0.45)))), 1.5))' };
+export const COMMON = `#version 300 es
 precision highp float; precision highp int;
 uniform vec2 uRes; uniform int uSeed; uniform vec3 uCam, uTgt; uniform float uFov; uniform sampler2D uTex;
 out vec4 o;
