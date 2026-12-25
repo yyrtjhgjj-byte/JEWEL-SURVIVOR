@@ -1487,12 +1487,18 @@ void main(){
 }`;
 
 // 宝石ごとの形・色・照明を、光線追跡のプログラムに送る（uni は uniform の場所。砂場も使う）
+const envOf = (g) => ENVS[g.env] || (g.mode === 'cab' || g.mode === 'tumble' || g.mode === 'slab' || g.mode === 'milk' || g.mode === 'jet' ? ENV_CAB : ENV_FACET);
+// 照明の向きと明るさ（[x, y, z, 明るさ] を 24 個）。R で向きを回す
+function lightsOn(g, R) {
+  const L = new Float32Array(24 * 4);
+  envOf(g).L.forEach((l, i) => { const d = R ? [0, 1, 2].map((r) => R[r] * l.dir[0] + R[3 + r] * l.dir[1] + R[6 + r] * l.dir[2]) : l.dir; L.set([...d, l.I], i * 4); });
+  return L;
+}
 export function applyLook(gl, uni, id) {
-  const g = GEM_LOOK[id] || GEM_LOOK.ruby;
-  const E = ENVS[g.env] || (g.mode === 'cab' || g.mode === 'tumble' || g.mode === 'slab' || g.mode === 'milk' || g.mode === 'jet' ? ENV_CAB : ENV_FACET);
-  const L = new Float32Array(24 * 4), Lc = new Float32Array(24 * 2);
-  E.L.forEach((l, i) => { L.set([...l.dir, l.I], i * 4); Lc.set([l.c0, l.c1], i * 2); });
-  gl.uniform4fv(uni.uL, L);
+  const g = GEM_LOOK[id] || GEM_LOOK.ruby, E = envOf(g);
+  const Lc = new Float32Array(24 * 2);
+  E.L.forEach((l, i) => Lc.set([l.c0, l.c1], i * 2));
+  gl.uniform4fv(uni.uL, lightsOn(g));
   gl.uniform2fv(uni.uLc, Lc);
   gl.uniform1i(uni.uNL, E.L.length);
   const fill = g.fill || 1;
@@ -1657,6 +1663,8 @@ function createRenderer(canvas, id) {
     // o.mat：向きをそのまま渡す（装備品の台座に合わせて描くとき。tools/gear/bake.js）
     gl.uniformMatrix3fv(uni.uR, false, o && o.mat ? o.mat : o || g.face ? viewMat(fy + (o && o.yaw || 0), fp + (o && o.pitch || 0), rotMat(tilt, spin)) : rotMat(tilt, spin));
     gl.uniform1i(uni.uSS, ss);
+    // o.light：照明の向きを回す（列優先の行列。見る角度で光る石を、台座で傾けても光らせるとき）
+    if (o && o.light) gl.uniform4fv(uni.uL, lightsOn(g, o.light));
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT);
     gl.drawArrays(gl.TRIANGLES, 0, 3);

@@ -20,6 +20,13 @@ const tone = (x) => { x = Math.max(0, x); const v = (x * (2.51 * x + 0.03)) / (x
 const face = (yaw, pitch) => { const y = yaw * D2R, p = pitch * D2R, n = [Math.sin(y) * Math.cos(p), Math.sin(p), Math.cos(y) * Math.cos(p)], r = norm(cross([0, 1, 0], n)); return [r, cross(n, r), n]; };
 const SMOOTH = ['oval', 'cushion', 'brilliant', 'brilliantDeep'];
 
+// 見る角度で光る石：指輪の傾きだと光が消えるので、照明だけを回す（[横, 縦, 石を台座の中で回す角度]。度）。首飾り・耳飾りは、アイコンと同じ当たり方にする
+const SHEEN = { labradorite: [22, -95, 0], moonstone: [20, -60, 0], obsidian: [42, 15, 180] };
+const turnLight = (a, b) => { const y = a * D2R, x = b * D2R, cy = Math.cos(y), sy = Math.sin(y), cx = Math.cos(x), sx = Math.sin(x); return [cy, sx * sy, -cx * sy, 0, cx, sx, sy, -sx * cy, cx * cy]; };
+// アイコンの向き（手前へ 18 度・縦長に回す）での石と照明の関係を、向き M の石でも保つ回転 M·I⁻¹（列優先）
+const ICON = (() => { const t = 18 * D2R, ct = Math.cos(t), st = Math.sin(t); return [0, ct, st, -1, 0, 0, 0, -st, ct]; })();
+const asIcon = (M) => { const o = []; for (let c = 0; c < 3; c++) for (let r = 0; r < 3; r++) o.push([0, 1, 2].reduce((s, k) => s + M[k * 3 + r] * ICON[k * 3 + c], 0)); return o; };
+
 // 品物ごとの置き方：石の場所・大きさ・向き、小さなダイヤ、カメラ
 const LAYOUT = {
   ring(st, sty) {
@@ -112,7 +119,8 @@ function gemLayer(id, st, L, cam, fov, W) {
     const mat = new Float32Array(ax.flatMap((a) => [dot(a, e0), dot(a, e1), dot(a, e2)]));
     put.push({ gid, z, X, Y, half: px(s * SPAN), o: { mat, persp: s / Math.hypot(...d), ...k } });
   };
-  for (const g of L.G) one(id, g.c, g.s, g.f, st.spin, {});
+  const sh = SHEEN[id], ring = L.G.length === 1 && !L.ch;
+  for (const g of L.G) { one(id, g.c, g.s, g.f, st.spin + (sh ? sh[2] * D2R : 0), {}); if (sh) { const o = put[put.length - 1].o; o.light = ring ? turnLight(sh[0], sh[1]) : asIcon(o.mat); } }
   for (const m of L.M) { const f2 = m.n, r = m.f ? m.f[0] : norm(Math.abs(f2[1]) > 0.9 || !m.f ? cross(Math.abs(f2[2]) < 0.9 ? [0, 0, -1] : [0, 1, 0], f2) : cross([0, 1, 0], f2)); one('diamond', m.c, m.r, m.f || [r, cross(f2, r), f2], 0, { exp: 1.7 }); }
   put.sort((a, b) => b.z - a.z);
   const main = [];
