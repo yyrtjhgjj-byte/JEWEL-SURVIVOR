@@ -314,8 +314,10 @@ button { font-family: inherit; cursor: pointer; color: inherit; }
 .chest-screen { justify-content: center; gap: 12px; }
 .chest-stage { position: relative; width: 220px; height: 190px; display: grid; place-items: center; }
 /* 箱とふたは同じ枠の絵を重ねる（render.js の chestIcon）。ふたは左の蝶番で開く */
-.chest { position: relative; width: 182px; height: 154px; transform-origin: 50% 90%; filter: drop-shadow(0 12px 14px rgba(0,0,0,0.6)); }
+/* 影は本体だけに付ける（全体に付けると、iPhone では開いたフタが影の箱からはみ出して切れる） */
+.chest { position: relative; width: 182px; height: 154px; transform-origin: 50% 90%; }
 .chest img { position: absolute; inset: 0; width: 100%; height: 100%; }
+.chest .body { filter: drop-shadow(0 12px 14px rgba(0,0,0,0.6)); }
 .chest .lid { transform-origin: 8% 51%; transition: transform 0.35s cubic-bezier(.3,1.6,.5,1); }
 .chest.shake { animation: chestShake 0.1s linear infinite; }
 @keyframes chestShake { 0% { transform: rotate(-3deg); } 50% { transform: rotate(3deg); } 100% { transform: rotate(-3deg); } }
@@ -3542,11 +3544,13 @@ html.lite .sl-marquee::before, html.lite .sl-marquee::after { animation: none; }
 .gw-slot.ear { left: 66%; top: 45.5%; width: 27%; height: 29.5%; --f: 87%; }
 /* 台に載った品：枠（.gw-set）は、どの宝石でも同じ広さと場所（tools/gear/hall.js の seat）。面が見る人へ向いているので、影は少し下へ落とすだけで台に付いて見える。
    首飾りは、鎖の向こう側の半分が首の後ろに回る。指輪は、輪の下がクッションの切れ目に入る */
-.gw-set { position: absolute; aspect-ratio: 1; filter: drop-shadow(0 1px 1px rgba(0,0,0,0.75)) drop-shadow(0 4px 4px rgba(0,0,0,0.55)); pointer-events: none; }
-.gw-slot.neck .gw-set { left: 16.4%; top: 22.2%; width: 67.2%; }
-.gw-slot.ear .gw-set { left: 20.8%; top: 23.9%; width: 56.0%; }
-.gw-slot.ring .gw-set { left: 16.9%; top: 16.2%; width: 66.8%; }
-.gw-set i, .gw-set img { display: block; width: 100%; height: 100%; }
+/* iPhone は、影（filter）の付いた箱からはみ出した中身を切り落とす。品は台に合わせて上へずらすので、影の箱（.gw-set）は枠の 2 倍の広さにしてある */
+.gw-set { position: absolute; width: calc(var(--w) * 2); margin: calc(var(--w) / -2) 0 0 calc(var(--w) / -2); aspect-ratio: 1; filter: drop-shadow(0 1px 1px rgba(0,0,0,0.75)) drop-shadow(0 4px 4px rgba(0,0,0,0.55)); pointer-events: none; }
+.gw-slot.neck .gw-set { left: 16.4%; top: 22.2%; --w: 67.2%; }
+.gw-slot.ear .gw-set { left: 20.8%; top: 23.9%; --w: 56.0%; }
+.gw-slot.ring .gw-set { left: 16.9%; top: 16.2%; --w: 66.8%; }
+.gw-set i { position: absolute; inset: 25%; }
+.gw-set img { display: block; width: 100%; height: 100%; }
 .neck .gw-set i { clip-path: inset(17% -10% -10%); }
 .ring .gw-set i { clip-path: polygon(-30% -40%, 130% -40%, 130% 91.5%, -30% 29.2%); }
 .gw-slot .ray { position: absolute; inset: 0; background: radial-gradient(50% 44% at 50% 40%, color-mix(in srgb, var(--rc) 30%, transparent), transparent); mix-blend-mode: screen; pointer-events: none; }

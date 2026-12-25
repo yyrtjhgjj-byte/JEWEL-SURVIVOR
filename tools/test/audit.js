@@ -106,6 +106,16 @@ const PROBE = () => {
   if (scr) {
     if (scr.scrollWidth > scr.clientWidth + 1) out.push({ kind: 'hscroll', el: label(scr), sw: scr.scrollWidth, cw: scr.clientWidth });
   }
+  // 影やぼかし（filter）の付いた箱からはみ出した絵：iPhone は、はみ出した分を切り落とす（Chromium では切れないので、寸法で見る）
+  for (const e of document.querySelectorAll('#screens *')) {
+    if (!/drop-shadow|blur/.test(getComputedStyle(e).filter) || !vis(e)) continue;
+    const r = e.getBoundingClientRect();
+    for (const k of e.querySelectorAll('img, canvas, svg')) {
+      if (!vis(k)) continue;
+      const q = k.getBoundingClientRect(), d = Math.max(r.left - q.left, q.right - r.right, r.top - q.top, q.bottom - r.bottom);
+      if (d > 3) { out.push({ kind: 'filter-clip', el: label(e), over: Math.round(d) }); break; }
+    }
+  }
   if (document.documentElement.scrollWidth > vw + 1) out.push({ kind: 'hscroll-doc', sw: document.documentElement.scrollWidth });
   return out;
 };
