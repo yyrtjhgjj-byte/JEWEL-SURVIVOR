@@ -13,6 +13,7 @@ export function tutStart(h) {
   if (h.g.stage.trio) { h.s.tut = 99; h.s.trioTip = !save.seen.trioTip; return; }
   if (h.g.stage.pair) { h.s.tut = 99; h.s.pairTip = !save.seen.pairTip; return; }
   if (h.g.stage.curse) { h.s.tut = 99; h.s.curseTip = !save.seen.curseTip; return; }
+  if (h.g.stage.steal) { h.s.tut = 99; h.s.stealTip = !save.seen.stealTip; return; }
   h.s.tut = save.seen.nestTut && !h.g.stage.tut ? 99 : 0;
 }
 const timerRect = () => { const b = Q('#timer').getBoundingClientRect(); return { x: b.left - 14, y: b.top - 6, w: b.width + 28, h: b.height + 12 }; };
@@ -71,6 +72,18 @@ export function tutStep(h, dt) {
     // 箱と、上の 2 行がちょうど入る枠
     const q = toScreen(g, b.x, b.y, 0), z = g.zoom;
     tip(g, { x: q.x - 52 * z, y: q.y - 74 * z, w: 104 * z, h: 108 * z }, '呪いの宝箱', '<p>中身は、同じものを <b>2 倍</b>もらえる。</p><p>代わりに、開けるたびに<b>竜が強くなる</b>（HP +10%、攻撃力 +3%）。</p>', '開ける');
+    return;
+  }
+  // 番人の竜：1 つ目の林檎を取って、番人の首の予告が出たところで話す（話したあと、予告は初めからやり直す）
+  if (s.stealTip) {
+    if (g.bot || g.noRender) { s.stealTip = false; return; }
+    const G = s.guards[0], z = g.zoom;
+    if (!G || G.N[0].t < 0.3) return;
+    s.stealTip = false;
+    save.seen.stealTip = true;
+    for (const q of G.N) q.t = 0;
+    const c = toScreen(g, (G.x + p.x) / 2, (G.y + p.y) / 2, 0), w = (Math.abs(G.x - p.x) + 96) * z, l = (Math.abs(G.y - p.y) + 96) * z;
+    tip(g, { x: c.x - w / 2, y: c.y - l / 2, w, h: l }, '番人の首', '<p>林檎を取ると、番人が噛みついてくる。</p><p><b>避ける</b>と、同じ木に<b>もっと良い実</b>がなる。噛まれると、その木は終わり。</p>', '閉じる');
     return;
   }
   if (s.tut > 3) return;

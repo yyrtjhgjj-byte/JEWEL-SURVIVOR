@@ -434,6 +434,23 @@ STAGES.push({
     { t: 105, type: 'elite', enemy: 'golem' }, { t: 130, type: 'swarm', enemy: 'bat', n: 70 }, { t: 150, type: 'elite', enemy: 'knight' }, { t: 180, type: 'boss', enemy: 'fafnir' },
   ],
   finalBoss: 'fafnir',
+}, {
+  // 名前は、アポロドーロス『ビブリオテーケー』2 巻 5 章 11 節（「百の頭を持ち、ありとあらゆる、とりどりの声を使った」）。英語名の欄はその原文（Perseus の Frazer 版）。
+  // steal：箱の代わりに黄金の林檎。取ると番人が噛みついてきて、避けると同じ木に次の実がなる。後の実ほど中身が良い（hazards5.js の GUARD）
+  id: 'hesperis', no: 27, chapter: 5, name: '百の首は百の声で啼く', en: 'φωναῖς παντοίαις καὶ ποικίλαις', lang: 'el', count: true, time: 180,
+  desc: '世界の西の果て、女神の果樹園。番人の首を避けて林檎を取り続けるほど、良い実がなる。',
+  hazard: 'nest', rubble: 'garden', steal: true, hazardText: '瓦礫・黄金の林檎', hp: 5.6, dmg: 3.4, reward: 54000, bgm: 'dragon', finalBgm: 'ladon',
+  pal: { bg: '#07171c', grid: '90,220,210', mark: '150,240,220', dust: '200,255,240', glow: 'rgba(40,170,170,0.2)', accent: '#4fd8c8' },
+  tint: '#2a7a80',
+  waves: [
+    [0, ['bat', 'slime'], 70, 9], [20, ['bat', 'slime', 'ghost'], 105, 13], [45, ['ghost', 'toge', 'bat', 'slime'], 140, 16],
+    [80, ['golem', 'toge', 'ghost', 'bat', 'kogane'], 175, 19], [125, ['knight', 'golem', 'kogane', 'bat', 'toge'], 210, 22],
+  ],
+  events: [
+    { t: 18, type: 'elite', enemy: 'kogane' }, { t: 40, type: 'swarm', enemy: 'bat', n: 40 }, { t: 60, type: 'elite', enemy: 'ghost' }, { t: 85, type: 'ring', enemy: 'kogane', n: 40 },
+    { t: 105, type: 'elite', enemy: 'golem' }, { t: 130, type: 'swarm', enemy: 'bat', n: 70 }, { t: 150, type: 'elite', enemy: 'knight' }, { t: 180, type: 'boss', enemy: 'ladon' },
+  ],
+  finalBoss: 'ladon',
 });
 
 // 12分ステージの 540秒前後はボス戦なので軽めに
@@ -495,6 +512,7 @@ const RUN = {
   puchai: [4.4, 2.5, [3000], [3000]],
   huisne: [4.8, 2.6, [4200], [4200]],
   gnita: [5.2, 2.7, [4600], [5600]],
+  hesperis: [5.4, 2.8, [5400], [6700]],
 };
 for (const st of STAGES) {
   const [hp, dmg, boss, rush] = RUN[st.id];

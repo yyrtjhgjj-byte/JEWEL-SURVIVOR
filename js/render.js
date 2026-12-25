@@ -949,7 +949,7 @@ const ENEMY_COLORS = {
   hane: '#2a8a6a', taru: '#9a5a2a', alembic: '#c8783a', retort: '#3a8ae8', kakera: '#d82a4a', kogane: '#e8b030',
   saturnus: '#5a5e6a', iuppiter: '#8a96a8', mars: '#8a4a40', venus: '#c8784a', mercurius: '#b8c0d0', luna: '#c8d0e8', sol: '#e8b830',
   salamander: '#c83a1a', undine: '#3a8ab8', sylph: '#c8e0f0', gnome: '#6a4a2a', corvus: '#2e2a3e', pelican: '#e8ecf4', phoenix: '#e83a2a',
-  leoruber: '#c8402a', leoviridis: '#4a9a3a', bufo: '#6a7a3a', aquila: '#e8eef8', rebis: '#c8a860', pavo: '#2a6ad8', homunculus: '#a8d8f0', ouroboros: '#3a8a4a', ouroseg: '#3a8a4a', gehenna: '#8a1f1f', zmey: '#1f7a5c', zmeyhead: '#1f7a5c', peluda: '#5a9a1e', peludaball: '#5a9a1e', peludatail: '#c08a1c', fafnir: '#c8901c',
+  leoruber: '#c8402a', leoviridis: '#4a9a3a', bufo: '#6a7a3a', aquila: '#e8eef8', rebis: '#c8a860', pavo: '#2a6ad8', homunculus: '#a8d8f0', ouroboros: '#3a8a4a', ouroseg: '#3a8a4a', gehenna: '#8a1f1f', zmey: '#1f7a5c', zmeyhead: '#1f7a5c', peluda: '#5a9a1e', peludaball: '#5a9a1e', peludatail: '#c08a1c', fafnir: '#c8901c', ladon: '#c85a24',
 };
 
 // ------------------------------------------------------------------ プレイヤー

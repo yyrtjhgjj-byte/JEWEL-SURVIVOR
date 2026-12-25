@@ -732,6 +732,8 @@ export const ENEMIES = {
   peluda: { name: 'ペルーダ', hp: 640000, speed: 0, dmg: 25, r: 44, xp: 5000, boss: true, duel: true, ai: 'peluda', color: '#5a9a1e', desc: '大洪水を生き延びた毒針の獣。体は硬く、弱点は尾だけ。壁に刺さった針は、合図のあと一斉に戻ってくる。' },
   peludatail: { name: 'ペルーダ（尾）', hp: 1, speed: 0, dmg: 0, r: 25, xp: 0, boss: true, dummy: true, ai: 'peludatail', sprite: 'peludatail', desc: '' },
   fafnir: { name: 'ファフニール', hp: 640000, speed: 0, dmg: 26, r: 46, xp: 5000, boss: true, duel: true, ai: 'fafnir', color: '#c8901c', desc: '黄金を独り占めするうちに竜になった男。這って襲いかかる腹が弱く、穴に隠れて下から突ける。毒の息も、穴の中なら頭の上を通り過ぎる。' },
+  ladon: { name: 'ラードーン', hp: 640000, speed: 0, dmg: 27, r: 46, xp: 5000, boss: true, duel: true, ai: 'ladon', color: '#c85a24', desc: '黄金の林檎を守る、眠らない番人。百の頭が、それぞれ違う声で鳴く。噛みついて伸びきった頭が弱点。' },
+  ladonhead: { name: 'ラードーン（頭）', hp: 1, speed: 0, dmg: 0, r: 27, xp: 0, boss: true, dummy: true, ai: 'ladonhead', sprite: 'ladonhead', desc: '' },
 };
 
 // ---------------------------------------------------------------------
@@ -856,6 +858,7 @@ export const ACHIEVEMENTS = [
   { id: 'clear24', m: 1, name: 'ボガティーリ', t: 'STAGE 24 の最終ボスを倒す', check: (r) => r.cleared && r.stageId === 'puchai' },
   { id: 'clear25', m: 1, name: 'ル・フィアンセ', t: 'STAGE 25 の最終ボスを倒す', check: (r) => r.cleared && r.stageId === 'huisne' },
   { id: 'clear26', m: 1, name: 'シグルズ', t: 'STAGE 26 の最終ボスを倒す', check: (r) => r.cleared && r.stageId === 'gnita' },
+  { id: 'clear27', m: 1, name: 'アルケイデス', t: 'STAGE 27 の最終ボスを倒す', check: (r) => r.cleared && r.stageId === 'hesperis' },
   { id: 'chapter1', m: 2, meta: true, name: 'ダスク・イクリプス', t: '第1章のステージをすべてクリア', check: (r, s) => ['wastes', 'cavern', 'magma', 'tundra', 'void'].every((id) => s.stages[id] && s.stages[id].cleared) },
   { id: 'chapter2', m: 2, meta: true, name: 'ツアー・コンプリート', t: '第2章のステージをすべてクリア', check: (r, s) => ['deep', 'rlyeh', 'lake', 'carcosa', 'space', 'azathoth'].every((id) => s.stages[id] && s.stages[id].cleared) },
   { id: 'chapter3', m: 2, meta: true, name: 'マンデート・オブ・ヘヴン', t: '第3章のステージをすべてクリア', check: (r, s) => ['yushu', 'uzan', 'sanki', 'chuou'].every((id) => s.stages[id] && s.stages[id].cleared) },

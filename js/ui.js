@@ -1126,7 +1126,7 @@ export function showStageSelect() {
       const rec = stageRec(st.id);
       const card = el(`<button class="stage-card st-fold ${open ? '' : 'locked'} ${st.id === sel ? 'sel' : ''}" style="--sc:${st.pal.accent};--sg:${st.pal.glow}">
         <div class="st-head"><span class="st-no">${st.tut ? st.en : `STAGE ${st.no}`}</span>${rec.cleared ? `<span class="st-clear">CLEAR${rec.heat ? ` ・ HEAT ${rec.heat}` : ''}</span>` : ''}</div>
-        <div class="st-name">${open ? st.name : '？？？'}${open && !st.tut ? `<span class="en">${st.en}</span>` : ''}</div>
+        <div class="st-name">${open ? st.name : '？？？'}${open && !st.tut ? `<span class="en"${st.lang ? ` lang="${st.lang}"` : ''}>${st.en}</span>` : ''}</div>
         ${open && !st.desc ? '' : `<div class="st-desc">${open ? st.desc : '🔒 前のステージをクリアで解放'}</div>`}
         ${open ? `<div class="st-meta"><span>${st.hazardText}</span><span>${fmtTime(st.time)}</span>${bestText(rec) ? `<span>${bestText(rec)}</span>` : ''}</div>` : ''}
       </button>`);
@@ -1138,6 +1138,8 @@ export function showStageSelect() {
   };
   render();
   renderOpts();
+  // 選んでいるステージのカードが、下のボタンの裏に隠れたまま開かないように
+  { const lit = $('.stage-card.sel', list), over = lit ? lit.getBoundingClientRect().bottom - $('.stg-dock', node).getBoundingClientRect().top + 12 : 0; if (over > 0) node.scrollTop += over; }
   $('#go', node).onclick = () => {
     if (ch === 'train') {
       if (!trLists().w.length) return;

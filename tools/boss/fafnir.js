@@ -146,7 +146,7 @@ export function fafnir(f = 0) {
 }
 // ---------------------------------------------------------------- 這う姿（真上から。右が前）
 // 0 頭・1 兜の頭・2 燠の頭・3 胴・4 燠の胴
-const above = (k, c) => new Rig({ yaw: 90, pitch: 86, k, c, at: [0, 0, 0], eye: 40 });
+export const above = (k, c) => new Rig({ yaw: 90, pitch: 86, k, c, at: [0, 0, 0], eye: 40 });
 export function fafnircrawl(n = 0) {
   const S = new Scene(), hot = n === 2 || n === 4, C = hot ? HOT : SC, G = hot ? EMB : GOLD, rim = hot ? '#ff7a30' : RIM;
   if (n < 3) {
@@ -176,7 +176,7 @@ function crown(S, H, G) {
 }
 // 左右の端がつながる胴の絵：右へはみ出した WRAP の分を、左の端に重ねて溶かす。使うのは 0〜PERIOD
 const WRAP = 200;
-function wrap(c) {
+export function wrap(c) {
   const t = canvas(), x = t.getContext('2d'), k = canvas(), y = k.getContext('2d');
   x.drawImage(c, 0, 0);
   y.drawImage(c, WRAP - W, 0); y.globalCompositeOperation = 'destination-in'; const g = y.createLinearGradient(0, 0, WRAP, 0); g.addColorStop(0, '#000'); g.addColorStop(1, 'rgba(0,0,0,0)'); y.fillStyle = g; y.fillRect(0, 0, W, W);
