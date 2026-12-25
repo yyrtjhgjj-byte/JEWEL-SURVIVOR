@@ -6,11 +6,12 @@
 
 | パラメータ | 内容 |
 |---|---|
-| `auto=ruby` | すぐ開始（ジュエルの id）。照らす説明は出ない（`tips` を付けると出る） |
+| `auto=ruby` | すぐ開始（ジュエルの id） |
 | `bot` | 自動プレイ。結果は `window.__lastResult` |
 | `speed=8` / `norender` | 早送り / 描画なし |
 | `t=300` | 開始時刻（それより前のボスは出ない） |
 | `god` | 無敵 |
+| `tips` | 照らす説明を出す（自動のテストでは、付けないと出ない） |
 | `build=ruby,amber:evo` | 武器を Lv8（対応チャーム付き）で持たせる。`:evo` を末尾に付けると全部進化済み。`all` で先頭から枠いっぱい |
 | `rush=ruby,opal/topaz/7` | BOSS モード（武器/チャーム/CHECKPOINT の開始位置） |
 | `stage=` / `heat=` / `endless` / `hyper` / `hurry` / `chaos` / `art=grail` / `cam=0.8` | ステージ・各モード・秘宝・カメラ倍率 |

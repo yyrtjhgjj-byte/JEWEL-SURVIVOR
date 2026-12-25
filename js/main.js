@@ -12,7 +12,7 @@ import { checkPast } from './rebirth.js';
 import { ACHIEVEMENTS, CHAR_IDS, GEMS, ENEMIES, SHOP, UPPER_SHOP, shopCost, refundCut } from './data.js';
 import { openByGem } from './atelier.js';
 import { addGear, revealGear } from './gear.js';
-import { tipsKnown, stageTipsKnown } from './tips.js';
+import { tipsKnown, stageTipsKnown, pagesKnown } from './tips.js';
 import { refreshNav } from './menu.js';
 import { STAGES, STAGE_BY_ID, stageTag, GATES, GATE_NAME, gateOpen, noteOpened, openedBefore, showable, HEAT_MAX, heatTop, heatJump } from './stages.js';
 import { starSprite, clearEnemySprites, warmEnemySprites, readyBossArt, playerArt } from './render.js';
@@ -257,8 +257,6 @@ function startGame(charId, opt = {}) {
     checkAchievements: (r, live) => { if (!opt.train && !stage.tut) achDuringRun.push(...checkAchievements(r, live)); },
   },{ charId, artifact: opt.artifact || null, artifact2: opt.artifact2 || null, endless: !opt.rush && !opt.train && !stage.count && !!opt.endless, hyper: !opt.train && !!opt.hyper, hurry: !opt.rush && !opt.train && !!opt.hurry, chaos: !opt.rush && !opt.train && !!opt.chaos, stageId: stage.id, heat: opt.rush || opt.train ? 0 : opt.heat || 0, rush: opt.rush || null, train: opt.train || null, bot: DEBUG.bot, god: DEBUG.god, startTime: opt.resume ? opt.resume.time : DEBUG.start, build: DEBUG.build, noRender: DEBUG.norender });
   achDuringRun = [];
-  // URL の指定で始めたラン（自動のテスト）では、説明で止めない
-  game.noTips = !!DEBUG.autostart && !params.has('tips');
   window.__game = game; // デバッグ用
   UI.hudShow(true);
   // BOSS モードは経験値もフィーバーもないので、レベル・経験値バー・フィーバーのゲージを出さない
@@ -594,6 +592,12 @@ function migrateSave() {
   if (!mig.tips2) {
     mig.tips2 = true;
     stageTipsKnown(save);
+    persist();
+  }
+  // ラン以外の画面の説明も足した：もう使っていた画面の分は見たことにする（「もう一度見る」を押した直後のセーブはそのまま）
+  if (!mig.tips3) {
+    mig.tips3 = true;
+    if ((save.seen.tips || {}).move) pagesKnown(save);
     persist();
   }
   // 百獣の強化に要る宝石が、レベルが上がるほど増えるようにした：使った宝石の数から数え直す

@@ -7,6 +7,7 @@ import { save, persist, avgRunCoins } from './save.js';
 import { audio } from './audio.js';
 import { fmt, todayStr, setHTML } from './util.js';
 import { show, el, $, coinPill, refreshCoinPill, haptic, getApp, toast, gemColor, openSheet, helpBtn, fitLine, showTitle } from './ui.js';
+import { pageTip } from './tips.js';
 import { gemIcon, coinIcon, roughIcon } from './render.js';
 import { mountLiveGem } from './gem-gl.js';
 import { GEMS } from './data.js';
@@ -56,12 +57,6 @@ const legendsOpen = () => gateOpen(save, 'legends');
 const AUTO_TXT = { lv: '鉱山の自動強化', shop: '直営店の自動出店', mine: '新鉱山の自動開鉱（前回工場を継承）', off: `放置上限 +${B.B2.offPlus} 時間` };
 const BUY_MODES = ['1', 'next', 'max'];
 const BUY_LABEL = { 1: '×1', next: 'NEXT', max: 'MAX' };
-const BIZ_FLOW = [
-  ['鉱山を開く', '地図タップや収益で資金を貯め、鉱山を開鉱・強化。Lv 10・25・50…の節目で稼ぎが大きく伸びます。'],
-  ['提携工場を選ぶ', '原石を磨く工場を指定。企業ランクの上昇で工場が増え、名ルートが一致すると稼ぎ ×3。'],
-  ['直営店を広げる', '「市場・航路」で各都市へ出店すると、1 店ごとに会社全体の稼ぎが乗算で伸びます。'],
-  ['財務と再上場', '「財務・名石」で配当受取や名石研磨、「上場」で ★ 獲得と自動化解放を行えます。'],
-];
 
 // ---------------------------------------------------------------- 画面
 let ui = null;
@@ -96,7 +91,6 @@ export function showBiz() {
       <div class="bx-hud-r"><span>鉱山 <b id="bxmc"></b></span><span>直営店 <b id="bxsc"></b></span></div>
       <div class="bx-hud-l">TAP <b id="bxtap"></b></div>
     </div>
-    <div class="bx-guide" id="bxguide" hidden></div>
     <div class="bx-ctrl">
       <div class="bx-tabs">
         <button data-tab="mines">鉱山</button>
@@ -122,15 +116,8 @@ export function showBiz() {
   if (!BUY_MODES.includes(ui.buy)) ui.buy = '1';
   syncTabs();
   renderTop();
-  renderGuide();
   renderDeck();
   bindInput();
-  const seenHints = save.seen.hints || (save.seen.hints = {});
-  if (!seenHints.biz && !Object.keys(st.mines).length) {
-    seenHints.biz = true;
-    persist();
-    introSheet();
-  }
   // 留守中のまとめ（15 分以上空けて、何か起きていたとき）
   if (mark && !first) {
     const a = B.awaySince(st, mark, now);
@@ -138,34 +125,9 @@ export function showBiz() {
   }
   st.away = B.awayMark(st, now);
   newsCheck();
+  pageTip(node, 'biz');
   requestAnimationFrame(frame);
   setTimeout(tick, 1000);
-}
-
-// 初回ガイド：5 段階の軽い目標バー（終わったら自動で消える）
-function guideStep(st) {
-  if (st.guided) return null;
-  const mines = Object.values(st.mines);
-  const maxLv = mines.reduce((m, x) => Math.max(m, x.lv), 0);
-  if (!mines.length) return { n: 1, txt: '地図タップで $20 貯め、最初の鉱山を開鉱' };
-  if (maxLv < 10) return { n: 2, txt: '鉱山を Lv 10 へ強化（節目 ×2）' };
-  if (mines.length < 2) return { n: 3, txt: '2 つ目の鉱山を開鉱' };
-  if (!Object.keys(st.shops).length) return { n: 4, txt: '「市場・航路」で最初の直営店を出店' };
-  if (!st.divTotal && !st.ipos) return { n: 5, txt: '「財務・名石」で配当・名石を確認' };
-  st.guided = true;
-  return null;
-}
-function renderGuide() {
-  const g = guideStep(ui.st), box = $('#bxguide', ui.node);
-  if (!box) return;
-  box.hidden = !g;
-  if (!g) return;
-  setHTML(box, `<span class="bx-gstep">STEP ${g.n}/5</span><span class="bx-gtxt">${g.txt}</span><button class="bx-gbtn" data-g="intro">流れ</button><button class="bx-gx" data-g="skip" aria-label="閉じる">✕</button>`);
-}
-function introSheet() {
-  sheet(`<div class="bx-bt">BUSINESS GUIDE</div><h3 class="bx-ititle">経営の進め方</h3>
-    <div class="bx-intro">${BIZ_FLOW.map(([h, p], i) => `<div class="bx-istep"><i>${i + 1}</i><div><b>${h}</b><p>${p}</p></div></div>`).join('')}</div>
-    <div class="sht-acts"><button class="btn primary" data-close>はじめる</button></div>`);
 }
 
 // 1 秒ごと：時間を進め、デッキと地図のピンを描き直す
@@ -191,7 +153,6 @@ function afterChange(acted) {
     metaAch();
   }
   renderTop();
-  renderGuide();
   renderDeck();
   renderPins();
   // メニューの赤い印は、時間だけで変わるとき（来客が来た・帰った など）も合わせる
@@ -431,16 +392,9 @@ function bindInput() {
   const n = ui.node, deck = $('#bxdeck', n);
   for (const b of n.querySelectorAll('.bx-tabs button')) b.onclick = () => {
     audio.tap(); ui.tab = b.dataset.tab; save.tabs.biz = ui.tab; ui.ipoArm = 0;
-    if ((ui.tab === 'fin' || ui.tab === 'ipo') && !ui.st.guided && Object.keys(ui.st.shops).length) { ui.st.guided = true; renderGuide(); persist(); }
     syncTabs(); renderDeck(); deck.scrollTop = 0;
+    if (ui.tab === 'fin' || ui.tab === 'ipo') pageTip(ui.node, `biz${ui.tab}`);
   };
-  $('#bxguide', n).addEventListener('click', (e) => {
-    const b = e.target.closest('[data-g]');
-    if (!b) return;
-    audio.tap();
-    if (b.dataset.g === 'intro') introSheet();
-    else { ui.st.guided = true; renderGuide(); persist(); }
-  });
   $('#bxmode', n).onclick = () => {
     audio.tap(); ui.buy = BUY_MODES[(BUY_MODES.indexOf(ui.buy) + 1) % BUY_MODES.length]; save.tabs.bizBuy = ui.buy; syncTabs(); renderDeck();
   };

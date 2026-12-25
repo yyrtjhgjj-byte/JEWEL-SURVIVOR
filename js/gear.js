@@ -8,6 +8,7 @@ import { fmt, setHTML, imgUrl } from './util.js';
 import { gemIcon } from './render.js';
 import { audio } from './audio.js';
 import { getApp, show, el, $, topbar, openSheet, haptic, wait, showTitle } from './ui.js';
+import { pageTip } from './tips.js';
 import { refreshNav } from './menu.js';
 
 // セーブ：n 次の番号（手に入れた数）、top 手に入れた最高のレア度、tossed 泉に投げた・落ちた数、list 持ち物、on 着けているもの（部位 → 番号）、well 泉の恵み、auto 自動で泉へ落とすレア度の上限、five 部位ごとの★5 の入手数、seen 部位ごとに見た最後の番号（NEW の印）、v 一覧の並べ替えと絞り込み
@@ -108,7 +109,7 @@ export function showGear(toss = null) {
     b.classList.add(it ? `r${it.r}` : 'none');
     b.innerHTML = `${it ? `<i class="ray"></i>${seated(it)}` : ''}<span class="pl">${it ? stars(it.r) : GEAR_SLOT_NAME[s]}</span>${gearFresh(s) ? '<b class="mn-badge">NEW</b>' : ''}`;
   }
-  $('#gwbless', node).innerHTML = g.well ? `泉の恵み<b>×${blessing().toFixed(3)}</b>` : '泉を押して<br>要らないものを投げる';
+  $('#gwbless', node).innerHTML = `泉の恵み<b>×${blessing().toFixed(3)}</b>`;
   // 弧を描いて飛び、水に落ちると輪が広がる
   const throwIn = async (items) => {
     await new Promise((r) => requestAnimationFrame(() => r()));
@@ -139,6 +140,7 @@ export function showGear(toss = null) {
     else if (t.id === 'gwsum') { audio.tap(); sumSheet(); }
   });
   if (toss && toss.length) throwIn(toss);
+  pageTip(node, 'gear');
   return node;
 }
 

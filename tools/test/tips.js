@@ -1,6 +1,6 @@
 // 照らす説明（tips.js・nest-tut.js）の点検。第5章：画面に収まるか・照らした所（箱など）に重ならないかを、画面の大きさ × 掘ったあとに歩く向きで見る。
-// ランの基本：1 つずつ出る場面を作り、収まるか・閉じて続くか・2 度目は出ないか・見たことにする印と「もう一度見る」。ステージの仕掛け：歩いて 2 分以内に出るか
-// 使い方：NODE_PATH=/opt/node22/lib/node_modules node tools/test/tips.js [画像を残すフォルダ]（1 分ほど。PART=nest・run・stage でそこだけ）
+// ランの基本：1 つずつ出る場面を作り、収まるか・閉じて続くか・2 度目は出ないか・見たことにする印と「もう一度見る」。ステージの仕掛け：歩いて 2 分以内に出るか。ラン以外の画面：順に出て、2 度目は出ないか
+// 使い方：NODE_PATH=/opt/node22/lib/node_modules node tools/test/tips.js [画像を残すフォルダ]（1 分ほど。PART=nest・run・stage・page でそこだけ）
 const { chromium } = require('playwright');
 const BASE = process.env.BASE || 'http://localhost:8123', OUT = process.argv[2];
 const SIZES = [[320, 568], [375, 667], [375, 600], [390, 844], [430, 932]], WALK = [[0, 0], [0, 1], [0, -1], [1, 0], [-1, 0]];
@@ -151,6 +151,56 @@ const SIZES = [[320, 568], [375, 667], [375, 600], [390, 844], [430, 932]], WALK
       if (r.none && again) { todo.push([[w, h], st, 0]); continue; }
       seen++;
       if (r.none || !r.mark || r.top < 0 || r.bottom < 0 || r.over > 12) { bad++; console.log(`✗ STAGE ${st.no} ${w}x${h}`, JSON.stringify(r)); }
+    }
+  }));
+  // ラン以外の画面：初めて開くと順に出て、収まり、2 度目は出ないか。競りの時計は説明の間だけ止まるか
+  const OPEN = {
+    workshop: [1, 'U.showShop()'], masterworks: [1, 'U.showShop(true)'], mining: [1, 'U.showGacha()'], exchange: [1, 'U.showExchange()'], beasts: [1, "A.showAtelier('beasts')"],
+    rush: [1, "s.stageTab = 'boss'; U.showStageSelect()"], train: [1, "s.stageTab = 'train'; U.showStageSelect()"], auction: [2, "A.showAtelier('auction')"], bid: [1, "A.showAtelier('auction'); q('#auc-go').click()"],
+    gear: [2, 'G.showGear()'], biz: [3, 'B.showBiz()'], bizfin: [1, "B.showBiz(); q('[data-tab=fin]').click()"], bizipo: [1, "B.showBiz(); q('[data-tab=ipo]').click()"],
+    polish: [1, "A.showAtelier('polish')"], cut: [2, "A.showAtelier('polish'); q('.rough-row:not(.off) [data-a=play]').click()"],
+  }, pages = part('page', [[320, 568], [375, 667], [390, 844]]).flatMap((z) => Object.keys(OPEN).map((k) => [z, k]));
+  await Promise.all([0, 1, 2, 3].map(async () => {
+    for (let j; (j = pages.shift());) {
+      const [[w, h], k] = j, p = await (await b.newContext({ viewport: { width: w, height: h }, serviceWorkers: 'block' })).newPage();
+      p.on('pageerror', (e) => { bad++; console.log('ERR', k, e.message); });
+      await p.goto(`${BASE}/?tips`);
+      await p.waitForFunction(() => window.__save);
+      const r = await p.evaluate(async ([k, n, js]) => {
+        const s = window.__save, q = (x) => document.querySelector(x), wait = (ms) => new Promise((r) => setTimeout(r, ms)), out = [];
+        const { STAGES, noteOpened } = await import('/js/stages.js'), U = await import('/js/ui.js'), A = await import('/js/atelier-ui.js'), G = await import('/js/gear.js'), B = await import('/js/biz-ui.js');
+        s.login = { last: (await import('/js/util.js')).todayStr(), days: 1 };
+        s.settings.bgm = s.settings.sfx = 0;
+        s.coins = 9e6; s.dust = 40; s.rough.rough = 3; s.rough.shard = 2;
+        s.jewels.ruby = { n: 14, best: 2, ct: 3, have: 12 };
+        s.gear = { list: [], n: 3, on: {}, well: 0 };
+        for (const st of STAGES.slice(0, 16)) s.stages[st.id] = { cleared: true, best: 430, heat: 0 };
+        noteOpened(s);
+        s.unlockQ = [];
+        // ほかの画面の説明は見たことにする
+        s.seen.tips = Object.fromEntries(['auction', 'polish', 'mining', 'biz'].filter((x) => x !== k).map((x) => [x, true]));
+        const open = () => new Function('U', 'A', 'G', 'B', 's', 'q', js)(U, A, G, B, s, q);
+        open();
+        for (let i = 0; i < n; i++) {
+          for (let t = 0; t < 40 && !q('.nt'); t++) await wait(100);
+          if (!q('.nt')) return { err: `${i + 1} つ目が出ない` };
+          const held = k === 'bid' && q('#ah').style.transform;
+          await wait(480);
+          const a = q('.nt-hole').getBoundingClientRect(), c = q('.nt-card').getBoundingClientRect();
+          out.push([Math.round(c.top), Math.round(innerHeight - c.bottom), Math.max(0, Math.round(Math.min(a.bottom, c.bottom) - Math.max(a.top, c.top)))]);
+          if (k === 'bid' && q('#ah').style.transform !== held) return { err: '説明の間に競りの時計が進む' };
+          q('.nt .btn').click();
+        }
+        await wait(700);
+        if (q('.nt')) return { err: '多く出る' };
+        if (k === 'bid' && !q('#ah').style.transform) return { err: '閉じても競りの時計が動かない' };
+        q('#screens').innerHTML = '';
+        if (k !== 'bid') { open(); await wait(900); if (q('.nt')) return { err: '2 度目も出る' }; }
+        return { out };
+      }, [k, ...OPEN[k]]);
+      seen += OPEN[k][0];
+      if (r.err || r.out.some(([t, d, o]) => t < 0 || d < 0 || o > 12)) { bad++; console.log(`✗ ${k} ${w}x${h}`, JSON.stringify(r)); }
+      await p.context().close();
     }
   }));
   console.log(bad ? `NG ${bad}（説明 ${seen} 回）` : `ok 説明 ${seen} 回、全部画面に収まり、照らした所に重ならない`);
