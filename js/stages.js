@@ -531,9 +531,9 @@ export const philosOpen = (save) => !!(save.unlocked || {}).philos || clearedNo(
 export const chaosOpen = (save) => save.chaosOpen || (save.chaosOpen = clearedNo(save, CH4_END));
 
 // 開いたときに、置き場所まで連れて行って見せるもの（js/unlock.js。見せるかどうかはユーザーが 1 つずつ決めた）。並びは見せる順。
-// GATES に無いもの：heat（最初のクリアの 1 回だけ）・chaos・philos
-export const UNLOCK_SHOW = ['heat', 'hurry', 'hyper', 'endless', 'chaos', 'mining', 'exchange', 'auction', 'slot', 'legends', 'beasts', 'beasts2', 'masterworks', 'philos', 'biz'];
-const SHOW_OK = { heat: (s) => STAGES.some((st) => clearedNo(s, st.no)), chaos: chaosOpen, philos: philosOpen };
+// GATES に無いもの：heat（最初のクリアの 1 回だけ）・chaos・philos・gear（アクセサリーを初めて手に入れたとき）
+export const UNLOCK_SHOW = ['heat', 'hurry', 'hyper', 'endless', 'chaos', 'mining', 'exchange', 'auction', 'slot', 'legends', 'beasts', 'beasts2', 'masterworks', 'philos', 'biz', 'gear'];
+const SHOW_OK = { gear: (s) => !!s.gear && s.gear.n > 0, heat: (s) => STAGES.some((st) => clearedNo(s, st.no)), chaos: chaosOpen, philos: philosOpen };
 export const showable = (save) => UNLOCK_SHOW.filter((id) => (SHOW_OK[id] ? SHOW_OK[id](save) : gateOpen(save, id)));
 
 // 章（ステージ選択と敵図鑑のタブ）。ステージの chapter で分ける

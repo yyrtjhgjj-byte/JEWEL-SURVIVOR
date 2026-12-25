@@ -15,11 +15,13 @@ import { fmt, fmtTime, pick, todayStr, setHTML, imgUrl } from './util.js';
 import { ELEMENTS, elemOf, elementMul } from './elements.js';
 import { rankClass, rankNeed, rankCoinMul, rankState } from './rank.js';
 import { lootList, lootOf, lootImg } from './loot.js';
-import { RARITY_ORDER, HOWTO_LOOP, HELP_GROUPS, helpTopicHTML, helpIndexHTML, flowMapHTML } from './howto.js';
+import { RARITY_ORDER, HOWTO_LOOP, HELP_GROUPS, helpIds, helpTopicHTML, helpIndexHTML, flowMapHTML } from './howto.js';
 import { audio } from './audio.js';
 import { save, persist, resetSave, exportSave, parseBackup, importSave } from './save.js';
 import { ROUGH, ROUGH_IDS, totalRough, GRADES, COLLECTION_IDS, pickKey, pickRoughs } from './atelier.js';
 import { syncNav, refreshNav, showHub, NAV } from './menu.js';
+import { gearState, gearOpen, sixReady, gearStrip } from './gear.js';
+import { GEAR6_COST } from './gear-core.js';
 import { stageScene, stageSceneCached } from './scene-art.js';
 import { showcaseBack, showcaseFront } from './case-art.js';
 import { openSpec } from './gem-spec.js';
@@ -379,7 +381,7 @@ function showHowTo() {
       node.scrollTop = 0;
     } else {
       // 最初は流れと「まず読む」項目だけ。残りは「くわしく」を開くと見出しごとに出す
-      const all = HELP_GROUPS.reduce((n, g) => n + g.ids.length, 0);
+      const all = HELP_GROUPS.reduce((n, g) => n + helpIds(g).length, 0);
       setHTML(box, `<div class="panel hp-loop">${HOWTO_LOOP.map((s, i) => `<div class="hl-step"><i>${i + 1}</i><div><b>${s.t}</b><p>${s.b}</p></div></div>`).join('')}</div>
         ${helpIndexHTML([{ en: 'FIRST', jp: 'まず読む', ids: HOWTO_FIRST }])}
         <button class="btn hp-more" id="hmore">${howtoMore ? 'くわしくを閉じる' : `くわしく<span class="sub">全 ${all} 項目</span>`}</button>
@@ -1330,6 +1332,33 @@ export function showShop(upper = false) {
           <div class="lr-line"><span class="lr-val">${stoneGot() ? GEMS[PHILOS.id].jp : '初期ウェポン石を精製'}</span></div></div>
         ${stoneGot() ? '<span class="lbtn max">精製済</span>' : `<button class="lbtn gold" ${save.coins < PHILOS.cost ? 'disabled' : ''}>${coinIco}${fmt(PHILOS.cost)}</button>`}</div>`;
   };
+  // ★6 のアクセサリー：どの部位も★5 を一定の数手に入れるまで行そのものを出さない（1 回きり。返金・実績・最大の数には入らない）
+  const six = gearState();
+  const sixRow = () => (!upper || !(six.six || sixReady()) ? '' : `<div class="lrow stone-row six-row" data-id="gear6" role="button" tabindex="0">
+        <img class="lr-ico" src="${imgUrl('img/gear/ring_ruby_gold.webp')}" alt="">
+        <div class="lr-mid"><div class="lr-line"><b class="lr-name">★6 アクセサリー</b>${six.six || save.seen.gear6 ? '' : NEW}</div>
+          <div class="lr-line"><span class="lr-val">宝箱から★6 が出るようになる</span></div></div>
+        ${six.six ? '<span class="lbtn max">解放済</span>' : `<button class="lbtn gold" ${save.coins < GEAR6_COST ? 'disabled' : ''}>${coinIco}${fmt(GEAR6_COST)}</button>`}</div>`);
+  const sixSheet = () => {
+    if (!save.seen.gear6) { save.seen.gear6 = true; persist(); render(); refreshNav(); }
+    openSheet(`<div class="sht-head"><img class="sht-ico" src="${imgUrl('img/gear/ring_ruby_gold.webp')}" alt=""><div><div class="sht-name">★6 アクセサリー</div><div class="sht-sub">宝箱から★6 が出るようになる</div></div></div>
+      <div class="sht-body"><div class="sht-kv"><span>効果の数</span><b>5 つ</b></div><div class="sht-note">全額返金の対象外</div></div>
+      <div class="sht-acts">${six.six ? '' : `<button class="btn big primary" data-sact ${save.coins < GEAR6_COST ? 'disabled' : ''}>解放<span class="sht-cost">${coinIco}${fmt(GEAR6_COST)}</span></button>`}
+        <button class="btn" data-close>閉じる</button></div>`, (sh, close) => {
+      sh.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-sact]');
+        if (!b || b.disabled || six.six || save.coins < GEAR6_COST) return;
+        save.coins -= GEAR6_COST;
+        six.six = true;
+        persist();
+        audio.bigWin();
+        haptic();
+        refreshCoinPill();
+        close();
+        render();
+      });
+    });
+  };
   // 高いうえに返金できないので、行の値段を押しても買わず、シートで買う
   const stoneSheet = () => {
     if (!save.seen.philos) { save.seen.philos = true; persist(); render(); refreshNav(); }
@@ -1364,7 +1393,7 @@ export function showShop(upper = false) {
         <div class="lr-mid"><div class="lr-line"><b class="lr-name">${it.name}</b>${lvPips(lv, it.max)}</div>
           <div class="lr-line"><span class="lr-val">${shut(it) ? gateText(it.id) : shopEffectNext(it, lv)}</span></div></div>
         ${btnHTML(it, lv)}</div>`;
-    }).join('') + stoneRow());
+    }).join('') + stoneRow() + sixRow());
     fitLine(list, '.lr-name', 10.5);
     fitLine(list, '.lr-val', 9.5);
   };
@@ -1372,6 +1401,7 @@ export function showShop(upper = false) {
     const row = e.target.closest('.lrow');
     if (!row) return;
     if (row.dataset.id === PHILOS.id) { audio.tap(); stoneSheet(); return; }
+    if (row.dataset.id === 'gear6') { audio.tap(); sixSheet(); return; }
     const it = ITEMS.find((x) => x.id === row.dataset.id);
     const b = e.target.closest('[data-act]');
     if (b) {
@@ -1887,8 +1917,11 @@ export function achGain(a, art = true) {
   const r = art && artifactByAch(a.id);
   return [a.coins && `+${fmt(a.coins)} コイン`, a.unlock && `${GEMS[a.unlock].jp} 解放`, r && `秘宝「${r.name}」解放`].filter(Boolean);
 }
-// 実績の画面に並べるもの：まだ現れていない百獣の実績（beast_宝石の id）は、数にも入れない（取ってあるものは出す）
-export const achList = () => { const pack = beastIds(save); return ACHIEVEMENTS.filter((a) => !a.id.startsWith('beast_') || pack.includes(a.id.slice(6)) || save.achievements[a.id]); };
+// 実績の画面に並べるもの：まだ現れていない百獣（beast_宝石の id）・アクセサリー・★6（need）の実績は、数にも入れない（取ってあるものは出す）
+export const achList = () => {
+  const pack = beastIds(save), need = { gear: gearOpen(), six: gearOpen() && (sixReady() || !!save.gear.six) };
+  return ACHIEVEMENTS.filter((a) => save.achievements[a.id] || (a.id.startsWith('beast_') ? pack.includes(a.id.slice(6)) : !a.need || need[a.need]));
+};
 // 実績のメダル（data.js の ACHIEVEMENTS の m の順）
 const MEDALS = [['bronze', 'ブロンズ'], ['copper', 'カッパー'], ['silver', 'シルバー'], ['gold', 'ゴールド']];
 
@@ -3002,6 +3035,7 @@ export function results(res, cleared, extra) {
         <button class="btn" id="home">TITLE</button>
       </div>
     </div>`);
+  if (extra.gear) $('#rows', node).before(gearStrip(extra.gear));
   show(node);
   guard($('.rbtns', node), 1500);
   // 初めて開いた画面・モードがあれば、押した先へ行く前に見せる

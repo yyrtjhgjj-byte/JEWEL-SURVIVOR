@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>装備品の絵の書き出し</title>
+<script type="module">
+// tools/test/gear-bake.js が呼ぶ。begin(部位, 宝石, 大きさ) → add(枚数) → finish(大きさ) で { gold, silver } の画像
+import { start } from './gear/bake.js';
+import { HALL, hallFrag, spots } from './gear/hall.js';
+import { CASE, caseFrag } from './gear/case.js';
+import { OBJS } from './loot/shader.js';
+import { start as lootStart, image } from './loot/bake.js';
+import { GEMS } from '../js/data.js';
+window.gems = Object.keys(GEMS);
+// 泉（戦利品の絵と同じ重ね方）
+// 鑑定で開けるケース（閉じた・開いた）
+OBJS.hall = { ...HALL, frag: hallFrag };
+window.spots = spots;
+OBJS.case_0 = { ...CASE, frag: caseFrag(false) };
+OBJS.case_1 = { ...CASE, frag: caseFrag(true) };
+window.prop = (id, w, h) => { cur = lootStart(id, w, h); return OBJS[id].spp; };
+window.wellDone = () => image(cur.read(), 0.92);
+let cur;
+window.begin = (kind, id, s) => { cur = start(kind, id, s); };
+window.add = (k, seed) => cur.add(k, seed);
+window.finish = (size, q = 0.9) => { const r = cur.finish(), out = {}; for (const k in r) { const c = document.createElement('canvas'); c.width = c.height = size; const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(r[k], 0, 0, size, size); out[k] = c.toDataURL('image/webp', q); } return out; };
+window.ready = true;
+</script>

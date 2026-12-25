@@ -11,6 +11,7 @@ import { isBiz2, fromOld, runBoost } from './biz.js';
 import { checkPast } from './rebirth.js';
 import { ACHIEVEMENTS, CHAR_IDS, GEMS, ENEMIES, SHOP, UPPER_SHOP, shopCost, refundCut } from './data.js';
 import { openByGem } from './atelier.js';
+import { addGear } from './gear.js';
 import { STAGES, STAGE_BY_ID, stageTag, GATES, GATE_NAME, gateOpen, noteOpened, openedBefore, showable, HEAT_MAX, heatTop, heatJump } from './stages.js';
 import { starSprite, clearEnemySprites, warmEnemySprites, readyBossArt, playerArt } from './render.js';
 import { dropBossArt } from './boss-art.js';
@@ -359,6 +360,8 @@ function settleRun(res, cleared) {
   if (cleared) save.stats.clears++;
   for (const [k, v] of Object.entries(res.killsByType)) save.kills[k] = (save.kills[k] || 0) + v;
   for (const [t, n] of Object.entries(res.roughGot || {})) save.rough[t] = (save.rough[t] || 0) + n;
+  // アクセサリー：ここで持ち物に入れて、鑑定はリザルトで見せる
+  const gear = (res.gear || []).length ? { items: res.gear, ...addGear(res.gear) } : null;
   refreshLot();
   const newBest = {};
   // 全体の最高記録（記録の画面）は、CHAOS では更新しない（装備も敵の強さも別物なので）
@@ -375,7 +378,7 @@ function settleRun(res, cleared) {
   const rankUp = DEBUG.bot ? null : addRankExp(runExp(res, cleared)); // ユーザーランクの経験値
   const newAch = checkAchievements(res, false);
   persist();
-  return { coinsEarned, newBest, newAch, firstClear, unlocked, opened, nextStage, rankUp, rushBest, chaosBest, heatOpen };
+  return { coinsEarned, gear, newBest, newAch, firstClear, unlocked, opened, nextStage, rankUp, rushBest, chaosBest, heatOpen };
 }
 
 // 途中保存：ラン中の成績と状態を数秒ごとにセーブへ書いておく。アプリが落ちたり終了させられたりしても、
@@ -395,7 +398,8 @@ function recoverPendingRun() {
   if (!res || typeof res !== 'object' || !res.stageId) { delete save.pendingRun; return; }
   const settle = () => {
     const r = settleRun(res, !!res.cleared);
-    if (r.coinsEarned > 0) setTimeout(() => UI.toast('中断したプレイの報酬を反映', `+${r.coinsEarned} コイン`, 'RECOVERED'), 600);
+    const got = [r.coinsEarned > 0 && `+${r.coinsEarned} コイン`, r.gear && `アクセサリー ${r.gear.items.length} 個`].filter(Boolean);
+    if (got.length) setTimeout(() => UI.toast('中断したプレイの報酬を反映', got.join('・'), 'RECOVERED'), 600);
     UI.pendingUnlocks();
   };
   if (res.resume && (!res.cleared || res.endless) && STAGE_BY_ID[res.stageId]) {

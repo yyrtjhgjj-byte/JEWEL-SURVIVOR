@@ -6,7 +6,7 @@
 // =====================================================================
 import { SHOP, UPPER_SHOP, ENEMIES, shopCost, GACHA10_COST } from './data.js';
 import { gemIcon, roughIcon, shopIcon, pickaxeIcon, gavelIcon, enemyIcon, warmIcons } from './render.js';
-import { fmt, reuseImgs } from './util.js';
+import { fmt, imgUrl, reuseImgs } from './util.js';
 import { audio } from './audio.js';
 import { save } from './save.js';
 import { ROUGH, totalRough, collectionCount, COLLECTION_IDS } from './atelier.js';
@@ -24,6 +24,7 @@ import { showJukebox, trackList } from './jukebox.js';
 import { showBiz, bizBadge } from './biz-ui.js';
 import { showRebirth, rebirthCardText } from './rebirth.js';
 import { showSlot, slotState } from './slot.js';
+import { showGear, gearOpen, gearFresh, sixNew } from './gear.js';
 import { showLegends, legendCardText } from './legends.js';
 import { gateOpen, gateText, beastIds, philosOpen } from './stages.js';
 import { playUnlocks } from './unlock.js';
@@ -32,6 +33,7 @@ export const NAV = [
   { id: 'home', jp: 'ホーム', en: 'HOME', c: '#f6f4fb' },
   { id: 'power', jp: '強化', en: 'POWER', c: '#ffc53d' },
   { id: 'jewel', jp: '宝石', en: 'JEWEL', c: '#c07bff' },
+  { id: 'gear', jp: 'アクセ', en: 'ACCESSORY', c: '#ff9ab8' },
   { id: 'biz', jp: '経営', en: 'BUSINESS', c: '#4ade9a' },
   { id: 'archive', jp: '記録', en: 'ARCHIVE', c: '#6fc8ff' },
   { id: 'more', jp: 'その他', en: 'MORE', c: '#b3acc8' },
@@ -44,6 +46,7 @@ function navIcon(id) {
   if (id === 'home') return `<img src="${gemIcon(homeGem, 64)}" alt="">`;
   if (id === 'power') return `<img src="${shopIcon('might', 64)}" alt="">`;
   if (id === 'jewel') return `<img src="${roughIcon('large', ROUGH.large.color, 64)}" alt="">`;
+  if (id === 'gear') return `<img src="${imgUrl('img/gear/ring_diamond_gold.webp')}" alt="">`;
   if (id === 'archive') return `<img src="${enemyIcon('slime', 13)}" alt="">`;
   // 経営：地球と航路
   if (id === 'biz') return '<svg class="mn-svg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c3 2.6 3 14.4 0 17M12 3.5c-3 2.6-3 14.4 0 17"/><path d="M4 6.5C9 3 17 5 21 10" class="mn-arc"/></svg>';
@@ -57,6 +60,7 @@ function buildNav() {
     audio.unlock();
     audio.tap();
     if (b.dataset.c === 'home') showTitle();
+    else if (b.dataset.c === 'gear') showGear();
     else if (b.dataset.c === 'biz') { if (gateOpen(save, 'biz')) showBiz(); else toast('経営', gateText('biz'), 'LOCKED'); }
     else showHub(b.dataset.c);
   }));
@@ -81,6 +85,8 @@ export function refreshNav() {
   for (const b of navEl.querySelectorAll('button')) {
     const id = b.dataset.c;
     b.classList.toggle('on', id === navCat);
+    // アクセのタブは、初めて手に入れてから現れる
+    if (id === 'gear') b.classList.toggle('gone', !gearOpen());
     const shut = !gateOpen(save, id);
     b.classList.toggle('shut', shut);
     // アイコンと印は、中身が変わったときだけ書き換える（画像を作り直すと読み込み直しで一瞬消えるため）
@@ -88,7 +94,7 @@ export function refreshNav() {
     if (ic.dataset.h !== icon) { ic.dataset.h = icon; ic.innerHTML = icon; }
     // 宝石は磨いていない原石の数。ほかは、そのハブのカードに印があれば点（経営は bizBadge）
     const n = id === 'jewel' ? totalRough() : 0;
-    const dot = shut ? false : id === 'biz' ? bizBadge() : !n && HUB_BADGES[id] && Object.values(HUB_BADGES[id]()).some(Boolean);
+    const dot = shut ? false : id === 'biz' ? bizBadge() : id === 'gear' ? gearOpen() && gearFresh() : !n && HUB_BADGES[id] && Object.values(HUB_BADGES[id]()).some(Boolean);
     const badge = (n ? `<b class="mn-badge">${n > 99 ? '99+' : n}</b>` : '') + (dot ? '<b class="mn-badge dot"></b>' : '');
     if (b.dataset.badge !== badge) {
       b.dataset.badge = badge;
@@ -119,8 +125,8 @@ const unseenAuction = () => {
 const HUB_BADGES = {
   power: () => ({
     workshop: canBuy(SHOP, save.upgrades, shopCost) ? DOT : '',
-    // 賢者の石の精製が現れてから、行を一度押すまで NEW
-    masterworks: philosOpen(save) && !save.seen.philos ? 'NEW' : save.upperShop && canBuy(UPPER_SHOP.filter((it) => gateOpen(save, it.id)), save.upgrades2 || {}, (it, lv) => it.cost[lv]) ? DOT : '',
+    // 賢者の石の精製・★6 のアクセサリーが現れてから、行を一度押すまで NEW
+    masterworks: (philosOpen(save) && !save.seen.philos) || (save.upperShop && sixNew()) ? 'NEW' : save.upperShop && canBuy(UPPER_SHOP.filter((it) => gateOpen(save, it.id)), save.upgrades2 || {}, (it, lv) => it.cost[lv]) ? DOT : '',
   }),
   jewel: () => {
     const rough = totalRough();

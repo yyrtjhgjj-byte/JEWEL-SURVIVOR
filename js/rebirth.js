@@ -9,6 +9,7 @@ import { rankNeed } from './rank.js';
 import { refundCut } from './data.js';
 import { beastPaid, recountBeasts } from './beasts.js';
 import { STAGES, openedBefore } from './stages.js';
+import { mergeGear } from './gear-core.js';
 import { fmt } from './util.js';
 import { isBiz2, refundLegend } from './biz.js';
 import { audio } from './audio.js';
@@ -88,6 +89,10 @@ export function mergeLives(P, N) {
     if (num(R.philosPaid)) R.coins += N.philosPaid;
     else R.philosPaid = N.philosPaid;
   }
+  // アクセサリー：両方の持ち物を合わせる
+  const G = mergeGear(P.gear, N.gear);
+  if (G.gear) R.gear = G.gear;
+  R.coins += G.back;
   R.migrated = orMap(P.migrated, N.migrated);
   const seen = R.seen || (R.seen = {});
   for (const k in N.seen || {}) {

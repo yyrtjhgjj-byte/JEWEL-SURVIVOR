@@ -14,6 +14,8 @@ import { BREAK_TIME, RUSH_GAP, THIEF_LIFE } from './game.js';
 import { GATES, GATE_NAME, HEAT_MAX, HEAT_JUMP, RUSH_JUMP, hidden } from './stages.js';
 import { save } from './save.js';
 import { SLOT_RIG, jpOdds } from './slot-core.js';
+import { GEAR_MAX, GEAR_GATE } from './gear-core.js';
+import { imgUrl } from './util.js';
 
 // レア度・品質の色の並び（良い順）。遊び方とレベルアップ画面で使う
 export const RARITY_ORDER = `<span class="rar-order"><b class="prism-text">虹</b> › <b style="color:#f0c252">金</b> › <b style="color:#c792ff">紫</b> › <b style="color:#7fd0ff">青</b> › <b style="color:#5be0a4">緑</b> › <b style="color:#e8e6f2">白</b></span>`;
@@ -55,11 +57,15 @@ export const HOWTO_LOOP = [
 export const HELP_GROUPS = [
   { id: 'run', en: 'RUN', jp: 'ラン', ids: ['basics', 'levelup', 'gear', 'elements', 'items', 'flow', 'fever', 'artifacts'] },
   { id: 'stage', en: 'STAGE', jp: 'ステージ', ids: ['jewels', 'stages', 'bossrush', 'training'] },
-  { id: 'power', en: 'POWER', jp: '強化', ids: ['workshop'] },
+  { id: 'power', en: 'POWER', jp: '強化', ids: ['workshop', 'accessory'] },
   { id: 'jewel', en: 'JEWEL', jp: '宝石', ids: ['polish', 'mining', 'collection', 'beasts', 'auction', 'legends', 'slot'] },
   { id: 'biz', en: 'BUSINESS', jp: '経営', ids: ['biz'] },
   { id: 'more', en: 'ARCHIVE', jp: '記録・その他', ids: ['records', 'save', 'rebirth'] },
 ];
+
+// 初めて手に入れるまで、存在を見せない項目
+const gotGear = () => !!save.gear && save.gear.n > 0;
+export const helpIds = (g) => g.ids.filter((id) => id !== 'accessory' || gotGear());
 
 // つながりの図（HOW TO PLAY の「くわしく」の先頭）：ランで得たものが、どこで何に変わり、どう強くなるか
 export function flowMapHTML() {
@@ -74,6 +80,7 @@ export function flowMapHTML() {
     [n('', 'ジェムダスト'), a, n('', '交換所'), a, n(rough, '原石')],
     [n(coin, 'コイン'), a, n(gavelIcon(40), 'オークション'), a, n(gemIcon('emerald'), '宝石・原石')],
     [n(coin, 'コイン'), a, n(gemIcon('emerald'), '伝説の宝石'), a, strong],
+    ...(gotGear() ? [[n('', '金の宝箱'), a, n(imgUrl('img/gear/ring_diamond_gold.webp'), 'アクセサリー'), a, strong]] : []),
     [n(coin, 'コイン'), '<i class="fm-a">⇄</i>', n('', '経営（会社資金）')],
   ];
   return `<div class="panel fm-map"><div class="fm-h">強化の流れ</div>${rows.map((r) => `<div class="fm-row">${r.join('')}</div>`).join('')}</div>`;
@@ -365,6 +372,15 @@ export function helpTopics() {
         { h: '加工ミニゲーム', p: '「磨く」「割る」「彫る」は精度 60% 以上で成功。失敗時は再支払いが必要（開始前の離脱は返金）。' },
       ],
     },
+    accessory: {
+      en: 'ACCESSORY', jp: 'アクセサリー', icon: () => imgUrl('img/gear/ring_diamond_gold.webp'),
+      lead: '金の宝箱から手に入る指輪・首飾り・耳飾りを、1 つずつ着けて強くなります。',
+      parts: [
+        { h: '効果', p: '同じ効果は 3 つの分を足して、ステータスに掛けます。使っているジュエルと同じ宝石なら、効果が少し増えます。金と銀は見た目だけの違いです。' },
+        { h: 'レア度', p: `★が多いほど効果の数と値が大きくなります。HEAT が高いほど良いものが出やすくなります。出るレア度は HEAT で決まり、${GEAR_GATE.map(([h, r]) => `HEAT ${h}${h ? ' から' : ' '}は★${r}`).join('、')} までです。幸運のステータスも少しだけ効きます。` },
+        { h: '泉', p: `要らないアクセサリーを投げると、良いものが少しずつ出やすくなります。レア度の高いものほど効きます。着けているものと鍵をかけたものは投げられません。${GEAR_MAX} 個を超えた分は、レア度の低いものから泉に落ちます。` },
+      ],
+    },
     slot: {
       en: 'JEWEL SLOT', jp: 'ジュエル・スロット', icon: () => gemIcon('diamond'),
       lead: `コインを賭けてコイン・ジェムダスト・秘石を狙うスロット。STAGE ${GATES.slot} のクリアで解放。`,
@@ -426,5 +442,5 @@ export function helpTopicHTML(id) {
 export function helpIndexHTML(groups = HELP_GROUPS) {
   const T = helpTopics();
   return groups.map((g) => `<div class="hp-group"><div class="hp-gh"><span>${g.en}</span>${g.jp}</div>
-    <div class="hp-tiles">${g.ids.map((id) => `<button class="hp-tile" data-topic="${id}">${iconHTML(T[id], 'hp-tic')}<span>${T[id].jp.replace(/[との]/g, '$&<wbr>')}</span></button>`).join('')}</div></div>`).join('');
+    <div class="hp-tiles">${helpIds(g).map((id) => `<button class="hp-tile" data-topic="${id}">${iconHTML(T[id], 'hp-tic')}<span>${T[id].jp.replace(/[との]/g, '$&<wbr>')}</span></button>`).join('')}</div></div>`).join('');
 }

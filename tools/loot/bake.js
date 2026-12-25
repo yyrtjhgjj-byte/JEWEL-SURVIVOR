@@ -8,7 +8,7 @@ const progs = {};
 function prog(id) {
   if (progs[id]) return progs[id];
   const p = gl.createProgram();
-  for (const [t, s] of [[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, fragOf(OBJS[id])]]) { const h = gl.createShader(t); gl.shaderSource(h, s); gl.compileShader(h); if (!gl.getShaderParameter(h, gl.COMPILE_STATUS)) throw new Error(id + '\n' + gl.getShaderInfoLog(h)); gl.attachShader(p, h); }
+  for (const [t, s] of [[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, OBJS[id].frag || fragOf(OBJS[id])]]) { const h = gl.createShader(t); gl.shaderSource(h, s); gl.compileShader(h); if (!gl.getShaderParameter(h, gl.COMPILE_STATUS)) throw new Error(id + '\n' + gl.getShaderInfoLog(h)); gl.attachShader(p, h); }
   gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
   return (progs[id] = p);
 }

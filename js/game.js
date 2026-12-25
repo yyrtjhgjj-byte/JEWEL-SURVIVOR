@@ -14,6 +14,7 @@ import { Hazards } from './hazards.js';
 import { collectionStats, eliteDrop, bossDrop, upgradeTier, ROUGH } from './atelier.js';
 import { beastStats, hitCap } from './beasts.js';
 import { LEGEND_DMG, legendsDone } from './legends-data.js';
+import { rollGear, gearLevel, gearCap, gearTotal, gearApply, wornOf } from './gear-core.js';
 import { ARTIFACT_BY_ID, ARTIFACT_MAX, unlockedArtifacts } from './artifacts.js';
 import { FX } from './fx.js';
 import { rankCoinMul } from './rank.js';
@@ -307,6 +308,7 @@ export class Game {
     this.fevers = 0;
     this.evolvedCount = 0;
     this.bosses = 0;
+    this.gearGot = []; // 手に入れたアクセサリー（リザルトで鑑定する）
     this.miracles = 0;
     this.killsByType = {};
     this.timeScale = 1;
@@ -419,6 +421,9 @@ export class Game {
     if (this.run && !this.chaos) s.greed *= this.run.coin;
     // ヒート・HYPER のコインの倍率もラン中に掛ける（HUD のコインとリザルトの獲得コインが一致するように）
     s.greed *= (1 + (0.3 + s.heatCoin) * this.heat) * (this.hyper ? 1.5 : 1); // ヒート 1 段階ごとに +30%（上位工房のヒートの報酬で上乗せ）
+    // アクセサリー：3 つの分を足してから、全部を足し終えたステータスに掛ける（ユーザーの指定）。攻撃力は最後の値に掛かるように、ラン外の枠へ
+    const gear = gearTotal(wornOf(save.gear), this.charId);
+    gearApply(s, gear);
     recalcElements(this);
     // 上限を超えた分は攻撃力（ラン中の枠）に変える。攻撃範囲の上限（AREA_CAP）は、範囲のインフレと、描画が重くなって古い iPhone で落ちるのを防ぐため
     let over = 0;
@@ -428,7 +433,7 @@ export class Game {
     s.areaIn = s.area;
     s.overIn = over;
     s.mightIn = s.might;
-    s.mightOut = mightOut;
+    s.mightOut = mightOut * (1 + (gear.might || 0));
     this.applyArea(s);
     const oldMax = this.stats ? this.stats.maxHp : s.maxHp;
     this.stats = s;
@@ -565,6 +570,14 @@ export class Game {
     this.viewW = W / (this.zoom * (this.camK || 1));
     this.viewH = H / (this.zoom * (this.camK || 1));
     this.viewR = Math.hypot(this.viewW, this.viewH) / 2;
+  }
+
+  // アクセサリーを 1 つ手に入れる（中身はここで決まり、リザルトまで見せない）。成績を残さないランでは何も出ない
+  gainGear() {
+    if (this.free) return null;
+    const G = save.gear || {}, it = rollGear(Object.keys(GEMS), gearLevel(this.heat, this.stats.luck, G.well || 0), gearCap(this.heat, !!G.six));
+    this.gearGot.push(it);
+    return it;
   }
 
   // 攻撃範囲（分光プリズムの波と上限）と、上限を超えた分を足した攻撃力。computeStats の最後と、分光プリズムを持っている間は毎コマ
@@ -2796,7 +2809,7 @@ export class Game {
       weapons: this.weapons.map((w) => ({ id: w.id, level: w.level, evolved: w.evolved, lb: w.lb, lbN: w.lbN, ...(w.live ? { bag: stoneBag(w) } : {}) })),
       passives: this.passives.map((x) => ({ id: x.id, level: x.level, lbN: x.lbN })),
       arts: [...this.arts], revives: this.revives, revBuff: this.revBuff, rerolls: this.rerolls, skips: this.skips, banishes: this.banishes, banished: [...this.banished], spent: [...this.spent], autoPick: this.autoPick,
-      roughGot: { ...this.roughGot }, healedTotal: this.healedTotal, moved: this.moved, charmed: this.charmed || 0, milestoneIdx: this.milestoneIdx,
+      roughGot: { ...this.roughGot }, gearGot: this.gearGot.map((x) => ({ ...x })), healedTotal: this.healedTotal, moved: this.moved, charmed: this.charmed || 0, milestoneIdx: this.milestoneIdx,
       hp: p.hp, modals: modals.map((m) => ({ type: m.type, big: !!m.big, ...(m.plus ? { plus: m.plus } : {}), ...(m.pick ? { pick: m.pick } : {}) })),
       nextEndlessBoss: this.nextEndlessBoss, nextEndlessEvent: this.nextEndlessEvent, lodestoneNext: this.lodestoneNext, hopeNext: this.hopeNext,
       endlessBoss: this.endlessBoss || null, cleared: this.cleared, hurt: this.hurt, rushKills: this.rushKills, rushNextT: this.rushNextT, rushFrom: this.rushFrom, rushDone: this.rushDone, rushSkip: this.rushSkip, rushSlow: this.rushSlow, finalT: this.finalT,
@@ -2825,6 +2838,7 @@ export class Game {
     this.dmgBy = { ...this.dmgBy, ...s.dmgBy };
     this.killsByType = { ...s.killsByType };
     this.roughGot = { ...this.roughGot, ...s.roughGot };
+    this.gearGot = (s.gearGot || []).map((x) => ({ ...x }));
     this.banished = new Set(s.banished);
     this.spent = new Set(s.spent || []);
     // コンボ：再開した直後は雑魚がいないので、つなぎの猶予を長めにとる
@@ -2873,7 +2887,7 @@ export class Game {
     return {
       // カウントダウンのステージの時間は、実際にかかった秒数（倒したらその時刻）
       time: this.stage.count ? this.wonAt || this.clock : this.time, ...(this.stage.count && !this.rush ? { boxes: this.hazards.s.opens } : {}), kills: this.kills, level: this.level, coins: this.coins + this.clearCoins, damage: this.totalDmg,
-      roughGot: { ...this.roughGot }, hyper: this.hyper, hurry: this.hurry, chaos: this.chaos, arts: [...this.arts], healed: this.healedTotal, moved: this.moved, maxCombo: this.maxCombo, fevers: this.fevers, evolved: this.evolvedCount, bosses: this.bosses,
+      roughGot: { ...this.roughGot }, gear: this.gearGot.map((x) => ({ ...x })), hyper: this.hyper, hurry: this.hurry, chaos: this.chaos, arts: [...this.arts], healed: this.healedTotal, moved: this.moved, maxCombo: this.maxCombo, fevers: this.fevers, evolved: this.evolvedCount, bosses: this.bosses,
       miracles: this.miracles, weaponCount: this.weapons.length, cleared: this.cleared, dmgBy: { ...this.dmgBy },
       weapons: this.weapons.map((w) => ({ id: w.id, level: w.level, evolved: w.evolved })),
       passives: this.passives.map((p) => ({ id: p.id, level: p.level })),
