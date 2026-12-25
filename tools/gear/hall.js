@@ -11,13 +11,15 @@ const PW = 0.44;
 // 品物の絵（tools/gear/bake.js の LAYOUT）は、首飾りと耳飾りが真正面、指輪が見下ろし 53 度・横 26 度なので、
 // その向きに見えるように台を傾けてある。u は品物の絵の 1 が、この広間でいくつか
 const D2R = Math.PI / 180;
-// 台座の上に立つ座標：右 r・面の上 v・面の手前 n。elev は面が上を向く角度、back は奥へずらす分
-function frame(k, elev, back) {
+// 台は、台座の内側に収まる薄い台板（高さ BH）の上に立つ。台座の面に直に立てると、傾いた下の端が面を突き抜けて、めり込んで見える
+const BH = 0.05;
+// 台板の上に立つ座標：右 r・面の上 v・面の手前 n。elev は面が上を向く角度、fwd は手前へずらす分
+function frame(k, elev, fwd) {
   const [x, z, h] = PEDS[k], e = elev * D2R;
-  return { o: [x, h, z - back], r: [1, 0, 0], v: [0, Math.cos(e), -Math.sin(e)], n: [0, Math.sin(e), Math.cos(e)] };
+  return { b: [x, h + BH, z], o: [x, h + BH, z + fwd], r: [1, 0, 0], v: [0, Math.cos(e), -Math.sin(e)], n: [0, Math.sin(e), Math.cos(e)] };
 }
 // 胸像と板は、面（n）が見る人へ向く。クッションは、上の面（v）が手前へ 14 度下がる。slit は切れ目に直角な向き（指輪の絵の輪と、画面での傾きがそろう角度）
-const BUST = { ...frame('neck', 26, 0), u: 0.4, neck: 2.5 }, CARD = { ...frame('ear', 36, -0.2), u: 0.375, rail: 2.0 }, PAD = { ...frame('ring', -14, 0), u: 0.42, top: 0.17, lift: 0.24 };
+const BUST = { ...frame('neck', 26, 0.1), u: 0.32, neck: 2.62 }, CARD = { ...frame('ear', 36, 0.17), u: 0.29, rail: 2.08 }, PAD = { ...frame('ring', -14, 0), u: 0.345, top: 0.135, lift: 0.24 };
 { const a = Math.atan2(HALL.cam[0] - PEDS.ring[0], HALL.cam[2] - PEDS.ring[1]) - 30 * D2R; PAD.slit = [Math.sin(a), Math.cos(a)]; }
 // 画面での位置（% 。左から・上から）
 export function spots() {
@@ -61,42 +63,48 @@ void ped(vec3 p, vec3 c, inout vec2 h) {
   float e = max(box3(q - vec3(0.0, H - 0.078, 0.0), vec3(w - 0.024, 0.0065, w - 0.024), 0.004), -1.0); vec2 m = abs(q.xz); float rim = max(abs(max(m.x, m.y) - (w - 0.066)) - 0.0065, abs(q.y - H) - 0.004); e = min(e, rim); if (e < h.x) h = vec2(e, 2.0);
 }
 // 台の布は 22.4（台座の布より明るく、影と石が見える）
+// 台板：黒い石と、上の縁の金の線。s は台板の輪郭までの距離
+void plate(float s, float y, inout vec2 h) {
+  float d = max(s, abs(y + ${g(BH / 2)}) - ${g(BH / 2)}); if (d < h.x) h = vec2(d, 1.0);
+  d = max(abs(s + 0.012) - 0.007, abs(y) - 0.004); if (d < h.x) h = vec2(d, 2.0);
+}
 void stands(vec3 p, inout vec2 h) {
-  vec3 q = p - ${v3(BUST.o)}, l; float b = length(q - vec3(0.0, 0.55, 0.0)) - 1.05;
+  vec3 q = p - ${v3(BUST.b)}, l; float b = length(q - vec3(0.0, 0.48, 0.0)) - 0.85, d;
   if (b > 0.3) h = b < h.x ? vec2(b, 1.0) : h;
   else {
-    l = vec3(dot(q, ${v3(BUST.r)}), dot(q, ${v3(BUST.v)}), dot(q, ${v3(BUST.n)})) / ${g(BUST.u)};
-    float y = l.y, sh = clamp((y - 1.45) / 1.02, 0.0, 1.0), w = 1.04 + 0.44 * sin(1.5708 * clamp((y + 0.3) / 1.8, 0.0, 1.0)) - 0.735 * sh * sh * (3.0 - 2.0 * sh) * (1.3 - 0.3 * sh), t = 0.3 + 0.18 * smoothstep(0.0, 1.4, y) + 0.1 * smoothstep(1.6, 2.5, y);
-    vec2 e = abs(vec2(l.x / w, l.z / t)); float k = pow(pow(e.x, 2.4) + pow(e.y, 2.4), 1.0 / 2.4), top = 3.12 + 0.05 * (1.0 - k * k);
-    float d = max((k - 1.0) * min(w, t), y - top) - 0.02; d = max(d, -0.6 - y);
-    if (d * ${g(BUST.u * 0.6)} < h.x) h = vec2(d * ${g(BUST.u * 0.6)}, 22.4);
+    plate(max(abs(q.x) - 0.32, abs(q.z - 0.04) - 0.2), q.y, h);
+    vec3 w0 = p - ${v3(BUST.o)}; l = vec3(dot(w0, ${v3(BUST.r)}), dot(w0, ${v3(BUST.v)}), dot(w0, ${v3(BUST.n)})) / ${g(BUST.u)};
+    float y = l.y, sh = clamp((y - 1.57) / 1.02, 0.0, 1.0), w = 0.86 + 0.54 * sin(1.5708 * clamp(y / 1.7, 0.0, 1.0)) - 0.655 * sh * sh * (3.0 - 2.0 * sh) * (1.3 - 0.3 * sh), t = 0.3 + 0.18 * smoothstep(0.0, 1.5, y) + 0.1 * smoothstep(1.7, 2.6, y);
+    vec2 e = abs(vec2(l.x / w, l.z / t)); float k = pow(pow(e.x, 2.4) + pow(e.y, 2.4), 1.0 / 2.4), top = 3.22 + 0.05 * (1.0 - k * k);
+    d = max((k - 1.0) * min(w, t), y - top) - 0.02; d = max(d * ${g(BUST.u * 0.6)}, -0.01 - q.y);
+    if (d < h.x) h = vec2(d, 22.4);
     // 首の切り口の金の縁
-    d = length(vec2((k - 1.0) * min(w, t) - 0.015, y - 3.09)) - 0.03; if (d * ${g(BUST.u * 0.6)} < h.x) h = vec2(d * ${g(BUST.u * 0.6)}, 2.0);
+    d = length(vec2((k - 1.0) * min(w, t) - 0.015, y - 3.19)) - 0.03; if (d * ${g(BUST.u * 0.6)} < h.x) h = vec2(d * ${g(BUST.u * 0.6)}, 2.0);
   }
-  q = p - ${v3(CARD.o)}; b = length(q - vec3(0.0, 0.35, 0.0)) - 0.95;
+  q = p - ${v3(CARD.b)}; b = length(q - vec3(0.0, 0.3, 0.0)) - 0.62;
   if (b > 0.3) h = b < h.x ? vec2(b, 1.0) : h;
   else {
-    l = vec3(dot(q, ${v3(CARD.r)}), dot(q, ${v3(CARD.v)}), dot(q, ${v3(CARD.n)})) / ${g(CARD.u)};
-    vec3 c = l - vec3(0.0, 1.13, -0.09); vec2 m = abs(c.xy) - vec2(1.21, 1.2);
+    plate(max(abs(q.x) - 0.346, abs(q.z - 0.09) - 0.19), q.y, h);
+    vec3 w0 = p - ${v3(CARD.o)}; l = vec3(dot(w0, ${v3(CARD.r)}), dot(w0, ${v3(CARD.v)}), dot(w0, ${v3(CARD.n)})) / ${g(CARD.u)};
+    vec3 c = l - vec3(0.0, 1.21, -0.09);
     // ふくらんだ布の面と、金の枠
-    float pad = 0.05 * (1.0 - pow(abs(c.x) / 1.2, 4.0)) * (1.0 - pow(abs(c.y) / 1.2, 4.0)), d = box3(c - vec3(0.0, 0.0, pad * 0.5), vec3(1.17, 1.16, 0.09 + pad * 0.5), 0.05);
+    float pad = 0.05 * (1.0 - pow(min(abs(c.x) / 1.15, 1.0), 4.0)) * (1.0 - pow(min(abs(c.y) / 1.2, 1.0), 4.0)); d = box3(c - vec3(0.0, 0.0, pad * 0.5), vec3(1.07, 1.16, 0.09 + pad * 0.5), 0.05);
     if (d * ${g(CARD.u * 0.85)} < h.x) h = vec2(d * ${g(CARD.u * 0.85)}, 22.4);
-    d = box3(c + vec3(0.0, 0.0, 0.05), vec3(1.25, 1.24, 0.09), 0.03); if (d * ${g(CARD.u)} < h.x) h = vec2(d * ${g(CARD.u)}, 1.0);
-    d = max(max(box3(c, vec3(1.235, 1.225, 0.075), 0.02), -box3(c, vec3(1.185, 1.175, 0.5), 0.02)), -1.0); if (d * ${g(CARD.u)} < h.x) h = vec2(d * ${g(CARD.u)}, 2.0);
+    d = box3(c + vec3(0.0, 0.0, 0.05), vec3(1.15, 1.24, 0.09), 0.03); if (d * ${g(CARD.u)} < h.x) h = vec2(d * ${g(CARD.u)}, 1.0);
+    d = max(box3(c, vec3(1.14, 1.23, 0.08), 0.02), -box3(c, vec3(1.08, 1.17, 0.5), 0.02)); if (d * ${g(CARD.u)} < h.x) h = vec2(d * ${g(CARD.u)}, 2.0);
     // 耳飾りを掛ける金の棒
-    vec3 a = l - vec3(0.0, ${g(CARD.rail)}, 0.13); a.x = max(abs(a.x) - 0.98, 0.0); d = length(a) - 0.036; vec3 k = l - vec3(0.98 * sign(l.x), ${g(CARD.rail)}, 0.05); d = min(d, max(length(k.xy) - 0.055, abs(k.z) - 0.1));
+    vec3 a = l - vec3(0.0, ${g(CARD.rail)}, 0.13); a.x = max(abs(a.x) - 0.93, 0.0); d = length(a) - 0.038; vec3 k = l - vec3(0.93 * sign(l.x), ${g(CARD.rail)}, 0.05); d = min(d, max(length(k.xy) - 0.058, abs(k.z) - 0.1));
     if (d * ${g(CARD.u)} < h.x) h = vec2(d * ${g(CARD.u)}, 2.0);
   }
-  q = p - ${v3(PAD.o)}; b = length(q) - 0.55;
+  q = p - ${v3(PAD.b)}; b = length(q) - 0.45;
   if (b > 0.3) h = b < h.x ? vec2(b, 1.0) : h;
   else {
+    plate(length(q.xz) - 0.362, q.y, h);
     l = vec3(dot(q, ${v3(PAD.r)}), dot(q, ${v3(PAD.v)}), dot(q, ${v3(PAD.n)}));
     // 切れ目の向き：指輪の輪の向き（見る人に対して 26 度）
-    float r = length(l.xz), s = dot(l.xz, vec2(${PAD.slit.map(g).join(', ')})), R = 0.41;
-    float top = ${g(PAD.top)} + 0.035 * (1.0 - r * r / (R * R)) + 0.02 * exp(-s * s / 0.02) - 0.15 * exp(-abs(s) / 0.024) * smoothstep(0.4, 0.36, r);
-    vec2 e = vec2(r - R + 0.03, l.y - top + 0.03); float d = length(max(e, 0.0)) + min(max(e.x, e.y), 0.0) - 0.03; if (d * 0.4 < h.x) h = vec2(d * 0.4, 22.4);
-    d = max(abs(r - R - 0.004) - 0.012, abs(l.y - ${g(PAD.top - 0.085)}) - 0.012); if (d < h.x) h = vec2(d, 2.0);
-    d = max(r - R - 0.022, l.y - ${g(PAD.top - 0.1)}); if (d < h.x) h = vec2(d, 1.0);
+    float r = length(l.xz), s = dot(l.xz, vec2(${PAD.slit.map(g).join(', ')})), R = 0.325;
+    float top = ${g(PAD.top)} + 0.03 * (1.0 - r * r / (R * R)) + 0.016 * exp(-s * s / 0.013) - 0.12 * exp(-abs(s) / 0.02) * smoothstep(R - 0.008, R - 0.045, r);
+    vec2 e = vec2(r - R + 0.025, l.y - top + 0.025); d = max((length(max(e, 0.0)) + min(max(e.x, e.y), 0.0) - 0.025) * 0.4, -0.01 - q.y); if (d < h.x) h = vec2(d, 22.4);
   }
 }
 vec2 map(vec3 p) {
@@ -152,7 +160,7 @@ vec4 shade(vec3 ro, vec3 rd) {
     else if (id < 2.5 || (id > 4.5 && id < 5.5)) { if (wet) L += T * vec3(1.0, 0.6, 0.16) * (0.16 + 0.6 * caustic(p.xz)); else L += T * vec3(1.0, 0.66, 0.24) * 0.1 * lit(p, n); rd = reflect(rd, ggx(n, 0.16)); if (dot(rd, n) < 0.0) rd = reflect(rd, n); T *= vec3(1.0, 0.66, 0.24) + 0.3 * f; amb = 1.0; }
     else if (id < 3.5) { L += T * vec3(0.14, 0.32, 0.4) * (0.45 + 0.8 * f); T *= vec3(0.75, 0.9, 0.95); if (rnd() < 0.35 + 0.6 * f) { rd = reflect(rd, n); } else rd = refract(rd, n, 0.88); ro = p + rd * 0.05; amb = 1.0; continue; }
     else if (id < 4.5 || id > 22.5) { float k = caustic(p.xz * (id > 22.5 ? 1.6 : 1.0)); vec3 c = vec3(0.02, 0.085, 0.15) * (0.6 + 0.8 * fbm(p * 5.0)); float far = id > 22.5 ? 0.85 * smoothstep(3.0, 1.0, length(p.xz)) + 0.25 : 1.0 - 0.5 * smoothstep(0.55, 1.0, length(p.xz)); L += T * (c * 0.55 + vec3(0.1, 0.42, 0.62) * k * 0.42) * far; T *= c * 1.6; rd = cosDir(n); amb = 0.4; }
-    else if (id > 21.5) { float w = fbm(p * vec3(70.0, 30.0, 70.0)); bool st = id > 22.2; T *= (st ? vec3(0.034, 0.04, 0.066) : vec3(0.007, 0.011, 0.028)) * (0.6 + 0.9 * w); L += T * lit(p, n) + T * vec3(0.008, 0.012, 0.03) * pow(1.0 - max(0.0, -dot(n, rd)), 2.0) * 0.4; rd = cosDir(n); amb = 0.3; }
+    else if (id > 21.5) { float w = fbm(p * vec3(70.0, 30.0, 70.0)); bool st = id > 22.2; T *= (st ? vec3(0.034, 0.04, 0.066) : vec3(0.012, 0.018, 0.044)) * (0.6 + 0.9 * w); L += T * lit(p, n) + T * vec3(0.008, 0.012, 0.03) * pow(1.0 - max(0.0, -dot(n, rd)), 2.0) * 0.4; rd = cosDir(n); amb = 0.3; }
     else { vec3 c = GEM[int(id - 5.9)]; L += T * c * (0.35 + 1.1 * pow(max(0.0, -dot(n, rd)), 2.0) * (0.5 + caustic(p.xz))); float F = 0.06 + 0.9 * f; T *= F + c * 0.12; rd = reflect(rd, n); }
     ro = p + n * 0.003; float k = max(T.x, max(T.y, T.z)); if (k < 0.004) break; if (b > 2) { k = min(k, 0.95); if (rnd() > k) break; T /= k; }
   }

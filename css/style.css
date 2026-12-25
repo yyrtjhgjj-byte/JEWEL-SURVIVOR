@@ -3586,9 +3586,9 @@ html.lite .sl-marquee::before, html.lite .sl-marquee::after { animation: none; }
 /* 台に載った品：枠（.gw-set）は、どの宝石でも同じ広さと場所（tools/gear/hall.js の seat）。面が見る人へ向いているので、影は少し下へ落とすだけで台に付いて見える。
    首飾りは、鎖の向こう側の半分が首の後ろに回る。指輪は、輪の下がクッションの切れ目に入る */
 .gw-set { position: absolute; aspect-ratio: 1; filter: drop-shadow(0 1px 1px rgba(0,0,0,0.75)) drop-shadow(0 4px 4px rgba(0,0,0,0.55)); pointer-events: none; }
-.gw-slot.neck .gw-set { left: 8.2%; top: 14.4%; width: 83.6%; }
-.gw-slot.ear .gw-set { left: 12.6%; top: 18.2%; width: 72.4%; }
-.gw-slot.ring .gw-set { left: 9.5%; top: 11.5%; width: 81.5%; }
+.gw-slot.neck .gw-set { left: 16.4%; top: 22.2%; width: 67.2%; }
+.gw-slot.ear .gw-set { left: 20.8%; top: 23.9%; width: 56.0%; }
+.gw-slot.ring .gw-set { left: 16.9%; top: 16.2%; width: 66.8%; }
 .gw-set i, .gw-set img { display: block; width: 100%; height: 100%; }
 .neck .gw-set i { clip-path: inset(17% -10% -10%); }
 .ring .gw-set i { clip-path: polygon(-30% -40%, 130% -40%, 130% 91.5%, -30% 29.2%); }
