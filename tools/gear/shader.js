@@ -140,7 +140,8 @@ void main() {
   vec3 w = normalize(uTgt - uCam), u = normalize(cross(w, vec3(0, 1, 0))), v = cross(u, w), ro = uCam, rd = normalize(w + (u * q.x + v * q.y) * uFov);
   vec3 Lg = vec3(0.0), Ls = vec3(0.0), Tg = vec3(1.0), Ts = vec3(1.0);
   vec2 h = march(ro, rd, true); if (h.x < 0.0) return;
-  float front = step(h.x, gemHit(ro, rd));
+  // 石に隠れる金属は、縁の画素にしか出ないので 1 回の跳ね返りで済ませる
+  float front = step(h.x, gemHit(ro, rd)); int last = front > 0.5 ? 5 : 1;
   for (int b = 0; b < 6; b++) {
     vec3 p = ro + rd * h.x, n = nrm(p);
     if (h.y > 1.5) { float k = max(0.0, -dot(n, rd)); vec3 e = uGemC * (0.12 + 0.5 * k * k) + 0.25 * pow(1.0 - k, 4.0); Lg += Tg * e; Ls += Ts * e; break; }
@@ -149,7 +150,7 @@ void main() {
     vec3 hv = ggx(n, 0.085 + 0.045 * s); rd = reflect(rd, hv); if (dot(rd, n) < 0.0) rd = reflect(rd, n);
     vec3 cg = vec3(1.0, 0.64, 0.22), cs = vec3(0.9, 0.915, 0.94);
     Tg *= cg + (1.0 - cg) * f; Ts *= cs + (1.0 - cs) * f;
-    if (b == 5) break;
+    if (b == last) { vec3 e = env(rd); Lg += Tg * (e + TENTG(rd)); Ls += Ts * (e * 0.92 + TENTS(rd)); break; }
     ro = p + n * 0.0025; h = march(ro, rd, false);
     if (h.x < 0.0) { vec3 e = env(rd); Lg += Tg * (e + TENTG(rd)); Ls += Ts * (e * 0.92 + TENTS(rd)); break; }
   }

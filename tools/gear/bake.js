@@ -2,15 +2,16 @@
 import { bakeCanvas, GEM_LOOK } from '../../js/gem-gl.js';
 import { fragOf } from './shader.js';
 import { stoneOf, claws, outlineTex, OX, add, sub, dot, cross, norm } from './shape.js';
-const VS = '#version 300 es\nvoid main() { vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2); gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0); }';
+const VS = '#version 300 es\nin vec2 a; void main() { gl_Position = vec4(a, 0.0, 1.0); }';
 const D2R = Math.PI / 180, SPAN = 1.36;
 const cv = document.createElement('canvas'), gl = cv.getContext('webgl2');
 gl.getExtension('EXT_color_buffer_float'); gl.getExtension('EXT_float_blend');
-const progs = {};
+const progs = {}, CELLS = 64, quads = gl.createBuffer();
 function prog(kind) {
   if (progs[kind]) return progs[kind];
   const p = gl.createProgram();
   for (const [t, s] of [[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, fragOf(kind, OX)]]) { const h = gl.createShader(t); gl.shaderSource(h, s); gl.compileShader(h); if (!gl.getShaderParameter(h, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(h)); gl.attachShader(p, h); }
+  gl.bindAttribLocation(p, 0, 'a');
   gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
   return (progs[kind] = p);
 }
@@ -46,8 +47,9 @@ export function start(kind, id, W, fit = null) {
   const st = stoneOf(id), g = GEM_LOOK[id], sty = st.cab || ['jet', 'tumble', 'milk'].includes(g.mode) ? 1 : kind === 'neck' && SMOOTH.includes(g.cut) ? 2 : 0;
   const L = LAYOUT[kind](st, sty), dist = 9, p = prog(kind);
   if (!fit) {
-    // 小さく 1 度描いて、全体がちょうど収まるようにカメラを合わせる
-    const q = start(kind, id, 96, { tgt: L.tgt, half: 1.9 }); q.add(2); fit = q.box();
+    // 小さく描いて、全体がちょうど収まるようにカメラを合わせる。もう 1 度小さく描いて、金属が写るマスだけを本番で描く
+    let q = start(kind, id, 96, { tgt: L.tgt, half: 1.9 }); q.add(2); fit = q.box();
+    q = start(kind, id, CELLS, fit); q.add(4); fit.cells = q.cells();
   }
   const dir = norm(L.dir), cam = add(fit.tgt, dir, dist), fov = fit.half / dist;
   L.tgt = fit.tgt; L.half = fit.half;
@@ -69,11 +71,20 @@ export function start(kind, id, W, fit = null) {
   if (L.ch) gl.uniform4fv(U('uCh'), L.ch);
   const gem = gemLayer(id, st, L, cam, fov, W);
   gl.uniform3fv(U('uGemC'), gem.color);
+  // 描く四角（マス）。省くと全面
+  const box = fit.cells || [[0, 0, CELLS]], tri = box.flatMap(([x, y, n = 1]) => { const f = (v) => (v / CELLS) * 2 - 1, [a, b, c, d] = [f(x), f(y), f(x + n), f(y + n)]; return [a, b, c, b, a, d, a, d, c, b, c, d]; });
+  gl.bindBuffer(gl.ARRAY_BUFFER, quads); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(tri), gl.DYNAMIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
   gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
   let n = 0;
   const free = () => { [...A, T0].forEach((t) => gl.deleteTexture(t)); gl.deleteFramebuffer(fb); };
   return {
-    add(k, seed = 0) { for (let i = 0; i < k; i++) { gl.uniform1i(U('uSeed'), seed + n); gl.drawArrays(gl.TRIANGLES, 0, 3); n++; } gl.finish(); },
+    add(k, seed = 0) { for (let i = 0; i < k; i++) { gl.uniform1i(U('uSeed'), seed + n); gl.drawArrays(gl.TRIANGLES, 0, tri.length / 2); n++; } gl.finish(); },
+    // 金属が写るマスと、その隣（細い線の取りこぼしを防ぐ）
+    cells() {
+      const d = new Float32Array(W * W * 4), out = []; gl.readBuffer(gl.COLOR_ATTACHMENT0); gl.readPixels(0, 0, W, W, gl.RGBA, gl.FLOAT, d); free();
+      for (let y = 0; y < W; y++) for (let x = 0; x < W; x++) { let on = false; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const X = x + i, Y = y + j; if (X >= 0 && Y >= 0 && X < W && Y < W && d[(Y * W + X) * 4 + 3]) on = true; } if (on) out.push([x, y]); }
+      return out;
+    },
     box() {
       const d = new Float32Array(W * W * 4), im = gem.c.getContext('2d').getImageData(0, 0, W, W).data; gl.readBuffer(gl.COLOR_ATTACHMENT0); gl.readPixels(0, 0, W, W, gl.RGBA, gl.FLOAT, d); free();
       let x0 = W, x1 = 0, y0 = W, y1 = 0;
@@ -106,8 +117,8 @@ function gemLayer(id, st, L, cam, fov, W) {
   put.sort((a, b) => b.z - a.z);
   const main = [];
   for (const q of put) {
-    // 1 画素 4 点が上限なので、大きく描いて縮める
-    const n = Math.max(64, Math.round(q.half * 4)), from = bakeCanvas(q.gid, n, 0, 0, q.o, 2);
+    // 1 画素 4 点が上限なので、大きく描いて縮める。下描き（カメラ合わせ）は粗くてよい
+    const rough = W <= 96, n = rough ? Math.round(q.half * 2) + 2 : Math.max(64, Math.round(q.half * 3)), from = bakeCanvas(q.gid, n, 0, 0, rough ? { ...q.o, nw: 1 } : q.o, rough ? 1 : 2);
     x.drawImage(from, q.X - q.half, q.Y - q.half, q.half * 2, q.half * 2);
     if (!main.length && q.gid === id) { const t = document.createElement('canvas'); t.width = t.height = 16; const y = t.getContext('2d'); y.drawImage(from, 0, 0, 16, 16); const D = y.getImageData(0, 0, 16, 16).data; let s = [0, 0, 0], k = 0; for (let i = 0; i < D.length; i += 4) { const a = D[i + 3] / 255; k += a; for (let j = 0; j < 3; j++) s[j] += Math.pow(D[i + j] / 255, 2.2) * a; } main.push(...s.map((r) => r / k)); }
   }

@@ -1,11 +1,11 @@
 // 装備品の絵（img/gear/部位_宝石_金属.webp）を tools/gear/ の光線追跡で書き出す。絵を変えたら実行して、できた画像もコミットする。
 // 使い方：NODE_PATH=/opt/node22/lib/node_modules node tools/test/gear-bake.js [ring,neck,ear（省くと全部）] [ruby,opal …（省くと全部）] [出力フォルダ]
-//   SPP（重ねる枚数。既定 96）・SIZE（既定 320）・PAR（同時に描く数。既定 3）
+//   SPP（重ねる枚数。既定 40）・SIZE（既定 320）・PAR（同時に描く数。既定 2）
 const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
 const BASE = process.env.BASE || 'http://localhost:8123', DIR = process.argv[4] || path.join(__dirname, '..', '..', 'img', 'gear');
-const SPP = +(process.env.SPP || 96), SIZE = +(process.env.SIZE || 320), PAR = +(process.env.PAR || 3);
+const SPP = +(process.env.SPP || 40), SIZE = +(process.env.SIZE || 320), PAR = +(process.env.PAR || 2);
 (async () => {
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), errs = [];
   const open = async () => {
