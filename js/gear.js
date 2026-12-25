@@ -64,36 +64,36 @@ const pic = (it) => `<img src="${gearImg(it)}" alt="" decoding="async">`;
 const FX = Object.keys(GEAR_FX);
 // 泉の恵みの見せ方：★5 が何倍出やすくなっているか
 const blessing = () => gearOdds(gearLevel(1000, 1, gearState().well))[4] / gearOdds(gearLevel(1000))[4];
-const totalHTML = (t) => { const L = Object.entries(t).sort((a, b) => FX.indexOf(a[0]) - FX.indexOf(b[0])); return L.length ? L.map(([k, v]) => `<span>${GEAR_FX[k].t}<b class="up">${pct(v)}</b></span>`).join('') : '<em>何も着けていません</em>'; };
+// 3 つの合計のシート
+const sumSheet = () => {
+  const L = Object.entries(wornTotal()).sort((a, b) => FX.indexOf(a[0]) - FX.indexOf(b[0]));
+  openSheet(`<div class="sht-head"><div class="sht-name">アクセサリーのボーナス</div></div>
+    <div class="sht-body sht-grid">${L.map(([k, v]) => `<div class="sht-kv"><span>${GEAR_FX[k].t}</span><b>${pct(v)}</b></div>`).join('') || '<div class="sht-note">まだボーナスはありません</div>'}</div>
+    <div class="sht-acts"><button class="btn" data-close>閉じる</button></div>`);
+};
 
-// 入口：3 つの枠と真ん中の泉。枠を押すと着替えの一覧へ、泉を押すと投げるものを選ぶ一覧へ（ユーザーの指定）。toss は、一覧で選んだ、これから泉に落ちるもの
+// 入口：3 つの枠と真ん中の泉だけ（ユーザーの指定）。枠を押すと着けるものの一覧へ、泉を押すと捨てるものの一覧へ移る。
+// toss は、一覧で選んだ、これから泉に落ちるもの
 export function showGear(toss = null) {
   const g = gearState();
   const node = el(`<div class="screen gear-screen" data-nav="gear">
     ${topbar('ACCESSORY', 'アクセサリー', '<div class="gw-count" id="gwn"></div>', 'gear')}
     <div class="gw-stage" id="gwstage">
-      <button class="gw-pool" id="gwpool" aria-label="泉に投げる"><img class="gw-well" id="gwwell" src="${imgUrl('img/gear/well.webp')}" alt=""></button>
+      <button class="gw-pool" id="gwpool" aria-label="泉に投げる"><img class="gw-well" id="gwwell" src="${imgUrl('img/gear/well.webp')}" alt=""><span class="gw-bless" id="gwbless"></span></button>
       <div class="gw-fx" id="gwfx"></div>
       ${GEAR_SLOTS.map((s) => `<button class="gw-slot ${s}" data-slot="${s}"></button>`).join('')}
+      <button class="chip" id="gwsum">ボーナス ›</button>
     </div>
-    <div class="gw-bless" id="gwbless"></div>
-    <div class="gw-total" id="gwtotal"></div>
-    <button class="btn" id="gwtoss">泉に投げる</button>
   </div>`);
   show(node);
   $('#back', node).onclick = () => { audio.tap(); showTitle(); };
-  const draw = () => {
-    $('#gwn', node).innerHTML = `<b>${g.list.length}</b> / ${GEAR_MAX}`;
-    for (const s of GEAR_SLOTS) {
-      const it = byId(g.on[s]), b = $(`.gw-slot.${s}`, node), fresh = gearFresh(s);
-      b.className = `gw-slot ${s} ${it ? `r${it.r}` : 'none'}`;
-      setHTML(b, `${it ? `${pic(it)}${stars(it.r)}` : `<span>${GEAR_SLOT_NAME[s]}</span>`}${fresh ? '<b class="mn-badge">NEW</b>' : ''}`);
-    }
-    setHTML($('#gwbless', node), g.well ? `泉の恵み<b>★5 の出やすさ ×${blessing().toFixed(3)}</b>` : '要らないものを泉に投げると、良いものが出やすくなる');
-    setHTML($('#gwtotal', node), totalHTML(wornTotal()));
-    $('#gwtoss', node).disabled = !g.list.some(canSink);
-  };
-  draw();
+  $('#gwn', node).innerHTML = `<b>${g.list.length}</b> / ${GEAR_MAX}`;
+  for (const s of GEAR_SLOTS) {
+    const it = byId(g.on[s]), b = $(`.gw-slot.${s}`, node);
+    b.classList.add(it ? `r${it.r}` : 'none');
+    b.innerHTML = `${it ? `${pic(it)}${stars(it.r)}` : `<span>${GEAR_SLOT_NAME[s]}</span>`}${gearFresh(s) ? '<b class="mn-badge">NEW</b>' : ''}`;
+  }
+  $('#gwbless', node).innerHTML = g.well ? `泉の恵み<b>★5 の出やすさ ×${blessing().toFixed(3)}</b>` : '泉を押して、要らないものを投げる';
   // 弧を描いて飛び、水に落ちると輪が広がる
   const throwIn = async (items) => {
     await new Promise((r) => requestAnimationFrame(() => r()));
@@ -103,7 +103,7 @@ export function showGear(toss = null) {
       if (!node.isConnected) return;
       const side = k % 2 ? 1 : -1, a = Math.random() * 6.28, d = 0.12 + 0.2 * Math.random();
       const tx = W.left - S.left + W.width * (0.5 + d * Math.cos(a)), ty = W.top - S.top + W.height * (0.6 + 0.1 * Math.sin(a));
-      const x0 = S.width * (0.5 + (one ? 0 : side * 0.42)), y0 = S.height * (one ? 1.75 : 1.2);
+      const x0 = S.width * (0.5 + (one ? 0 : side * 0.42)), y0 = S.height * 1.1;
       const im = el(`<img class="gw-fly" src="${gearImg(it)}" alt="">`);
       fx.appendChild(im);
       const N = 14, up = 70 + 40 * Math.random(), K = Array.from({ length: N + 1 }, (_, i) => { const t = i / N; return { transform: `translate(${(x0 + (tx - x0) * t).toFixed(1)}px, ${(y0 + (ty - y0) * t - up * 4 * t * (1 - t)).toFixed(1)}px) translate(-50%, -50%) rotate(${(t * 300 * side).toFixed(0)}deg) scale(${(1 - 0.45 * t).toFixed(2)})`, opacity: 1 }; });
@@ -119,7 +119,9 @@ export function showGear(toss = null) {
   node.addEventListener('click', (e) => {
     const t = e.target.closest('button');
     if (!t) return;
-    if (t.dataset.slot) { audio.tap(); showGearList(t.dataset.slot); } else if (t.id === 'gwpool' || t.id === 'gwtoss') { if (g.list.some(canSink)) { audio.tap(); showGearList(''); } }
+    if (t.dataset.slot) { audio.tap(); showGearList(t.dataset.slot); }
+    else if (t.id === 'gwpool') { audio.tap(); showGearList(''); }
+    else if (t.id === 'gwsum') { audio.tap(); sumSheet(); }
   });
   if (toss && toss.length) throwIn(toss);
   return node;
