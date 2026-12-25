@@ -55,6 +55,14 @@ export function plates(x, R, f, bone, ref, a, n, cols, o = {}) {
   for (let i = 0; i <= n; i++) { const t = Math.round(i / n * N), at = (j, k) => L[j][clamp(t + k, 0, N)], l = [at(0, 3), at(1, 1), at(2, -1), at(3, 1), at(4, 3)]; ink(x, l, u * 0.17, css(cols[0], 0.5), 0.8, 0.8); ink(x, l, u * 0.075, css(cols[0]), 0.8, 0.8); const h = l.map((_, j) => at(j, [5, 3, 1, 3, 5][j])); ink(x, h, u * 0.05, css(cols[4], 0.75), 0.4, 0.4); }
   x.restore(); x.strokeStyle = css(cols[0], 0.85); x.lineWidth = u * 0.07; for (const l of [L[0], L[4]]) { x.beginPath(); l.forEach((p) => x.lineTo(p[0], p[1])); x.stroke(); } x.restore();
 }
+// 竜の足：太い甲・短い 4 本の指（節が盛り上がる）・下へ曲がる鉤爪。人の手（rig.js の hand）は指が長く、竜に付けると人の腕に見えるので使わない。
+// at は足首の下（地面の少し上）、yaw は爪先の向き、k は大きさ
+export function drakeFoot(S, R, at, yaw, k, skin, o = {}) {
+  const Q = R.sub(at, yaw, o.pitch ?? 0, o.roll ?? 0, k), X = [-0.54, -0.19, 0.19, 0.54], A = [-15, -5, 5, 15], L = [0.86, 1, 1, 0.86], T = X.map((x, i) => { const a = A[i] * D2R, d = (t, y, r) => [x + Math.sin(a) * t * L[i], y, 0.36 + Math.cos(a) * t * L[i], r]; return [d(-0.1, 0.12, 0.3), d(0.3, 0.2, 0.275), d(0.62, 0.02, 0.24), d(0.84, -0.14, 0.2)]; });
+  const f = form(Q, [[[0, 0.42, -0.24, 0.5], [0, 0.2, 0.12, 0.6], [0, 0.08, 0.36, 0.56]], [[-0.3, 0.12, 0.0, 0.42], [-0.42, 0.06, 0.4, 0.34]], [[0.3, 0.12, 0.0, 0.42], [0.42, 0.06, 0.4, 0.34]], ...T], { k: 6, th: 8, bumps: T.map((t) => [t[1].slice(0, 3), V.add(t[1].slice(0, 3), [0.01, 0, 0]), 0.2, 0.16]) });
+  S.layer((x) => skin(x, f, o.gain ?? 1), { ol: o.ol ?? 3.4 });
+  S.layer((x) => { T.forEach((t, i) => { const p = t[3], a = A[i] * D2R, g = (u, y) => [p[0] + Math.sin(a) * u, p[1] + y, p[2] + Math.cos(a) * u]; horn(x, Q.l([g(0.02, 0.1), g(0.34, 0.1), g(0.6, -0.26)]), Q.u(...p.slice(0, 3)) * 0.17, o.cols, { lw: 2.8, lum: 0.14 }); }); }, { ol: 1.6, sh: 0.3 });
+}
 // 竜の翼（紙の上の座標）。s 肩・e ひじ・w 手首、F は指の骨 [しなりの控え点, 先] の並び、end は膜が体に付く所
 export function dragonWing(S, s, e, w, F, end, cols, bone, o = {}) {
   const lum = o.lum ?? 0.5, qd = (a, c, b, t) => [0, 1].map((i) => (1 - t) ** 2 * a[i] + 2 * t * (1 - t) * c[i] + t * t * b[i]), r = rng(o.seed || 5);

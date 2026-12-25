@@ -1,9 +1,9 @@
-// ズメイ：三つ首の竜。とぐろを巻いた蛇の体に、氷（左）・炎（中）・雷（右）の首が扇のように広がる。
+// ズメイ：三つ首の竜。四つ足の獣の体で座り（ビリービンの 1912 年の絵。民衆版画の決まりは「矢じりの長い尾と、かぎ爪の足」）、氷（左）・炎（中）・雷（右）の首が扇のように広がる。
 // コマ 0 首 3 本、1 氷の首が落ちた、2 炎の首だけ。落ちる首は zmeyhead（0 氷・1 雷）
-import { D2R, W, canvas, Scene, paint, horn, glow, css, tone, clamp, lerp, rng, curve, maskOf, scales } from './kit.js';
-import { Rig, V, form, seam, limb } from './rig.js';
+import { D2R, W, Scene, paint, path, horn, glow, css, tone, clamp, lerp, rng, curve, scales } from './kit.js';
+import { Rig, V, form, seam } from './rig.js';
 import { scaly, spikes } from './parts.js';
-import { dragonHead, dragonWing, plates } from './dragon.js';
+import { dragonHead, dragonWing, drakeFoot, plates } from './dragon.js';
 
 const SC = ['#010605', '#04201c', '#0c4a3c', '#2c8c68', '#a4ecc0'], BL = ['#160e06', '#5a4220', '#b0925a', '#ecd9a0', '#fffdf0'], WG = ['#020807', '#06261f', '#125044', '#2c9470', '#b4f4d0'], RIM = '#8affd0';
 // 首ごと：骨（付け根 → 頭の後ろ）、頭の向き、角・目・口の奥の色、切れる所（骨の上の位置）
@@ -59,23 +59,30 @@ export function zmey(f = 0) {
   // ---- 翼：首の後ろへ、左右に高く
   dragonWing(S, [440, 520], [318, 392], [262, 240], [[[250, 100], [196, 26]], [[140, 130], [52, 104]], [[90, 240], [16, 262]], [[110, 350], [34, 430]], [[190, 440], [104, 580]]], [410, 610], WG, SC, { lum: 0.36, d: 1, rim: RIM, claw: HN, seed: 11 });
   dragonWing(S, [566, 520], [690, 400], [742, 246], [[[756, 104], [812, 30]], [[868, 136], [950, 112]], [[914, 246], [984, 270]], [[894, 356], [968, 440]], [[812, 446], [898, 588]]], [596, 610], WG, SC, { lum: 0.42, d: -1, rim: RIM, claw: HN, seed: 4 });
-  // ---- 体：胸から下りて、とぐろを巻き、右の外へ尾の先が立つ
-  const ring = (a, r, y, w, k = 0.86) => [Math.sin(a * D2R) * r, y, Math.cos(a * D2R) * r * k, w];
-  // 真ん中の首は、体とひと続き（下から上へ）
-  const up = curve(FIRE.b, 10), trunk = [[0.3, 2.6, -1.8, 1.3], [0, 3.4, -0.6, 1.45], [0, 4.5, 0.25, 1.62], [0, 5.5, 0.75, 1.7], ...FIRE.b];
-  const coil = [ring(188, 1.9, 2.75, 1.24), ring(235, 2.2, 2.6, 1.16), ring(290, 2.45, 2.4, 1.1), ring(345, 2.55, 2.2, 1.06), ring(400, 2.65, 2.0, 1.04), ring(455, 2.85, 1.8, 1.02), ring(510, 3.05, 1.6, 1.0), ring(565, 3.25, 1.4, 1.0), ring(620, 3.5, 1.15, 0.98), ring(675, 3.7, 0.92, 0.95), ring(725, 3.85, 0.8, 0.88), ring(770, 4.2, 0.75, 0.76), [4.9, 0.8, 0.5, 0.6], [5.7, 1.3, 0.4, 0.46], [6.1, 2.4, 0.6, 0.34], [6.0, 3.6, 0.5, 0.23], [5.6, 4.5, 0.4, 0.13]];
-  const tp = R.p(5.6, 4.5, 0.4);
-  S.layer((x) => { for (const [a, l, w] of [[-96, 74, 15], [-140, 50, 11], [-52, 50, 11]]) { const d = a * D2R; horn(x, [[tp[0], tp[1] + 8], [tp[0] + Math.cos(d) * l * 0.6, tp[1] + Math.sin(d) * l * 0.6], [tp[0] + Math.cos(d + 0.25) * l, tp[1] + Math.sin(d + 0.25) * l]], w, HN, { lw: 2.6, lum: 0.06 }); } }, { ol: 2.6, sh: 0 });
+  // ---- 尾：腰の後ろから右の外へ回って立ち、先は矢じり
+  const T = [[0.4, 1.9, -2.6, 1.3], [2.2, 1.2, -3.3, 1.08], [4.2, 0.75, -2.7, 0.86], [5.5, 0.6, -1.2, 0.68], [6.1, 1.0, 0.2, 0.52], [6.35, 2.1, 0.7, 0.38], [6.05, 3.4, 0.5, 0.26], [5.75, 4.3, 0.3, 0.17]];
+  { const l = R.l([[5.72, 4.0, 0.3], [6.62, 4.05, 0.3, 1], [5.95, 4.75, 0.25], [5.35, 6.0, 0.2, 1], [5.2, 4.7, 0.25], [4.72, 3.85, 0.3, 1], [5.72, 4.0, 0.3]].map((q) => q)), sp = spikes(R, T, Array.from({ length: 19 }, (_, i) => [0.06 + i * 0.045, 0, 0.6 - i * 0.018, 0.14 - i * 0.003]), { cols: HN, ref: [0.2, 1, 0], ribs: 0, lum: 0.04, lean: 0.6 });
+    S.layer((x) => { path(x, l); const a = R.p(4.8, 4, 0.3), b = R.p(6.5, 5, 0.3), g = x.createLinearGradient(a[0], a[1], b[0], b[1]); [HN[3], HN[2], HN[1], HN[0]].forEach((c, i) => g.addColorStop([0, 0.35, 0.75, 1][i], c)); x.fillStyle = g; x.fill(); const m = R.l([[5.72, 4.0, 0.3], [5.6, 5.0, 0.25], [5.35, 6.0, 0.2]]); x.beginPath(); m.forEach((q) => x.lineTo(q[0], q[1])); x.lineWidth = 5; x.strokeStyle = HN[0]; x.stroke(); x.lineWidth = 1.8; x.strokeStyle = HN[3]; x.stroke(); }, { ol: 3.2 });
+    sp.back(S); scaly(S, form(R, [T], { k: 9, th: 10 }), SC, { rim: RIM, size: 9, gain: 0.8, ol: 4 }); sp.front(S); }
   if (f < 1) neck(S, R, ICE); else { neck(S, R, ICE, 0, CUT); stump(S, R, ICE); }
   if (f < 2) neck(S, R, BOLT); else { neck(S, R, BOLT, 0, CUT); stump(S, R, BOLT); }
-  { const nk = nape(R, up, FIRE); nk.back(S); const sp = spikes(R, coil, Array.from({ length: 30 }, (_, i) => [0.04 + i * 0.031, 0, 0.62 - i * 0.012, 0.15 - i * 0.002]), { cols: HN, ref: [0, 1, 0], ribs: 0, lum: 0.04, lean: 0.5 }); sp.back(S);
-    const rib = [5.0, 4.4, 3.8].flatMap((y) => [-1, 1].flatMap((s) => seam([[1.1 * s, y + 0.5, 0.4], [1.45 * s, y, 0.9], [1.0 * s, y - 0.35, 1.5]], 0.13, -0.2)));
-    const front = maskOf((y) => { for (const q of curve(coil, 10)) if (q[2] > 1.2) { const p = R.p(...q); y.beginPath(); y.arc(p[0], p[1], p[2] * 1.03, 0, 7); y.fill(); } });
-    const put = (x, list) => { const c = canvas(), y = c.getContext('2d'); list(y); const im = y.getImageData(0, 0, W, W); for (let q = 0; q < front.length; q++) if (front[q]) im.data[q * 4 + 3] *= 1 - front[q]; y.putImageData(im, 0, 0); x.save(); x.globalCompositeOperation = 'source-atop'; x.drawImage(c, 0, 0); x.restore(); };
-    scaly(S, form(R, [trunk, coil, [trunk[0], coil[0]]], { k: 11, th: 13, bumps: [...rib, ...[0.62, -0.62].flatMap((k) => seam(up.filter((_, i) => i > 6 && i % 8 === 0).map((q) => V.add(q.slice(0, 3), [k * q[3], 0, q[3] * 0.6])), 0.08, -0.14))] }), tint(FIRE, up.map((q) => R.p(...q)), 0, 1), { rim: RIM, size: 9.6, ol: 4, over: (x, m) => put(x, (y) => plates(y, R, m, trunk.slice(1), VN, 42, 42, BL, { gain: 0.98, rim: RIM })) }); sp.front(S); nk.front(S); }
-  // ---- 腕：とぐろに爪を立てる
-  const arm = (s) => { const A = [[1.35 * s, 5.8, 1.1, 0.8], [2.5 * s, 4.9, 1.6, 0.56], [2.35 * s, 3.75, 2.75, 0.38], [2.2 * s, 3.1, 3.25, 0.3]]; scaly(S, form(R, [A.slice(0, 3)], { k: 8, th: 9, bumps: [...seam([[1.7 * s, 6.1, 1.7], [2.6 * s, 5.2, 2.1], [2.7 * s, 4.4, 2.4]], 0.13, -0.2)] }), SC, { rim: RIM, size: 8.5, gain: 0.98, ol: 3.6 }); limb(S, R, [A[2], A[3]], { at: V.add(A[3].slice(0, 3), [0, -0.1, 0.1]), rot: [10 * s, -30, 0], k: 0.8, spread: 21, curl: 30, side: -s, thin: 1, len: 0.95 }, skin, { claw: { len: 0.6, w: 0.12, cols: HN }, ol: 3 }); };
-  arm(-1); arm(1);
+  // ---- 体：真ん中の首は、胴とひと続き（下から上へ）。蛇腹はのどから腹の真ん中だけで、肩との間に鱗の帯を残す
+  const up = curve(FIRE.b, 10), trunk = [[0, 1.6, -1.9, 1.7], [0, 2.6, -1.1, 1.9], [0, 3.9, -0.2, 1.88], [0, 5.2, 0.55, 1.78], ...FIRE.b];
+  const foot = (at, yaw, k, g) => drakeFoot(S, R, at, yaw, k, skin, { cols: HN, gain: g });
+  // 後ろ足：座って左右へ張り出した太もも
+  const hind = (s) => { const A = [[1.5 * s, 2.2, -1.5, 1.42], [2.75 * s, 2.2, -0.3, 1.24], [3.15 * s, 1.1, 0.4, 0.84], [2.95 * s, 0.7, 0.3, 0.6]], g = s > 0 ? 0.92 : 0.84;
+    scaly(S, form(R, [A], { k: 10, th: 10, bumps: [...seam([[2.0 * s, 3.5, -0.6], [3.1 * s, 3.1, 0.3], [3.7 * s, 2.0, 0.7]], 0.17, -0.22), ...seam([[1.9 * s, 3.0, 0.1], [2.8 * s, 2.5, 0.9], [3.2 * s, 1.6, 1.3]], 0.14, -0.18)] }), SC, { rim: RIM, size: 9.4, gain: g, ol: 4 }); foot([3.15 * s, 0.5, 0.7], 26 * s, 1.0, g); };
+  hind(-1); hind(1);
+  { const nk = nape(R, up, FIRE); nk.back(S);
+    // 胸の筋・あばら
+    const rib = [4.6, 3.7, 2.8].flatMap((y) => [-1, 1].flatMap((s) => seam([[1.75 * s, y + 0.5, 0.3], [1.65 * s, y, 1.1], [1.15 * s, y - 0.4, 1.6]], 0.14, -0.2)));
+    scaly(S, form(R, [trunk], { k: 11, th: 13, bumps: [...rib, ...[0.62, -0.62].flatMap((k) => seam(up.filter((_, i) => i > 6 && i % 8 === 0).map((q) => V.add(q.slice(0, 3), [k * q[3], 0, q[3] * 0.6])), 0.08, -0.14))] }), tint(FIRE, up.map((q) => R.p(...q)), 0, 1), { rim: RIM, size: 9.6, ol: 4, over: (x, m) => plates(x, R, m, trunk, [0.1, -0.35, 0.94], 27, 42, BL, { gain: 0.98, rim: RIM }) });
+    nk.front(S); }
+  // 前足：脇腹の肩から、まっすぐ下りて踏ん張る太い柱
+  const fore = (s) => { const X = s < 0 ? -2.62 : 2.15, A = [[X, 5.2, 0.15, 0.92], [X + 0.3 * s, 4.2, 0.2, 0.86], [X + 0.2 * s, 3.0, 0.65, 0.62], [X, 1.9, 1.3, 0.5], [X, 1.2, 1.5, 0.52]], g = s > 0 ? 1 : 0.92;
+    scaly(S, form(R, [A], { k: 9, th: 10, bumps: [...seam([[X - 0.2 * s, 6.0, 0.8], [X + 0.5 * s, 5.2, 1.0], [X + 0.75 * s, 4.1, 0.9]], 0.15, -0.22), ...seam([[X - 0.3 * s, 5.2, 1.1], [X + 0.15 * s, 4.4, 1.2], [X + 0.3 * s, 3.5, 1.2]], 0.13, -0.18), ...seam([[X + 0.45 * s, 3.2, 1.1], [X + 0.3 * s, 2.5, 1.6], [X + 0.2 * s, 1.8, 1.85]], 0.1, -0.14)] }), SC, { rim: RIM, size: 8.8, gain: g, ol: 4 });
+    foot([X, 0.72, 1.8], 8 * s, 1.2, g); };
+  fore(-1); fore(1);
   // ---- 真ん中の頭
   const m = head(S, R, FIRE);
   return S.finish({ fit: false, edge: '#b8ffe0', edgeA: 0.75, glow: [[500, 470, 480, '#0c8a66', 0.34], [m[0], m[1], 170, '#ff7a20', 0.45]] });
