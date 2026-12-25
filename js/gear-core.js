@@ -37,8 +37,8 @@ export const GEAR_RANKS = [
   { w: 2, n: 4, k: 1, lo: 0.8, drop: 200 },
   { w: 0.05, n: 5, k: 1.25, lo: 0.8, drop: 3000 },
 ];
-// 出やすさの段：HEAT は桁ごと。幸運（ステータスの値。1 が +0%）は 2 倍ごと、泉は桁ごとに、少しだけ効く。STEP^(レア度 × 段) を重みに掛ける
-const STEP = 1.2, LUCK_K = 0.2, WELL_K = 0.16;
+// 出やすさの段：HEAT は桁ごと。幸運（ステータスの値。1 が +0%）は 2 倍ごと、泉は桁ごと。幸運 +140% と泉の恵み 1 万の両方で、★6 が 3 倍ほど出やすくなる強さ（ユーザーが選んだ値）。STEP^(レア度 × 段) を重みに掛ける
+const STEP = 1.2, LUCK_K = 0.8, WELL_K = 0.5;
 export const gearLevel = (heat, luck = 1, well = 0) => Math.log10(1 + heat) + LUCK_K * Math.log2(Math.max(1, luck)) + WELL_K * Math.log10(1 + well / 10);
 // HEAT ごとの、出るレア度の上限：[この HEAT から, ★いくつまで]。攻略の段階（低い HEAT）では、弱く、運のブレも小さくする。
 // やり込むほど上が開くので、最大の強さは削らない（ユーザーの希望）
