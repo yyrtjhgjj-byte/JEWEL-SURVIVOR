@@ -403,7 +403,7 @@ STAGES.push({
   // 名前は、ペルーダ（la Velue）のいちばん古い記録『La Velue, Légende sarthoise』（1889 年、ル・マン）の一節。英語名の欄はその原文。
   // pair：箱が 2 つ出て、開けられるのは片方だけ（hazards5.js）
   id: 'huisne', no: 25, chapter: 5, name: '其の一刺し、死に至る', en: 'dont la piqûre était mortelle', count: true, time: 180,
-  desc: '毒針の獣が棲む川。宝箱は 2 つ出て、開けられるのは片方だけ。',
+  desc: '毒針の獣が棲む川。2 つの宝箱は片方だけ開く。',
   hazard: 'nest', rubble: 'ark', pair: true, hazardText: '瓦礫・2 つの宝箱', hp: 5.2, dmg: 3.2, reward: 50000, bgm: 'dragon', finalBgm: 'peluda',
   pal: { bg: '#0a140c', grid: '130,210,110', mark: '180,240,140', dust: '215,250,190', glow: 'rgba(90,190,60,0.2)', accent: '#a8e05a' },
   tint: '#4a7a34',

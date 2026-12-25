@@ -7,6 +7,8 @@ const KEY = 'jewel-survivor-save-v1';
 let bad = 0;
 const say = (ok, name, v = '') => { if (!ok) bad++; console.log(`${ok ? 'ok' : 'NG'}  ${name}${v ? `  ${typeof v === 'string' ? v : JSON.stringify(v)}` : ''}`); };
 (async () => {
+  // 最後のステージの番号（全ステージのクリアで開くものを見る）
+  const LAST = (await import('../../js/stages.js')).STAGES.length;
   const b = await chromium.launch();
   // no 番を初めてクリアしたリザルト。no が 0 ならホーム。crash：リザルトの前に落ちて、次の起動で精算されたところ
   const open = async (no, size = [390, 844], crash, beasts) => {
@@ -84,9 +86,9 @@ const say = (ok, name, v = '') => { if (!ok) bad++; console.log(`${ok ? 'ok' : '
     () => flow(22, '#home', ['next', 'go'], 'CHAOS[次へ] 賢者の石の精製[開く・あとで]', '上位工房のシート', SE),
     () => flow(22, '#stage', ['next', 'next'], 'CHAOS[次へ] 賢者の石の精製[開く・あとで]', 'ステージ選択', LOW),
     // 最後のステージ：あとから足した百獣が現れる
-    () => flow(24, '#home', ['go'], '新しい百獣[開く・あとで]', '百獣', SE, { ruby: 1 }),
+    () => flow(LAST, '#home', ['go'], '新しい百獣[開く・あとで]', '百獣', SE, { ruby: 1 }),
     // 見せないと決めたものだけのクリア
-    ...[2, 7, 9, 10, 14, 23].map((no) => async () => { const p = await open(no); await p.click('#home'); say(await none(p) && !(await left(p)), `STAGE ${no}：出ない`); await p.context().close(); }),
+    ...[2, 7, 9, 10, 14, 23, 24].map((no) => async () => { const p = await open(no); await p.click('#home'); say(await none(p) && !(await left(p)), `STAGE ${no}：出ない`); await p.context().close(); }),
     // リザルトで閉じても、次に開いたホームで出る。割れたあとはもう出ない
     async () => {
       const p = await open(4);

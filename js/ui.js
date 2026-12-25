@@ -20,7 +20,7 @@ import { audio } from './audio.js';
 import { save, persist, resetSave, exportSave, parseBackup, importSave } from './save.js';
 import { ROUGH, ROUGH_IDS, totalRough, GRADES, COLLECTION_IDS, pickKey, pickRoughs } from './atelier.js';
 import { syncNav, refreshNav, showHub, NAV } from './menu.js';
-import { gearState, gearOpen, sixReady, gearStrip } from './gear.js';
+import { gearState, gearOpen, sixReady, gearStrip, revealGear } from './gear.js';
 import { GEAR6_COST } from './gear-core.js';
 import { stageScene, stageSceneCached } from './scene-art.js';
 import { showcaseBack, showcaseFront } from './case-art.js';
@@ -3035,8 +3035,10 @@ export function results(res, cleared, extra) {
         <button class="btn" id="home">TITLE</button>
       </div>
     </div>`);
-  if (extra.gear) $('#rows', node).before(gearStrip(extra.gear));
+  if (extra.gear) $('#rows', node).before(gearStrip(extra.gear.items));
   show(node);
+  // 鑑定は必ず先に見せる（ユーザーの指定）：リザルトの上に開き、終わるまで先へ進めない
+  const seen = extra.gear && new Promise((ok) => revealGear(extra.gear.items, extra.gear.sunk, ok));
   guard($('.rbtns', node), 1500);
   // 初めて開いた画面・モードがあれば、押した先へ行く前に見せる
   const leave = (go) => {
@@ -3074,6 +3076,7 @@ export function results(res, cleared, extra) {
     setTimeout(() => ($('.bar i', r).style.width = (v / total) * 100 + '%'), 300);
   }
   (async () => {
+    if (seen) { await seen; guard($('.rbtns', node), 900); }
     for (const r of rowsEl.querySelectorAll('.rrow')) {
       await wait(160);
       r.classList.add('show');

@@ -21,12 +21,13 @@ export const GEAR_FX = {
   maxHp: { t: '最大HP', v: 0.45 },
   taken: { t: '被ダメージ軽減', v: 0.14 },
   healUp: { t: '回復量', v: 0.45 },
-  moveSpeed: { t: '移動速度', v: 0.07 },
+  // off：もう出ない（ユーザーの指定）。前に手に入れた分の効果はそのまま
+  moveSpeed: { t: '移動速度', v: 0.07, off: true },
   growth: { t: '経験値', v: 0.3 },
   greed: { t: '獲得コイン', v: 0.45 },
   luck: { t: '幸運', v: 0.4 },
 };
-const FX_IDS = Object.keys(GEAR_FX);
+const FX_IDS = Object.keys(GEAR_FX).filter((k) => !GEAR_FX[k].off);
 // レア度 1〜6：w 出やすさ、n 効果の数、k 値の大きさ、lo 値の下限（上限を 1 として）、drop 泉に投げたときに増える恵み
 export const GEAR_RANKS = [
   { w: 40, n: 1, k: 0.2, lo: 0.55, drop: 1 },
