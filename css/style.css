@@ -3596,6 +3596,7 @@ html.lite .sl-marquee::before, html.lite .sl-marquee::after { animation: none; }
 .gw-slot .pl { position: absolute; left: 0; right: 0; top: var(--f); transform: translateY(-50%); text-align: center; font: 600 12px/1 var(--font-jp); color: #aeb4c6; }
 .gw-slot .gs { font-size: clamp(9px, 2.9cqw, 12px); }
 .gw-slot .mn-badge { top: calc(var(--f) + 7%); right: auto; left: 50%; transform: translateX(-50%); }
+.gw-slot.neck .mn-badge { top: calc(var(--f) + 4.5%); }
 .gw-slot:active .gw-set { transform: translateY(1px); } .gw-cell:active { transform: translateY(1px); }
 /* 泉の手前の床：恵みと、効果の合計 */
 .gw-mid { position: absolute; left: 34%; right: 34%; top: 70.3%; display: grid; justify-items: center; gap: 8px; }
