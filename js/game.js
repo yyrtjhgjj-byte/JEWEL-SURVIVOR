@@ -29,7 +29,8 @@ import { spriteOf, putEnemy, bakedArt, drawPlayer, xpSprite, itemSprite, roughSp
 import { audio, FEVER_TEMPO } from './audio.js';
 import { drawCircleWarn, warnLine } from './gimmick-kit.js';
 import './zmey.js';
-import { beginDuel, resumeDuel, stepScene, stepArena, drawDuelFloor, drawDuelWall, drawScene, dragonAir, dragonWarn, duelAvoid } from './duel.js';
+import { drawNeedles } from './peluda.js';
+import { beginDuel, resumeDuel, stepScene, stepArena, drawDuelFloor, drawDuelWall, drawScene, duelWon, dragonAir, dragonWarn, duelAvoid } from './duel.js';
 import { diagNote, diagQuality } from './diag.js';
 import { save } from './save.js';
 
@@ -1774,7 +1775,7 @@ export class Game {
       // 白鷲：当てた分は弱めて大蟇へ渡す（範囲攻撃が両方に当たって倍の速さで削れないように）
       if (e.shareMul) amount *= e.shareMul;
       e = e.shareTo;
-    }
+    } else if (e.thick) amount *= e.thick; // 硬い体（ペルーダ。弱点の尾は shareTo の的）
     if (e.segment) {
       // 胴体へのダメージは頭へ
       this.hitGlow(e);
@@ -1877,7 +1878,7 @@ export class Game {
         // 通常ヒットは敵ごとにまとめて表示（数字の洪水を防ぐ）
         e.dmgAcc = (e.dmgAcc || 0) + dmg;
         if (this.clock - (e.dmgShowT || -1) > 0.3 || e.hp <= 0) {
-          this.fx.text(at.x, at.y - at.r, e.dmgAcc, { size: 15, color: '#ece8ff', life: 0.55 });
+          this.fx.text(at.x, at.y - at.r, e.dmgAcc, at.weak ? { size: 20, color: '#ffd24a', life: 0.6 } : { size: 15, color: e.thick < 0.8 ? '#9a9cb0' : '#ece8ff', life: 0.55 });
           e.dmgAcc = 0;
           e.dmgShowT = this.clock;
         }
@@ -2014,6 +2015,7 @@ export class Game {
       this.boss = other;
       this.hooks.bossBar(other);
     }
+    if (this.duel) duelWon(this, e);
     this.fx.shake(20);
     this.fx.screenFlash(0.9);
     this.fx.confetti(e.x, e.y, 80, 500);
@@ -3163,7 +3165,7 @@ export class Game {
       drawCircleWarn(ctx, w.x, w.y, w.r, Math.min(1, w.t / w.T), w.color);
     }
     this.hazards.drawWarns(ctx);
-    if (this.duel && this.boss && this.boss.nd) dragonWarn(ctx, this.boss);
+    if (this.duel && this.boss && this.boss.nd) dragonWarn(ctx, this.boss, this);
 
     // 敵と自機は攻撃エフェクトより上に描く（エフェクトが重なっても見失わないように）
     // てき
@@ -3338,7 +3340,9 @@ export class Game {
 
     // てきの たま
     ctx.globalCompositeOperation = 'lighter';
+    let needles = 0;
     for (const b of this.ebullets) {
+      if (b.needle !== undefined) { needles++; continue; }
       if (!this.inView(b, 20)) continue;
       if (b.stop > 0) { const q = b.r * 0.9; ctx.globalAlpha = 0.5; ctx.drawImage(dotSprite(b.color), b.x - q, b.y - q, q * 2, q * 2); ctx.globalAlpha = 1; continue; }
       const s = b.r * 2.2;
@@ -3348,7 +3352,7 @@ export class Game {
     // 敵弾は 黒の外縁 → 白の縁 → 色の芯 の順に重ねる（どんな背景・エフェクトの上でも見えるように）
     const vis = this._eb || (this._eb = []);
     vis.length = 0;
-    for (const b of this.ebullets) if (this.inView(b, 20) && !(b.stop > 0)) vis.push(b);
+    for (const b of this.ebullets) if (b.needle === undefined && this.inView(b, 20) && !(b.stop > 0)) vis.push(b);
     for (const b of this.ebullets) {
       // 置く所の印（破線の輪）と、飛び出す直前に縮む輪
       const near = b.stop > 0 ? 0 : b.wait > 0 && b.wait < 0.4 ? b.wait / 0.4 : -1;
@@ -3359,6 +3363,7 @@ export class Game {
       ctx.beginPath(); ctx.arc(b.x + (b.stop > 0 ? b.vx * b.stop : 0), b.y + (b.stop > 0 ? b.vy * b.stop : 0), near ? b.r * (0.8 + 1.8 * near) : b.r, 0, TAU); ctx.stroke();
       if (!near) ctx.setLineDash([]);
     }
+    if (needles) drawNeedles(ctx, this);
     const disc = (grow, color) => {
       ctx.fillStyle = color;
       ctx.beginPath();

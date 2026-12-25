@@ -12,6 +12,7 @@ const Q = (s) => document.querySelector(s);
 export function tutStart(h) {
   // 川の竜（箱が 3 つずつ）では、箱のそろえ方だけを初回に話す
   if (h.g.stage.trio) { h.s.tut = 99; h.s.trioTip = !save.seen.trioTip; return; }
+  if (h.g.stage.pair) { h.s.tut = 99; h.s.pairTip = !save.seen.pairTip; return; }
   h.s.tut = save.seen.nestTut && !h.g.stage.tut ? 99 : 0;
 }
 // 世界の座標 → 画面の座標
@@ -71,6 +72,17 @@ export function tutStep(h, dt) {
     // 3 つの箱と、上の秒数がちょうど入る枠
     const at = s.boxes.slice(-3).map((b) => toScreen(g, b.x, b.y, 0)), z = g.zoom, x0 = Math.min(...at.map((q) => q.x)) - 38 * z, x1 = Math.max(...at.map((q) => q.x)) + 38 * z, y0 = Math.min(...at.map((q) => q.y)) - 54 * z, y1 = Math.max(...at.map((q) => q.y)) + 34 * z;
     tip(g, { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }, '3 つの宝箱', '<p>開けるかどうかは、1 つずつ選べる。開けるたびに残り時間が飛ぶ。</p><p>同じ 3 つの中身が <b>2 つそろう</b>と、その中身を<b>もう 1 回</b>もらえる。<b>3 つそろう</b>と <b>JACKPOT</b>。</p>', '開ける');
+    return;
+  }
+  if (s.pairTip) {
+    s.tutHold = s.boxes.length > 0;
+    if (g.bot || g.noRender) { s.pairTip = s.tutHold = false; return; }
+    if (s.boxes.length < 2 || s.boxes.some((b) => !b.pick || !b.pick.done)) return;
+    s.pairTip = s.tutHold = false;
+    save.seen.pairTip = true;
+    // 2 つの箱と、上の中身・秒数がちょうど入る枠
+    const at = s.boxes.slice(-2).map((b) => toScreen(g, b.x, b.y, 0)), z = g.zoom, x0 = Math.min(...at.map((q) => q.x)) - 58 * z, x1 = Math.max(...at.map((q) => q.x)) + 58 * z, y0 = Math.min(...at.map((q) => q.y)) - 86 * z, y1 = Math.max(...at.map((q) => q.y)) + 34 * z;
+    tip(g, { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }, '2 つの宝箱', '<p>開けられるのは<b>片方だけ</b>。開けると、もう片方は川に流される。</p><p>開けずに、次の瓦礫を掘ってもいい。</p>', '始める');
     return;
   }
   if (s.tut > 3) return;

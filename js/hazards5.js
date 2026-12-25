@@ -44,6 +44,20 @@ function spin(id) {
 }
 const canEvo = (g) => g.weapons.some((w) => !w.evolved);
 
+// 針の獣（stage.pair）：瓦礫 1 つから箱が 2 つ出て、中身が先に見える。片方を開けると、もう片方は川に流される（方舟に乗れるのは片方だけ）。
+// 箱の pick が、上で回っている中身（止まるまで開かない）、wash が流されてからの秒数
+const PAIR = { fan: 1.26, d: 112 };
+function stepPicks(h, dt) {
+  for (const b of h.s.boxes) {
+    const R = b.pick;
+    if (!R || R.done || !b.land) continue;
+    R.t += dt;
+    const u = Math.min(1, R.t / NEST_SET.reel), pos = (R.list.length - 1) * (1 - (1 - u) ** 2.6);
+    if (Math.floor(pos + 0.5) !== Math.floor(R.pos + 0.5)) audio.slotTick(Math.floor(pos) % 8);
+    R.pos = pos;
+    if (u >= 1) { R.done = true; R.t = 0; const k = ID[R.id].k; if (k === 0) audio.slotStop(2); else if (k === 1) audio.slotLine(1); else audio.slotBig(); }
+  }
+}
 // 川の竜（stage.trio）：瓦礫 1 つから箱が 3 つ出る。同じ組の中身が 2 つそろうとその中身をもう 1 回、3 つそろうと JACKPOT。
 // s.sets は 組の番号 → { got 決まった中身の並び, left まだ開けていない数, hit そろった知らせ }
 const TRIO = { n: 3, fan: 0.78, d: 112, show: 2.6 };
@@ -147,6 +161,14 @@ function moveBoxes(h, dt) {
   moveCases(h, dt);
   for (const b of s.boxes) {
     b.t += dt;
+    if (b.wash !== undefined) {
+      // 流されていく：下流（右）へ、揺れながら沈む
+      b.wash += dt;
+      b.x += (60 + b.wash * 260) * dt; b.y += Math.sin(b.wash * 9) * 26 * dt; b.z = 0;
+      if (Math.random() < dt * 26) g.fx.add(b.x + rand(-20, 20), b.y + 14, rand(-60, 40), rand(-130, -40), 0.5, rand(4, 9), pick(['#bff6ea', '#6fe0c8']), 'dot', { g: 380 });
+      if (b.wash > 1.2) b.gone = true;
+      continue;
+    }
     if (b.take !== undefined) {
       b.take += dt;
       const e = g.boss, k = Math.min(1, b.take / 1.5);
@@ -161,8 +183,9 @@ function moveBoxes(h, dt) {
     b.y = b.y0 + (b.y1 - b.y0) * k;
     b.z = Math.sin(k * Math.PI) * 62;
     if (k >= 1 && !b.land) { b.land = true; g.fx.ring(b.x, b.y + 10, 6, 46, 0.25, '#ffe9a0', 4); audio.coinDrop(); }
-    if (b.t > 0.55 && !s.tutHold && (p.x - b.x) ** 2 + (p.y - b.y) ** 2 < (p.r + 22) ** 2) { b.gone = true; NEST.open(h, b); }
+    if (b.t > 0.55 && !s.tutHold && !(b.pick && !b.pick.done) && (p.x - b.x) ** 2 + (p.y - b.y) ** 2 < (p.r + 22) ** 2) { b.gone = true; NEST.open(h, b); }
   }
+  stepPicks(h, dt);
   s.boxes = s.boxes.filter((b) => !b.gone);
 }
 
@@ -190,7 +213,7 @@ const NEST = {
   // 途中保存：開けた数・掘った瓦礫・まだ開けていない箱（戻ったら自機のそばに置く）・まだ決まっていない中身
   save(h) {
     const s = h.s;
-    return { opens: s.opens, skip: s.skip, wait: s.wait, boxes: s.boxes.filter((b) => b.take === undefined).map((b) => b.set || 0), reels: [...(s.reel && !s.reel.done ? [s.reel] : []), ...s.reels].map((r) => [r.id, r.set || 0]), sets: [...s.sets].map(([k, S]) => [k, S.got]), dug: [...s.dug] };
+    return { opens: s.opens, skip: s.skip, wait: s.wait, boxes: s.boxes.filter((b) => b.take === undefined && b.wash === undefined).map((b) => (b.pick ? [b.set, b.pick.id] : b.set || 0)), reels: [...(s.reel && !s.reel.done ? [s.reel] : []), ...s.reels].map((r) => [r.id, r.set || 0]), sets: [...s.sets].map(([k, S]) => [k, S.got]), dug: [...s.dug] };
   },
   load(h, v) {
     const s = h.s, p = h.g.player;
@@ -205,7 +228,7 @@ const NEST = {
     s.setNo = Math.max(0, ...s.sets.keys());
     // v395 までの保存は、箱が数だけ・中身が id だけ
     const boxes = Array.isArray(v.boxes) ? v.boxes : Array(v.boxes || 0).fill(0);
-    boxes.forEach((set, i) => { const a = -Math.PI / 2 + i * 0.9, d = 92 + Math.floor(i / 7) * 70, x = p.x + Math.cos(a) * d, y = p.y + Math.sin(a) * d; s.boxes.push({ x, y, x0: x, y0: y, x1: x, y1: y, t: 0, set }); });
+    boxes.forEach((q, i) => { const [set, id] = Array.isArray(q) ? q : [q], a = -Math.PI / 2 + i * 0.9, d = 92 + Math.floor(i / 7) * 70, x = p.x + Math.cos(a) * d, y = p.y + Math.sin(a) * d; s.boxes.push({ x, y, x0: x, y0: y, x1: x, y1: y, t: 0, set, ...(ID[id] ? { pick: { ...spin(id), t: NEST_SET.reel } } : {}) }); s.setNo = Math.max(s.setNo, set); });
     for (const q of v.reels || []) { const [id, set] = Array.isArray(q) ? q : [q, 0]; if (ID[id]) s.reels.push({ ...spin(id), set }); }
   },
   // 画面の時計に足す分（箱を開けたとき）
@@ -258,9 +281,11 @@ const NEST = {
         s.dug.add(rubKey(on));
         // 箱は、掘った人から離れる向きへ飛び出す（出た瞬間に開いてしまわないように。開けるかどうかは自分で決める）
         // 初めての説明を出すときは、説明が上に収まるように下へ
-        const a = s.trioTip || s.tut === 1 ? Math.PI / 2 : p.moving ? Math.atan2(p.dirY, p.dirX) : Math.atan2(on.y - p.y, on.x - p.x) || rand(TAU), trio = g.stage.trio, d = trio ? TRIO.d : 92, set = trio ? ++s.setNo : 0;
+        const a = s.trioTip || s.pairTip || s.tut === 1 ? Math.PI / 2 : p.moving ? Math.atan2(p.dirY, p.dirX) : Math.atan2(on.y - p.y, on.x - p.x) || rand(TAU), trio = g.stage.trio, pair = g.stage.pair, d = trio ? TRIO.d : pair ? PAIR.d : 92, set = trio || pair ? ++s.setNo : 0, n = trio ? TRIO.n : pair ? 2 : 1, ids = [];
         if (trio) s.sets.set(set, { got: [], t: 0 });
-        for (let i = 0; i < (trio ? TRIO.n : 1); i++) { const q = a + (trio ? (i - 1) * TRIO.fan : 0); s.boxes.push({ x: on.x, y: on.y, x0: on.x, y0: on.y, x1: p.x + Math.cos(q) * d, y1: p.y + Math.sin(q) * d, ox: Math.cos(q) * d, oy: Math.sin(q) * d, t: -0.09 * i, set }); }
+        // 2 つの箱の中身は、必ず違うもの
+        while (pair && ids.length < 2) { const id = weightedPick(LOOTS.filter((l) => !ids.includes(l.id) && (l.id !== 'evo' || canEvo(g))), (l) => l.w).id; ids.push(id); }
+        for (let i = 0; i < n; i++) { const q = a + (trio ? (i - 1) * TRIO.fan : pair ? (i - 0.5) * PAIR.fan : 0); s.boxes.push({ x: on.x, y: on.y, x0: on.x, y0: on.y, x1: p.x + Math.cos(q) * d, y1: p.y + Math.sin(q) * d, ox: Math.cos(q) * d, oy: Math.sin(q) * d, t: -0.09 * i, set, ...(pair ? { pick: spin(ids[i]) } : {}) }); }
         g.fx.burst(on.x, on.y, '#ffd24a', 26, 320, 0.7, 13);
         g.fx.ring(on.x, on.y, 10, 90, 0.4, '#ffc94a', 6);
         for (let i = 0; i < 14; i++) g.fx.add(on.x + rand(-20, 20), on.y, rand(-190, 190), rand(-300, -120), 0.8, rand(4, 9), pick(dust(g.stage.rubble, on.v)), 'conf', { g: 700, drag: 0.98 });
@@ -306,8 +331,14 @@ const NEST = {
     s.skip += cost;
     s.rate = Math.max(9, s.skip / NEST_SET.roll);
     s.opens++;
-    const pool = LOOTS.filter((l) => l.id !== 'evo' || canEvo(g));
-    s.reels.push({ ...spin(weightedPick(pool, (l) => l.w).id), set: b.set || 0 });
+    if (b.pick) {
+      // 中身はもう見えているので、すぐ決まる。残った方は流される
+      s.reels.push({ ...b.pick, t: NEST_SET.reel, done: false, set: 0 });
+      for (const o of s.boxes) if (o !== b && o.set === b.set && o.pick && o.wash === undefined) { o.wash = 0; audio.whoosh(); }
+    } else {
+      const pool = LOOTS.filter((l) => l.id !== 'evo' || canEvo(g));
+      s.reels.push({ ...spin(weightedPick(pool, (l) => l.w).id), set: b.set || 0 });
+    }
     // 箱 1 つにつき、アクセサリーも 1 つ（ユーザーの指定）
     dropCase(h, b);
     g.hooks.skipPop(Math.round(cost));
@@ -327,7 +358,7 @@ const NEST = {
   avoid(h, p) {
     const s = h.s, g = h.g;
     if (g.duel || s.wait || s.opens + s.reels.length >= (window.__nestBot ?? NEST_BOT)) return null;
-    let t = s.boxes[0], bd = Infinity;
+    let t = s.boxes.find((b) => b.wash === undefined), bd = Infinity;
     if (!t) for (const o of h.inView(p.x, p.y, h._bv || (h._bv = []))) { if (o.kind !== 'rub' || o.done) continue; const d = (o.x - p.x) ** 2 + (o.y - p.y) ** 2 - o.dig * 1e6; if (d < bd) { bd = d; t = o; } }
     if (!t) return null;
     const x = t.x1 !== undefined ? t.x1 : t.x, y = t.y1 !== undefined ? t.y1 : t.y, d = Math.hypot(x - p.x, y - p.y) || 1;
@@ -384,6 +415,7 @@ const NEST = {
     // 金の宝箱（攻撃の光より上）
     for (const b of s.boxes) {
       const bob = b.land && b.take === undefined ? Math.sin(h.t * 5) * 2 : 0, y = b.y - (b.z || 0) + bob, spr = goldBox(g.zoom * g.dpr), ry = rays(g.zoom * g.dpr), L = spr.half * 2 * 1.15 * (b.take !== undefined ? 1 - 0.6 * Math.min(1, b.take / 1.5) : 1);
+      if (b.wash !== undefined) { ctx.globalAlpha = Math.max(0, 1 - b.wash / 1.2); ctx.drawImage(spr, b.x - L / 2, y - L / 2 + b.wash * 10, L, L); ctx.globalAlpha = 1; continue; }
       ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.beginPath(); ctx.ellipse(b.x, b.y + 17, 24, 8, 0, 0, TAU); ctx.fill();
       ctx.save();
       ctx.translate(b.x, y);
@@ -397,7 +429,8 @@ const NEST = {
       ctx.globalAlpha = 1;
       ctx.globalCompositeOperation = 'source-over';
       ctx.drawImage(spr, b.x - L / 2, y - L / 2, L, L);
-      if (b.take === undefined && b.land) label(ctx, `−${Math.round(Math.min(Math.max(0, g.stageTime - g.time - s.skip), nestCost(s.opens)))} 秒`, b.x, y - 38, 17, '#ff8a7a');
+      if (b.pick && b.land && b.take === undefined && b.wash === undefined) { ctx.save(); ctx.translate(b.x, y - 66); ctx.scale(0.74, 0.74); drawReel(ctx, b.pick, 0, 0, h.t); ctx.restore(); }
+      if (b.take === undefined && b.wash === undefined && b.land) label(ctx, `−${Math.round(Math.min(Math.max(0, g.stageTime - g.time - s.skip), nestCost(s.opens)))} 秒`, b.x, y - 38, 17, '#ff8a7a');
     }
   },
   // 中身のリール（自機の頭の上。数字に隠れないように、いちばん上に描く）
