@@ -113,8 +113,9 @@ button { font-family: inherit; cursor: pointer; color: inherit; }
 
 /* ------------------------------------------------------------------ スクリーン */
 #screens { position: absolute; inset: 0; pointer-events: none; z-index: 20; }
+/* isolation：中の部品の重なり順（z-index）を、この画面の中だけで効かせる（無いと、上に開いた画面の手前に透けて出る） */
 .screen {
-  position: absolute; inset: 0;
+  position: absolute; inset: 0; isolation: isolate;
   pointer-events: auto;
   display: flex; flex-direction: column; align-items: center;
   padding: calc(var(--safe-t) + 12px) calc(var(--safe-r) + 16px) calc(var(--safe-b) + 16px) calc(var(--safe-l) + 16px);
