@@ -1,20 +1,21 @@
 // =====================================================================
-//  アクセサリー（指輪・首飾り・耳飾り）の画面：3 つの枠と真ん中の泉、持ち物、鑑定。中身の計算は gear-core.js
+//  アクセサリー（指輪・首飾り・耳飾り）の画面：3 つの枠と真ん中の泉（入口）、一覧（着替え・泉に投げる）、鑑定。中身の計算は gear-core.js
 // =====================================================================
-import { GEAR_SLOTS, GEAR_SLOT_NAME, GEAR_FX, GEAR_RANKS, GEAR_MAX, RESONANCE, gearLevel, gearOdds, gearTotal, wellGain, gearSort } from './gear-core.js';
+import { GEAR_SLOTS, GEAR_SLOT_NAME, GEAR_FX, GEAR_MAX, RESONANCE, gearLevel, gearOdds, gearTotal, wellGain, gearVal, gearSorter, gearMatch, filterCount, viewDefault } from './gear-core.js';
 import { GEMS } from './data.js';
 import { save, persist } from './save.js';
 import { fmt, setHTML, imgUrl } from './util.js';
+import { gemIcon } from './render.js';
 import { audio } from './audio.js';
-import { show, el, $, topbar, openSheet, cornerBtn, haptic, wait, showTitle } from './ui.js';
+import { show, el, $, topbar, openSheet, haptic, wait, showTitle } from './ui.js';
 import { refreshNav } from './menu.js';
 
-// セーブ：n 次の番号、list 持ち物、on 着けているもの（部位 → 番号）、well 泉の恵み、auto 自動で泉へ落とすレア度の上限、five 部位ごとの★5 の入手数
+// セーブ：n 次の番号、list 持ち物、on 着けているもの（部位 → 番号）、well 泉の恵み、auto 自動で泉へ落とすレア度の上限、five 部位ごとの★5 の入手数、seen 部位ごとに見た最後の番号（NEW の印）、v 一覧の並べ替えと絞り込み
 export function gearState() {
   const g = save.gear && typeof save.gear === 'object' ? save.gear : (save.gear = {});
   if (!Array.isArray(g.list)) g.list = [];
   for (const k of ['n', 'well', 'auto']) if (typeof g[k] !== 'number') g[k] = 0;
-  for (const k of ['on', 'five']) if (!g[k] || typeof g[k] !== 'object') g[k] = {};
+  for (const k of ['on', 'five', 'seen']) if (!g[k] || typeof g[k] !== 'object') g[k] = {};
   return g;
 }
 export const gearOpen = () => !!(save.gear && save.gear.n > 0);
@@ -32,7 +33,7 @@ export function addGear(items) {
   for (const it of items) {
     it.i = ++g.n;
     if (it.r === 5) g.five[it.s] = (g.five[it.s] || 0) + 1;
-    if (it.r <= g.auto) sunk.push(it); else { it.w = 1; g.list.push(it); }
+    (it.r <= g.auto ? sunk : g.list).push(it);
   }
   if (g.list.length > GEAR_MAX) {
     const free = g.list.filter((x) => !x.k && g.on[x.s] !== x.i).sort((a, b) => a.r - b.r || a.i - b.i).slice(0, g.list.length - GEAR_MAX), gone = new Set(free.map((x) => x.i));
@@ -43,6 +44,8 @@ export function addGear(items) {
   persist();
   return { sunk, gain: wellGain(sunk) };
 }
+// まだ見ていない★4 以上があるか（枠と下のメニューの印。その部位の一覧を開いたら消える）
+export const gearFresh = (s) => gearState().list.some((x) => (!s || x.s === s) && x.r >= 4 && x.i > (gearState().seen[x.s] || 0));
 const canSink = (it) => !it.k && gearState().on[it.s] !== it.i;
 function sink(items) {
   const g = gearState(), gone = new Set(items.map((x) => x.i));
@@ -58,74 +61,53 @@ const pct = (v) => `${v < 0 ? '−' : '+'}${(Math.abs(v) * 100).toFixed(1)}%`;
 const sign = (v) => (v < 0 ? 'dn' : 'up');
 const stars = (r) => `<span class="gs r${r}">${'★'.repeat(r)}</span>`;
 const pic = (it) => `<img src="${gearImg(it)}" alt="" decoding="async">`;
+const FX = Object.keys(GEAR_FX);
 // 泉の恵みの見せ方：★5 が何倍出やすくなっているか
 const blessing = () => gearOdds(gearLevel(1000, 1, gearState().well))[4] / gearOdds(gearLevel(1000))[4];
-const totalHTML = (t) => { const L = Object.entries(t).filter(([, v]) => Math.abs(v) >= 0.0005).sort((a, b) => Object.keys(GEAR_FX).indexOf(a[0]) - Object.keys(GEAR_FX).indexOf(b[0])); return L.length ? L.map(([k, v]) => `<span>${GEAR_FX[k].t}<b class="${sign(v)}">${pct(v)}</b></span>`).join('') : '<em>何も着けていません</em>'; };
+const totalHTML = (t) => { const L = Object.entries(t).sort((a, b) => FX.indexOf(a[0]) - FX.indexOf(b[0])); return L.length ? L.map(([k, v]) => `<span>${GEAR_FX[k].t}<b class="up">${pct(v)}</b></span>`).join('') : '<em>何も着けていません</em>'; };
 
-const PAGE = 40;
-const view = { slot: '', pick: null, page: 1 };
-export function showGear() {
+// 入口：3 つの枠と真ん中の泉。枠を押すと着替えの一覧へ、泉を押すと投げるものを選ぶ一覧へ（ユーザーの指定）。toss は、一覧で選んだ、これから泉に落ちるもの
+export function showGear(toss = null) {
   const g = gearState();
-  view.pick = null;
-  view.page = 1;
   const node = el(`<div class="screen gear-screen" data-nav="gear">
     ${topbar('ACCESSORY', 'アクセサリー', '<div class="gw-count" id="gwn"></div>', 'gear')}
     <div class="gw-stage" id="gwstage">
-      <img class="gw-well" id="gwwell" src="${imgUrl('img/gear/well.webp')}" alt="">
+      <button class="gw-pool" id="gwpool" aria-label="泉に投げる"><img class="gw-well" id="gwwell" src="${imgUrl('img/gear/well.webp')}" alt=""></button>
       <div class="gw-fx" id="gwfx"></div>
       ${GEAR_SLOTS.map((s) => `<button class="gw-slot ${s}" data-slot="${s}"></button>`).join('')}
     </div>
     <div class="gw-bless" id="gwbless"></div>
     <div class="gw-total" id="gwtotal"></div>
-    <div class="gw-bar"><div class="gw-tabs" id="gwtabs"></div><button class="chip" id="gwpick">まとめて</button></div>
-    <div class="gw-grid" id="gwgrid"></div>
-    <div class="gw-foot" id="gwfoot"></div>
+    <button class="btn" id="gwtoss">泉に投げる</button>
   </div>`);
   show(node);
   $('#back', node).onclick = () => { audio.tap(); showTitle(); };
-  const list = () => g.list.filter((x) => !view.slot || x.s === view.slot).sort(gearSort);
-  const cell = (it) => {
-    const worn = g.on[it.s] === it.i, picked = view.pick && view.pick.has(it.i);
-    return `<button class="gw-cell r${it.r} ${worn ? 'worn' : ''} ${picked ? 'picked' : ''} ${view.pick && !canSink(it) ? 'no' : ''}" data-i="${it.i}">${pic(it)}${stars(it.r)}${worn ? '<i class="gw-w">着用</i>' : it.w ? '<b class="mn-badge">NEW</b>' : ''}${it.k ? '<i class="gw-k"></i>' : ''}</button>`;
-  };
   const draw = () => {
     $('#gwn', node).innerHTML = `<b>${g.list.length}</b> / ${GEAR_MAX}`;
-    for (const s of GEAR_SLOTS) { const it = byId(g.on[s]), b = $(`.gw-slot.${s}`, node); b.className = `gw-slot ${s} ${it ? `r${it.r}` : 'none'}`; setHTML(b, it ? `${pic(it)}${stars(it.r)}` : `<span>${GEAR_SLOT_NAME[s]}</span>`); }
+    for (const s of GEAR_SLOTS) {
+      const it = byId(g.on[s]), b = $(`.gw-slot.${s}`, node), fresh = gearFresh(s);
+      b.className = `gw-slot ${s} ${it ? `r${it.r}` : 'none'}`;
+      setHTML(b, `${it ? `${pic(it)}${stars(it.r)}` : `<span>${GEAR_SLOT_NAME[s]}</span>`}${fresh ? '<b class="mn-badge">NEW</b>' : ''}`);
+    }
     setHTML($('#gwbless', node), g.well ? `泉の恵み<b>★5 の出やすさ ×${blessing().toFixed(3)}</b>` : '要らないものを泉に投げると、良いものが出やすくなる');
     setHTML($('#gwtotal', node), totalHTML(wornTotal()));
-    setHTML($('#gwtabs', node), [['', 'すべて'], ...GEAR_SLOTS.map((s) => [s, GEAR_SLOT_NAME[s]])].map(([s, t]) => `<button class="chip ${view.slot === s ? 'on' : ''}" data-s="${s}">${t}</button>`).join(''));
-    const L = list(), n = view.page * PAGE;
-    setHTML($('#gwgrid', node), L.length ? L.slice(0, n).map(cell).join('') + (L.length > n ? `<button class="btn small gw-more" data-more>あと ${L.length - n} 個</button>` : '') : '<div class="gw-none">まだありません</div>');
-    $('#gwpick', node).classList.toggle('on', !!view.pick);
-    const foot = $('#gwfoot', node);
-    foot.classList.toggle('on', !!view.pick);
-    if (view.pick) {
-      const P = g.list.filter((x) => view.pick.has(x.i));
-      setHTML(foot, `<div class="gw-q">${[1, 2, 3, 4].map((r) => `<button class="chip" data-q="${r}">★${r} まで</button>`).join('')}</div>
-        <button class="btn primary" data-sink ${P.length ? '' : 'disabled'}>${P.length ? `${P.length} 個を泉に投げる` : '投げるものを選ぶ'}</button>
-        <div class="gw-auto"><span>手に入れたとき、自動で泉へ</span><div>${[0, 1, 2, 3].map((r) => `<button class="chip ${g.auto === r ? 'on' : ''}" data-auto="${r}">${r ? `★${r} まで` : 'なし'}</button>`).join('')}</div></div>`);
-    } else setHTML(foot, '');
+    $('#gwtoss', node).disabled = !g.list.some(canSink);
   };
   draw();
-
-  // 泉へ投げる：弧を描いて飛び、水に落ちると輪が広がる
-  const throwIn = async (items, from) => {
-    const W = $('#gwwell', node).getBoundingClientRect(), S = $('#gwstage', node).getBoundingClientRect(), fx = $('#gwfx', node), some = items.slice(0, 16);
-    sink(items);
-    view.pick = null;
-    draw();
-    node.scrollTo({ top: 0, behavior: 'smooth' });
-    await Promise.all(some.map(async (it, k) => {
-      await wait(k * 55);
+  // 弧を描いて飛び、水に落ちると輪が広がる
+  const throwIn = async (items) => {
+    await new Promise((r) => requestAnimationFrame(() => r()));
+    const W = $('#gwwell', node).getBoundingClientRect(), S = $('#gwstage', node).getBoundingClientRect(), fx = $('#gwfx', node), one = items.length === 1;
+    await Promise.all(items.slice(0, 16).map(async (it, k) => {
+      await wait((one ? 120 : 200) + k * 55);
       if (!node.isConnected) return;
-      const side = from ? 0 : k % 2 ? 1 : -1, a = Math.random() * 6.28, d = 0.12 + 0.2 * Math.random();
+      const side = k % 2 ? 1 : -1, a = Math.random() * 6.28, d = 0.12 + 0.2 * Math.random();
       const tx = W.left - S.left + W.width * (0.5 + d * Math.cos(a)), ty = W.top - S.top + W.height * (0.6 + 0.1 * Math.sin(a));
-      const x0 = from ? from.x - S.left : S.width * (0.5 + side * 0.42), y0 = from ? Math.min(S.height * 1.25, from.y - S.top) : S.height * 1.15;
+      const x0 = S.width * (0.5 + (one ? 0 : side * 0.42)), y0 = S.height * (one ? 1.75 : 1.2);
       const im = el(`<img class="gw-fly" src="${gearImg(it)}" alt="">`);
       fx.appendChild(im);
-      const N = 14, up = 70 + 40 * Math.random(), K = Array.from({ length: N + 1 }, (_, i) => { const t = i / N; return { transform: `translate(${(x0 + (tx - x0) * t).toFixed(1)}px, ${(y0 + (ty - y0) * t - up * 4 * t * (1 - t)).toFixed(1)}px) translate(-50%, -50%) rotate(${(t * 300 * (side || 1)).toFixed(0)}deg) scale(${(1 - 0.45 * t).toFixed(2)})`, opacity: 1 }; });
-      const last = K[N].transform;
-      await im.animate([...K, { transform: `${last} scale(0.6)`, opacity: 0 }], { duration: 620, easing: 'linear' }).finished.catch(() => {});
+      const N = 14, up = 70 + 40 * Math.random(), K = Array.from({ length: N + 1 }, (_, i) => { const t = i / N; return { transform: `translate(${(x0 + (tx - x0) * t).toFixed(1)}px, ${(y0 + (ty - y0) * t - up * 4 * t * (1 - t)).toFixed(1)}px) translate(-50%, -50%) rotate(${(t * 300 * side).toFixed(0)}deg) scale(${(1 - 0.45 * t).toFixed(2)})`, opacity: 1 }; });
+      await im.animate([...K, { transform: `${K[N].transform} scale(0.6)`, opacity: 0 }], { duration: 620, easing: 'linear' }).finished.catch(() => {});
       im.remove();
       if (k < 6) audio.splash();
       ripple(fx, tx, ty, it.r);
@@ -134,29 +116,167 @@ export function showGear() {
     const b = $('#gwbless', node);
     b.classList.remove('hit'); void b.offsetWidth; b.classList.add('hit');
   };
+  node.addEventListener('click', (e) => {
+    const t = e.target.closest('button');
+    if (!t) return;
+    if (t.dataset.slot) { audio.tap(); showGearList(t.dataset.slot); } else if (t.id === 'gwpool' || t.id === 'gwtoss') { if (g.list.some(canSink)) { audio.tap(); showGearList(''); } }
+  });
+  if (toss && toss.length) throwIn(toss);
+  return node;
+}
+
+// ---------------------------------------------------------------- 一覧（着替えと、泉に投げるもの選び）
+// 並べ替えと絞り込みは部位ごとに覚える（save.gear.v）。絞り込みの組み方は、原神の聖遺物を参考にしている（ユーザーの指定）：
+// 効果は選んだ順に番号が付いて、その優先順で並ぶ。絞り込みは、レア度・効果（うち n 個以上）・宝石（個数つき）・状態を重ねる
+const PAGE = 48;
+const EN = { ring: 'RING', neck: 'NECKLACE', ear: 'EARRINGS', '': 'FOUNTAIN' };
+const SORT_NAME = { rank: 'レア度', new: '新しい順' };
+export function showGearList(slot) {
+  const g = gearState(), toss = !slot, V = g.v || (g.v = {}), key = slot || 'well';
+  const v = V[key] = { ...viewDefault(), ...V[key] };
+  v.f = { ...viewDefault().f, ...v.f };
+  // 開いたときより新しいものに NEW を付け、部位の印は消す
+  const since = g.seen[slot] || 0;
+  if (!toss && since !== g.n) { g.seen[slot] = g.n; persist(); }
+  let part = '', page = 1, cur = toss ? null : byId(g.on[slot]) || null;
+  const picked = new Set();
+  const node = el(`<div class="screen gear-list ${toss ? 'toss' : ''}" data-nav="gear">
+    ${topbar(EN[slot], toss ? '泉に投げる' : GEAR_SLOT_NAME[slot], '<div class="gw-count" id="gln"></div>', 'gear')}
+    ${toss ? '<div class="gl-parts" id="glparts"></div>' : '<div class="gl-info" id="glinfo"></div>'}
+    <div class="gl-bar"><button class="chip" id="glf"></button><button class="chip" id="gls"></button><button class="chip" id="gld" aria-label="昇順と降順"></button></div>
+    <div class="gl-scroll" id="glscroll"><div class="gw-grid" id="glgrid"></div></div>
+    ${toss ? '<div class="gl-foot" id="glfoot"></div>' : ''}
+  </div>`);
+  show(node);
+  $('#back', node).onclick = () => { audio.tap(); showGear(); };
+  const pool = () => g.list.filter((x) => (toss ? canSink(x) && (!part || x.s === part) : x.s === slot));
+  const match = (f) => pool().filter((x) => gearMatch(x, f, g.on[x.s] === x.i));
+  const list = () => match(v.f).sort(gearSorter(v));
+  if (!toss && !cur) cur = list()[0] || null;
+  const cell = (it) => {
+    // 効果で並べているときは、★の代わりに、選んだ効果の値を優先順に出す
+    const ks = v.by === 'fx' ? v.fx : [];
+    return `<button class="gw-cell r${it.r} ${g.on[it.s] === it.i ? 'worn' : ''} ${(toss ? picked.has(it.i) : cur && cur.i === it.i) ? 'picked' : ''}" data-i="${it.i}">${pic(it)}${ks.length ? `<em class="n${ks.length}">${ks.map((k) => { const x = gearVal(it, k); return `<u>${x ? pct(x) : '—'}</u>`; }).join('')}</em>` : stars(it.r)}${g.on[it.s] === it.i ? '<i class="gw-w">着用</i>' : !toss && it.i > since ? '<b class="mn-badge">NEW</b>' : ''}${it.k ? '<i class="gw-k"></i>' : ''}</button>`;
+  };
+  const info = () => {
+    const box = $('#glinfo', node);
+    if (!cur) { setHTML(box, '<div class="gw-none">まだありません</div>'); return; }
+    const worn = byId(g.on[slot]), same = worn && worn.i === cur.i, mine = gearTotal([cur], save.selected), old = worn && !same ? gearTotal([worn], save.selected) : null;
+    const lost = old ? Object.keys(old).filter((k) => !(k in mine)) : [];
+    setHTML(box, `<div class="gl-h r${cur.r}">${pic(cur)}<div>${stars(cur.r)}<b>${gearName(cur)}</b>${save.selected === cur.g ? `<small>共鳴　効果 ×${RESONANCE}</small>` : ''}</div><button class="gw-lock ${cur.k ? 'on' : ''}" data-lock aria-label="鍵"></button></div>
+      <div class="gl-fx">${cur.fx.map(([k]) => `<div class="${v.fx.includes(k) && v.by === 'fx' ? 'hit' : ''}"><span>${GEAR_FX[k].t}</span><b>${pct(mine[k])}</b>${old ? (() => { const d = mine[k] - (old[k] || 0); return `<em class="${sign(d)}">${pct(d)}</em>`; })() : ''}</div>`).join('')}
+        ${lost.length ? `<p><i>なくなる</i>${lost.map((k) => `<span>${GEAR_FX[k].t}<em class="dn">${pct(-old[k])}</em></span>`).join('')}</p>` : ''}</div>
+      <button class="btn ${same ? '' : 'primary'}" data-wear>${same ? '外す' : worn ? '着替える' : '着ける'}</button>`);
+  };
+  const draw = (top) => {
+    const L = list(), n = page * PAGE, on = filterCount(v.f);
+    $('#gln', node).innerHTML = `<b>${L.length}</b> / ${pool().length}`;
+    const f = $('#glf', node), so = $('#gls', node), d = $('#gld', node);
+    setHTML(f, `絞り込み${on ? `<b>${on}</b>` : ''}`);
+    f.classList.toggle('on', !!on);
+    setHTML(so, `<span>並べ替え</span>${v.by === 'fx' && v.fx.length ? v.fx.map((k) => GEAR_FX[k].t).join(' → ') : SORT_NAME[v.by] || SORT_NAME.rank}`);
+    d.className = `chip gl-dir ${v.up ? 'asc' : ''}`;
+    setHTML($('#glgrid', node), L.length ? L.slice(0, n).map(cell).join('') + (L.length > n ? `<button class="btn small gw-more" data-more>あと ${fmt(L.length - n)} 個</button>` : '') : `<div class="gw-none">${on ? '条件に合うものがありません' : 'まだありません'}</div>`);
+    if (toss) {
+      setHTML($('#glparts', node), [['', 'すべて'], ...GEAR_SLOTS.map((s) => [s, GEAR_SLOT_NAME[s]])].map(([s, t]) => `<button class="chip ${part === s ? 'on' : ''}" data-part="${s}">${t}</button>`).join(''));
+      const all = L.length && L.every((x) => picked.has(x.i));
+      setHTML($('#glfoot', node), `<div class="gl-q"><button class="chip ${all ? 'on' : ''}" data-all ${L.length ? '' : 'disabled'}>全部</button>${[1, 2, 3, 4].map((r) => `<button class="chip" data-q="${r}">★${r} まで</button>`).join('')}</div>
+        <button class="btn primary" data-sink ${picked.size ? '' : 'disabled'}>${picked.size ? `${fmt(picked.size)} 個を泉に投げる` : '投げるものを選ぶ'}</button>
+        <div class="gw-auto"><span>手に入れたとき、自動で泉へ</span><div>${[0, 1, 2, 3].map((r) => `<button class="chip ${g.auto === r ? 'on' : ''}" data-auto="${r}">${r ? `★${r} まで` : 'なし'}</button>`).join('')}</div></div>`);
+    } else info();
+    if (top) $('#glscroll', node).scrollTop = 0;
+  };
+  // 条件を変えたら、いちばん上のものを見せる（選んでいたものが残っていればそのまま）
+  const redo = () => { page = 1; persist(); if (!toss) { const L = list(); if (!L.some((x) => cur && x.i === cur.i)) cur = L[0] || cur; } draw(true); };
+  draw();
 
   node.addEventListener('click', (e) => {
     const t = e.target.closest('button');
-    if (!t || !node.contains(t)) return;
-    if (t.id === 'gwpick') { audio.tap(); view.pick = view.pick ? null : new Set(); draw(); return; }
-    if (t.dataset.s !== undefined) { audio.tap(); view.slot = t.dataset.s; view.page = 1; draw(); return; }
-    if (t.dataset.more !== undefined) { audio.tap(); view.page++; draw(); return; }
-    if (t.dataset.q) { audio.tap(); const r = +t.dataset.q; view.pick = new Set(list().filter((x) => x.r <= r && canSink(x)).map((x) => x.i)); draw(); return; }
-    if (t.dataset.auto) { audio.tap(); g.auto = +t.dataset.auto; persist(); draw(); return; }
-    if (t.dataset.sink !== undefined) { const P = g.list.filter((x) => view.pick.has(x.i) && canSink(x)); if (P.length) throwIn(P.sort((a, b) => b.r - a.r)); return; }
-    if (t.dataset.slot) { const it = byId(g.on[t.dataset.slot]); audio.tap(); if (it) detail(it); else { view.slot = t.dataset.slot; view.page = 1; draw(); } return; }
-    if (t.dataset.i) {
-      const it = byId(+t.dataset.i);
+    if (!t) return;
+    const D = t.dataset;
+    // 描き直しで同じ部品が別のボタンに使い回されるので、必ず 1 つだけ実行する
+    if (t.id === 'glf') { audio.tap(); filterSheet(v, match, pool, redo); }
+    else if (t.id === 'gls') { audio.tap(); sortSheet(v, redo); }
+    else if (t.id === 'gld') { audio.tap(); v.up = v.up ? 0 : 1; redo(); }
+    else if (D.more !== undefined) { audio.tap(); page++; draw(); }
+    else if (D.part !== undefined) { audio.tap(); part = D.part; redo(); }
+    else if (D.all !== undefined) { audio.tap(); const L = list(), all = L.every((x) => picked.has(x.i)); for (const x of L) if (all) picked.delete(x.i); else picked.add(x.i); draw(); }
+    else if (D.q) { audio.tap(); picked.clear(); for (const x of list()) if (x.r <= +D.q) picked.add(x.i); draw(); }
+    else if (D.auto) { audio.tap(); g.auto = +D.auto; persist(); draw(); }
+    else if (D.sink !== undefined) { const P = g.list.filter((x) => picked.has(x.i) && canSink(x)).sort((a, b) => b.r - a.r); if (P.length) { sink(P); showGear(P); } }
+    else if (D.lock !== undefined && cur) { audio.tap(); cur.k = cur.k ? 0 : 1; persist(); draw(); }
+    else if (D.wear !== undefined && cur) { audio.select(); haptic(); if (g.on[slot] === cur.i) delete g.on[slot]; else g.on[slot] = cur.i; persist(); draw(); }
+    else if (D.i) {
+      const it = byId(+D.i);
       if (!it) return;
-      if (view.pick) { if (!canSink(it)) return; audio.tap(); if (view.pick.has(it.i)) view.pick.delete(it.i); else view.pick.add(it.i); draw(); return; }
       audio.tap();
-      const r = t.getBoundingClientRect();
-      detail(it, { x: r.left + r.width / 2, y: r.top + r.height / 2 });
+      if (toss) { if (picked.has(it.i)) picked.delete(it.i); else picked.add(it.i); } else cur = it;
+      draw();
     }
   });
-  const detail = (it, from) => { delete it.w; gearSheet(it, { change: () => { draw(); refreshNav(); }, toss: () => throwIn([it], from || { x: innerWidth / 2, y: innerHeight * 0.8 }) }); };
-  node.redraw = draw;
   return node;
+}
+
+// 並べ替えのシート：効果は選んだ順に番号が付く（3 つまで）
+const SORT_FX = 3;
+function sortSheet(v, done) {
+  openSheet('', (sh, close) => {
+    const draw = () => setHTML(sh, `<div class="sht-head"><div class="sht-name">並べ替え</div></div>
+      <div class="sht-body gl-sheet"><div class="gl-two">${['rank', 'new'].map((k) => `<button class="chip ${v.by === k ? 'on' : ''}" data-by="${k}">${SORT_NAME[k]}</button>`).join('')}</div>
+        <h4>効果で並べる<small>選んだ順に優先（${SORT_FX} つまで）</small></h4>
+        <div class="gl-two">${FX.map((k) => { const n = v.by === 'fx' ? v.fx.indexOf(k) : -1; return `<button class="chip ${n >= 0 ? 'on' : ''}" data-fx="${k}">${n >= 0 ? `<b>${n + 1}</b>` : ''}${GEAR_FX[k].t}</button>`; }).join('')}</div></div>
+      <div class="sht-acts"><button class="btn big primary" data-ok>決定</button></div>`);
+    draw();
+    sh.addEventListener('click', (e) => {
+      const b = e.target.closest('button');
+      if (!b) return;
+      if (b.dataset.by) { audio.tap(); v.by = b.dataset.by; v.fx = []; draw(); }
+      else if (b.dataset.fx) {
+        const k = b.dataset.fx;
+        if (v.by !== 'fx') v.fx = [];
+        if (!v.fx.includes(k) && v.fx.length >= SORT_FX) return;
+        audio.tap();
+        v.fx = v.fx.includes(k) ? v.fx.filter((x) => x !== k) : [...v.fx, k];
+        v.by = v.fx.length ? 'fx' : 'rank';
+        draw();
+      } else if (b.dataset.ok !== undefined) { audio.tap(); close(); done(); }
+    });
+    sh.parentElement.addEventListener('click', (e) => { if (e.target === sh.parentElement || e.target.closest('.ov-x')) done(); });
+  });
+}
+// 絞り込みのシート：選ぶたびに、残る数をボタンに出す
+function filterSheet(v, match, pool, done) {
+  const f = v.f, tog = (a, x) => (a.includes(x) ? a.filter((y) => y !== x) : [...a, x]);
+  openSheet('', (sh, close) => {
+    const draw = () => {
+      const P = pool(), gems = Object.keys(GEMS).map((id) => [id, P.filter((x) => x.g === id).length]).filter(([, n]) => n), top = sh.querySelector('.gl-sheet') ? sh.querySelector('.gl-sheet').scrollTop : 0;
+      setHTML(sh, `<div class="sht-head"><div class="sht-name">絞り込み</div></div>
+        <div class="sht-body gl-sheet"><h4>レア度</h4><div class="gl-row">${[1, 2, 3, 4, 5, 6].filter((r) => r < 6 || P.some((x) => x.r === 6)).map((r) => `<button class="chip r${r} ${f.r.includes(r) ? 'on' : ''}" data-r="${r}">★${r}</button>`).join('')}</div>
+          <h4>効果</h4><div class="gl-two">${FX.map((k) => `<button class="chip ${f.fx.includes(k) ? 'on' : ''}" data-fx="${k}">${GEAR_FX[k].t}</button>`).join('')}</div>
+          ${f.fx.length > 1 ? `<div class="gl-need"><span>選んだ効果のうち</span>${f.fx.slice(0, 5).map((_, i) => `<button class="chip ${Math.min(f.need, f.fx.length) === i + 1 ? 'on' : ''}" data-need="${i + 1}">${i + 1 === f.fx.length ? 'すべて' : `${i + 1} つ以上`}</button>`).join('')}</div>` : ''}
+          <h4>状態</h4><div class="gl-two">${[['lock', 1, '鍵をかけた'], ['lock', 2, '鍵なし'], ['worn', 1, '着用中'], ['worn', 2, '着用していない']].map(([k, n, t]) => `<button class="chip ${f[k] === n ? 'on' : ''}" data-st="${k}" data-n="${n}">${t}</button>`).join('')}</div>
+          <h4>宝石</h4><div class="gl-gems">${gems.map(([id, n]) => `<button class="${f.g.includes(id) ? 'on' : ''}" data-g="${id}"><img src="${gemIcon(id, 64)}" alt="${GEMS[id].jp}"><small>${n}</small></button>`).join('')}</div></div>
+        <div class="sht-acts"><div class="gw-two rev"><button class="btn" data-reset ${filterCount(f) ? '' : 'disabled'}>リセット</button><button class="btn big primary" data-ok>${fmt(match(f).length)} 個を表示</button></div></div>`);
+      sh.querySelector('.gl-sheet').scrollTop = top;
+    };
+    draw();
+    sh.addEventListener('click', (e) => {
+      const b = e.target.closest('button');
+      if (!b) return;
+      const D = b.dataset;
+      if (D.ok !== undefined) { audio.tap(); close(); done(); return; }
+      if (D.reset !== undefined) v.f = Object.assign(f, viewDefault().f);
+      else if (D.r) f.r = tog(f.r, +D.r);
+      else if (D.fx) { f.fx = tog(f.fx, D.fx); f.need = Math.max(1, Math.min(f.need, f.fx.length)); }
+      else if (D.need) f.need = +D.need;
+      else if (D.st) f[D.st] = f[D.st] === +D.n ? 0 : +D.n;
+      else if (D.g) f.g = tog(f.g, D.g);
+      else return;
+      audio.tap();
+      draw();
+    });
+    sh.parentElement.addEventListener('click', (e) => { if (e.target === sh.parentElement || e.target.closest('.ov-x')) done(); });
+  });
 }
 // 水の輪と、はねる粒
 function ripple(fx, x, y, r) {
@@ -165,27 +285,24 @@ function ripple(fx, x, y, r) {
   setTimeout(() => d.remove(), 1200);
 }
 
-// くわしいシート：効果と、いま着けているものとの差。o.change 着け外しのあと、o.toss 泉へ投げる
-export function gearSheet(it, o = {}) {
+// くわしいシート（鑑定の画面から）：効果と、いま着けているものとの差
+export function gearSheet(it) {
   const g = gearState();
   openSheet('', (sh, close) => {
     const draw = () => {
-      const worn = g.on[it.s] === it.i, cur = byId(g.on[it.s]), same = save.selected === it.g, mine = gearTotal([it], save.selected), old = worn || !cur ? {} : gearTotal([cur], save.selected);
-      const keys = [...it.fx.map((f) => f[0]), ...Object.keys(old).filter((k) => !(k in mine))];
-      setHTML(sh, `<div class="sht-head gw-head r${it.r}">${pic(it)}<div>${stars(it.r)}<div class="sht-name">${gearName(it)}</div>${same ? `<div class="sht-sub">共鳴　プラスの効果 ×${RESONANCE}</div>` : ''}</div>
+      const worn = g.on[it.s] === it.i, on = byId(g.on[it.s]), mine = gearTotal([it], save.selected), old = worn || !on ? null : gearTotal([on], save.selected);
+      const keys = [...it.fx.map((f) => f[0]), ...Object.keys(old || {}).filter((k) => !(k in mine))];
+      setHTML(sh, `<div class="sht-head gw-head r${it.r}">${pic(it)}<div>${stars(it.r)}<div class="sht-name">${gearName(it)}</div>${save.selected === it.g ? `<div class="sht-sub">共鳴　効果 ×${RESONANCE}</div>` : ''}</div>
           <button class="gw-lock ${it.k ? 'on' : ''}" data-lock aria-label="鍵"></button></div>
-        <div class="sht-body gw-fxs">${cur && !worn ? `<div class="gw-cmp"><span></span><i>この${GEAR_SLOT_NAME[it.s]}</i><i>着替えると</i></div>` : ''}${keys.map((k) => { const v = mine[k] || 0, d = v - (old[k] || 0); return `<div class="sht-kv ${k in mine ? '' : 'lost'}"><span>${GEAR_FX[k].t}</span><b class="${v ? sign(v) : ''}">${v ? pct(v) : '—'}</b>${cur && !worn ? `<em class="${sign(d)}">${pct(d)}</em>` : ''}</div>`; }).join('')}</div>
-        <div class="sht-acts"><div class="gw-two"><button class="btn big primary" data-wear>${worn ? '外す' : '着ける'}</button>
-          <button class="btn" data-toss ${worn || it.k || !o.toss ? 'disabled' : ''}>泉に投げる</button></div><button class="btn" data-close>閉じる</button></div>`);
+        <div class="sht-body gw-fxs">${old ? `<div class="gw-cmp"><span></span><i>この${GEAR_SLOT_NAME[it.s]}</i><i>着替えると</i></div>` : ''}${keys.map((k) => { const v = mine[k] || 0, d = v - ((old && old[k]) || 0); return `<div class="sht-kv ${k in mine ? '' : 'lost'}"><span>${GEAR_FX[k].t}</span><b>${v ? pct(v) : '—'}</b>${old ? `<em class="${sign(d)}">${pct(d)}</em>` : ''}</div>`; }).join('')}</div>
+        <div class="sht-acts"><button class="btn big primary" data-wear>${worn ? '外す' : on ? '着替える' : '着ける'}</button><button class="btn" data-close>閉じる</button></div>`);
     };
     draw();
     sh.addEventListener('click', (e) => {
       const b = e.target.closest('button');
       if (!b) return;
-      // 描き直しで同じ部品が別のボタンに使い回されるので、必ず 1 つだけ実行する
-      if (b.dataset.lock !== undefined) { it.k = it.k ? 0 : 1; audio.tap(); persist(); draw(); if (o.change) o.change(); }
-      else if (b.dataset.wear !== undefined) { if (g.on[it.s] === it.i) delete g.on[it.s]; else g.on[it.s] = it.i; audio.select(); haptic(); persist(); if (o.change) o.change(); close(); }
-      else if (b.dataset.toss !== undefined && canSink(it)) { close(); o.toss(); }
+      if (b.dataset.lock !== undefined) { it.k = it.k ? 0 : 1; audio.tap(); persist(); draw(); }
+      else if (b.dataset.wear !== undefined) { if (g.on[it.s] === it.i) delete g.on[it.s]; else g.on[it.s] = it.i; audio.select(); haptic(); persist(); close(); }
     });
   });
 }

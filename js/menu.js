@@ -24,7 +24,7 @@ import { showJukebox, trackList } from './jukebox.js';
 import { showBiz, bizBadge } from './biz-ui.js';
 import { showRebirth, rebirthCardText } from './rebirth.js';
 import { showSlot, slotState } from './slot.js';
-import { showGear, gearOpen, gearState } from './gear.js';
+import { showGear, gearOpen, gearFresh } from './gear.js';
 import { showLegends, legendCardText } from './legends.js';
 import { gateOpen, gateText, beastIds, philosOpen } from './stages.js';
 import { playUnlocks } from './unlock.js';
@@ -94,7 +94,7 @@ export function refreshNav() {
     if (ic.dataset.h !== icon) { ic.dataset.h = icon; ic.innerHTML = icon; }
     // 宝石は磨いていない原石の数。ほかは、そのハブのカードに印があれば点（経営は bizBadge）
     const n = id === 'jewel' ? totalRough() : 0;
-    const dot = shut ? false : id === 'biz' ? bizBadge() : id === 'gear' ? gearOpen() && gearState().list.some((x) => x.w && x.r >= 4) : !n && HUB_BADGES[id] && Object.values(HUB_BADGES[id]()).some(Boolean);
+    const dot = shut ? false : id === 'biz' ? bizBadge() : id === 'gear' ? gearOpen() && gearFresh() : !n && HUB_BADGES[id] && Object.values(HUB_BADGES[id]()).some(Boolean);
     const badge = (n ? `<b class="mn-badge">${n > 99 ? '99+' : n}</b>` : '') + (dot ? '<b class="mn-badge dot"></b>' : '');
     if (b.dataset.badge !== badge) {
       b.dataset.badge = badge;

@@ -7,7 +7,7 @@ const fs = require('fs'), path = require('path');
   console.log('レア度の出やすさ（★6 は解放したあと）');
   for (const h of [0, 10, 100, 1000, 3000, 10000, 99999]) { const p = G.gearOdds(G.gearLevel(h), true); console.log(`HEAT ${String(h).padStart(5)}　` + p.map((x, i) => `★${i + 1} ${pc(x)}`).join('　') + `　★5 まで ${(1 / p[4] / PER).toFixed(1)} ラン・★6 まで ${Math.round(1 / p[5] / PER)} ラン`); }
   const up = (l) => G.gearOdds(l)[4] / G.gearOdds(G.gearLevel(3000))[4];
-  console.log('HEAT 3000 での★5 の出やすさ　幸運：' + [2, 4, 8].map((l) => `${l} 倍で ×${up(G.gearLevel(3000, l)).toFixed(2)}`).join('・') + '　泉：' + [1e2, 1e3, 1e4, 1e5, 1e6].map((w) => `${w.toLocaleString()} で ×${up(G.gearLevel(3000, 1, w)).toFixed(2)}`).join('・'));
+  console.log('HEAT 3000 での★5 の出やすさ　幸運：' + [1.5, 2, 3, 5].map((l) => `+${(l - 1) * 100}% で ×${up(G.gearLevel(3000, l)).toFixed(2)}`).join('・') + '　泉：' + [1e2, 1e3, 1e4, 1e5, 1e6].map((w) => `${w.toLocaleString()} で ×${up(G.gearLevel(3000, 1, w)).toFixed(2)}`).join('・'));
   // 集めた中から、火力がいちばん高くなる 3 つを選ぶ
   const fire = (t) => { const v = (k) => 1 + (t[k] || 0); return (v('might') * v('critDmg') * v('crit') * v('area') ** 0.5 * v('duration') ** 0.3) / Math.max(0.3, 1 - (t.cooldown || 0)); };
   for (const h of [100, 3000]) {
@@ -28,7 +28,5 @@ const fs = require('fs'), path = require('path');
     }
     console.log(`HEAT ${h}：` + marks.map((m, i) => `${m} ランで火力 ×${(sum[i] / T).toFixed(2)}`).join('　') + `　★5 を 3 部位 10 個ずつ：平均 ${Math.round(six / T)} ラン${h < 1000 ? '以上' : ''}`);
   }
-  let n = 0, c1 = 0, c2 = 0; for (let i = 0; i < 40000; i++) { const it = G.rollGear(gems, 3.5), b = it.fx.filter((f) => f[1] < 0).length; if (it.r > 1) { n++; if (b === 1) c1++; if (b === 2) c2++; } }
-  console.log(`マイナス付き（★2 以上のうち）：1 つ ${pc(c1 / n)}・2 つ ${pc(c2 / n)}`);
   for (const r of [3, 5, 5, 6]) console.log(`例 ★${r}　` + G.rollGear(gems, 0, true, { rank: r }).fx.map(([k, v]) => `${G.GEAR_FX[k].t} ${v > 0 ? '+' : '−'}${Math.abs(v * 100).toFixed(1)}%`).join(' ／ '));
 })();
