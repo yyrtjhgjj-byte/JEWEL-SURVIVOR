@@ -417,6 +417,23 @@ STAGES.push({
     { t: 105, type: 'elite', enemy: 'golem' }, { t: 130, type: 'swarm', enemy: 'bat', n: 70 }, { t: 150, type: 'elite', enemy: 'knight' }, { t: 180, type: 'boss', enemy: 'peluda' },
   ],
   finalBoss: 'peluda',
+}, {
+  // 名前は、エッダの『ファーヴニルの歌』（Fáfnismál）9・20 節。刺された竜がシグルズに言い残す言葉。英語名の欄はその原文（heimskringla.no の Guðni Jónsson 版）。
+  // curse：箱の中身が 2 倍になる代わりに、開けた数だけ竜が強くなる（hazards5.js、js/fafnir.js の CURSE）
+  id: 'gnita', no: 26, chapter: 5, name: '鳴り響く黄金は汝を殺す', en: 'þér verða þeir baugar at bana', count: true, time: 180,
+  desc: '竜が黄金を抱いて眠る荒野。宝箱の中身は 2 倍、開けるほど竜が強くなる。',
+  hazard: 'nest', rubble: 'heath', curse: true, hazardText: '瓦礫・呪いの宝箱', hp: 5.4, dmg: 3.3, reward: 52000, bgm: 'dragon', finalBgm: 'fafnir',
+  pal: { bg: '#160c1a', grid: '220,130,220', mark: '240,170,240', dust: '250,215,250', glow: 'rgba(190,80,190,0.2)', accent: '#e08ae0' },
+  tint: '#7a4a86',
+  waves: [
+    [0, ['bat', 'slime'], 70, 9], [20, ['bat', 'slime', 'ghost'], 105, 13], [45, ['ghost', 'toge', 'bat', 'slime'], 140, 16],
+    [80, ['golem', 'toge', 'ghost', 'bat', 'kogane'], 175, 19], [125, ['knight', 'golem', 'kogane', 'bat', 'toge'], 210, 22],
+  ],
+  events: [
+    { t: 18, type: 'elite', enemy: 'kogane' }, { t: 40, type: 'swarm', enemy: 'bat', n: 40 }, { t: 60, type: 'elite', enemy: 'ghost' }, { t: 85, type: 'ring', enemy: 'kogane', n: 40 },
+    { t: 105, type: 'elite', enemy: 'golem' }, { t: 130, type: 'swarm', enemy: 'bat', n: 70 }, { t: 150, type: 'elite', enemy: 'knight' }, { t: 180, type: 'boss', enemy: 'fafnir' },
+  ],
+  finalBoss: 'fafnir',
 });
 
 // 12分ステージの 540秒前後はボス戦なので軽めに
@@ -477,6 +494,7 @@ const RUN = {
   otoshi: [4, 2.4, [2000], [2000]],
   puchai: [4.4, 2.5, [3000], [3000]],
   huisne: [4.8, 2.6, [4200], [4200]],
+  gnita: [5.2, 2.7, [4600], [5600]],
 };
 for (const st of STAGES) {
   const [hp, dmg, boss, rush] = RUN[st.id];

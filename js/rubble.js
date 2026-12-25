@@ -179,10 +179,85 @@ function mill(x, r, k) {
   for (let i = 0; i < 4 + k * 4; i++) { const a = r() * TAU, d = 28 + r() * 20; x.save(); x.translate(Math.cos(a) * d, 14 + Math.sin(a) * d * 0.42); x.rotate(r() * TAU); poly(x, [[-8, -2.4], [8, -2], [8, 2], [-8, 2.4]]); x.fillStyle = i % 2 ? '#b08450' : '#6a4220'; x.fill(); x.lineWidth = 1.2; x.strokeStyle = C; x.stroke(); x.restore(); }
 }
 
+// ---- 黄金の竜（ファフニール）：ねぐらの鉄の扉・黄金の眠るヒースの岩・黄金を詰めたカワウソの皮（神々が償いに払った袋 otrsgjöld）
+// ヒース：低い茂みと、紫の小花
+const HEATH = ['#3a2a3a', '#7a3f86', '#b05ab8', '#e79be6'];
+function heath(x, r, cx, cy, w, n) {
+  for (let i = 0; i < n; i++) {
+    const q = cx + (r() - 0.5) * w, h = 9 + r() * 9, t = (r() - 0.5) * 9, y = cy + r() * 5;
+    x.strokeStyle = i % 3 ? '#2c3a22' : '#46552e'; x.lineWidth = 1.7; x.beginPath(); x.moveTo(q, y); x.quadraticCurveTo(q + t * 0.3, y - h * 0.6, q + t, y - h); x.stroke();
+    for (let j = 0; j < 5; j++) { x.fillStyle = HEATH[1 + ((i + j) % 3)]; x.beginPath(); x.arc(q + t * (0.45 + j * 0.13) + (r() - 0.5) * 3.4, y - h * (0.45 + j * 0.14), 1.5 + r() * 1.1, 0, TAU); x.fill(); }
+  }
+}
+// 鉄の扉：「扉は鉄、枠も鉄、家の柱も鉄で、地に埋められていた」
+function irondoor(x, r, k) {
+  const C = '#08090c', lean = [0, 0.16, 0.5][k];
+  soft(x, 0, 4, 58, `rgba(255,190,70,${0.18 + k * 0.12})`);
+  x.lineJoin = 'round';
+  // 扉の奥：金の光
+  if (k) { poly(x, [[-25, 16], [-25, -22 + k * 14], [25, -24 + k * 16], [25, 16]]); x.fillStyle = lin(x, 0, -24, 0, 18, '#1a0c02', '#c8780e', '#ffe08a'); x.fill(); }
+  // 柱と梁
+  const bar = (pts) => { poly(x, pts); x.fillStyle = lin(x, pts[0][0], 0, pts[2][0], 0, '#8c95a6', '#4a515f', '#1c2028'); x.fill(); x.lineWidth = 2.2; x.strokeStyle = C; x.stroke(); };
+  if (k < 2) { bar([[-36, 20], [-34, -40 + k * 12], [-25, -42 + k * 12], [-25, 20]]); bar([[25, 20], [25, -42 + k * 16], [34, -40 + k * 16], [36, 20]]); if (!k) bar([[-40, -36], [-38, -48], [38, -48], [40, -36]]); }
+  // 扉の 2 枚：開くにつれて傾いて落ちる
+  for (const s of k < 2 ? [-1, 1] : [1]) {
+    x.save(); x.translate(s * 12 + (k === 2 ? -14 : 0), 16 + k * 2); x.rotate(s * lean + (k === 2 ? 0.7 : 0)); x.transform(1, 0, 0, k === 2 ? 0.55 : 1, 0, 0);
+    poly(x, [[-12.5, 0], [-12.5, -52], [12.5, -52], [12.5, 0]]); x.fillStyle = lin(x, -12, -50, 12, 0, '#7c8698', '#3c4350', '#22262f'); x.fill(); x.lineWidth = 2.2; x.strokeStyle = C; x.stroke();
+    for (const y of [-43, -26, -9]) { x.fillStyle = lin(x, 0, y - 4, 0, y + 4, '#a8b2c4', '#4c5462'); x.fillRect(-12, y - 3.5, 24, 7); x.lineWidth = 1; x.strokeRect(-12, y - 3.5, 24, 7); for (const q of [-8, 0, 8]) { x.fillStyle = '#d8e0ee'; x.beginPath(); x.arc(q, y - 0.6, 1.7, 0, TAU); x.fill(); } }
+    x.fillStyle = 'rgba(160,70,20,0.35)'; for (let i = 0; i < 5; i++) x.fillRect(-11 + r() * 20, -50 + r() * 44, 2 + r() * 3, 5 + r() * 8);
+    // 環の引き手
+    x.strokeStyle = C; x.lineWidth = 4.4; x.beginPath(); x.arc(-s * 6, -30, 5, 0, TAU); x.stroke(); x.strokeStyle = '#ffc94a'; x.lineWidth = 2.3; x.stroke();
+    x.restore();
+  }
+  heath(x, r, -34, 22, 22, 6); heath(x, r, 36, 22, 20, 5);
+}
+// ヒースの岩：割れ目から金がのぞく
+function moor(x, r, k) {
+  const R = [[[-40, 14], [-36, -12], [-18, -30], [4, -34], [14, -10], [6, 18], [-20, 22]], [[8, 18], [16, -10], [8, -32], [26, -28], [40, -8], [42, 14], [24, 22]], [[-18, 24], [-10, 6], [10, 4], [22, 22], [4, 30]]];
+  soft(x, 4, -6, 56, `rgba(210,110,220,${0.2 - k * 0.04})`);
+  if (k) { x.fillStyle = lin(x, 0, -20, 0, 20, '#8a4a06', '#ffd24a'); x.beginPath(); x.ellipse(6, 4, 22, 17, 0.2, 0, TAU); x.fill(); }
+  R.slice(0, [3, 3, 2][k]).forEach((p, i) => {
+    const o = k * (i ? 7 : -7), q = p.map(([a, b]) => [a * (1 - k * 0.1) + o, b * (1 - k * 0.24) + k * 3]);
+    x.lineJoin = 'round'; poly(x, q.map(([a, b]) => [a + 1, b + 6])); x.fillStyle = '#1c1820'; x.fill(); x.lineWidth = 2.2; x.strokeStyle = '#0a080c'; x.stroke();
+    poly(x, q); x.fillStyle = lin(x, q[1][0], q[2][1], q[4][0], q[q.length - 1][1], '#a59cae', '#655d70', '#3a3442'); x.fill(); x.stroke();
+    x.save(); poly(x, q); x.clip(); x.strokeStyle = 'rgba(12,8,16,0.6)'; x.lineWidth = 1.4; for (let j = 0; j < 3; j++) { x.beginPath(); x.moveTo(q[1][0] + j * 13, q[2][1]); x.lineTo(q[1][0] + j * 13 + 8, q[2][1] + 20); x.lineTo(q[1][0] + j * 13 - 2, q[2][1] + 44); x.stroke(); }
+    x.fillStyle = 'rgba(150,200,120,0.4)'; for (let j = 0; j < 4; j++) { x.beginPath(); x.ellipse(q[1][0] + r() * 34, q[2][1] + 5 + r() * 26, 4 + r() * 5, 2 + r() * 2, 0, 0, TAU); x.fill(); }
+    x.restore(); x.strokeStyle = 'rgba(255,240,255,0.4)'; x.lineWidth = 1.1; x.beginPath(); x.moveTo(q[1][0] + 2, q[1][1] + 1); x.lineTo(q[2][0] + 1, q[2][1] + 2); x.lineTo(q[3][0], q[3][1] + 2); x.stroke();
+  });
+  heath(x, r, -30, 20, 34, 11 - k * 2); heath(x, r, 28, 22, 34, 11 - k * 2); if (!k) heath(x, r, 2, -30, 26, 6);
+}
+// 黄金を詰めたカワウソの皮。掘るにつれて縫い目が裂けて、中身があふれる
+function otter(x, r, k) {
+  soft(x, 0, 4, 58, `rgba(255,190,70,${0.2 + k * 0.1})`);
+  const C = '#0c0705', sq = 1 - k * 0.22, F = ['#d2a274', '#8a5a36', '#432514'];
+  x.lineJoin = 'round'; x.save(); x.translate(0, k * 5); x.scale(1, sq);
+  // 尾 → 後ろ足 → 胴 → 前足 → 頭
+  const part = (f, g) => { f(); x.fillStyle = g; x.fill(); x.lineWidth = 2.2; x.strokeStyle = C; x.stroke(); };
+  part(() => { x.beginPath(); x.moveTo(26, 4); x.quadraticCurveTo(46, 0, 52, -20); x.quadraticCurveTo(58, 2, 44, 16); x.quadraticCurveTo(34, 22, 24, 18); x.closePath(); }, lin(x, 26, -18, 50, 20, F[1], F[2]));
+  for (const [a, b, t] of [[22, 20, 0.3], [-14, 22, -0.2]]) part(() => { x.beginPath(); x.ellipse(a, b, 9, 5.4, t, 0, TAU); }, F[2]);
+  part(() => { x.beginPath(); x.ellipse(4, 0, 33, 22, 0, 0, TAU); }, lin(x, 0, -22, 0, 22, F[0], F[1], F[2]));
+  // 毛並み
+  x.save(); x.beginPath(); x.ellipse(4, 0, 32, 21, 0, 0, TAU); x.clip(); for (let i = 0; i < 70; i++) { const a = -28 + r() * 64, b = -20 + r() * 40; x.strokeStyle = i % 2 ? 'rgba(40,18,8,0.55)' : 'rgba(255,220,170,0.4)'; x.lineWidth = 1.1; x.beginPath(); x.moveTo(a, b); x.quadraticCurveTo(a + 4, b + 1, a + 7, b + 3.4); x.stroke(); }
+  // 縫い目：裂けた所から金
+  const w = [2, 9, 19][k]; x.beginPath(); x.ellipse(6, 3, 24, w, 0.05, 0, TAU); x.fillStyle = C; x.fill();
+  if (k) for (let i = 0; i < 26; i++) { const a = r() * TAU, d = Math.sqrt(r()); const px = 6 + Math.cos(a) * d * 22, py = 3 + Math.sin(a) * d * (w - 2); x.fillStyle = '#7a4a08'; x.beginPath(); x.ellipse(px, py + 1.3, 4.4, 2.5, 0, 0, TAU); x.fill(); x.fillStyle = i % 4 ? '#ffc94a' : '#fff0b0'; x.beginPath(); x.ellipse(px, py, 4.4, 2.5, 0, 0, TAU); x.fill(); }
+  x.restore();
+  x.strokeStyle = '#f0dcb0'; x.lineWidth = 1.6; for (let i = 0; i < 9; i++) { const a = -15 + i * 5.3; if (k && i % 2) continue; x.beginPath(); x.moveTo(a - 1.5, 3 - w * 0.8 - 4); x.lineTo(a + 1.5, 3 + w * 0.8 + 4); x.stroke(); }
+  part(() => { x.beginPath(); x.ellipse(-16, 17, 8.5, 5, 0.3, 0, TAU); }, F[1]);
+  part(() => { x.beginPath(); x.ellipse(-33, -9, 17, 13.5, -0.12, 0, TAU); }, lin(x, -36, -22, -28, 6, F[0], F[1], F[2]));
+  part(() => { x.beginPath(); x.arc(-24, -21, 4.6, 0, TAU); }, F[1]); part(() => { x.beginPath(); x.ellipse(-44, -4, 8, 6, -0.1, 0, TAU); }, '#e2c09a');
+  x.fillStyle = C; x.beginPath(); x.ellipse(-50, -7, 3.2, 2.4, 0, 0, TAU); x.fill();
+  // 閉じた目とひげ
+  x.strokeStyle = C; x.lineWidth = 2; x.beginPath(); x.arc(-36, -12, 3.4, 0.3, 2.8); x.stroke(); x.lineWidth = 0.9; x.strokeStyle = '#fff4e0'; for (const q of [-3, 0, 3]) { x.beginPath(); x.moveTo(-43, -3 + q * 0.4); x.lineTo(-34, -1 + q * 1.4); x.stroke(); }
+  x.restore();
+  heath(x, r, -38, 26, 20, 4); heath(x, r, 40, 26, 18, 4);
+}
+
 // 絵の並びと、掘ったときに飛び散るかけらの色
 const KINDS = {
   stone: [[(x, r, v, k) => stone(x, r, v, k)], [['#a4968a', '#655a52', '#3a332f']]],
   ark: [[(x, r, v, k) => bridge(x, r, k), (x, r, v, k) => ark(x, r, k), (x, r, v, k) => mill(x, r, k)], [['#9aa090', '#4a5046', '#5a9e2e'], ['#a87a48', '#5a3a20', '#d8bc84'], ['#b08450', '#4e3018', '#6fe0c8']]],
+  heath: [[(x, r, v, k) => irondoor(x, r, k), (x, r, v, k) => moor(x, r, k), (x, r, v, k) => otter(x, r, k)], [['#8c95a6', '#3c4350', '#a85a20'], ['#a59cae', '#4a4454', '#b05ab8'], ['#d2a274', '#6a4024', '#ffe39a']]],
   river: [[(x, r, v, k) => burnt(x, r, k), (x, r, v, k) => frozen(x, r, k), (x, r, v, k) => riven(x, r, k)], [['#3a2c26', '#1c1614', '#ff7a2a'], ['#bdeeff', '#5ab4d4', '#ffffff'], ['#d8b070', '#4a3626', '#ffe95a']]],
 };
 export const rubble = (kind, z, v, k) => bakedArt(`nestrub:${kind}:${v}:${k}`, 76, z, (x) => {

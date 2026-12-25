@@ -10,7 +10,7 @@ import { audio } from './audio.js';
 import { AI, warn } from './enemies.js';
 import { BOSS_ART } from './boss-art.js';
 import { enemySprite, softSprite, starSprite, bakedArt } from './render.js';
-import { inBeam, drawBeamWarn, warnLine } from './gimmick-kit.js';
+import { inBeam, drawBeamWarn, warnLine, routeArrow } from './gimmick-kit.js';
 import { rubble } from './rubble.js';
 import { DRAGON, descend, coinRain } from './duel.js';
 
@@ -349,29 +349,6 @@ function under(ctx, g, e) {
   }
   ctx.restore();
 }
-// 折れ線 P に沿った矢印。k は伸びた割合（0〜1）、al は濃さ、t は流れる模様の時間（0 なら流さない）
-function rollArrow(ctx, P, k, al, t) {
-  const len = P.slice(1).map((q, i) => Math.hypot(q[0] - P[i][0], q[1] - P[i][1])), all = len.reduce((a, b) => a + b, 0);
-  // 道の上の d 進んだ所と、その向き
-  const on = (d) => { for (let i = 0; i < len.length; i++) { if (d <= len[i] || i === len.length - 1) { const u = Math.min(1, d / (len[i] || 1)), a = P[i], b = P[i + 1]; return [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, Math.atan2(b[1] - a[1], b[0] - a[0]), i]; } d -= len[i]; } return [...P[0], 0, 0]; };
-  const head = 34, tip = all * k, [tx, ty, ta, ti] = on(tip), [bx, by] = [tx - Math.cos(ta) * head * 0.7, ty - Math.sin(ta) * head * 0.7];
-  const line = () => { ctx.beginPath(); ctx.moveTo(...P[0]); for (let i = 1; i <= ti; i++) ctx.lineTo(...P[i]); ctx.lineTo(bx, by); };
-  const cap = () => { ctx.beginPath(); for (const [u, v] of [[0, 0], [-head, -head * 0.72], [-head * 0.66, 0], [-head, head * 0.72]]) ctx.lineTo(tx + Math.cos(ta) * u - Math.sin(ta) * v, ty + Math.sin(ta) * u + Math.cos(ta) * v); ctx.closePath(); };
-  ctx.save();
-  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-  // 玉の幅：ひと続きの、ごく薄い帯
-  ctx.globalAlpha = 0.13 * al; ctx.strokeStyle = '#c6f04a'; ctx.lineWidth = ROLL.r * 2; line(); ctx.stroke();
-  ctx.globalAlpha = al;
-  ctx.strokeStyle = '#0a1204'; ctx.lineWidth = 19; line(); ctx.stroke(); cap(); ctx.lineWidth = 9; ctx.stroke();
-  ctx.strokeStyle = '#c6f04a'; ctx.lineWidth = 11; line(); ctx.stroke(); ctx.fillStyle = '#c6f04a'; cap(); ctx.fill();
-  // 軸の中を流れる、向きの印
-  if (t) {
-    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 4; ctx.beginPath();
-    for (let d = (t * 330) % 46; d < tip - head; d += 46) { const [x, y, a] = on(d), ax = Math.cos(a), ay = Math.sin(a); ctx.moveTo(x - ax * 6 - ay * -5, y - ay * 6 + ax * -5); ctx.lineTo(x, y); ctx.lineTo(x - ax * 6 - ay * 5, y - ay * 6 + ax * 5); }
-    ctx.stroke();
-  }
-  ctx.restore();
-}
 // 予告と、丸まった玉・水面の針（攻撃の上・敵の下）
 function warnDraw(ctx, e, w, g) {
   const n = e.nd, c = n.c;
@@ -387,7 +364,7 @@ function warnDraw(ctx, e, w, g) {
     if (c.k === 'roll' && c.L) {
       // 転がる道筋：矢印が、跳ね返る所を通って先まで伸びていく。走り出したら、残りの道だけを薄く残す
       const L = c.L, end = L[L.length - 1], P = [c.go ? [e.x, e.y] : [L[0].x, L[0].y], ...L.slice(c.go ? c.s + 1 : 1).map((q) => [q.x, q.y]), [end.x + Math.cos(end.a) * end.len, end.y + Math.sin(end.a) * end.len]];
-      rollArrow(ctx, P, c.go ? 1 : Math.min(1, c.t / (c.L[0].T * 0.55)), c.go ? 0.45 : 1, c.go ? 0 : c.t);
+      routeArrow(ctx, P, c.go ? 1 : Math.min(1, c.t / (c.L[0].T * 0.55)), c.go ? 0.45 : 1, c.go ? 0 : c.t, ROLL.r * 2);
     }
     if (c.k === 'torch' && c.L) {
       if (!c.on) for (const L of c.L) drawBeamWarn(ctx, L, w);

@@ -901,6 +901,45 @@ const SCENES = {
     // 水面に刺さった針
     for (const [x, y, h, a] of [[150, 128, 34, 0.3], [292, 134, 40, -0.35], [330, 120, 26, 0.18], [222, 140, 30, 0.12], [356, 138, 36, -0.12]]) { ctx.save(); ctx.translate(x, y); ctx.rotate(a); ctx.beginPath(); ctx.moveTo(-2.6, 0); ctx.lineTo(0, -h); ctx.lineTo(2.6, 0); ctx.closePath(); ctx.fillStyle = lin(ctx, 0, 0, 0, -h, [[0, '#cbb98c'], [0.5, '#f0e2bc'], [0.6, '#a83cf0'], [1, '#ffb0ff']]); ctx.fill(); ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(0,0,0,0.7)'; ctx.stroke(); ctx.restore(); ctx.strokeStyle = 'rgba(200,255,235,0.7)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(x, y, 8, 2.4, 0, 0, TAU); ctx.stroke(); }
   },
+  // 黄金の竜：ヒースの咲く荒野の夕暮れ。鉄の扉のねぐらの前で、黄金の山に巻きつく影
+  gnita(ctx, R) {
+    sky(ctx, '#0b0514', '#5a2450');
+    glow(ctx, 222, 74, 150, 'rgba(255,150,90,0.42)');
+    dots(ctx, R, 26, '#ffd8f0', 1, 60);
+    // 遠い丘
+    for (const [y, h, c, k] of [[92, 26, '#2a1230', 0.021], [100, 18, '#1a0a20', 0.034]]) { ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(0, H); for (let x = 0; x <= W; x += 6) ctx.lineTo(x, y - h * (0.5 + 0.5 * Math.sin(x * k + h)) - 3 * Math.sin(x * 0.13)); ctx.lineTo(W, H); ctx.fill(); }
+    // ねぐら：地に埋もれた鉄の家
+    ctx.fillStyle = lin(ctx, 0, 30, 0, 104, [[0, '#2c1a34'], [1, '#0c0612']]); ctx.beginPath(); ctx.moveTo(262, 108); ctx.quadraticCurveTo(286, 26, 344, 30); ctx.quadraticCurveTo(W, 34, W + 8, 60); ctx.lineTo(W + 8, 108); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = lin(ctx, 0, 48, 0, 106, [[0, '#ffb84a'], [1, '#ffe9a0']]); ctx.fillRect(318, 50, 32, 58);
+    glow(ctx, 334, 80, 46, 'rgba(255,190,80,0.7)');
+    ctx.fillStyle = '#1a1c24'; ctx.strokeStyle = '#07080c'; ctx.lineWidth = 1.6;
+    for (const p of [[[308, 108], [308, 44], [318, 44], [318, 108]], [[350, 108], [350, 44], [360, 44], [360, 108]], [[302, 48], [304, 38], [364, 38], [366, 48]], [[350, 106], [350, 50], [372, 44], [372, 112]]]) { ctx.beginPath(); p.forEach(([x, y]) => ctx.lineTo(x, y)); ctx.closePath(); ctx.fill(); ctx.stroke(); }
+    ctx.fillStyle = '#6a7284'; for (const y of [56, 76, 96]) for (const x of [354, 361, 368]) ctx.fillRect(x, y + (x - 350) * 0.02, 2, 2);
+    // 黄金の山
+    ctx.fillStyle = lin(ctx, 0, 84, 0, H, [[0, '#d08a1c'], [0.4, '#7a4508'], [1, '#2a1404']]);
+    ctx.beginPath(); ctx.moveTo(140, H); ctx.quadraticCurveTo(186, 96, 238, 92); ctx.quadraticCurveTo(300, 92, 352, H); ctx.closePath(); ctx.fill();
+    for (let i = 0; i < 90; i++) { const x = 156 + R() * 180, t = Math.abs(x - 244) / 100; nestCoin(ctx, x, 98 + t * t * 40 + R() * 34, 2.2 + R() * 2.4); }
+    // 竜の影（img/bosses/fafnir_1.webp の輪郭。1 辺 200 の座標）
+    const D = [104,32,105,35,101,41,102,42,111,33,113,33,114,34,109,41,109,43,111,45,118,47,128,56,129,62,133,68,134,87,132,96,132,105,136,110,137,115,148,123,150,131,160,138,164,143,164,146,167,147,172,154,174,152,173,150,176,148,176,145,174,143,172,135,164,127,161,122,161,119,164,117,167,110,170,110,170,116,172,118,173,117,177,118,174,124,179,125,178,130,183,131,182,135,183,136,187,134,188,135,186,142,191,143,188,147,189,149,188,150,189,151,188,160,175,174,173,174,170,177,170,179,167,181,166,184,160,185,157,183,155,186,147,187,144,190,140,191,134,190,133,192,126,194,123,191,119,191,111,191,108,193,94,190,88,191,86,187,75,186,71,183,65,181,61,183,47,171,47,169,44,167,43,163,44,155,50,148,50,145,60,136,64,130,73,121,75,121,77,119,81,120,82,118,87,119,88,115,91,115,93,117,96,114,98,114,100,116,102,115,102,100,104,91,107,85,109,74,108,70,104,66,101,65,87,66,82,69,79,69,73,76,73,78,70,81,71,82,68,85,61,88,59,86,58,77,57,76,54,78,49,78,43,75,41,72,41,67,44,66,47,62,49,61,51,62,55,59,68,45,74,41,80,40,85,43,90,43,94,41];
+    ctx.save();
+    ctx.translate(160, -14);
+    ctx.scale(0.72, 0.72);
+    ctx.beginPath();
+    for (let i = 0; i < D.length; i += 2) ctx.lineTo(D[i], D[i + 1]);
+    ctx.closePath();
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = 2.4;
+    ctx.strokeStyle = 'rgba(255,206,110,0.9)';
+    ctx.stroke();
+    ctx.fillStyle = lin(ctx, 0, 20, 0, 190, [[0, '#1c1024'], [1, '#07040a']]);
+    ctx.fill();
+    ctx.restore();
+    // 兜の目
+    { const x = 160 + 0.33 * 144, y = -14 + 0.309 * 144; glow(ctx, x, y, 15, 'rgba(255,190,60,0.95)'); ctx.fillStyle = '#fff6c8'; ctx.beginPath(); ctx.ellipse(x, y, 3.4, 1.6, -0.4, 0, TAU); ctx.fill(); }
+    // 影の裾にかかる金貨と、手前のヒース
+    for (let i = 0; i < 34; i++) { const x = 178 + R() * 124; nestCoin(ctx, x, 116 + Math.abs(x - 240) * 0.06 + R() * 10, 2.4 + R() * 2.2); }
+    for (let i = 0; i < 150; i++) { const x = R() * W, near = R(), y = 122 + near * 30, h = 6 + near * 12, t = (R() - 0.5) * 6; ctx.strokeStyle = '#20301a'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + t, y - h); ctx.stroke(); for (let j = 0; j < 4; j++) { ctx.fillStyle = ['#7a3f86', '#a852b4', '#d88ad8'][(i + j) % 3]; ctx.beginPath(); ctx.arc(x + t * (0.4 + j * 0.2) + (R() - 0.5) * 2, y - h * (0.4 + j * 0.2), 1 + near * 0.8, 0, TAU); ctx.fill(); } }
+  },
   // 第5章のチュートリアル：同じ場所に竜はいない。右に金の宝箱
   otoshi_tut(ctx, R) {
     sky(ctx, '#0c0603', '#4a2208');

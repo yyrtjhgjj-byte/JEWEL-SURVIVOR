@@ -4404,3 +4404,179 @@ song('peluda', () => {
     },
   });
 });
+
+// 黄金の竜（ファフニール）：北欧の行進。開いた 5 度を鳴らし続ける弦（ハルダンゲル・フィドル風で、4 度を半音上げる節が混じる）と、男声、金床の音（鳴り響く黄金）。
+// 後半は、低い所からの語り → 腕輪の節：前から弾いた節と、同じ節を後ろから弾いたものを同時に重ねる（和音の並びも前後対称なので合う） → 全音上のサビ
+song('fafnir', () => {
+  const c = (s, k = 0) => shift(s, k);
+  const PRE = 'Em Em C D';
+  const A = 'Em D Em C Em D C,D Em Em D G C Am Em B B';
+  const CH = 'C D Em Em C D G B Am Em C D G,D Em C,Am B';
+  const T1 = `o5 e4. f+8 g4 b4 | a8 g8 f+8 d8 a4. f+8 | g4. f+8 e4 o4 b4 | o5 c8 d8 e8 g8 e2 |
+          o5 e4. f+8 g4 b4 | o6 d4 c8 o5 b8 a4 f+4 | g8. a16 g8 e8 f+4 a4 | e2^8 r8 b8 o6 d8 |`;
+  const T2 = `o6 e4. d8 o5 b4 g4 | a8 b8 a8 f+8 d4 a4 | b4. o6 c8 d4 o5 b4 | o6 e8 d8 c8 o5 b8 o6 c4 o5 g4 |
+          o5 a8. b16 o6 c8 o5 a8 o6 e4. c8 | o5 b4 g4 e4 o6 e4 | d+4. c+8 o5 b8 o6 c+8 d+8 e8 | f+2 r8 o5 b8 o6 c+8 d+8 |`;
+  // 下のハモリ（3 度・4 度・6 度）
+  const T2L = `o5 b4. b8 g4 e4 | f+8 g8 f+8 d8 o4 a4 o5 f+4 | g4. a8 b4 g4 | o6 c8 o5 b8 a8 g8 e4 e4 |
+          o5 e8. g16 a8 e8 a4. a8 | g4 e4 o4 b4 o5 b4 | b4. a8 f+8 a8 b8 o6 c+8 | d+2 r2 |`;
+  const LCH = `o5 g4. e8 g4 o6 c4 | o5 b8 a8 f+4 a2 | g4. a8 b4 o6 e4 | d8 o5 b8 b2. |
+          o6 c4. o5 b8 g4 o6 e4 | d4. c8 o5 a4 o6 f+4 | g4. f+8 d4 o5 b4 | o6 d+2^8 o5 b8 o6 c+8 d+8 |
+          o6 e4. c8 o5 a4 o6 e4 | g4. f+8 e4 o5 b4 | o6 e8. d16 c8 o5 b8 o6 c4 o5 g4 | a4. b8 o6 d4 f+4 |
+          o6 g4. g8 a4 f+4 | g8 f+8 e4 b2 | g4 e8 g8 c4 e4 | d+2 r8 o5 b8 o6 c+8 d+8 |`;
+  const LOW = `o4 e2 g4 e4 | f+2 d4 f+4 | b2 g4 b4 | g2 e2 | e4. g8 o5 c2 | o4 a2 o5 d4 o4 a4 | b2 g4 d4 | f+2. b4 |
+          o5 c2 o4 a4 o5 c4 | o4 b2 g4 e4 | g2 e4 g4 | f+2 a4 o5 d4 | o4 b2 a2 | g2 b2 | g2 e2 | f+2 d+2 |`;
+  const V = 'Em Em F# F# C D B B';
+  const W = 'Em D C G G C D Em';
+  const four = (x, a) => `${x.split('|').slice(a, a + 4).join('|')}|`;
+  const HOOK = 'C D Em Em', TOP = 'G,D Em C,Am';
+  const C3 = `${shift(`${HOOK} ${TOP}`, 2)} B`;
+  const last = (x, end) => `k2 ${four(x, 0)} ${x.split('|').slice(12, 15).join('|')}| k0 ${end}`;
+  // 腕輪の節：[高さ, 長さ]。前半の 4 小節は細かく、後半の 4 小節は長い音
+  const RING = `o5e8 o5f+8 o5g8 o5b8 o6e4 o5b4 / o5a8 o5b8 o5a8 o5f+8 o5d4 o5a4 / o5g8 o5a8 o5g8 o5e8 o5c4 o5g4 / o5b8 o6c8 o6d8 o5b8 o5g2 /
+          o5b2 o6d4 o5b4 / o6c2 o5g4 o6e4 / o6d2 o5a4 o5f+4 / o5g2 o5e2`.split('/').map((x) => x.trim().split(/\s+/));
+  const mml = (r) => `${r.map((x) => x.join(' ')).join(' | ')} |`;
+  const OUT = mml(RING), BACK = mml([...RING].reverse().map((x) => [...x].reverse()));
+  const down = (x) => x.replace(/o(\d)/g, (_, n) => `o${n - 1}`);
+  const GAL = 'X8 x16 x16 x8 x16 x16 X8 x16 x16 X8 X8';
+  const OPEN = 'X4. x8 X4 x16 x16 X8';
+  const CREEP = 'X2 r8 x8 x16 x16 x8';
+  // 鳴り続ける開放弦
+  const DR = (a, b) => `{${a} ${b}}8 {${a} ${b}}16 {${a} ${b}}16 {${a} ${b}}8 {${a} ${b}}8 {${a} ${b}}8 {${a} ${b}}16 {${a} ${b}}16 {${a} ${b}}4 |`;
+  const EB = DR('o4e', 'o4b'), DA = DR('o4d', 'o4a'), CG = DR('o4c', 'o4g'), GD = DR('o3g', 'o4d'), AE = DR('o3a', 'o4e'), BF = DR('o3b', 'o4f+');
+  const S24 = 'r4 v12 s4 r4 s4 |';
+  const SG = 'r4 v12 s8. v7 s16 r4 v12 s8 v8 s16 s16 |';
+  const SF = 'r4 v12 s4 v10 s16 s16 s16 s16 v12 t16 m16 f16 f16 |';
+  const SFF = 'v10 s8 s16 s16 v11 s8 s16 s16 v12 t16 t16 t16 t16 m8 f8 |';
+  const KG = 'v11 k8 k16 k16 k8 k16 k16 k8 k16 k16 k8 k8 |';
+  const KR = `v11 ${rep('k16 k16 k16 k16', 4)} |`;
+  const KM = 'v12 k4 r8 k16 k16 k4 r8 k8 |';
+  const H8 = 'v8 h8 h8 o8 h8 h8 h8 o8 h8 |';
+  const HC = 'v11 c4 v8 o8 h8 h8 h8 o8 h8 |';
+  const HO = 'v8 o4 o4 o4 o4 |';
+  const HOC = 'v12 c4 v8 o4 o4 o4 |';
+  // 枠太鼓と、金床
+  const TB = 'v11 f4 r8 m16 m16 f8 m8 t8 m8 |';
+  const EA = 'v9 r4 e4 r4 e8 v6 e8 |';
+  const EC = 'v10 e4 r8 e8 r4 e4 |';
+  SONGS.fafnir = {
+    bpm: 160,
+    melody: ['fd', 'ld', 'br'],
+    chords: c(`${PRE} ${A} ${CH}`),
+    reverb: { size: 0.7, damp: 0.4 },
+    gain: 0.73,
+    ch: [
+      { id: 'fd', type: 'inst', pan: 0.18, rev: 0.28, poly: 3, gain: 1.15, mml: `
+        @violin q8 v13 r1 | r2 o5 e8 f+8 g8 a+8 | b4. a+8 g8 f+8 e4 | f+8 g8 a8 b8 a4 o4 b8 o5 d8 | L
+        v14 ${T1} ${T2}
+        v14 ${LCH}` },
+      { id: 'dr', type: 'inst', pan: -0.35, rev: 0.16, poly: 4, gain: 0.72, mml: `
+        @violin q7 v11 ${EB} ${EB} ${CG} ${DA} L
+        v11 ${EB} ${DA} ${EB} ${CG} ${EB} ${DA} o4 {c g}8 {c g}16 {c g}16 {c g}8 {c g}8 {d a}8 {d a}16 {d a}16 {d a}4 | ${EB}
+        ${EB} ${DA} ${GD} ${CG} ${AE} ${EB} ${BF} ${BF}
+        v10 ${blocks(c(CH), { lo: 57 })}` },
+      { id: 'ld', type: 'inst', pan: 0.05, rev: 0.2, poly: 2, gain: 2.1, drive: 5, mml: `
+        @glead q8 [r1 |]4 L
+        [r1 |]7 r2 r4 v13 o4 b8 o5 d8 | v13 ${T2L}
+        v14 ${down(LCH)}` },
+      { id: 'cho', type: 'inst', pan: 0, rev: 0.5, poly: 8, gain: 0.5, mml: `
+        @cho q8 v13 ${blocks(c(PRE), { lo: 43 })} L
+        q7 v13 ${blocks(c('Em D Em C Em D C,D Em'), { lo: 43, rh: ['4', '4', '2'], rh2: ['4', '4'] })}
+        q8 v10 ${blocks(c('Em D G C Am Em B B'), { lo: 48 })}
+        v13 @cha ${blocks(c(CH), { lo: 59 })}` },
+      { id: 'br', type: 'inst', pan: -0.22, rev: 0.32, poly: 3, gain: 1.15, mml: `
+        @horn q8 v14 o3 e2^8 b8 o4 e8 b8 | e2. r4 | o3 {g o4 c}2 {g o4 e}2 | o3 {a o4 d}2 {a o4 f+}2 | L
+        @brs q7 [r1 |]3 v12 r2 o4 {c e}8 {c e}16 {c e}16 {c g}4 | [r1 |]3 r2 o3 {b o4 e}8 {b o4 e}16 {b o4 e}16 {b o4 e}4 |
+        [r1 |]6 q8 v12 o4 {d+ f+}1 | {d+ f+}2 r2 |
+        @horn v14 ${LOW}` },
+      { id: 'g1', type: 'inst', pan: -0.7, rev: 0.06, poly: 3, gain: 1.45, drive: 7, mml: `
+        v13 ${chug(c('Em Em'), 'X4 r4 X4 r8 x16 x16')} ${chug(c('C D'), GAL)} L
+        ${chug(c(A), GAL)}
+        ${chug(c(CH), OPEN)}` },
+      { id: 'g2', type: 'inst', pan: 0.7, rev: 0.06, poly: 3, gain: 1.45, drive: 6, mml: `
+        v13 D7 ${chug(c('Em Em'), 'X4 r4 X4 r8 x16 x16')} ${chug(c('C D'), GAL)} L
+        ${chug(c(A), GAL)}
+        ${chug(c(CH), OPEN)}` },
+      { id: 'bs', type: 'inst', pan: 0, rev: 0, poly: 2, gain: 0.8, mml: `
+        @ebass q6 v13 ${bass(c('Em Em'), 'R4 r4 R4 r8 R8', { lo: 28, hi: 40 })} ${bass(c('C D'), 'R8 R16 R16 R8 R8 R8 R16 R16 R8 R8', { lo: 28, hi: 40 })} L
+        ${bass(c(A), 'R8 R16 R16 F8 R8 R8 R16 R16 F8 O8', { lo: 28, hi: 40 })}
+        ${bass(c(CH), 'R8 R8 R8 O8 R8 R8 F8 O8', { lo: 28, hi: 40 })}` },
+      { id: 'kk', type: 'perc', pan: 0, rev: 0.05, gain: 1.1, mml: `
+        v13 k4 r4 k4 r4 | k4 r4 k4 r8 k16 k16 | ${KG} ${KR} L
+        ${rep(KG, 7)} ${KR} ${rep(KG, 7)} ${KR}
+        ${rep(KM, 3)} ${KR} ${rep(KM, 3)} ${KR} ${rep(KR, 3)} ${KG} ${rep(KR, 4)}` },
+      { id: 'sn', type: 'perc', pan: 0, rev: 0.16, gain: 1.7, mml: `
+        r1 | r1 | ${S24} ${SFF} L
+        ${rep(SG, 7)} ${SF} ${rep(SG, 7)} ${SFF}
+        ${rep(S24, 7)} ${SF} ${rep(S24, 7)} ${SFF}` },
+      { id: 'tb', type: 'perc', pan: -0.18, rev: 0.24, gain: 1.35, mml: `
+        v13 j2 j2 | j2 j4 v11 f8 f8 | ${TB} ${TB} L
+        ${rep(TB, 16)}
+        ${rep('v12 j2 v10 f4 f8 m8 |', 16)}` },
+      { id: 'an', type: 'perc', pan: 0.32, rev: 0.34, gain: 1.1, mml: `
+        r1 | v9 r2 e4 e4 | ${EA} ${EA} L
+        ${rep(EA, 16)}
+        ${rep(EC, 16)}` },
+      { id: 'hh', type: 'perc', pan: 0.12, rev: 0.12, gain: 2, mml: `
+        v12 c4 r2. | r1 | ${HOC} v10 c2 c2 | L
+        ${HC} ${rep(H8, 7)} ${HC} ${rep(H8, 7)}
+        ${HOC} ${rep(HO, 3)} ${HOC} ${rep(HO, 3)} ${HOC} ${rep(HO, 3)} ${HOC} ${rep(HO, 3)}` },
+    ],
+  };
+  more('fafnir', {
+    chords: c(`${V} ${W} ${C3}`),
+    ch: {
+      fd: `
+        [r1 |]2 v12 o5 f+4. g8 a+8 b8 o6 c+4 | o5 a+8 g8 f+8 a+8 f+2 | [r1 |]2 v13 b4 o6 d+4 f+4. e8 | d+2 r2 |
+        v14 ${OUT}
+        v14 ${last(LCH, 'o6 d+2 r8 o5 b8 o6 c+8 d+8 |')}`,
+      dr: `
+        v10 ${EB} ${EB} ${rep(DR('o3f+', 'o4c+'), 2)} ${CG} ${DA} ${BF} ${BF}
+        v10 ${EB} ${DA} ${CG} ${GD} ${GD} ${CG} ${DA} ${EB}
+        v10 ${blocks(c(C3), { lo: 59 })}`,
+      ld: `
+        [r1 |]8
+        v14 ${BACK}
+        v14 ${last(down(LCH), 'o5 d+2 r8 o4 b8 o5 c+8 d+8 |')}`,
+      cho: `
+        @cho q7 v14 ${blocks(c(V), { lo: 42, rh: ['4.', '8', '2'], rh2: ['4', '4'] })}
+        q8 v10 ${blocks(c(W), { lo: 48 })}
+        @cha v14 ${blocks(c(C3), { lo: 61 })}`,
+      br: `
+        @horn q8 v15 o3 e4. f+8 g8 a+8 b4 | b8 a+8 g8 f+8 e2 | [r1 |]2 o4 g4. a8 g8 e8 c4 | a4. b8 a8 f+8 d4 | v12 o3 {b o4 f+}1 | {b o4 d+}2 r2 |
+        [r1 |]3 @brs q7 v12 r2 o4 {d g}8 {d g}16 {d g}16 {d g}4 | o4 {d g}4 r2. | [r1 |]2 r2 o3 {b o4 e}8 {b o4 e}16 {b o4 e}16 {b o4 e}4 |
+        @horn q8 v15 ${last(LOW, 'o4 f+2 d+2 |')}`,
+      g1: `
+        ${chug(c(V), CREEP)}
+        ${chug(c(W), GAL)}
+        ${chug(c(C3), OPEN)}`,
+      g2: `
+        ${chug(c(V), CREEP)}
+        ${chug(c(W), GAL)}
+        ${chug(c(C3), OPEN)}`,
+      bs: `
+        ${bass(c(V), 'R2 r8 R8 F8 O8', { lo: 28, hi: 40 })}
+        ${bass(c(W), 'R8 R16 R16 F8 R8 R8 R16 R16 F8 O8', { lo: 28, hi: 40 })}
+        ${bass(c(C3), 'R8 R8 R8 O8 R8 R8 F8 O8', { lo: 28, hi: 40 })}`,
+      kk: `
+        ${rep('v12 k4 r4 k8 k8 r8 k16 k16 |', 7)} ${KR}
+        ${rep(KG, 3)} ${KR} ${rep(KG, 3)} ${KR}
+        ${rep(KR, 7)} v12 k4 k4 k16 k16 k16 k16 k4 |`,
+      sn: `
+        ${rep('r2 v13 s4 r4 |', 6)} r2 v12 s4 s4 | ${SFF}
+        ${rep(SG, 3)} ${SF} ${rep(SG, 3)} ${SFF}
+        ${rep(S24, 7)} v12 s4 s4 t16 t16 m16 m16 f4 |`,
+      tb: `
+        ${rep('v13 j4 r8 f16 f16 j4 m8 m8 |', 8)}
+        ${rep(TB, 8)}
+        ${rep('v12 j2 v10 f4 f8 m8 |', 8)}`,
+      an: `
+        ${rep('v8 r2 r8 e8 r4 |', 8)}
+        ${rep('v10 e8 r8 e8 r8 e8 r8 e8 r8 |', 8)}
+        ${rep(EC, 8)}`,
+      hh: `
+        ${HOC} ${rep('v7 h4 h4 h4 h4 |', 3)} ${HOC} ${rep('v7 h4 h4 h4 h4 |', 3)}
+        ${HC} ${rep(H8, 3)} ${HC} ${rep(H8, 3)}
+        ${HOC} ${rep(HO, 3)} ${HOC} ${rep(HO, 2)} v12 c4 c4 c2 |`,
+    },
+  });
+});

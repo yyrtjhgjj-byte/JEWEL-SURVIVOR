@@ -8,6 +8,7 @@ import { GEAR_COLORS } from './gear-core.js';
 import { bakedArt, softSprite, starSprite } from './render.js';
 import { audio } from './audio.js';
 import { paintGoldBox } from './gimmick-kit.js';
+import { CURSE } from './fafnir.js';
 import { heap, drawShadow, wing } from './duel.js';
 import { rubble, dust } from './rubble.js';
 import { tutStart, tutStep, tutDraw } from './nest-tut.js';
@@ -97,6 +98,24 @@ function give(g, id) {
   if (id === 'evo') evo(pick(g.weapons.filter((w) => !w.evolved)));
   if (id === 'jack') { for (const w of g.weapons) if (!w.evolved) evo(w); ups(6); }
   return items;
+}
+
+// 黄金の竜（stage.curse）：箱の中身が 2 倍になる代わりに、開けた数（s.curse）だけ竜の HP と攻撃力が上がる
+const again = (g, id) => {
+  if (id !== 'fever') return give(g, id === 'evo' && !canEvo(g) ? 'up6' : id);
+  g.feverT = g.feverDur *= 2;
+  return [];
+};
+// 呪いの箱：黒鉄の帯と、にらむ赤い目の付いた金の箱
+function cursedBox(z) {
+  return bakedArt('nestcurse', 32, z, (x) => {
+    paintGoldBox(x);
+    x.save(); x.globalCompositeOperation = 'source-atop'; const g = x.createLinearGradient(0, -20, 0, 20); g.addColorStop(0, 'rgba(70,0,30,0.15)'); g.addColorStop(1, 'rgba(50,0,40,0.6)'); x.fillStyle = g; x.fillRect(-40, -40, 80, 80); x.restore();
+    x.lineJoin = 'round';
+    for (const s of [-1, 1]) { x.beginPath(); x.moveTo(s * 13, -17); x.lineTo(s * 17, -16); x.lineTo(s * 16, 17); x.lineTo(s * 12, 17); x.closePath(); x.fillStyle = '#2a2632'; x.fill(); x.lineWidth = 1.6; x.strokeStyle = '#08060a'; x.stroke(); for (const y of [-11, 3, 12]) { x.fillStyle = '#b8b0c4'; x.beginPath(); x.arc(s * 14.4, y, 1.3, 0, TAU); x.fill(); } }
+    x.beginPath(); x.moveTo(-10, 1); x.quadraticCurveTo(0, -9, 10, 1); x.quadraticCurveTo(0, 10, -10, 1); x.closePath(); x.fillStyle = '#ff2a3a'; x.fill(); x.lineWidth = 2; x.strokeStyle = '#1a0206'; x.stroke();
+    x.beginPath(); x.ellipse(0, 1, 1.9, 5, 0, 0, TAU); x.fillStyle = '#12020a'; x.fill(); x.beginPath(); x.arc(-3, -1.6, 1.2, 0, TAU); x.fillStyle = '#fff'; x.fill();
+  });
 }
 
 // 金の宝箱と、うしろの光
@@ -193,7 +212,7 @@ const NEST = {
   init(h) {
     // dug：掘り終えた瓦礫（途中保存から戻っても、もう一度掘れないように）
     // skip：これから飛ぶ秒数、opens：開けた数、boxes：盤面の金の宝箱、reel：中身を決めているところ、wait：0 になり、中身が決まるのを待っている
-    h.s = { skip: 0, rate: 0, opens: 0, boxes: [], cases: [], reels: [], reel: null, dig: null, wait: false, fly: null, sec: 999, dug: new Set(), tut: 99, aim: null, sets: new Map(), setNo: 0 };
+    h.s = { skip: 0, rate: 0, opens: 0, boxes: [], cases: [], reels: [], reel: null, dig: null, wait: false, fly: null, sec: 999, dug: new Set(), tut: 99, aim: null, sets: new Map(), setNo: 0, curse: 0 };
     if (!casePic) { casePic = new Image(); casePic.src = imgUrl('img/gear/case_0.webp'); }
     tutStart(h);
   },
@@ -217,12 +236,13 @@ const NEST = {
   // 途中保存：開けた数・掘った瓦礫・まだ開けていない箱（戻ったら自機のそばに置く。竜が来たあとは、持っていかれたので残さない）・まだ決まっていない中身
   save(h) {
     const s = h.s;
-    return { opens: s.opens, skip: s.skip, wait: s.wait, boxes: h.g.duel ? [] : s.boxes.filter((b) => b.take === undefined && b.wash === undefined).map((b) => (b.pick ? [b.set, b.pick.id] : b.set || 0)), reels: [...(s.reel && !s.reel.done ? [s.reel] : []), ...s.reels].map((r) => [r.id, r.set || 0]), sets: [...s.sets].map(([k, S]) => [k, S.got]), dug: [...s.dug] };
+    return { opens: s.opens, curse: s.curse, skip: s.skip, wait: s.wait, boxes: h.g.duel ? [] : s.boxes.filter((b) => b.take === undefined && b.wash === undefined).map((b) => (b.pick ? [b.set, b.pick.id] : b.set || 0)), reels: [...(s.reel && !s.reel.done ? [s.reel] : []), ...s.reels].map((r) => [r.id, r.set || 0]), sets: [...s.sets].map(([k, S]) => [k, S.got]), dug: [...s.dug] };
   },
   load(h, v) {
     const s = h.s, p = h.g.player;
     s.tut = 99;
     s.opens = v.opens || 0;
+    s.curse = v.curse || 0;
     s.skip = v.skip || 0;
     s.rate = Math.max(9, s.skip / NEST_SET.roll);
     s.wait = !!v.wait;
@@ -255,7 +275,7 @@ const NEST = {
     }
     s.sec = sec;
     if (s.fly) { s.fly.t += dt; if (s.fly.t > s.fly.T) s.fly = null; }
-    if (s.wait && !s.reel && !s.reels.length && !(s.skip > 0)) { s.wait = false; s.aim = null; if (g.stage.tut) g.timeUp(); else g.startDuel(); return; }
+    if (s.wait && !s.reel && !s.reels.length && !(s.skip > 0)) { s.wait = false; s.aim = null; if (g.stage.tut) g.timeUp(); else g.startDuel(undefined, { mul: 1 + CURSE.hp * s.curse }); return; }
     tutStep(h, dt);
 
     // 瓦礫と金貨の山
@@ -285,7 +305,7 @@ const NEST = {
         s.dug.add(rubKey(on));
         // 箱は、掘った人から離れる向きへ飛び出す（出た瞬間に開いてしまわないように。開けるかどうかは自分で決める）
         // 初めての説明を出すときは、説明が上に収まるように下へ
-        const a = s.trioTip || s.pairTip || s.tut === 1 ? Math.PI / 2 : p.moving ? Math.atan2(p.dirY, p.dirX) : Math.atan2(on.y - p.y, on.x - p.x) || rand(TAU), trio = g.stage.trio, pair = g.stage.pair, d = trio ? TRIO.d : pair ? PAIR.d : 92, set = trio || pair ? ++s.setNo : 0, n = trio ? TRIO.n : pair ? 2 : 1, ids = [];
+        const a = s.trioTip || s.pairTip || s.curseTip || s.tut === 1 ? Math.PI / 2 : p.moving ? Math.atan2(p.dirY, p.dirX) : Math.atan2(on.y - p.y, on.x - p.x) || rand(TAU), trio = g.stage.trio, pair = g.stage.pair, d = trio ? TRIO.d : pair ? PAIR.d : 92, set = trio || pair ? ++s.setNo : 0, n = trio ? TRIO.n : pair ? 2 : 1, ids = [];
         if (trio) s.sets.set(set, { got: [], t: 0 });
         // 2 つの箱の中身は、必ず違うもの
         while (pair && ids.length < 2) { const id = weightedPick(LOOTS.filter((l) => !ids.includes(l.id) && (l.id !== 'evo' || canEvo(g))), (l) => l.w).id; ids.push(id); }
@@ -318,6 +338,7 @@ const NEST = {
           R.list[R.list.length - 1] = R.id;
           const L = ID[R.id], items = give(g, R.id);
           items.push(...settle(h, R));
+          if (g.stage.curse) items.push(...again(g, R.id));
           if (items.length) g.hooks.lootLines(g, items);
           g.fx.burst(p.x, p.y - 60, L.c, 14 + L.k * 14, 240 + L.k * 70, 0.7, 11);
           if (L.k >= 1) g.fx.ring(p.x, p.y, 12, 90 + L.k * 45, 0.45, L.c, 6);
@@ -330,11 +351,16 @@ const NEST = {
     }
   },
   open(h, b) {
-    const g = h.g, s = h.s, p = g.player;
+    const g = h.g, s = h.s;
     const left = Math.max(0, g.stageTime - g.time - s.skip), cost = Math.min(left, nestCost(s.opens));
     s.skip += cost;
     s.rate = Math.max(9, s.skip / NEST_SET.roll);
     s.opens++;
+    if (g.stage.curse) {
+      s.curse++;
+      for (let i = 0; i < 26; i++) g.fx.add(b.x + rand(-20, 20), b.y + rand(-10, 14), rand(-60, 60), rand(-210, -60), rand(0.6, 1.1), rand(12, 26), pick(['#8a0a2a', '#4a0a3a', '#ff2a4a']), 'dot');
+      g.fx.ring(b.x, b.y, 8, 110, 0.4, '#ff2a4a', 7);
+    }
     if (b.pick) {
       // 中身はもう見えているので、すぐ決まる。残った方は流される
       s.reels.push({ ...b.pick, t: NEST_SET.reel, done: false, set: 0 });
@@ -418,7 +444,7 @@ const NEST = {
     const g = h.g, s = h.s;
     // 金の宝箱（攻撃の光より上）
     for (const b of s.boxes) {
-      const bob = b.land && b.take === undefined ? Math.sin(h.t * 5) * 2 : 0, y = b.y - (b.z || 0) + bob, spr = goldBox(g.zoom * g.dpr), ry = rays(g.zoom * g.dpr), L = spr.half * 2 * 1.15 * (b.take !== undefined ? 1 - 0.6 * Math.min(1, b.take / 1.5) : 1);
+      const bob = b.land && b.take === undefined ? Math.sin(h.t * 5) * 2 : 0, y = b.y - (b.z || 0) + bob, spr = (g.stage.curse ? cursedBox : goldBox)(g.zoom * g.dpr), ry = rays(g.zoom * g.dpr), L = spr.half * 2 * 1.15 * (b.take !== undefined ? 1 - 0.6 * Math.min(1, b.take / 1.5) : 1);
       if (b.wash !== undefined) { ctx.globalAlpha = Math.max(0, 1 - b.wash / 1.2); ctx.drawImage(spr, b.x - L / 2, y - L / 2 + b.wash * 10, L, L); ctx.globalAlpha = 1; continue; }
       ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.beginPath(); ctx.ellipse(b.x, b.y + 17, 24, 8, 0, 0, TAU); ctx.fill();
       ctx.save();
@@ -429,12 +455,13 @@ const NEST = {
       ctx.restore();
       ctx.globalCompositeOperation = 'lighter';
       ctx.globalAlpha = 0.6;
-      ctx.drawImage(softSprite('#ffb33a'), b.x - 58, y - 58, 116, 116);
+      ctx.drawImage(softSprite(g.stage.curse ? '#ff2a4a' : '#ffb33a'), b.x - 58, y - 58, 116, 116);
       ctx.globalAlpha = 1;
       ctx.globalCompositeOperation = 'source-over';
       ctx.drawImage(spr, b.x - L / 2, y - L / 2, L, L);
       if (b.pick && b.land && b.take === undefined && b.wash === undefined) { ctx.save(); ctx.translate(b.x, y - 66); ctx.scale(0.74, 0.74); drawReel(ctx, b.pick, 0, 0, h.t); ctx.restore(); }
       if (b.take === undefined && b.wash === undefined && b.land) label(ctx, `−${Math.round(Math.min(Math.max(0, g.stageTime - g.time - s.skip), nestCost(s.opens)))} 秒`, b.x, y - 38, 17, '#ff8a7a');
+      if (g.stage.curse && b.take === undefined && b.land) label(ctx, `竜 +${Math.round(CURSE.hp * 100)}%`, b.x, y - 57, 17, '#ff5a78');
     }
   },
   // 中身のリール（自機の頭の上。数字に隠れないように、いちばん上に描く）
@@ -442,7 +469,10 @@ const NEST = {
     drawCases(h, ctx);
     const p = h.g.player, R = h.s.reel;
     if (h.g.stage.trio) drawTrio(h, ctx);
-    else if (R) drawReel(ctx, R, p.x, p.y - 84, h.t);
+    else if (R) {
+      drawReel(ctx, R, p.x, p.y - 84, h.t);
+      if (h.g.stage.curse) label(ctx, '×2', p.x + 92, p.y - 84, 22, '#ffd24a');
+    }
     tutDraw(h, ctx);
   },
 };
