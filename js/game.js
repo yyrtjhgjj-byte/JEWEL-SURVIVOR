@@ -313,6 +313,7 @@ export class Game {
     this.evolvedCount = 0;
     this.bosses = 0;
     this.gearGot = []; // 手に入れたアクセサリー（リザルトで鑑定する）
+    this.gearWin = 0; // そのうち、竜を倒してもらった数
     this.miracles = 0;
     this.killsByType = {};
     this.timeScale = 1;
@@ -2012,7 +2013,7 @@ export class Game {
     this.bosses++;
     // 最終ボス：ここでクリアが決まる（ENDLESS でもクリアは記録する。ランはそのまま続く）
     const last = e.type === this.stage.finalBoss && !this.cleared && !this.rush;
-    if (last) { this.cleared = true; this.wonAt = this.clock; this.finalT = e.openT || 0; }
+    if (last) { this.cleared = true; this.wonAt = this.clock; this.finalT = e.openT || 0; const G = this.hazards.gm; if (G && G.spoils) G.spoils(this.hazards, e); }
     (this.bossLog = this.bossLog || []).push(e.type + '@' + Math.round(this.time));
     // 別のボスがまだ生きていれば、そちらを表示対象にする
     // （最終ボスを倒したときは、ENDLESS でなければ残りの敵も消えるので、表示対象もない）
@@ -2895,7 +2896,7 @@ export class Game {
     return {
       // カウントダウンのステージの時間は、実際にかかった秒数（倒したらその時刻）
       time: this.stage.count ? this.wonAt || this.clock : this.time, ...(this.stage.count && !this.rush ? { boxes: this.hazards.s.opens } : {}), kills: this.kills, level: this.level, coins: this.coins + this.clearCoins, damage: this.totalDmg,
-      roughGot: { ...this.roughGot }, gear: this.gearGot.map((x) => ({ ...x })), hyper: this.hyper, hurry: this.hurry, chaos: this.chaos, arts: [...this.arts], healed: this.healedTotal, moved: this.moved, maxCombo: this.maxCombo, fevers: this.fevers, evolved: this.evolvedCount, bosses: this.bosses,
+      roughGot: { ...this.roughGot }, gear: this.gearGot.map((x) => ({ ...x })), gearWin: this.gearWin, hyper: this.hyper, hurry: this.hurry, chaos: this.chaos, arts: [...this.arts], healed: this.healedTotal, moved: this.moved, maxCombo: this.maxCombo, fevers: this.fevers, evolved: this.evolvedCount, bosses: this.bosses,
       miracles: this.miracles, weaponCount: this.weapons.length, cleared: this.cleared, dmgBy: { ...this.dmgBy },
       weapons: this.weapons.map((w) => ({ id: w.id, level: w.level, evolved: w.evolved })),
       passives: this.passives.map((p) => ({ id: p.id, level: p.level })),

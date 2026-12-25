@@ -1,7 +1,7 @@
 // =====================================================================
 //  アクセサリー（指輪・首飾り・耳飾り）の画面：3 つの枠と真ん中の泉（入口）、一覧（着替え・泉に投げる）、鑑定。中身の計算は gear-core.js
 // =====================================================================
-import { GEAR_SLOTS, GEAR_SLOT_NAME, GEAR_FX, GEAR_MAX, RESONANCE, gearLevel, gearOdds, gearTotal, wornOf, trimGear, fiveDone, wellGain, gearVal, gearSorter, gearMatch, filterCount, viewDefault } from './gear-core.js';
+import { GEAR_SLOTS, GEAR_SLOT_NAME, GEAR_FX, GEAR_MAX, RESONANCE, gearLevel, gearOdds, gearTotal, wornOf, trimGear, fiveDone, wellGain, gearVal, gearSorter, gearMatch, filterCount, viewDefault, SET_MAX, setIds, sameOn } from './gear-core.js';
 import { GEMS } from './data.js';
 import { save, persist } from './save.js';
 import { fmt, setHTML, imgUrl } from './util.js';
@@ -10,12 +10,13 @@ import { audio } from './audio.js';
 import { getApp, show, el, $, topbar, openSheet, haptic, wait, showTitle } from './ui.js';
 import { pageTip } from './tips.js';
 
-// セーブ：n 次の番号（手に入れた数）、top 手に入れた最高のレア度、tossed 泉に投げた・落ちた数、list 持ち物、on 着けているもの（部位 → 番号）、well 泉の恵み、auto 自動で泉へ落とすレア度の上限、five 部位ごとの★5 の入手数、seen 部位ごとに見た最後の番号（NEW の印）、v 一覧の並べ替えと絞り込み
+// セーブ：n 次の番号（手に入れた数）、top 手に入れた最高のレア度、tossed 泉に投げた・落ちた数、list 持ち物、on 着けているもの（部位 → 番号）、well 泉の恵み、auto 自動で泉へ落とすレア度の上限、five 部位ごとの★5 の入手数、sets マイセット、seen 部位ごとに見た最後の番号（NEW の印）、v 一覧の並べ替えと絞り込み
 export function gearState() {
   const g = save.gear && typeof save.gear === 'object' ? save.gear : (save.gear = {});
   if (!Array.isArray(g.list)) g.list = [];
   for (const k of ['n', 'well', 'auto', 'top', 'tossed']) if (typeof g[k] !== 'number') g[k] = 0;
   for (const k of ['on', 'five', 'seen']) if (!g[k] || typeof g[k] !== 'object') g[k] = {};
+  g.sets = Array.isArray(g.sets) ? g.sets.filter((x) => x && typeof x === 'object' && x.on && typeof x.on === 'object') : [];
   return g;
 }
 export const gearOpen = () => !!(save.gear && save.gear.n > 0);
@@ -45,7 +46,7 @@ export function addGear(items) {
 export const gearFresh = (s) => gearState().list.some((x) => (!s || x.s === s) && x.r >= 4 && x.i > (gearState().seen[x.s] || 0));
 // 着けた・投げたときに取れる実績
 const metaAch = () => { const a = getApp(); if (a && a.checkMetaAchievements) a.checkMetaAchievements(); };
-const canSink = (it) => !it.k && gearState().on[it.s] !== it.i;
+const canSink = (it, kept = setIds(gearState())) => !it.k && gearState().on[it.s] !== it.i && !kept.has(it.i);
 function sink(items) {
   const g = gearState(), gone = new Set(items.map((x) => x.i));
   g.list = g.list.filter((x) => !gone.has(x.i));
@@ -85,7 +86,75 @@ const SEAT = {
 };
 const seated = (it) => { const [k, y] = SEAT[it.s].find((x) => x[2].split(' ').includes(it.g)) || SEAT[it.s][0]; return `<span class="gw-set"><i><img src="${gearImg(it)}" alt="" style="transform:translateY(${y}%) scale(${k})"></i></span>`; };
 
-// 入口：3 つの枠と真ん中の泉だけ（ユーザーの指定）。枠を押すと着けるものの一覧へ、泉を押すと捨てるものの一覧へ移る。
+// ---------------------------------------------------------------- マイセット
+const esc = (s) => String(s || '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const setPics = (on) => `<span class="gs-pics">${GEAR_SLOTS.map((s) => { const it = byId(on[s]); return `<i class="${it ? `r${it.r}` : 'no'}">${it ? pic(it) : ''}</i>`; }).join('')}</span>`;
+// いま着けているもの（もう無いものの番号は落とす）
+const nowOn = () => Object.fromEntries(wornGear().map((x) => [x.s, x.i]));
+// 一覧：行を押すと、3 つまとめて着替える。空けてある部位は外す
+function setSheet(done) {
+  const g = gearState();
+  openSheet('', (sh, close) => {
+    const draw = () => {
+      const now = nowOn(), full = g.sets.length >= SET_MAX, none = !Object.keys(now).length;
+      setHTML(sh, `<div class="sht-head"><div class="sht-name">マイセット</div></div>
+        <div class="sht-body gs-list">${g.sets.map((x, i) => `<div class="gs-row ${sameOn(x.on, now) ? 'on' : ''}"><button class="gs-go" data-go="${i}"><b>${esc(x.t)}${sameOn(x.on, now) ? '<em>着用中</em>' : ''}</b>${setPics(x.on)}</button><button class="chip" data-ed="${i}">編集</button></div>`).join('') || '<div class="gw-none">まだありません</div>'}</div>
+        <div class="sht-acts"><button class="btn big primary gs-add" data-add ${full || none ? 'disabled' : ''}>${full ? `保存できるのは ${SET_MAX} 個まで` : none ? 'アクセサリーを着けていません' : '今のアクセサリーを保存'}</button></div>`);
+    };
+    draw();
+    sh.addEventListener('click', (e) => {
+      const b = e.target.closest('button');
+      if (!b) return;
+      const D = b.dataset;
+      if (D.go !== undefined) {
+        const x = g.sets[+D.go];
+        g.on = Object.fromEntries(Object.entries(x.on).filter(([, i]) => byId(i)));
+        audio.select(); haptic(); persist(); metaAch(); close(); done();
+      } else if (D.ed !== undefined) { audio.tap(); nameSheet(+D.ed, draw); } else if (D.add !== undefined) { audio.tap(); nameSheet(-1, draw); }
+    });
+  });
+}
+// 名前を付けて保存・編集。キーボードに隠れないよう、画面の上に出す。at：何番目か（-1 は新しく保存する）
+function nameSheet(at, done) {
+  const g = gearState(), old = g.sets[at];
+  let n = g.sets.length + 1, on = old ? { ...old.on } : nowOn(), sure = false;
+  while (g.sets.some((x) => x.t === `セット ${n}`)) n++;
+  openSheet(`<div class="sht-head"><div class="sht-name">${old ? 'マイセットを編集' : 'マイセットに保存'}</div></div>
+    <div class="sht-body"><input class="gs-in" type="text" maxlength="12" aria-label="名前" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" value="${esc(old ? old.t : `セット ${n}`)}"><div id="gspics"></div></div>
+    <div class="sht-acts">${old ? '<div class="gw-two gs-ed"><button class="btn" data-swap>今のアクセサリーに変更</button><button class="btn" data-del>削除</button></div>' : ''}
+      <div class="gw-two rev"><button class="btn" data-close>キャンセル</button><button class="btn primary" data-ok>保存</button></div></div>`, (sh, close) => {
+    const ov = sh.parentElement, inp = $('.gs-in', sh), swap = $('[data-swap]', sh);
+    ov.classList.add('up');
+    const draw = () => { setHTML($('#gspics', sh), setPics(on)); if (swap) swap.disabled = sameOn(on, nowOn()) || !wornGear().length; };
+    draw();
+    const ok = () => {
+      const t = inp.value.trim() || (old ? old.t : `セット ${n}`);
+      if (old) Object.assign(old, { t, on }); else g.sets.push({ t, on });
+      audio.select(); persist(); inp.blur(); close(); done();
+    };
+    // キーの操作をゲームに渡さない。変換を決める Enter では保存しない
+    inp.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) ok(); });
+    inp.addEventListener('focus', () => inp.select());
+    // iPhone は、キーボードを閉じたあとに画面がずれたまま残ることがある
+    inp.addEventListener('blur', () => window.scrollTo(0, 0));
+    // 名前を打っている間に外側を押したときは、キーボードを閉じるだけにする
+    let typing = false;
+    ov.addEventListener('pointerdown', () => { typing = document.activeElement === inp; }, true);
+    ov.addEventListener('click', (e) => { if (typing && e.target === ov) { e.stopImmediatePropagation(); inp.blur(); } }, true);
+    sh.addEventListener('click', (e) => {
+      const b = e.target.closest('button');
+      if (!b) return;
+      if (b.dataset.ok !== undefined) ok();
+      else if (b.dataset.swap !== undefined) { audio.tap(); on = nowOn(); draw(); } else if (b.dataset.del !== undefined) {
+        audio.tap();
+        if (!sure) { sure = true; b.textContent = '再タップで削除'; return; }
+        g.sets.splice(g.sets.indexOf(old), 1); persist(); close(); done();
+      }
+    });
+  });
+}
+
+// 入口：3 つの枠と真ん中の泉だけ（ユーザーの指定）。右上にマイセット。枠を押すと着けるものの一覧へ、泉を押すと捨てるものの一覧へ移る。
 // toss は、一覧で選んだ、これから泉に落ちるもの
 export function showGear(toss = null) {
   const g = gearState();
@@ -97,17 +166,20 @@ export function showGear(toss = null) {
         ${GEAR_SLOTS.map((s) => `<button class="gw-slot ${s}" data-slot="${s}"></button>`).join('')}
         <div class="gw-mid"><span class="gw-bless" id="gwbless"></span><button class="chip" id="gwsum">ボーナス ›</button></div>
       </div>
+      <button class="chip gw-sets" id="gwsets">マイセット ›</button>
       <div class="gw-fx" id="gwfx"></div>
     </div>
   </div>`);
   show(node);
   $('#back', node).onclick = () => { audio.tap(); showTitle(); };
   $('#gwn', node).innerHTML = `<b>${g.list.length}</b> / ${GEAR_MAX}`;
-  for (const s of GEAR_SLOTS) {
+  // swap：マイセットで着替えたとき、品物が台に載る動きを付ける
+  const seatAll = (swap) => { for (const s of GEAR_SLOTS) {
     const it = byId(g.on[s]), b = $(`.gw-slot.${s}`, node);
-    b.classList.add(it ? `r${it.r}` : 'none');
+    b.className = `gw-slot ${s} ${it ? `r${it.r}` : 'none'} ${swap ? 'swap' : ''}`;
     b.innerHTML = `${it ? `<i class="ray"></i>${seated(it)}` : ''}<span class="pl">${it ? stars(it.r) : GEAR_SLOT_NAME[s]}</span>${gearFresh(s) ? '<b class="mn-badge">NEW</b>' : ''}`;
-  }
+  } };
+  seatAll();
   $('#gwbless', node).innerHTML = `泉の恵み<b>×${blessing().toFixed(3)}</b>`;
   // 弧を描いて飛び、水に落ちると輪が広がる
   const throwIn = async (items) => {
@@ -136,7 +208,7 @@ export function showGear(toss = null) {
     if (!t) return;
     if (t.dataset.slot) { audio.tap(); showGearList(t.dataset.slot); }
     else if (t.id === 'gwpool') { audio.tap(); showGearList(''); }
-    else if (t.id === 'gwsum') { audio.tap(); sumSheet(); }
+    else if (t.id === 'gwsum') { audio.tap(); sumSheet(); } else if (t.id === 'gwsets') { audio.tap(); setSheet(() => seatAll(true)); }
   });
   if (toss && toss.length) throwIn(toss);
   pageTip(node, 'gear');
@@ -167,14 +239,14 @@ export function showGearList(slot) {
   </div>`);
   show(node);
   $('#back', node).onclick = () => { audio.tap(); showGear(); };
-  const pool = () => g.list.filter((x) => (toss ? canSink(x) && (!part || x.s === part) : x.s === slot));
+  const kept = setIds(g), pool = () => g.list.filter((x) => (toss ? canSink(x, kept) && (!part || x.s === part) : x.s === slot));
   const match = (f) => pool().filter((x) => gearMatch(x, f, g.on[x.s] === x.i));
   const list = () => match(v.f).sort(gearSorter(v));
   if (!toss && !cur) cur = list()[0] || null;
   const cell = (it) => {
     // 効果で並べているときは、★の代わりに、選んだ効果の値を優先順に出す
     const ks = v.by === 'fx' ? v.fx : [];
-    return `<button class="gw-cell r${it.r} ${g.on[it.s] === it.i ? 'worn' : ''} ${(toss ? picked.has(it.i) : cur && cur.i === it.i) ? 'picked' : ''}" data-i="${it.i}">${pic(it)}${ks.length ? `<em class="n${ks.length}">${ks.map((k) => { const x = gearVal(it, k); return `<u>${x ? pct(x) : '—'}</u>`; }).join('')}</em>` : stars(it.r)}${g.on[it.s] === it.i ? '<i class="gw-w">着用</i>' : !toss && it.i > since ? '<b class="mn-badge">NEW</b>' : ''}${it.k ? '<i class="gw-k"></i>' : ''}</button>`;
+    return `<button class="gw-cell r${it.r} ${g.on[it.s] === it.i ? 'worn' : ''} ${(toss ? picked.has(it.i) : cur && cur.i === it.i) ? 'picked' : ''}" data-i="${it.i}">${pic(it)}${ks.length ? `<em class="n${ks.length}">${ks.map((k) => { const x = gearVal(it, k); return `<u>${x ? pct(x) : '—'}</u>`; }).join('')}</em>` : stars(it.r)}${g.on[it.s] === it.i ? '<i class="gw-w">着用</i>' : !toss && it.i > since ? '<b class="mn-badge">NEW</b>' : ''}${it.k ? '<i class="gw-k"></i>' : ''}${kept.has(it.i) ? '<i class="gw-s"></i>' : ''}</button>`;
   };
   const info = () => {
     const box = $('#glinfo', node);
@@ -200,7 +272,7 @@ export function showGearList(slot) {
       const all = L.length && L.every((x) => picked.has(x.i));
       setHTML($('#glfoot', node), `<div class="gl-q"><button class="chip ${all ? 'on' : ''}" data-all ${L.length ? '' : 'disabled'}>全部</button>${[1, 2, 3, 4].map((r) => `<button class="chip" data-q="${r}">★${r} まで</button>`).join('')}</div>
         <button class="btn primary" data-sink ${picked.size ? '' : 'disabled'}>${picked.size ? `${fmt(picked.size)} 個を泉に投げる` : '投げるものを選ぶ'}</button>
-        <div class="gw-auto"><span>手に入れたとき、自動で泉へ</span><div>${[0, 1, 2, 3].map((r) => `<button class="chip ${g.auto === r ? 'on' : ''}" data-auto="${r}">${r ? `★${r} まで` : 'なし'}</button>`).join('')}</div></div>`);
+        <div class="gw-auto"><span>手に入れたとき、自動で泉へ</span><div>${[0, 1, 2, 3, 4].map((r) => `<button class="chip ${g.auto === r ? 'on' : ''}" data-auto="${r}">${r ? `★${r} まで` : 'なし'}</button>`).join('')}</div></div>`);
     } else info();
     if (top) $('#glscroll', node).scrollTop = 0;
   };
@@ -330,12 +402,15 @@ export function gearSheet(it) {
 // MANY を超えたら★の高いものだけを並べ、残りは数で見せる。大きく見せるのは SHOW_MAX 個まで
 const MANY = 15, SHOW_MAX = 3;
 const caseImg = (n) => `<img class="cs c${n}" src="${imgUrl(`img/gear/case_${n}.webp`)}" alt="">`;
-export function revealGear(items, sunk = [], done = () => {}) {
+// got：{ items 手に入れたもの, sunk 泉に落ちたもの, lost 失ったもの, win 竜を倒してもらった数 }（main.js の settleRun）
+export function revealGear(got, done = () => {}) {
+  const { items, sunk = [], win = 0 } = got;
+  if (got.lost && got.lost.length) return loseGear(got, done);
   const lost = new Set(sunk.map((x) => x.i)), many = items.length > MANY;
   const top = many ? items.slice().sort((a, b) => b.r - a.r).slice(0, MANY) : items.slice().sort((a, b) => a.r - b.r);
   const count = [6, 5, 4, 3, 2, 1].map((r) => [r, items.filter((x) => x.r === r).length]).filter(([, n]) => n);
   const big = new Set(top.filter((x) => x.r >= 5).sort((a, b) => b.r - a.r).slice(0, SHOW_MAX).map((x) => x.i));
-  const ov = el(`<div class="screen dim at-over gw-rev"><div class="gw-rt"><b>鑑定</b><span>${fmt(items.length)} 個</span></div>
+  const ov = el(`<div class="screen dim at-over gw-rev"><div class="gw-rt"><b>鑑定</b><span>${fmt(items.length)} 個</span>${win ? `<em>討伐ボーナス +${win}</em>` : ''}</div>
     ${many ? `<div class="gw-counts">${count.map(([r, n]) => `<div class="r${r}">${stars(r)}<b>×${fmt(n)}</b></div>`).join('')}</div>` : ''}
     <div class="gw-cards n${Math.min(9, top.length)}">${top.map((it, i) => `<button class="gw-card r${it.r}" data-c="${i}" style="--i:${i}">${caseImg(0)}<i class="seam"></i>${caseImg(1)}<i class="beam"></i><span class="ft">${pic(it)}${stars(it.r)}<small>${GEMS[it.g].jp}</small></span></button>`).join('')}</div>
     <div class="gw-sunk"></div><button class="btn big primary" id="gwall">まとめて鑑定</button></div>`);
@@ -376,6 +451,25 @@ export function revealGear(items, sunk = [], done = () => {}) {
     if (!skip) await wait(350);
     end();
   });
+  return ov;
+}
+// 竜を倒せなかったとき：並んだケースのうち、失う分が 1 つずつ崩れて落ちる。終わったら残りの鑑定へ
+function loseGear(got, done) {
+  const { items, lost } = got, n = items.length + lost.length, all = [...items.map((x) => [x, 0]), ...lost.map((x) => [x, 1])].sort(() => Math.random() - 0.5).slice(0, MANY);
+  if (!all.some((x) => x[1])) all[0] = [lost[0], 1];
+  const ov = el(`<div class="screen dim at-over gw-rev"><div class="gw-rt"><b>討伐失敗</b><span>${fmt(n)} 個</span></div>
+    <div class="gw-cards n${Math.min(9, all.length)}">${all.map(([it, x], i) => `<div class="gw-card r${it.r} ${x ? 'drop' : ''}" style="--i:${i}">${caseImg(0)}<i class="seam"></i></div>`).join('')}</div>
+    <div class="gw-sunk"></div><button class="btn big primary" id="gwgo" disabled>鑑定へ</button></div>`);
+  $('#screens').appendChild(ov);
+  const go = $('#gwgo', ov);
+  go.onclick = () => { audio.tap(); ov.remove(); revealGear({ ...got, lost: null }, done); };
+  (async () => {
+    await wait(900);
+    for (const c of ov.querySelectorAll('.drop')) { if (!ov.isConnected) return; c.classList.add('gone'); audio.clink(0.1); haptic(); await wait(170); }
+    await wait(500);
+    $('.gw-sunk', ov).textContent = `${fmt(lost.length)} 個を失いました`;
+    go.disabled = false;
+  })();
   return ov;
 }
 // リザルトの帯：鑑定した中身の絵が並ぶ（多いときは★の高い 8 個）

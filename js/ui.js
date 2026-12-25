@@ -2884,6 +2884,8 @@ function loadRow(g, kind, it) {
     <span class="pl-n"><b>${gem.jp}</b><small>${sub}</small></span>${pair}<span class="pl-lv">${lv}${it.lbN ? `<i>+${it.lbN}</i>` : ''}</span>
     <span class="pl-d">${desc}</span></button>`;
 }
+// 竜を倒さずに終えるときの注意（失うものがあるときだけ）
+const lossNote = (stage, cleared, gear) => (stage.count && !cleared && (gear || []).length > 1 ? `<div class="hint gear-risk">手に入れたアクセサリー ${gear.length} 個のうち、${Math.floor(gear.length / 2)} 個を失います</div>` : '');
 export function pauseMenu(g, onResume, onQuit) {
   const node = el(`
     <div class="screen dim pause-screen">
@@ -2922,7 +2924,12 @@ export function pauseMenu(g, onResume, onQuit) {
   $('#quit', node).onclick = (e) => {
     q++;
     // 成績を残さないラン（トレーニングなど）は失うものがないので、確認しない
-    if (q === 1 && !g.free) { e.target.textContent = 'もう一度で確定'; return; }
+    if (q === 1 && !g.free) {
+      e.target.textContent = 'もう一度で確定';
+      const risk = lossNote(g.stage, g.cleared, g.gearGot);
+      if (risk) $('.rbtns', node).before(el(risk));
+      return;
+    }
     node.remove();
     onQuit();
   };
@@ -2942,6 +2949,7 @@ export function resumePrompt(res, onResume, onSettle) {
         <div class="rrow"><span>経過時間</span><b>${fmtTime(r.time)}</b></div>
         ${res.rush ? `<div class="rrow"><span>倒したボス</span><b>${res.rush.kills} 体</b></div>` : `<div class="rrow"><span>レベル</span><b>LV ${r.level}</b></div>`}
       </div>
+      ${lossNote(st, res.cleared, res.gear).replace('手に入れた', '精算すると、手に入れた')}
       <div class="rbtns">
         <button class="btn big primary" id="rs-go">再開</button>
         <button class="btn" id="rs-end">精算して終了</button>
@@ -3021,7 +3029,7 @@ export function results(res, cleared, extra) {
   if (extra.gear) $('#rows', node).before(gearStrip(extra.gear.items));
   show(node);
   // 鑑定は必ず先に見せる（ユーザーの指定）：リザルトの上に開き、終わるまで先へ進めない
-  const seen = extra.gear && new Promise((ok) => revealGear(extra.gear.items, extra.gear.sunk, ok));
+  const seen = extra.gear && new Promise((ok) => revealGear(extra.gear, ok));
   guard($('.rbtns', node), 1500);
   // 初めて開いた画面・モードがあれば、押した先へ行く前に見せる
   const leave = (go) => {
