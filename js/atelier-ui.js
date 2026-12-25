@@ -14,6 +14,7 @@ import {
   collectionCount, pickRoughs, pickKey,
 } from './atelier.js';
 import { show, el, $, topbar, cornerBtn, gemColor, wordTag, refreshCoinPill, guard, haptic, getApp, upperLv, toast, openSheet, firstHint, fitText } from './ui.js';
+import { pageTip } from './tips.js';
 import { showHub } from './menu.js';
 import { mountLiveGem, liveGemOk, hasRaw } from './gem-gl.js';
 import { openGemView, LOUPE, facePick, bindFace, syncFace } from './gem-view.js';
@@ -46,7 +47,7 @@ export function showAtelier(tab = 'polish') {
     </div>`);
   const prev = $('#screens > .screen:not(.dim)');
   show(node);
-  firstHint(node, tab === 'auction2' ? 'auction' : tab);
+  if (tab === 'collection') firstHint(node, tab); else pageTip(node, tab === 'auction2' ? 'auction' : tab);
   $('#back', node).onclick = () => { audio.tap(); showHub('jewel'); };
   const box = $('#at', node);
   if (tab === 'polish') renderPolish(box);
@@ -149,11 +150,6 @@ function autoPolish(tier, count, box) {
 // ---------------------------------------------------------------- 研磨ミニゲーム
 // tut = true でチュートリアル（原石もコインも使わない練習。1 面目は針が止まるのを待ってタップ、2 面目はゆっくり、3 面目は本番の速さ）
 const TUT_SPEED = [0.4, 0.65, 1];
-const TUT_HINT = [
-  '針がゆっくり回ります。光る面の真ん中で止まったらタップ',
-  '次は止まりません。光る面に針が重なった瞬間にタップ',
-  '最後は本番と同じ速さです',
-];
 // pick：交換所の選べる原石（その宝石の原石を使う）
 function startPolish(tier, tut = false, pick = null) {
   const R = ROUGH[tier];
@@ -188,7 +184,7 @@ export function polishMini(o) {
       <div class="facets">${Array.from({ length: R.facets }, () => '<i></i>').join('')}</div></div>
     <canvas id="pc"></canvas>
     <div class="pol-hint" id="ph">${tut ? 'タップで練習開始' : 'タップで研磨開始'}</div>
-    ${tut ? '<div class="pol-tip" id="pt"><div>リングの光っている所が、研磨する面です。</div><div>真ん中の白い帯ほど高い評価になります。</div></div><button class="btn small" id="tq">やめる</button>' : '<button class="btn small" id="tq">やめる</button>'}
+    ${tut ? '<button class="btn small" id="tq">やめる</button>' : '<button class="btn small" id="tq">やめる</button>'}
   </div>`);
   show(node);
   const cv = $('#pc', node);
@@ -205,12 +201,14 @@ export function polishMini(o) {
   };
   const zone = { p: 0.2 * R.zone, g: 0.4 * R.zone, ok: 0.64 * R.zone };
   const speed = () => 2.2 * R.speed * (1 + 0.1 * st.facet) * (tut ? TUT_SPEED[Math.min(st.facet, TUT_SPEED.length - 1)] : 1);
-  const tip = (t) => { const e = $('#pt', node); if (e) e.innerHTML = t; };
   // やめる：チュートリアルはいつでも。本番は始める前だけ（原石とコインは研磨が終わったときに使うので、何も減らない）
   $('#tq', node).onclick = (e) => { e.stopPropagation(); audio.tap(); st.done = true; o.quit(); };
   const corner = cornerBtn(node, $('#tq', node), '‹');
   const place = () => { st.target = st.ang + rand(1.8, 4.3); };
   place();
+  // 光っている面の、画面での四角
+  const band = () => { const b = cv.getBoundingClientRect(), k = b.width / W, r = 34 * k; return { x: b.left + (C + Math.cos(st.target) * RING) * k - r, y: b.top + (C + Math.sin(st.target) * RING) * k - r, w: r * 2, h: r * 2 }; };
+  pageTip(node, 'cut', { q: { band, grade: tut || o.en === 'POLISHING' }, force: tut });
 
   const judge = (diff) => {
     const a = Math.abs(diff);
@@ -222,11 +220,9 @@ export function polishMini(o) {
   const resolve = (diff) => {
     const [sc, label, col] = judge(diff);
     if (tut) {
-      // 判定のわけを説明する
-      const why = sc >= 1 ? '真ん中の白い帯：PERFECT' : sc >= 0.7 ? '金色の帯：GREAT' : sc > 0 ? '水色の帯：GOOD' : diff < 0 ? '早すぎました：MISS' : '通り過ぎました：MISS';
-      const next = TUT_HINT[st.facet + 1];
-      tip(`<div><b style="color:${col}">${why}</b></div>${next ? `<div>${next}</div>` : ''}`);
-      $('#ph', node).textContent = '';
+      // 判定のわけを、いつもの案内の行に出す
+      const why = sc >= 1 ? '真ん中の白い帯' : sc >= 0.7 ? '金色の帯' : sc > 0 ? '水色の帯' : diff < 0 ? '早すぎた' : '通り過ぎた';
+      $('#ph', node).innerHTML = `<b style="color:${col}">${why}</b>`;
       st.hold = false;
     }
     st.results.push(sc);
@@ -238,6 +234,8 @@ export function polishMini(o) {
     st.facet++;
     st.lockT = 0.18;
     if (st.facet >= R.facets) { st.done = true; setTimeout(finish, 650); } else place();
+    // 練習の 2 面目：針が止まらなくなることを伝えてから動かす
+    if (tut && st.facet === 1) { st.wait = true; delete node.dataset.tip; setTimeout(() => pageTip(node, 'cut2', { q: { band }, force: true, done: () => { st.wait = false; } }), 350); }
   };
   node.addEventListener('pointerdown', (e) => {
     if (e.target.closest('button')) return;
@@ -249,10 +247,9 @@ export function polishMini(o) {
       if (!tut) { $('#tq', node).remove(); corner.remove(); }
       audio.select();
       $('#ph', node).textContent = tut ? '' : '光る面に針が重なったらタップ';
-      if (tut) tip(`<div>${TUT_HINT[0]}</div>`);
       return;
     }
-    if (st.done || st.lockT > 0 || st.goT > 0) return;
+    if (st.done || st.wait || st.lockT > 0 || st.goT > 0) return;
     if (tut && st.facet === 0 && !st.hold) return; // 1 面目は、針が止まるまで待つ
     let diff = (st.ang - st.target) % TAU;
     if (diff > Math.PI) diff -= TAU;
@@ -269,7 +266,7 @@ export function polishMini(o) {
     st.lockT = Math.max(0, st.lockT - dt);
     st.flash = Math.max(0, st.flash - dt * 3);
     if (st.goT > 0) st.goT -= dt;
-    else if (!st.done && st.ready && !st.hold) {
+    else if (!st.done && st.ready && !st.hold && !st.wait) {
       st.ang += speed() * dt;
       // チュートリアルの 1 面目：光る面の真ん中で針を止めて、タップを待つ
       if (tut && st.facet === 0 && st.ang >= st.target) {
@@ -734,8 +731,7 @@ function renderAuction(box, black) {
     <div class="seats">${R.map((r) => rivalSeat(sess, lot, r)).join('')}</div>
     ${lot ? `<div class="cat-btns"><button class="btn" id="auc-pass">見送る</button>${canJoin(lot) ? '<button class="btn big primary" id="auc-go">競りに参加</button>' : `<button class="btn big auc-short" disabled>コイン不足<span class="sub">参加必要額 ${fmt(joinNeed(lot))}</span></button>`}</div>`
     : '<div class="at-note" style="text-align:center">この回は終了。ランを 1 回終えると次の回が開きます。</div>'}
-  </div>
-  <div class="at-note">ライバルの予算は開催ごとで、落札するたびに減ります。見送った品はライバル間で落札されます。</div>`);
+  </div>`);
   fitText(box);
   if (!lot) return;
   const go = $('#auc-go', box);
@@ -755,7 +751,7 @@ function startBidding(sess, lot, black) {
   const HAM = 4; // ハンマーの時間（入札のたびに戻る）
   const tab = black ? 'auction2' : 'auction';
   const R = rivalsOf(black);
-  const st = { price: startPrice(lot), leader: null, hammer: HAM, over: false, you: false };
+  const st = { price: startPrice(lot), leader: null, hammer: HAM, over: false, you: false, hold: true };
   const rivals = R.map((r) => ({ ...r, max: rivalMax(sess, lot, r), next: rnd(0.3, 1.2), out: false }));
   const node = el(`<div class="screen auc-hall ${black ? 'black' : ''}">
     <div class="hall-curtain l"></div><div class="hall-curtain r"></div><div class="hall-spot"></div>
@@ -817,6 +813,7 @@ function startBidding(sess, lot, black) {
   const frame = (now) => {
     if (!node.isConnected || st.over) return;
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    if (st.hold) { requestAnimationFrame(frame); return; }
     for (const r of rivals) {
       if (r.out || st.leader === r) continue;
       r.next -= dt;
@@ -849,6 +846,8 @@ function startBidding(sess, lot, black) {
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
+  // 初めてのときの説明の間は、競りの時計を止めておく
+  pageTip(node, 'bid', { done: () => { st.hold = false; } });
   $('#aq', node).onclick = () => {
     audio.tap();
     st.over = true;

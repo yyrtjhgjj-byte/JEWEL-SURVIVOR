@@ -933,8 +933,6 @@ button { font-family: inherit; cursor: pointer; color: inherit; }
 .tut-btn { display: block; width: 100%; margin-bottom: 10px; }
 /* 初回チュートリアルは金アクセントの枠で静かに強調 */
 .tut-btn.fresh { border-color: var(--gold); box-shadow: inset 3px 0 0 var(--gold); color: #ffe7a8; }
-.pol-tip { font-family: var(--font-jp); font-size: 13px; line-height: 1.7; text-align: center; min-height: 3.4em; width: min(340px, 90vw); }
-.pol-tip div { text-wrap: balance; }
 .reveal-screen .tut-now { background: rgba(255,255,255,0.08); border-radius: 6px; }
 .at-note { font-family: var(--font-jp); font-size: 11.5px; color: var(--muted); line-height: 1.7; margin: 14px 4px 24px; }
 .at-over { display: flex; align-items: center; justify-content: center; }
@@ -1580,15 +1578,6 @@ button { font-family: inherit; cursor: pointer; color: inherit; }
 @keyframes pinRing { 0%, 8% { transform: none; opacity: 0; } 11% { transform: none; opacity: 0.9; } 62%, 100% { transform: scale(1.24, 1.85); opacity: 0; } }
 
 /* 経営の軽量ステップ目標バー（5段階完了で自動消滅） */
-.bx-guide {
-  flex: none; display: flex; align-items: center; gap: 6px; padding: 5px 10px;
-  background: #0c0f17; border-bottom: 1px solid var(--line2); box-shadow: inset 3px 0 0 var(--acc);
-}
-.bx-guide[hidden] { display: none; }
-.bx-gstep { flex: none; font: 700 9.5px/1 var(--font-mono); color: #07080d; background: var(--acc); padding: 3px 5px; letter-spacing: 0.04em; }
-.bx-gtxt { flex: 1; min-width: 0; font: 600 11px/1.35 var(--font-jp); color: var(--text); }
-.bx-gbtn { flex: none; font: 700 10px var(--font-jp); color: var(--gold); background: transparent; border: 1px solid rgba(240, 194, 82, 0.45); padding: 3px 7px; white-space: nowrap; }
-.bx-gx { flex: none; width: 22px; height: 22px; background: none; border: 0; color: var(--muted); font-size: 12px; display: grid; place-items: center; }
 .bx-hud-r, .bx-hud-l { position: absolute; bottom: 7px; display: flex; gap: 6px; pointer-events: none; }
 .bx-hud-r { right: 8px; }
 .bx-hud-l { left: 8px; font: 700 10.5px var(--font-mono); color: var(--muted); padding: 3px 7px; background: rgba(7, 8, 13, 0.86); border: 1px solid var(--line); }
@@ -1782,17 +1771,6 @@ button { font-family: inherit; cursor: pointer; color: inherit; }
 .bx-phead b { font: 700 13px var(--font-jp); color: var(--text); }
 #screens .bx-phead small { font: 500 11px/1.45 var(--font-jp); color: var(--muted); text-wrap-style: auto; }
 .bx-psec { margin-top: 4px; font: 700 10.5px var(--font-jp); color: var(--muted); letter-spacing: 0.06em; }
-.bx-ititle { margin: -4px 0 2px; font: 700 18px var(--font-jp); }
-.bx-intro { display: flex; flex-direction: column; gap: 7px; }
-.bx-istep {
-  display: flex; align-items: flex-start; gap: 10px; padding: 8px 10px;
-  background-color: var(--panel); border: 1px solid var(--line);
-  background-image: linear-gradient(-45deg, var(--line) 0 5.6px, transparent 6px); background-origin: border-box;
-  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%);
-}
-.bx-istep i { flex: none; width: 22px; height: 22px; display: grid; place-items: center; font: 700 11.5px var(--font-mono); font-style: normal; color: var(--acc); border: 1px solid var(--acc); background: rgba(91, 224, 164, 0.06); }
-.bx-istep b { display: block; font: 700 13px var(--font-jp); color: var(--text); margin-bottom: 2px; }
-.bx-istep p { margin: 0; font: 500 11.5px/1.5 var(--font-jp); color: var(--muted); }
 .bx-say { text-align: center; font: 700 14px var(--font-jp); }
 .bx-say b { display: block; font: 700 18px var(--font-mono); color: var(--gold); margin-top: 4px; }
 .bx-asks { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
@@ -3485,15 +3463,15 @@ html.lite .sl-marquee::before, html.lite .sl-marquee::after { animation: none; }
 @keyframes bossfill { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
 /* チュートリアル：照らす枠と、右下を切った板 */
 .nt { position: absolute; inset: 0; z-index: 40; background: none; overflow: hidden; }
-.nt-hole { position: absolute; box-shadow: 0 0 0 200vmax rgba(3,4,8,0.78); outline: 1.5px solid #ffb33a; outline-offset: 0; animation: ntpulse 1.4s ease-in-out infinite; }
+.nt-hole { position: absolute; box-shadow: 0 0 0 200vmax rgba(3,4,8,0.78); outline: 1.5px solid var(--nt, #ffb33a); outline-offset: 0; animation: ntpulse 1.4s ease-in-out infinite; }
 @keyframes ntpulse { 50% { outline-offset: 5px; } }
-.nt-card { position: absolute; overflow-y: auto; left: 50%; transform: translateX(-50%); width: min(340px, calc(100% - 32px)); padding: 16px 18px 18px; border: 1px solid #4a3a1c; border-left: 3px solid #ffb33a; background: linear-gradient(-45deg, #4a3a1c 11px, transparent 11.5px) border-box, #0d0b09; clip-path: polygon(0 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%); text-align: left; }
+.nt-card { position: absolute; overflow-y: auto; left: 50%; transform: translateX(-50%); width: min(340px, calc(100% - 32px)); padding: 16px 18px 18px; border: 1px solid color-mix(in srgb, var(--nt, #ffb33a) 28%, #0d0b09); border-left: 3px solid var(--nt, #ffb33a); background: linear-gradient(-45deg, color-mix(in srgb, var(--nt, #ffb33a) 28%, #0d0b09) 11px, transparent 11.5px) border-box, #0d0b09; clip-path: polygon(0 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%); text-align: left; }
 .nt-card h2 { margin: 0 0 8px; font: 700 20px/1.3 var(--font-jp); color: #fff; }
 .nt-card p { margin: 0 0 8px; font: 500 15px/1.7 var(--font-jp); color: #d9d6cf; text-wrap: balance; word-break: keep-all; overflow-wrap: anywhere; }
 @media (max-width: 340px) { .nt-card { padding: 12px 14px 14px; } .nt-card p { margin-bottom: 6px; font-size: 14px; line-height: 1.6; } }
 /* 説明の間、実績の知らせは板の後ろへ */
 #app:has(.nt) #toasts { z-index: 1; }
-.nt-card b { color: #ffcf6a; font-weight: 700; }
+.nt-card b { color: color-mix(in srgb, var(--nt, #ffb33a) 72%, #fff); font-weight: 700; }
 .nt-card .btn { display: block; width: 100%; margin-top: 12px; }
 #ntguide { position: absolute; left: 50%; bottom: calc(var(--safe-b, 0px) + 116px); transform: translateX(-50%); z-index: 11; padding: 7px 16px; border-left: 2px solid #ffb33a; background: rgba(8,7,6,0.82); color: #fff; font: 700 15px var(--font-jp); white-space: nowrap; pointer-events: none; }
 @media (prefers-reduced-motion: reduce) { .nt-hole, #hud.duel #bossbar .btrack { animation: none; } .skippop { animation-duration: 0.01s; animation-delay: 1.4s; } }

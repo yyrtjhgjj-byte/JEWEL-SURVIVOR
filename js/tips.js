@@ -8,6 +8,8 @@ import { WEAPONS, WEAPON_MAX, MAX_WEAPONS, MAX_CHARMS } from './data.js';
 import { STAGES } from './stages.js';
 import { BREAK_TIME } from './game.js';
 
+// 自動のテストでは出さない（URL に tips を付けると出る。docs/test.md）
+const AUTO = navigator.webdriver && !new URLSearchParams(location.search).has('tips');
 const Q = (s) => document.querySelector(s);
 const seen = () => save.seen.tips || (save.seen.tips = {});
 
@@ -22,10 +24,11 @@ export const boxOf = (n, px = 0, py = px) => { const b = n.getBoundingClientRect
 // 文は文節で折り返す（ひらがなの続きのあとと、句読点のあと。板の p は keep-all）。数字と単位の間では折らない
 const fold = (h) => h.replace(/(\d|LV) (?=\S)/g, '$1\u00a0').replace(/([ぁ-ゖ]+)(?=(?:<\/?b[^>]*>)*[^ぁ-ゖー、。，．」』）)\s・…—<])/g, '$1<wbr>');
 // rect（画面の座標）を照らして説明の板を出し、押したら閉じて then を呼ぶ
-export function spot(rect, title, body, btn, then) {
+export function spot(rect, title, body, btn, then, color = '') {
   const H = innerHeight;
   const node = document.createElement('div');
   node.className = 'nt screen';
+  if (color) { node.style.setProperty('--nt', color); node.style.setProperty('--acc', color); }
   node.innerHTML = `<div class="nt-hole" style="left:${rect.x}px;top:${rect.y}px;width:${rect.w}px;height:${rect.h}px"></div>
     <div class="nt-card"><h2>${title}</h2>${fold(body)}<button class="btn primary">${btn}</button></div>`;
   Q('#screens').appendChild(node);
@@ -205,7 +208,7 @@ const CARD = {
 };
 
 // 説明を出すランか。自動のテストと、成績を残さないラン（トレーニング・第5章のチュートリアル）では出さない
-const on = (g) => !g.bot && !g.noRender && !g.noTips && !g.free;
+const on = (g) => !AUTO && !g.bot && !g.noRender && !g.free;
 // 毎コマ呼ぶ（中身は 0.2 秒ごと）。出したら true
 export function stepTips(g, dt) {
   g.tipT = (g.tipT || 0) - dt;
@@ -254,15 +257,105 @@ export function cardTip(g, node, cards) {
   }, 440);
 }
 
+// ---------------------------------------------------------------- ラン以外の画面の説明
+// 初めて開いた画面で、el（その画面の中の要素か、画面の四角）を順に照らす。q は pageTip に渡したもの
+const PAGE = {
+  workshop: [{ el: '#list .lrow', t: '工房', b: '<p>コインで強くする。<b>すべてのラン</b>に効く。</p><p>使ったコインは、いつでも全額戻せる。</p>' }],
+  masterworks: [{ el: '#list .lrow', t: '上位工房', b: '<p>始めのレベルアップや選択肢の追加など、<b>ランの遊び方が変わる</b>強化。</p><p>最大まで上げると、<span class="nw">ON／OFF</span> を切り替えられる。</p>' }],
+  mining: [{ el: '#gbtns', t: '採掘', b: '<p>コインで<b>原石</b>を掘る。まとめて掘るほど安くなる。</p><p>原石は「研磨」で宝石になる。</p>' }],
+  exchange: [{ el: '#xl .exch-row', t: '交換所', b: '<p>採掘でたまる<b>ジェムダスト</b>を、原石と交換する。</p><p>指定原石は、欲しい宝石を選べる。</p>' }],
+  beasts: [{ el: (n) => n.querySelector('.beast-cell.ready') || n.querySelector('.beast-cell'), t: '百獣', b: '<p>同じ宝石を使って<b>召喚・強化</b>する。ボーナスはすべてのランに効く。</p><p>宝石を使っても、練度は下がらない。</p>' }],
+  // 見出しと、上の 2 段（全部だと板を置く場所がない）
+  rush: [{ el: (n) => [n.querySelector('#opts .rp-head'), ...[...n.querySelectorAll('#opts .rush-pick .rp')].slice(0, 8)], t: 'BOSS モード', b: `<p>ウェポン ${MAX_WEAPONS} つとチャーム ${MAX_CHARMS} つを選んで、<b>ボスだけ</b>と続けて戦う。</p><p>LV 1 から始まり、倒すたびに宝箱で育つ。</p>` }],
+  train: [{ el: '#opts .tr-row', t: 'トレーニング', b: '<p>装備・LV・進化を自由に決めて、<b>威力を試せる</b>。</p><p>自機は倒れない。報酬や記録は付かない。</p>' }],
+  auction: [
+    { el: '.cat-lot.cur', t: '今の品', b: '<p>1 回の開催で 3 品が順に出る。<b>予想</b>は、落札される値段の目安。</p>' },
+    { el: '.seats', t: 'ライバル', b: '<p>予算は開催ごとに決まっていて、落札するたびに減る。先の品で使わせると、<b>あとの品が安くなる</b>。</p><p>見送った品は、ライバルのものになる。</p>' },
+  ],
+  bid: [{ el: '#ab', t: '競り', b: '<p>入札すると、ハンマーの時間が戻る。<b>時間が切れたときの最高額</b>で落札。</p><p>大きく競り上げると、ライバルが降りることがある。</p>' }],
+  gear: [
+    { el: '.gw-slot.ring', t: '台座', b: '<p>押すと、着けるものを選べる。3 つの効果を<b>足し合わせて</b>、すべてのランに効く。</p>' },
+    { el: '#gwpool', t: '泉', b: '<p>押すと、要らないものを投げ込める。投げるほど<b>泉の恵み</b>が増えて、レアなものが出やすくなる。</p>' },
+  ],
+  biz: [
+    { el: '#bxmap', t: '地図', b: '<p><b>タップ</b>すると、会社の資金が少し入る。まずは鉱山を開く分をためる。</p>' },
+    { el: '#bxdeck .bx-card', t: '鉱山', b: '<p>資金で開いて、強くする。アプリを<b>閉じている間も稼ぐ</b>。</p><p>開くときに、磨いてもらう工場を選ぶ。</p>' },
+    { el: '.bx-tabs [data-tab="net"]', t: '市場・航路', b: '<p>都市に直営店を出すと、1 店ごとに<b>会社全体の稼ぎが掛け算で</b>増える。</p>' },
+  ],
+  bizfin: [{ el: '#bxdeck > *', t: '財務・名石', b: '<p>会社の資金を、<b>配当でコイン</b>に換える。</p><p>掘り当てた名石も、ここで磨く。</p>' }],
+  bizipo: [{ el: '#bxdeck > *', t: '上場', b: '<p>会社を最初からやり直す代わりに、稼ぎに応じて <b>★</b> をもらう。</p><p>★ 1 つにつき、全体の稼ぎが 5% 増える。</p>' }],
+  polish: [{ el: (n) => n.querySelector('.rough-row:not(.off)') || n.querySelector('.rough-row'), t: '研磨', b: '<p><b>研磨</b>は自分の手で磨く。うまいほど品質が上がる。</p><p><b>自動</b>はまとめて磨く。品質は C か B になる。</p>' }],
+  // 研磨のミニゲーム（始める前）。q.band は光っている面の四角、q.grade は品質が付くとき
+  cut: [
+    { el: (n, q) => q.band(), t: '磨く面', b: '<p>針が<b>光っている面</b>に重なった瞬間にタップする。</p><p>真ん中の白い帯ほど、高い評価になる。</p>' },
+    { el: (n, q) => (q.grade ? n.querySelector('.facets') : null), t: '面の数', b: '<p>この数だけくり返すと完成。平均の出来で<b>品質</b>が決まる。</p>' },
+  ],
+  // 研磨の練習の 2 面目
+  cut2: [{ el: (n, q) => q.band(), t: '次の面', b: '<p>次からは針が<b>止まらない</b>。重なった瞬間にタップする。</p>' }],
+};
+// 画面 node を初めて開いたときに呼ぶ。出し終わったら（出すものがなければすぐ）done。force：見たあとでも出す
+export function pageTip(node, id, { q = {}, done: after = null, force = false } = {}) {
+  const done = after || (() => {}), wantDone = !!after;
+  if (AUTO || (seen()[id] && !force) || node.dataset.tip === id) { done(); return; }
+  node.dataset.tip = id;
+  const t0 = performance.now(), color = getComputedStyle(node).getPropertyValue('--acc').trim();
+  // 要素の並び（1 つでも並びにする）か、画面の四角
+  const find = (o) => { const e = typeof o.el === 'string' ? node.querySelector(o.el) : o.el(node, q), L = e instanceof Element ? [e] : e; return Array.isArray(L) ? (L[0] && L[0].offsetParent ? L : null) : L; };
+  const around = (L) => { const R = L.map((x) => boxOf(x, 5)), x = Math.min(...R.map((k) => k.x)), y = Math.min(...R.map((k) => k.y)); return { x, y, w: Math.max(...R.map((k) => k.x + k.w)) - x, h: Math.max(...R.map((k) => k.y + k.h)) - y }; };
+  const next = (list) => {
+    if (!node.isConnected) return;
+    const [o, ...rest] = list, e = o && find(o);
+    if (!o) { done(); return; }
+    if (!e) { next(rest); return; }
+    let r = e;
+    if (Array.isArray(e)) {
+      r = around(e);
+      // 画面の外か、板を置く場所が残らないなら、真ん中へ送ってから測る
+      if (r.y < 70 || r.y + r.h > innerHeight - 90) { e[0].scrollIntoView({ block: 'center' }); r = around(e); }
+      // 中で送る箱に隠れている分と、画面の外は照らさない
+      let lo = 6, hi = innerHeight - 6;
+      for (let k = e[0].parentElement; k && k !== document.body; k = k.parentElement) if (/auto|scroll/.test(getComputedStyle(k).overflowY)) { const c = k.getBoundingClientRect(); lo = Math.max(lo, c.top); hi = Math.min(hi, c.bottom - (k === node && node.classList.contains('has-nav') ? 60 : 0)); }
+      const y = Math.max(r.y, lo), b = Math.min(r.y + r.h, hi), x = Math.max(r.x, 3), a = Math.min(r.x + r.w, innerWidth - 3);
+      r = { x, y, w: a - x, h: b - y };
+    }
+    spot(r, o.t, o.b, rest.some(find) ? '次へ' : 'OK', () => next(rest), color);
+  };
+  // 画面が出そろい、解放の演出や重なったシートが無くなるまで待つ
+  const wait = () => {
+    if (!node.isConnected) return;
+    const top = [...Q('#screens').children].filter((x) => !(x.matches('.sht-over') && !x.classList.contains('on'))).pop();
+    const w = performance.now() - t0;
+    // 待たせているもの（競りの時計など）があるのに重なりが消えないときは、出さずに先へ進める
+    if (wantDone && w > 4000) { delete node.dataset.tip; done(); return; }
+    if (w < 420 || Q('.ul') || top !== node) { setTimeout(wait, 150); return; }
+    seen()[id] = true;
+    persist();
+    next(PAGE[id]);
+  };
+  setTimeout(wait, 420);
+}
+
 // ---------------------------------------------------------------- 見た印
 // 前から遊んでいたセーブ：もう知っている説明は見たことにする（ランの途中で続けて止まらないように）
 const know = (s, ids) => { s.seen.tips = { ...(s.seen.tips || {}), ...Object.fromEntries(ids.map((k) => [k, true])) }; };
 export const tipsKnown = (s) => know(s, [...Object.keys(RUN).filter((k) => !RUN[k].kind), ...Object.keys(CARD)]);
 // ステージの仕掛けは、クリアしたステージの分だけ
 export const stageTipsKnown = (s) => know(s, STAGES.filter((st) => RUN[st.hazard] && RUN[st.hazard].kind && (s.stages[st.id] || {}).cleared).map((st) => st.hazard));
+// ラン以外の画面：前からのセーブで、もう使っていた画面の分
+export function pagesKnown(s) {
+  const h = s.seen.hints || {}, ids = ['workshop', 'masterworks', 'mining', 'exchange', 'polish', 'beasts', 'auction'].filter((k) => h[k]);
+  if (h.auction) ids.push('bid');
+  if (s.seen.polishTut || (s.stats.polished || 0) > 0) ids.push('cut');
+  if (s.biz) ids.push('biz', 'bizfin', 'bizipo');
+  if (s.gear && s.gear.n > 0) ids.push('gear');
+  if (Object.keys(s.bossRush || {}).length) ids.push('rush');
+  if (Object.values(s.stages || {}).filter((x) => x && x.cleared).length >= 5) ids.push('train');
+  know(s, ids);
+}
 // 設定の「もう一度見る」：第5章の説明も含めて、次に出会ったときからまた出す
 export function tipsAgain() {
   save.seen.tips = {};
+  save.seen.hints = {};
   save.seen.nestTut = save.seen.trioTip = save.seen.pairTip = false;
   persist();
 }

@@ -21,7 +21,7 @@ import { save, persist, resetSave, exportSave, parseBackup, importSave } from '.
 import { ROUGH, ROUGH_IDS, totalRough, GRADES, COLLECTION_IDS, pickKey, pickRoughs } from './atelier.js';
 import { syncNav, refreshNav, showHub, NAV } from './menu.js';
 import { gearState, gearOpen, sixReady, gearStrip, revealGear } from './gear.js';
-import { cardTip, tipsAgain } from './tips.js';
+import { cardTip, pageTip, tipsAgain } from './tips.js';
 import { GEAR6_COST } from './gear-core.js';
 import { stageScene, stageSceneCached } from './scene-art.js';
 import { showcaseBack, showcaseFront } from './case-art.js';
@@ -406,16 +406,9 @@ function showHowTo() {
   render();
 }
 
-// 画面を初めて開いたときだけ出す、ひとことの吹き出し（そこで何をして、何がうれしいか）。出したら見た印を付け、押すと閉じる
+// 照らして説明するほどではない画面で、初めて開いたときだけ出す、ひとことの吹き出し（そこで何をして、何がうれしいか）。出したら見た印を付け、押すと閉じる
 const HINTS = {
-  workshop: 'コインで永続強化。すべてのランに反映されます。',
-  masterworks: 'ランの遊び方が変わる上位強化です。',
-  mining: 'コインで原石を採掘。「研磨」で宝石になります。',
-  exchange: 'ジェムダストを原石と交換できます。',
-  polish: '原石を磨いて宝石を入手。練度で永続ボーナス獲得。',
   collection: '磨いた宝石の一覧。練度と鉱物データを確認。',
-  beasts: '同じ宝石を使って百獣を召喚・強化できます。',
-  auction: '高品質な宝石や原石を競り落とせます。毎回更新。',
   slot: 'コインを賭けて回転。コイン・ダスト・秘石を獲得。',
   legends: '実在の名石を再現。完成ごとに与ダメージ +5%。',
 };
@@ -820,6 +813,7 @@ export function showStageSelect() {
     const rf = $('#rfrom', node);
     if (rf) rf.onclick = () => { save.rushFromBest = !save.rushFromBest; rf.classList.toggle('on', save.rushFromBest); audio.tap(); persist(); };
     $('#go', node).disabled = !rsel || !(stone || lo.w.length);
+    pageTip(node, 'rush');
   };
   // トレーニング：的と、武器・チャームのレベル・進化・リミットブレイク（save.trainCfg）
   const tc = save.trainCfg || (save.trainCfg = { target: 'dummy', stage: 1, crowdHp: 1500, low: false, w: [{ id: firstW, lv: WEAPON_MAX, evo: false, lb: 0 }], p: [] });
@@ -948,6 +942,7 @@ export function showStageSelect() {
     if (tch) tch.onclick = () => { tc.chaos = !tc.chaos; audio.tap(); persist(); render(); renderTrain(); };
     artWire(renderTrain);
     $('#go', node).disabled = !L.w.length;
+    pageTip(node, 'train');
   };
   // ラン開始時に渡す設定：CHAOS なら CHAOS 側の装備を w・p に入れる
   const trainStartCfg = () => {
@@ -1247,7 +1242,7 @@ export function showShop(upper = false) {
       <div class="refund-row"><button class="btn small" id="refund"></button>${upper ? '<span>最大まで上げた強化は ON／OFF を切り替えられます</span>' : ''}</div>
     </div>`);
   show(node);
-  firstHint(node, upper ? 'masterworks' : 'workshop');
+  pageTip(node, upper ? 'masterworks' : 'workshop');
   $('#back', node).onclick = () => { audio.tap(); showHub('power'); };
   const list = $('#list', node);
   // 実際に払ったコイン（値段を変えても、払った分だけ返す。main.js で旧セーブから引き継ぐ）
@@ -1440,7 +1435,7 @@ export function showGacha() {
       <div class="odds">UR 3%：秘石 ／ SSR 10%：大原石 ／ SR 27%：原石 ／ R 60%：原石の欠片 ×2<br>掘るたびにジェムダスト（UR 10 ／ SSR 5 ／ SR 2 ／ R 1）が貯まり、交換所で秘石・大原石・指定原石と交換できます</div>
     </div>`);
   show(node);
-  firstHint(node, 'mining');
+  pageTip(node, 'mining');
   $('#back', node).onclick = () => { audio.tap(); showHub('jewel'); };
   const btns = $('#gbtns', node);
   const altar = $('#altar', node);
@@ -1640,7 +1635,7 @@ export function showExchange(onClose) {
   });
   render();
   screens().appendChild(ov);
-  firstHint(ov, 'exchange');
+  pageTip(ov, 'exchange');
   $('#xok', ov).onclick = () => { audio.tap(); ov.remove(); if (onClose) onClose(); };
   cornerBtn(ov, $('#xok', ov));
 }
