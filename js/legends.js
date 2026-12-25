@@ -10,7 +10,7 @@ import { gemImage, mountLiveGem, liveGemOk } from './gem-gl.js';
 import { openGemView, LOUPE } from './gem-view.js';
 import { fmt } from './util.js';
 import { audio } from './audio.js';
-import { show, el, $, topbar, cornerBtn, coinPill, refreshCoinPill, haptic, getApp, guard, firstHint } from './ui.js';
+import { show, el, $, topbar, cornerBtn, coinPill, refreshCoinPill, haptic, getApp, guard } from './ui.js';
 import { polishMini } from './atelier-ui.js';
 
 export function legendState(id) {
@@ -90,7 +90,6 @@ export function showLegends(back) {
       }).join('')}</div>
     </div>`);
   show(node);
-  firstHint(node, 'legends');
   $('#back', node).onclick = () => { audio.tap(); back(); };
   node.querySelectorAll('.lg-card').forEach((b) => (b.onclick = () => { audio.select(); openLegend(b.dataset.id, back); }));
 }

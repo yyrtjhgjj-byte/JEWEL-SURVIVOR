@@ -187,6 +187,12 @@ export function initUI(a) {
   document.documentElement.classList.toggle('ultra', !!(save.settings.lite && save.settings.ultra));
   setupHaptic();
   setupWordBreaks();
+  // スイッチの行は、行のどこを押しても切り替わる
+  screens().addEventListener('click', (e) => {
+    if (e.target.closest('button, input, a')) return;
+    const row = e.target.closest('.setting, .toggle-row'), sw = row ? row.querySelectorAll('.switch, #tipagain') : [];
+    if (sw.length === 1) sw[0].click();
+  });
   // ヘルプの ?：先に受けて、下の画面の押し方（バニッシュの選択など）には渡さない
   // 左上の ✕ のすぐ下には、もとの画面の ‹ がある。素早く 2 回押しても 1 つしか戻らないようにする
   let backAt = -1e9;
@@ -324,24 +330,22 @@ function rankChip() {
   const r = rankState();
   return `<button class="rank-chip rk-mat ${rankStyle(r.lv)}" id="t-rank" style="--rk:${rankColor(r.lv)}"><small>RANK</small><b>${r.lv}</b><i style="width:${(r.xp / rankNeed(r.lv)) * 100}%"></i></button>`;
 }
-export function showRank() {
+// from：開いた所（'home' ホームの札・'archive' 記録のハブ）。戻ると同じ所へ
+export function showRank(from = 'home') {
   const r = rankState();
   const need = rankNeed(r.lv), style = rankStyle(r.lv), loot = lootList();
-  const ov = el(`<div class="screen dim at-over rank-over">
+  const node = el(`<div class="screen rank-screen" data-nav="${from}">
+    ${topbar('RANK', 'ユーザーランク', null)}
     <div class="rank-plate rk-mat ${style}" style="--rk:${rankColor(r.lv)}">
       ${style === 'rk-crystal' ? `<div class="rkp-bevel">${'<i></i>'.repeat(8)}</div>` : ''}
-      <div class="label">USER RANK</div>
       <div class="rkp-ring" style="--p:${((r.xp / need) * 100).toFixed(1)}"><b class="rkp-num ${r.lv > 99 ? `d${Math.min(6, String(r.lv).length)}` : ''}">${r.lv}</b></div>
       <div class="rk-next">次のランクまで <b>${fmt(need - r.xp)}</b> EXP</div>
       <div class="rrow2"><span>獲得コイン</span><b>+${((rankCoinMul(r.lv) - 1) * 100).toFixed(1)}%</b></div>
       <div class="rkp-loot"><div class="rkp-lt">戦利品</div>${loot.map((l) => `<button class="loot-slot ${l.got ? '' : 'off'}" data-id="${l.id}"><img src="${imgUrl(lootImg(l.id))}" alt=""></button>`).join('')}</div>
-      <button class="btn" id="ok">閉じる</button>
     </div></div>`);
-  $('#screens').appendChild(ov);
-  for (const b of ov.querySelectorAll('.loot-slot')) b.onclick = () => { audio.tap(); lootCard(loot.find((l) => l.id === b.dataset.id)); };
-  $('#ok', ov).onclick = () => { audio.tap(); ov.remove(); };
-  cornerBtn(ov, $('#ok', ov));
-  ov.onclick = (e) => { if (e.target === ov) ov.remove(); };
+  show(node);
+  $('#back', node).onclick = () => { audio.tap(); if (from === 'home') showTitle(); else showHub(from); };
+  for (const b of node.querySelectorAll('.loot-slot')) b.onclick = () => { audio.tap(); lootCard(loot.find((l) => l.id === b.dataset.id)); };
 }
 // 戦利品のカード（まだ取っていないものは、影と取り方だけ）
 function lootCard(l) {
@@ -404,24 +408,6 @@ function showHowTo() {
     if (topic) { topic = null; render(); } else showTitle();
   };
   render();
-}
-
-// 照らして説明するほどではない画面で、初めて開いたときだけ出す、ひとことの吹き出し（そこで何をして、何がうれしいか）。出したら見た印を付け、押すと閉じる
-const HINTS = {
-  collection: '磨いた宝石の一覧。練度と鉱物データを確認。',
-  slot: 'コインを賭けて回転。コイン・ダスト・秘石を獲得。',
-  legends: '実在の名石を再現。完成ごとに与ダメージ +5%。',
-};
-export function firstHint(node, key) {
-  const text = HINTS[key];
-  const seen = save.seen.hints || (save.seen.hints = {});
-  if (!text || seen[key]) return;
-  seen[key] = true;
-  persist();
-  const h = el(`<button class="fhint"><span>${text}</span><i>✕</i></button>`);
-  const top = node.querySelector('.topbar, .exch-head');
-  if (top) top.after(h); else node.prepend(h);
-  h.onclick = () => { audio.tap(); h.remove(); };
 }
 
 // ヘルプ（各画面の ?）：今の画面の上に重ねて項目を開く。下の「ほかの項目」で一覧へ。
@@ -535,7 +521,7 @@ export function showTitle() {
   fitLine(node, '.title-hero .word b', 16);
   const tap = (id, fn) => $(id, node).addEventListener('click', () => { audio.unlock(); audio.tap(); fn(); });
   tap('#t-play', showCharSelect);
-  tap('#t-rank', showRank);
+  tap('#t-rank', () => showRank());
   tap('#t-howto', showHowTo);
   tap('#t-upd', runUpdate);
   if (!unlocking() && !loginBonus()) pendingUnlocks();
@@ -1138,7 +1124,7 @@ export function showStageSelect() {
       const card = el(`<button class="stage-card st-fold ${open ? '' : 'locked'} ${st.id === sel ? 'sel' : ''}" style="--sc:${st.pal.accent};--sg:${st.pal.glow}">
         <div class="st-head"><span class="st-no">${st.tut ? st.en : `STAGE ${st.no}`}</span>${rec.cleared ? `<span class="st-clear">CLEAR${rec.heat ? ` ・ HEAT ${rec.heat}` : ''}</span>` : ''}</div>
         <div class="st-name">${open ? st.name : '？？？'}${open && !st.tut ? `<span class="en">${st.en}</span>` : ''}</div>
-        <div class="st-desc">${open ? st.desc : '🔒 前のステージをクリアで解放'}</div>
+        ${open && !st.desc ? '' : `<div class="st-desc">${open ? st.desc : '🔒 前のステージをクリアで解放'}</div>`}
         ${open ? `<div class="st-meta"><span>${st.hazardText}</span><span>${fmtTime(st.time)}</span>${bestText(rec) ? `<span>${bestText(rec)}</span>` : ''}</div>` : ''}
       </button>`);
       if (open) card.onclick = () => { sel = st.id; audio.cardFlip(st.no); markSel(card); renderOpts(); };
@@ -1238,7 +1224,7 @@ export function showShop(upper = false) {
     <div class="screen" data-nav="power">
       ${upper ? topbar('MASTERWORKS', '上位工房', undefined, 'workshop#upper') : topbar('WORKSHOP', '工房', undefined, 'workshop')}
       <div class="lrows" id="list"></div>
-      <div class="refund-row"><button class="btn small" id="refund"></button>${upper ? '<span>最大まで上げた強化は ON／OFF を切り替えられます</span>' : ''}</div>
+      <div class="refund-row"><button class="btn small" id="refund"></button></div>
     </div>`);
   show(node);
   pageTip(node, upper ? 'masterworks' : 'workshop');
@@ -1427,11 +1413,11 @@ export function showGacha() {
   const node = el(`
     <div class="screen gacha-screen" data-nav="jewel">
       ${topbar('MINING', '採掘', undefined, 'mining')}
-      <div class="altar" id="altar"><div class="ring"></div><div class="ring r2"></div><img class="core" src="${pickaxeIcon(160)}"></div>
-      <div id="gres" class="center-col"></div>
+      <div class="mine-stage"><div class="altar" id="altar"><div class="ring"></div><div class="ring r2"></div><img class="core" src="${pickaxeIcon(160)}"></div>
+        <div id="gres" class="center-col"></div></div>
       <div class="mine-rows" id="gbtns">${pulls.map((b) => `<button class="mrow" id="g${b.n}" data-n="${b.n}"><b>×${b.n}</b><span>${b.t}</span><em><div>${coinIco}${fmt(b.cost)}</div>${b.n > 1 ? `<small>${Math.round((1 - b.cost / (GACHA_COST * b.n)) * 100)}% OFF</small>` : ''}</em></button>`).join('')}</div>
       <button class="btn dust-btn" id="gex" ${gateOpen(save, 'exchange') ? '' : 'disabled'}>EXCHANGE<span class="sub">${gateOpen(save, 'exchange') ? '交換所' : gateText('exchange')} ／ ジェムダスト <b id="dustn">${fmt(save.dust || 0)}</b></span></button>
-      <div class="odds">UR 3%：秘石 ／ SSR 10%：大原石 ／ SR 27%：原石 ／ R 60%：原石の欠片 ×2<br>掘るたびにジェムダスト（UR 10 ／ SSR 5 ／ SR 2 ／ R 1）が貯まり、交換所で秘石・大原石・指定原石と交換できます</div>
+      <div class="odds"><span class="nw">UR 3%：秘石</span> ／ <span class="nw">SSR 10%：大原石</span> ／ <span class="nw">SR 27%：原石</span> ／ <span class="nw">R 60%：原石の欠片 ×2</span></div>
     </div>`);
   show(node);
   pageTip(node, 'mining');
@@ -1442,7 +1428,7 @@ export function showGacha() {
     for (const b of pulls) $(`#g${b.n}`, node).disabled = save.coins < b.cost;
     $('#dustn', node).textContent = fmt(save.dust || 0);
   };
-  $('#gex', node).onclick = () => { audio.tap(); showExchange(upd); };
+  $('#gex', node).onclick = () => { audio.tap(); showExchange(showGacha); };
   upd();
   const run = async (n) => {
     const cost = pulls.find((b) => b.n === n).cost;
@@ -1510,9 +1496,8 @@ async function gachaStacks(box, groups, pulls) {
     const R = ROUGH[g.tier];
     const s = el(`<div class="gstack r-${g.rank}">
       <div class="gs-pile"><i class="ghost"></i><i class="ghost"></i>
-        <div class="gcard r-${g.rank}"><span class="rarbadge r-${g.rank}">${g.rank}</span><img src="${roughIcon(g.tier, R.color, 72)}"><div class="gn">${R.name}</div></div>
-        <b class="gs-n ${g.n >= 1e4 ? 'wide' : ''}">×0</b></div>
-      <div class="gs-total">ジェムダスト +${fmt(g.dust)}</div>
+        <div class="gcard r-${g.rank}"><span class="rarbadge r-${g.rank}">${g.rank}</span><img src="${roughIcon(g.tier, R.color, 72)}"></div></div>
+      <div class="gs-side"><span class="gs-name">${R.name}</span><b class="gs-n ${g.n >= 1e6 ? 'huge' : g.n >= 1e4 ? 'wide' : ''}">×0</b><small class="gs-total">ダスト<wbr> +${fmt(g.dust)}</small></div>
     </div>`);
     s.style.visibility = 'hidden';
     wrap.appendChild(s);
@@ -1594,37 +1579,25 @@ function exchangeSheet(t, done) {
     };
   });
 }
-export function showExchange(onClose) {
-  const ov = el(`<div class="screen dim at-over">
-    <div class="panel exch">
-      <div class="exch-head"><span>EXCHANGE <small>交換所</small></span><span class="dustv">ジェムダスト <b id="xd"></b></span>${helpBtn('mining#exchange', 'sm')}</div>
-      <div id="xl"></div>
-      <div class="pfoot"><button class="btn" id="xok">閉じる</button></div>
-    </div></div>`);
-  // 交換できるもの（押すと、個数か宝石を選ぶ画面を開く）。行は変わったところだけ書き換える
+// back：戻る先（宝石のハブか採掘）
+export function showExchange(back = () => showHub('jewel')) {
+  const node = el(`<div class="screen exch-screen" data-nav="jewel">
+    ${topbar('EXCHANGE', '交換所', '<span class="dustv">ジェムダスト <b id="xd"></b></span>', 'mining#exchange')}
+    <div id="xl"></div>
+  </div>`);
+  // 交換できるもの（行を押すと、個数か宝石を選ぶ画面を開く）。行は変わったところだけ書き換える
   const acts = {};
   const render = () => {
-    $('#xd', ov).textContent = fmt(save.dust || 0);
     const dust = save.dust || 0;
-    let html = '';
-    const row = (key, icon, name, sub, cost) => {
-      html += `<div class="exch-row"><img src="${icon}"><div class="xb"><div class="xn">${name}</div><div class="xs">${sub}</div></div>
-        <button class="btn small gold" data-x="${key}" ${dust >= cost ? '' : 'disabled'}>${cost}</button></div>`;
-    };
-    for (const t of ['mystic', 'large']) {
-      acts[t] = { rough: t };
-      row(t, roughIcon(t, ROUGH[t].color, 72), ROUGH[t].name, `所持 ${fmt(save.rough[t] || 0)}`, EXCHANGE[t]);
-    }
+    $('#xd', node).textContent = fmt(dust);
+    const row = (key, icon, name, have, cost) => `<button class="lrow exch-row ${dust >= cost ? '' : 'off'}" data-x="${key}" ${dust >= cost ? '' : 'disabled'}><img class="lr-ico" src="${icon}" alt="">
+      <span class="lr-mid"><span class="lr-line"><b class="lr-name">${name}</b><small class="lr-lv">×${fmt(have)}</small></span></span><span class="lbtn gold">${cost}</span></button>`;
+    const free = ['mystic', 'large'].map((t) => { acts[t] = { rough: t }; return row(t, roughIcon(t, ROUGH[t].color, 72), ROUGH[t].name, save.rough[t] || 0, EXCHANGE[t]); });
     // 選べる原石：押すと宝石を選ぶ画面を開き、選んでから交換する
-    html += '<div class="exch-label">指定原石（宝石を指定して交換）</div>';
-    for (const t of ROUGH_IDS.slice().reverse()) {
-      const have = pickRoughs().filter((x) => x.tier === t).reduce((a, x) => a + x.n, 0);
-      acts['p' + t] = { pick: t };
-      row('p' + t, roughIcon(t, ROUGH[t].color, 72), `指定${ROUGH[t].name}`, `所持 ${fmt(have)}`, EXCHANGE.pick[t]);
-    }
-    setHTML($('#xl', ov), html);
+    const picks = ROUGH_IDS.slice().reverse().map((t) => { acts['p' + t] = { pick: t }; return row('p' + t, roughIcon(t, ROUGH[t].color, 72), `指定${ROUGH[t].name}`, pickRoughs().filter((x) => x.tier === t).reduce((a, x) => a + x.n, 0), EXCHANGE.pick[t]); });
+    setHTML($('#xl', node), `<div class="lrows">${free.join('')}</div><div class="label pick-label">指定原石</div><div class="lrows">${picks.join('')}</div>`);
   };
-  $('#xl', ov).addEventListener('click', (e) => {
+  $('#xl', node).addEventListener('click', (e) => {
     const b = e.target.closest('[data-x]');
     if (!b || b.disabled) return;
     const a = acts[b.dataset.x];
@@ -1633,10 +1606,9 @@ export function showExchange(onClose) {
     else exchangeSheet(a.rough, render);
   });
   render();
-  screens().appendChild(ov);
-  pageTip(ov, 'exchange');
-  $('#xok', ov).onclick = () => { audio.tap(); ov.remove(); if (onClose) onClose(); };
-  cornerBtn(ov, $('#xok', ov));
+  show(node);
+  $('#back', node).onclick = () => { audio.tap(); back(); };
+  pageTip(node, 'exchange');
 }
 
 // 選べる原石の宝石を選ぶ画面（その宝石の最高品質も出す）。交換したら done で交換所を描き直す
@@ -1797,14 +1769,14 @@ export function showZukan(tab = save.tabs.zukan, ch = save.tabs.zukanCh) {
       const rec = stageRec(st.id);
       const open = stageUnlocked(st);
       const bosses = st.events.filter((e) => e.type === 'boss').map((e) => (save.seen.enemies[e.enemy] ? ENEMIES[e.enemy].name : '???'));
-      const item = el(`<div class="zitem zstage ${open ? 'tap' : 'unk'}" style="border-left:3px solid ${st.pal.accent}">
+      const item = el(`<div class="zitem zstage ${open ? 'tap' : 'unk'}">
         <div><div class="zname">STAGE ${st.no}　${open ? st.name : '???'}</div>
           <div class="zevo">${rec.cleared ? `クリア ・ HEAT ${rec.heat || 0}${bestText(rec) ? ` ・ ${bestText(rec)}` : ''}` : bestText(rec) ? bestText(rec) : open ? '未挑戦' : '未解放'}</div>
         </div></div>`);
       if (open) item.onclick = () => {
         audio.tap();
         openSheet(`<div class="sht-head"><div><div class="sht-name">${st.name}</div><div class="sht-sub">STAGE ${st.no} ・ ${st.en}</div></div></div>
-          <div class="sht-body"><div class="sht-note sht-text">${st.desc}</div>
+          <div class="sht-body">${st.desc ? `<div class="sht-note sht-text">${st.desc}</div>` : ''}
             <div class="sht-kv"><span>ギミック</span><b>${st.hazardText}</b></div>
             <div class="sht-kv"><span>ボス</span><b>${bosses.join(' → ')}</b></div>
             <div class="sht-kv"><span>記録</span><b>${rec.cleared ? `クリア ・ HEAT ${rec.heat || 0}${bestText(rec) ? ` ・ ${bestText(rec)}` : ''}` : bestText(rec) ? bestText(rec) : '未挑戦'}</b></div></div>
@@ -2060,7 +2032,7 @@ export function showSettings(back, asOverlay, focus) {
         <div class="setting"><span>画面の揺れ</span><button class="switch ${save.settings.shake ? 'on' : ''}" data-k="shake"></button></div>
         <div class="setting"><span>振動（iOS 18以降）</span><button class="switch ${save.settings.haptic ? 'on' : ''}" data-k="haptic"></button></div>
         <div class="setting"><span>チュートリアル</span><button class="btn small" id="tipagain">再表示を有効化</button></div>
-        <div class="setting"><span>軽量化<small>描画負荷の軽減</small></span><div class="tabs sub qseg" id="qseg">${[['off', 'オフ'], ['lite', '低負荷'], ['ultra', '超低負荷']].map(([k, n]) => `<button class="tab" data-q="${k}">${n}</button>`).join('')}</div></div>
+        <div class="setting"><span>軽量化</span><div class="tabs sub qseg" id="qseg">${[['off', 'オフ'], ['lite', '低負荷'], ['ultra', '超低負荷']].map(([k, n]) => `<button class="tab" data-q="${k}">${n}</button>`).join('')}</div></div>
         ${asOverlay ? '' : '<div class="setting"><span>セーブデータ削除</span><button class="btn small" id="reset">RESET</button></div>'}
       </div>
       ${asOverlay ? '' : `<div class="panel backup" id="sec-backup">
@@ -2079,9 +2051,7 @@ export function showSettings(back, asOverlay, focus) {
           <button class="btn small" id="dgcopy">コピー</button>
           <button class="btn small" id="dgclear">リセット</button>
         </div>
-        <div class="bk-note">異常終了や自動復旧時のログを記録します。</div>
       </div>`}
-      <div class="credit" style="margin-top:14px">Safari 共有 →「ホーム画面に追加」で全画面対応</div>
     </div>`);
   if (asOverlay) screens().appendChild(node); else show(node);
   if (focus && $('#' + focus, node)) node.scrollTop = $('#' + focus, node).offsetTop - 70;

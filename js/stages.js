@@ -80,7 +80,7 @@ function makeEvents(o) {
 export const STAGES = [
   {
     id: 'wastes', no: 1, chapter: 1, name: '黒曜の荒野', en: 'OBSIDIAN WASTES', time: 600,
-    desc: 'すべてはここから。',
+    desc: '',
     hazard: null, hazardText: 'ギミックなし',
     hp: 1.0, dmg: 1.0, reward: 1000, bgm: 'stage',
     pal: { bg: '#100c1c', grid: '160,140,255', mark: '200,180,255', dust: '210,200,255', glow: 'rgba(110,60,200,0.28)', accent: '#b45cff' },

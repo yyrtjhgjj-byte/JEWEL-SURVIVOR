@@ -13,7 +13,7 @@ import {
   mastery, nextMilestone, collectionStats, gemBonusText, statText, nextGem, rollCarat, applyPolish, polishMany,
   collectionCount, pickRoughs, pickKey,
 } from './atelier.js';
-import { show, el, $, topbar, cornerBtn, gemColor, wordTag, refreshCoinPill, guard, haptic, getApp, upperLv, toast, openSheet, firstHint, fitText } from './ui.js';
+import { show, el, $, topbar, cornerBtn, gemColor, wordTag, refreshCoinPill, guard, haptic, getApp, upperLv, toast, openSheet, fitText } from './ui.js';
 import { pageTip } from './tips.js';
 import { showHub } from './menu.js';
 import { mountLiveGem, liveGemOk, hasRaw } from './gem-gl.js';
@@ -47,7 +47,7 @@ export function showAtelier(tab = 'polish') {
     </div>`);
   const prev = $('#screens > .screen:not(.dim)');
   show(node);
-  if (tab === 'collection') firstHint(node, tab); else pageTip(node, tab === 'auction2' ? 'auction' : tab);
+  if (tab !== 'collection') pageTip(node, tab === 'auction2' ? 'auction' : tab);
   $('#back', node).onclick = () => { audio.tap(); showHub('jewel'); };
   const box = $('#at', node);
   if (tab === 'polish') renderPolish(box);
@@ -71,7 +71,7 @@ function renderPolish(box) {
   const old = el('<div></div>');
   old.append(...box.childNodes);
   // 初回のみ金アクセントで強調（ボタン幅・高さは固定）
-  const tut = el(`<button class="btn tut-btn ${save.seen.polishTut ? '' : 'fresh'}">TUTORIAL<span class="sub">${save.seen.polishTut ? '研磨の練習' : '研磨の練習（原石消費なし）'}</span></button>`);
+  const tut = el(`<button class="btn tut-btn ${save.seen.polishTut ? '' : 'fresh'}">TUTORIAL</button>`);
   tut.onclick = () => {
     audio.select();
     save.seen.polishTut = true;
@@ -92,7 +92,8 @@ function renderPolish(box) {
       <button class="lbtn gold" data-a="play" ${can ? '' : 'disabled'}>研磨</button>
       <button class="lbtn" data-a="auto" ${bulk > 0 ? '' : 'disabled'}>自動${bulk > 1 ? `<small>×${fmt(bulk)}</small>` : ''}</button>
     </div>`);
-    $('[data-a=play]', row).onclick = () => { audio.select(); startPolish(t); };
+    // 行のどこを押しても研磨を始める（自動のボタンだけ別）
+    row.onclick = (e) => { if (e.target.closest('[data-a=auto]') || !can) return; audio.select(); startPolish(t); };
     $('[data-a=auto]', row).onclick = () => { audio.tap(); autoPolish(t, bulk, box); };
     list.appendChild(row);
   }
@@ -110,7 +111,7 @@ function renderPolish(box) {
           <div class="lr-line"><span class="lr-sub">${R.ct[0]}〜${R.ct[1]}ct ・ ${R.facets} 面 ・ <i class="coin-ico"></i>${fmt(R.cost)}</span></div></div>
         <button class="lbtn gold" ${save.coins >= R.cost ? '' : 'disabled'}>研磨</button>
       </div>`);
-      $('button', row).onclick = () => { audio.select(); startPolish(tier, false, gem); };
+      row.onclick = () => { if (save.coins < R.cost) return; audio.select(); startPolish(tier, false, gem); };
       pl.appendChild(row);
     }
     box.appendChild(pl);
@@ -392,7 +393,6 @@ function tutorialResult(score, grade) {
     <div class="sub-title">精度 <b>${Math.round(score * 100)}%</b></div>
     <div class="panel rv-m">
       ${rows}
-      <div class="at-note">本番では原石の面の数（欠片 3 〜 秘石 6）だけ繰り返し、その平均の精度で品質が決まります。上位の原石ほど針が速く、光る面が細くなります。</div>
     </div>
     <div class="rbtns">
       <button class="btn big primary" id="again">もう一度</button>
