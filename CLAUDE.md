@@ -134,11 +134,12 @@
 - 一時的なキャンバスを作り捨てしない（iOS の Safari は捨てたものも回収されるまで数える）。アイコンは render.js の iconBegin / iconEnd で 1 枚を使い回し、作業用を作ったら使い終わりに `width = height = 1` にする。敵の絵は、ステージを選ぶ画面を開いている間に、そのステージで出る分を 1 枚ずつ先に描く（main.js の prepStage。出た瞬間に描くと数十ミリ秒止まる）。ランの始めに clearEnemySprites が、そのランで使わない絵を捨てる。
 - 回復はすべて heal() を通す（まとめて緑の数字にする）。
 - ぼかし（backdrop-filter）は `.screen.dim` だけ（リザルト画面に使うと iPhone でスクロール先が描画されない）。
+- 影やぼかし（`filter`）を付けた箱から、中の絵をはみ出させない（`transform` でずらした分も）。iPhone は、はみ出した分を切り落とす。Chromium でも WebKitGTK でも切れないので、`audit.js` の `filter-clip`（寸法で見る）で確かめる。
 
 ## 6. リリース手順
 
 1. 作業ブランチはセッションで指定されたもの。main に取り込むときに origin/main から作り直すので、先に `git status` で未コミットの新規ファイルを確認する。
-2. sw.js の `CACHE` の版数を 1 つ上げる（現在 `jewel-survivor-v413`）。新しいファイルは `ASSETS`（ボスの絵は `BOSS_PICS`）にも足す。**そのあと毎回** `PRELOAD=1 node tools/test/files.js` を実行する（index.html の JS の URL に、同じ版の番号 `?v=` が付く。番号が変わらないと、iPhone はアプリを終了するまでメモリにある古い JS を使い続ける）。
+2. sw.js の `CACHE` の版数を 1 つ上げる（現在 `jewel-survivor-v414`）。新しいファイルは `ASSETS`（ボスの絵は `BOSS_PICS`）にも足す。**そのあと毎回** `PRELOAD=1 node tools/test/files.js` を実行する（index.html の JS の URL に、同じ版の番号 `?v=` が付く。番号が変わらないと、iPhone はアプリを終了するまでメモリにある古い JS を使い続ける）。
 3. `node --check` と、変えた箇所だけのテスト。`files.js`・`fonts.js`・`quality.js`（§7。合わせて 15 秒ほど）は毎回回す。
 4. 取り込み：
    ```sh
