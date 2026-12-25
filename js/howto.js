@@ -14,6 +14,8 @@ import { BREAK_TIME, RUSH_GAP, THIEF_LIFE } from './game.js';
 import { GATES, GATE_NAME, HEAT_MAX, HEAT_JUMP, RUSH_JUMP, hidden } from './stages.js';
 import { save } from './save.js';
 import { SLOT_RIG, jpOdds } from './slot-core.js';
+import { GEAR_MAX } from './gear-core.js';
+import { imgUrl } from './util.js';
 
 // レア度・品質の色の並び（良い順）。遊び方とレベルアップ画面で使う
 export const RARITY_ORDER = `<span class="rar-order"><b class="prism-text">虹</b> › <b style="color:#f0c252">金</b> › <b style="color:#c792ff">紫</b> › <b style="color:#7fd0ff">青</b> › <b style="color:#5be0a4">緑</b> › <b style="color:#e8e6f2">白</b></span>`;
@@ -363,6 +365,15 @@ export function helpTopics() {
           note: '記録のない工程は推定額。100 万コイン以上は誤操作防止のため 2 回タップ。' },
         { h: '会社資金の充当', p: '経営解放後は会社資金を配当と同レートで充当可能（1 日上限なし・運転資金は自動保持）。' },
         { h: '加工ミニゲーム', p: '「磨く」「割る」「彫る」は精度 60% 以上で成功。失敗時は再支払いが必要（開始前の離脱は返金）。' },
+      ],
+    },
+    gear: {
+      en: 'ACCESSORY', jp: 'アクセサリー', icon: () => imgUrl('img/gear/ring_diamond_gold.webp'),
+      lead: '宝箱から手に入る指輪・首飾り・耳飾りを、1 つずつ着けて強くなります。',
+      parts: [
+        { h: '効果', p: '同じ効果は 3 つの分を足して、ステータスに掛けます。マイナスの効果が付いたものは、プラスの効果が大きくなります。使っているジュエルと同じ宝石なら、プラスの効果が少し増えます。金と銀は見た目だけの違いです。' },
+        { h: 'レア度', p: '★が多いほど効果の数と値が大きくなります。HEAT が高いほど良いものが出やすく、幸運も少しだけ効きます。' },
+        { h: '泉', p: `要らないアクセサリーを投げると、良いものが少しずつ出やすくなります。レア度の高いものほど効きます。着けているものと鍵をかけたものは投げられません。${GEAR_MAX} 個を超えた分は、レア度の低いものから泉に落ちます。` },
       ],
     },
     slot: {

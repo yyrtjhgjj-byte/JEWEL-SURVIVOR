@@ -16,6 +16,17 @@ const SPP = +(process.env.SPP || 40), SIZE = +(process.env.SIZE || 320), PAR = +
     await p.waitForFunction(() => window.ready);
     return p;
   };
+  // 泉だけ：gear-bake.js well
+  if (process.argv[2] === 'well') {
+    const p = await open(), W = +(process.env.SIZE || 640), H = Math.round(W * 0.77), n = +(process.env.SPP || (await p.evaluate(([w, h]) => window.well(w, h), [W, H])));
+    if (process.env.SPP) await p.evaluate(([w, h]) => window.well(w, h), [W, H]);
+    for (let k = 0; k < n; k += 4) await p.evaluate(() => window.add(4));
+    fs.mkdirSync(DIR, { recursive: true });
+    fs.writeFileSync(path.join(DIR, 'well.webp'), Buffer.from((await p.evaluate(() => window.wellDone())).split(',')[1], 'base64'));
+    if (errs.length) console.log(errs.slice(0, 3).join('\n').slice(0, 3000));
+    await b.close();
+    return;
+  }
   const first = await open(), all = await first.evaluate(() => window.gems), pick = (a, l) => (!a || a === 'all' ? l : a.split(','));
   const jobs = pick(process.argv[3], all).flatMap((g) => pick(process.argv[2], ['ring', 'neck', 'ear']).map((k) => [k, g]));
   fs.mkdirSync(DIR, { recursive: true });
