@@ -3,6 +3,7 @@
 //  waves: [開始秒, 出現する敵, 同時出現上限, 1秒あたりの出現数]
 // =====================================================================
 import { canBeast, BEASTS, BEAST_IDS } from './beasts.js';
+import { fiveDone } from './gear-core.js';
 
 // ステージ1（従来）の出現表
 const WAVES_WASTES = [
@@ -549,9 +550,9 @@ export const philosOpen = (save) => !!(save.unlocked || {}).philos || clearedNo(
 export const chaosOpen = (save) => save.chaosOpen || (save.chaosOpen = clearedNo(save, CH4_END));
 
 // 開いたときに、置き場所まで連れて行って見せるもの（js/unlock.js。見せるかどうかはユーザーが 1 つずつ決めた）。並びは見せる順。
-// GATES に無いもの：heat（最初のクリアの 1 回だけ）・chaos・philos・gear（アクセサリーを初めて手に入れたとき）
-export const UNLOCK_SHOW = ['heat', 'hurry', 'hyper', 'endless', 'chaos', 'mining', 'exchange', 'auction', 'slot', 'legends', 'beasts', 'beasts2', 'masterworks', 'philos', 'biz', 'gear'];
-const SHOW_OK = { gear: (s) => !!s.gear && s.gear.n > 0, heat: (s) => STAGES.some((st) => clearedNo(s, st.no)), chaos: chaosOpen, philos: philosOpen };
+// GATES に無いもの：heat（最初のクリアの 1 回だけ）・chaos・philos・gear（アクセサリーを初めて手に入れたとき）・gear6（★6 の解放が上位工房に現れたとき）
+export const UNLOCK_SHOW = ['heat', 'hurry', 'hyper', 'endless', 'chaos', 'mining', 'exchange', 'auction', 'slot', 'legends', 'beasts', 'beasts2', 'masterworks', 'philos', 'biz', 'gear', 'gear6'];
+const SHOW_OK = { gear6: (s) => fiveDone(s.gear) && gateOpen(s, 'masterworks'), gear: (s) => !!s.gear && s.gear.n > 0, heat: (s) => STAGES.some((st) => clearedNo(s, st.no)), chaos: chaosOpen, philos: philosOpen };
 export const showable = (save) => UNLOCK_SHOW.filter((id) => (SHOW_OK[id] ? SHOW_OK[id](save) : gateOpen(save, id)));
 
 // 章（ステージ選択と敵図鑑のタブ）。ステージの chapter で分ける

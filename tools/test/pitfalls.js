@@ -437,7 +437,7 @@ const freeze = () => {
         const g = D.gachaBulk(b), n = g.reduce((a, x) => a + x.count, 0), ur = (g.find((x) => x.rank === 'UR') || {}).count;
         if (n !== b.n || !(ur >= b.ur)) bad.push(`×${b.n} 回数 ${n} 秘石 ${ur}`);
       }
-      for (const n of [1, 2, 7, 5000, 1140000]) {
+      for (const n of [1, 2, 7, 5000, 1140000, 114000000]) {
         s.jewels = {};
         s.rough.shard = n + 3;
         const was = s.stats.polished || 0, r = A.polishMany('shard', n), J = Object.values(s.jewels), sum = (k) => J.reduce((a, x) => a + x[k], 0);
