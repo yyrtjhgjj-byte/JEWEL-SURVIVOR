@@ -731,6 +731,7 @@ export const ENEMIES = {
   zmey: { name: 'ズメイ', hp: 600000, speed: 0, dmg: 24, r: 48, xp: 5000, boss: true, duel: true, ai: 'zmey', color: '#1f7a5c', desc: '川に棲む三つ首の竜。とぐろを巻いたまま動かず、氷・雷・炎の首がそれぞれ違う弾を撃つ。首は体力が減るたびに落ち、残った首ほど激しくなる。' },
   peluda: { name: 'ペルーダ', hp: 640000, speed: 0, dmg: 25, r: 44, xp: 5000, boss: true, duel: true, ai: 'peluda', color: '#5a9a1e', desc: '大洪水を生き延びた毒針の獣。体は硬く、弱点は尾だけ。壁に刺さった針は、合図のあと一斉に戻ってくる。' },
   peludatail: { name: 'ペルーダ（尾）', hp: 1, speed: 0, dmg: 0, r: 25, xp: 0, boss: true, dummy: true, ai: 'peludatail', sprite: 'peludatail', desc: '' },
+  fafnir: { name: 'ファフニール', hp: 640000, speed: 0, dmg: 26, r: 46, xp: 5000, boss: true, duel: true, ai: 'fafnir', color: '#c8901c', desc: '黄金を独り占めするうちに竜になった男。這って襲いかかる腹が弱く、穴に隠れて下から突ける。毒の息も、穴の中なら頭の上を通り過ぎる。' },
 };
 
 // ---------------------------------------------------------------------
@@ -854,6 +855,7 @@ export const ACHIEVEMENTS = [
   { id: 'clear23', m: 1, name: 'アミューズ・ブーシュ', t: 'STAGE 23 の最終ボスを倒す', check: (r) => r.cleared && r.stageId === 'otoshi' },
   { id: 'clear24', m: 1, name: 'ボガティーリ', t: 'STAGE 24 の最終ボスを倒す', check: (r) => r.cleared && r.stageId === 'puchai' },
   { id: 'clear25', m: 1, name: 'ル・フィアンセ', t: 'STAGE 25 の最終ボスを倒す', check: (r) => r.cleared && r.stageId === 'huisne' },
+  { id: 'clear26', m: 1, name: 'シグルズ', t: 'STAGE 26 の最終ボスを倒す', check: (r) => r.cleared && r.stageId === 'gnita' },
   { id: 'chapter1', m: 2, meta: true, name: 'ダスク・イクリプス', t: '第1章のステージをすべてクリア', check: (r, s) => ['wastes', 'cavern', 'magma', 'tundra', 'void'].every((id) => s.stages[id] && s.stages[id].cleared) },
   { id: 'chapter2', m: 2, meta: true, name: 'ツアー・コンプリート', t: '第2章のステージをすべてクリア', check: (r, s) => ['deep', 'rlyeh', 'lake', 'carcosa', 'space', 'azathoth'].every((id) => s.stages[id] && s.stages[id].cleared) },
   { id: 'chapter3', m: 2, meta: true, name: 'マンデート・オブ・ヘヴン', t: '第3章のステージをすべてクリア', check: (r, s) => ['yushu', 'uzan', 'sanki', 'chuou'].every((id) => s.stages[id] && s.stages[id].cleared) },

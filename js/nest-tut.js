@@ -12,6 +12,7 @@ export function tutStart(h) {
   // 川の竜（箱が 3 つずつ）では、箱のそろえ方だけを初回に話す
   if (h.g.stage.trio) { h.s.tut = 99; h.s.trioTip = !save.seen.trioTip; return; }
   if (h.g.stage.pair) { h.s.tut = 99; h.s.pairTip = !save.seen.pairTip; return; }
+  if (h.g.stage.curse) { h.s.tut = 99; h.s.curseTip = !save.seen.curseTip; return; }
   h.s.tut = save.seen.nestTut && !h.g.stage.tut ? 99 : 0;
 }
 const timerRect = () => { const b = Q('#timer').getBoundingClientRect(); return { x: b.left - 14, y: b.top - 6, w: b.width + 28, h: b.height + 12 }; };
@@ -58,6 +59,18 @@ export function tutStep(h, dt) {
     // 2 つの箱と、上の中身・秒数がちょうど入る枠
     const at = s.boxes.slice(-2).map((b) => toScreen(g, b.x, b.y, 0)), z = g.zoom, x0 = Math.min(...at.map((q) => q.x)) - 58 * z, x1 = Math.max(...at.map((q) => q.x)) + 58 * z, y0 = Math.min(...at.map((q) => q.y)) - 86 * z, y1 = Math.max(...at.map((q) => q.y)) + 34 * z;
     tip(g, { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }, '2 つの宝箱', '<p>開けられるのは<b>片方だけ</b>。開けるともう片方は川に流される。</p><p>開けずに次の瓦礫を掘ってもいい。</p>', '始める');
+    return;
+  }
+  if (s.curseTip) {
+    s.tutHold = s.boxes.length > 0;
+    if (g.bot || g.noRender) { s.curseTip = s.tutHold = false; return; }
+    const b = s.boxes[0];
+    if (!b || b.t < 0.6) return;
+    s.curseTip = s.tutHold = false;
+    save.seen.curseTip = true;
+    // 箱と、上の 2 行がちょうど入る枠
+    const q = toScreen(g, b.x, b.y, 0), z = g.zoom;
+    tip(g, { x: q.x - 52 * z, y: q.y - 74 * z, w: 104 * z, h: 108 * z }, '呪いの宝箱', '<p>中身は、同じものを <b>2 倍</b>もらえる。</p><p>代わりに、開けるたびに<b>竜が強くなる</b>（HP +10%、攻撃力 +3%）。</p>', '開ける');
     return;
   }
   if (s.tut > 3) return;

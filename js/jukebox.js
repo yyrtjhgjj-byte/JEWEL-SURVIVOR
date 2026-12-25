@@ -24,9 +24,9 @@ const BOSS_BGM = {
 // 章の最後のボスだけの曲：[ステージ, ボス＝曲, 名前に添える言葉, 英題, 色]
 const LAST_BGM = [['azathoth', 'azathoth', '目覚め', 'AWAKENING', '#ff5fd2'], ['coagulatio', 'ouroboros', '円環', 'HEN TO PAN', '#ffd24a']];
 // 第5章の竜の曲の英題
-const DRAGON_EN = { zmey: 'THREE-HEADED DANCE', peluda: 'ROLLING QUILLS' };
+const DRAGON_EN = { zmey: 'THREE-HEADED DANCE', peluda: 'ROLLING QUILLS', fafnir: 'GOLD THAT KILLS' };
 // 旧曲のない曲（作り直したあとに足した曲）
-export const NEW_ONLY = new Set(['casino', 'boss2', 'final2', 'boss3', 'calcinatio', 'solutio', 'separatio', 'coniunctio', 'fermentatio', 'distillatio', 'coagulatio', 'boss4', 'opus', 'ouroboros', 'dragon', 'zmey', 'peluda']);
+export const NEW_ONLY = new Set(['casino', 'boss2', 'final2', 'boss3', 'calcinatio', 'solutio', 'separatio', 'coniunctio', 'fermentatio', 'distillatio', 'coagulatio', 'boss4', 'opus', 'ouroboros', 'dragon', 'zmey', 'peluda', 'fafnir']);
 // その章の中ボスに会ったか・ステージをどれかクリアしたか
 const midSeen = (ch) => STAGES.some((s) => s.chapter === ch && s.events.some((e) => e.type === 'boss' && e.enemy !== s.finalBoss && save.seen.enemies && save.seen.enemies[e.enemy]));
 const chCleared = (ch) => STAGES.some((s) => s.chapter === ch && save.stages[s.id] && save.stages[s.id].cleared);

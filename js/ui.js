@@ -23,6 +23,7 @@ import { syncNav, refreshNav, showHub, NAV } from './menu.js';
 import { gearState, gearOpen, gearImg, wornGear, sixReady, gearStrip, revealGear } from './gear.js';
 import { cardTip, pageTip, tipsAgain } from './tips.js';
 import { GEAR6_COST } from './gear-core.js';
+import { CURSE } from './fafnir.js';
 import { stageScene, stageSceneCached } from './scene-art.js';
 import { showcaseBack, showcaseFront } from './case-art.js';
 import { openSpec } from './gem-spec.js';
@@ -2120,7 +2121,7 @@ export function hudShow(on) {
     });
     lastSlots = ''; lastCoins = -1; lastKills = -1; lastCombo = 0; lastLv = -1;
     H.boss.classList.add('hidden');
-    H.hud.classList.remove('fever', 'cine', 'duel');
+    H.hud.classList.remove('fever', 'cine', 'duel', 'curse');
     H.timer.classList.remove('skip', 'hurry');
     H.combo.classList.add('hidden');
   }
@@ -2306,6 +2307,10 @@ function countHud(g) {
   if (H.timer.textContent !== t) H.timer.textContent = t;
   cls.toggle('skip', g.hazards.s.skip > 0);
   cls.toggle('hurry', left <= 10);
+  if (!g.stage.curse) return;
+  const n = g.hazards.s.curse, c = n ? `竜 +${Math.round(CURSE.hp * 100 * n)}%` : '';
+  H.hud.classList.toggle('curse', !!n);
+  if (H.rushlap.textContent !== c) H.rushlap.textContent = c;
 }
 // quiet：知らせの字を出さない（ボスと戦っている間）
 export function feverUI(on, quiet = false) {

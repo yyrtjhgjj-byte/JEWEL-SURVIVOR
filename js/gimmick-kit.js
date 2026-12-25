@@ -80,6 +80,30 @@ export function drawCircleWarn(ctx, x, y, r, k, color, a = 0.3 + 0.3 * k) {
   ctx.globalAlpha = 1;
 }
 
+// 折れ線 P に沿った 1 本の矢印（竜が転がる・這う道筋の予告）。k は伸びた割合（0〜1）、al は濃さ、t は流れる模様の時間（0 なら流さない）、w は通る幅
+export function routeArrow(ctx, P, k, al, t, w, col = '#c6f04a', dark = '#0a1204') {
+  const len = P.slice(1).map((q, i) => Math.hypot(q[0] - P[i][0], q[1] - P[i][1])), all = len.reduce((a, b) => a + b, 0);
+  // 道の上の d 進んだ所と、その向き
+  const on = (d) => { for (let i = 0; i < len.length; i++) { if (d <= len[i] || i === len.length - 1) { const u = Math.min(1, d / (len[i] || 1)), a = P[i], b = P[i + 1]; return [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, Math.atan2(b[1] - a[1], b[0] - a[0]), i]; } d -= len[i]; } return [...P[0], 0, 0]; };
+  const head = 34, tip = all * k, [tx, ty, ta, ti] = on(tip), [bx, by] = [tx - Math.cos(ta) * head * 0.7, ty - Math.sin(ta) * head * 0.7];
+  const line = () => { ctx.beginPath(); ctx.moveTo(...P[0]); for (let i = 1; i <= ti; i++) ctx.lineTo(...P[i]); ctx.lineTo(bx, by); };
+  const cap = () => { ctx.beginPath(); for (const [u, v] of [[0, 0], [-head, -head * 0.72], [-head * 0.66, 0], [-head, head * 0.72]]) ctx.lineTo(tx + Math.cos(ta) * u - Math.sin(ta) * v, ty + Math.sin(ta) * u + Math.cos(ta) * v); ctx.closePath(); };
+  ctx.save();
+  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  // 玉の幅：ひと続きの、ごく薄い帯
+  ctx.globalAlpha = 0.13 * al; ctx.strokeStyle = col; ctx.lineWidth = w; line(); ctx.stroke();
+  ctx.globalAlpha = al;
+  ctx.strokeStyle = dark; ctx.lineWidth = 19; line(); ctx.stroke(); cap(); ctx.lineWidth = 9; ctx.stroke();
+  ctx.strokeStyle = col; ctx.lineWidth = 11; line(); ctx.stroke(); ctx.fillStyle = col; cap(); ctx.fill();
+  // 軸の中を流れる、向きの印
+  if (t) {
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 4; ctx.beginPath();
+    for (let d = (t * 330) % 46; d < tip - head; d += 46) { const [x, y, a] = on(d), ax = Math.cos(a), ay = Math.sin(a); ctx.moveTo(x - ax * 6 - ay * -5, y - ay * 6 + ax * -5); ctx.lineTo(x, y); ctx.lineTo(x - ax * 6 - ay * 5, y - ay * 6 + ax * 5); }
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
 // 雑魚（ボス・置物・胴体を除く）を順に返す
 export function* minions(g) {
   for (const e of g.enemies) if (e.alive && !e.boss && !e.prop && !e.segment) yield e;

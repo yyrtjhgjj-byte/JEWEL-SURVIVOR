@@ -794,7 +794,7 @@ const freeze = () => {
     const r = await p.evaluate(async (how) => {
       let g = window.__game, h = g.hazards, s = h.s;
       const P = g.player, step = (n) => { for (let i = 0; i < n; i++) g.update(1 / 60); };
-      s.tut = 99; s.trioTip = s.pairTip = false;
+      s.tut = 99; s.trioTip = s.pairTip = s.curseTip = false;
       const box = (x, y) => s.boxes.push({ x: P.x + x, y: P.y + y, x0: P.x + x, y0: P.y + y, x1: P.x + x, y1: P.y + y, t: 2, land: true, set: 0 });
       box(120, -60); box(-120, 40); box(0, 0);
       step(20);

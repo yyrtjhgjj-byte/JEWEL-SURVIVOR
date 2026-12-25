@@ -73,9 +73,11 @@ export const BOSS_ART = {
   peluda: { n: 2, c: [0.51, 0.55], k: 1.42 },
   peludaball: { n: 1, c: [0.5, 0.5], k: 0.84 },
   peludatail: { n: 1, c: [0.5, 0.5], k: 0.8 },
+  fafnir: { n: 3, c: [0.54, 0.6], k: 1.4 },
+  fafnircrawl: { n: 5, c: [0.5, 0.5], k: 1 },
 };
 // ボスが途中で出す仲間のうち、描き込んだ絵を持つもの。ボスと一緒にランの始めに読み込む（書き忘れると、出てきたとき enemy-art の絵のままになる）
-export const BOSS_MATES = { bufo: ['aquila'], worm: ['wormseg'], azathoth: ['piper'], zmey: ['zmeyhead'], peluda: ['peludaball', 'peludatail'] };
+export const BOSS_MATES = { bufo: ['aquila'], worm: ['wormseg'], azathoth: ['piper'], zmey: ['zmeyhead'], peluda: ['peludaball', 'peludatail'], fafnir: ['fafnircrawl'] };
 const file = (type, f) => `img/bosses/${type}${BOSS_ART[type].n > 1 ? '_' + f : ''}.webp`;
 export const bossFrames = (type) => (BOSS_ART[type] ? BOSS_ART[type].n : 0);
 export const bossFrame = (type, frame) => Math.max(0, Math.min(frame, BOSS_ART[type].n - 1));

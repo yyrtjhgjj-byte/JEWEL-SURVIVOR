@@ -31,6 +31,7 @@ import { audio, FEVER_TEMPO } from './audio.js';
 import { drawCircleWarn, warnLine } from './gimmick-kit.js';
 import './zmey.js';
 import { drawNeedles } from './peluda.js';
+import { drawBaugar } from './fafnir.js';
 import { beginDuel, resumeDuel, stepScene, stepArena, drawDuelFloor, drawDuelWall, drawScene, duelWon, dragonAir, dragonWarn, duelAvoid } from './duel.js';
 import { diagNote, diagQuality } from './diag.js';
 import { save } from './save.js';
@@ -3343,9 +3344,10 @@ export class Game {
 
     // てきの たま
     ctx.globalCompositeOperation = 'lighter';
-    let needles = 0;
+    let needles = 0, baugar = 0;
     for (const b of this.ebullets) {
       if (b.needle !== undefined) { needles++; continue; }
+      if (b.baug) { baugar++; continue; }
       if (!this.inView(b, 20)) continue;
       if (b.stop > 0) { const q = b.r * 0.9; ctx.globalAlpha = 0.5; ctx.drawImage(dotSprite(b.color), b.x - q, b.y - q, q * 2, q * 2); ctx.globalAlpha = 1; continue; }
       const s = b.r * 2.2;
@@ -3355,7 +3357,7 @@ export class Game {
     // 敵弾は 黒の外縁 → 白の縁 → 色の芯 の順に重ねる（どんな背景・エフェクトの上でも見えるように）
     const vis = this._eb || (this._eb = []);
     vis.length = 0;
-    for (const b of this.ebullets) if (b.needle === undefined && this.inView(b, 20) && !(b.stop > 0)) vis.push(b);
+    for (const b of this.ebullets) if (b.needle === undefined && !b.baug && this.inView(b, 20) && !(b.stop > 0)) vis.push(b);
     for (const b of this.ebullets) {
       // 置く所の印（破線の輪）と、飛び出す直前に縮む輪
       const near = b.stop > 0 ? 0 : b.wait > 0 && b.wait < 0.4 ? b.wait / 0.4 : -1;
@@ -3367,6 +3369,7 @@ export class Game {
       if (!near) ctx.setLineDash([]);
     }
     if (needles) drawNeedles(ctx, this);
+    if (baugar) drawBaugar(ctx, this);
     const disc = (grow, color) => {
       ctx.fillStyle = color;
       ctx.beginPath();

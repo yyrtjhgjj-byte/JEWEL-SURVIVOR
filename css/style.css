@@ -3429,6 +3429,8 @@ html.lite .sl-marquee::before, html.lite .sl-marquee::after { animation: none; }
 #timer.skip { color: #ffd24a; transform: translateX(-50%) scale(1.5); transform-origin: 50% 0; text-shadow: 0 0 16px rgba(255,140,40,0.9), 0 2px 10px #000; }
 #timer { transition: transform 0.16s ease-out, color 0.2s; }
 #timer.hurry { color: #ff5a4a; }
+#hud.curse #rushlap { display: block; color: #ff6a84; }
+#hud.duel #rushlap { display: none; }
 .skippop { position: absolute; left: 50%; top: 44px; transform: translateX(-50%); font: 700 24px var(--font-mono); color: #ff8a7a; text-shadow: 0 2px 8px #000; animation: skippop 1.5s ease-out both; pointer-events: none; }
 @keyframes skippop { 0% { opacity: 0; transform: translate(-50%, -14px) scale(1.5); } 14% { opacity: 1; transform: translate(-50%, 6px) scale(1); } 70% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, 18px); } }
 /* 竜が来る場面：計器をしまう。戦いの間は、要らない数字を出さない */
