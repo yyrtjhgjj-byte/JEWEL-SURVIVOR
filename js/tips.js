@@ -350,7 +350,7 @@ export function pagesKnown(s) {
   if (Object.keys(s.bossRush || {}).length) ids.push('rush');
   know(s, ids);
 }
-// 設定の「もう一度見る」：第5章の説明も含めて、次に出会ったときからまた出す
+// 設定の「再表示を有効化」：第5章の説明も含めて、全部をまた 1 回ずつ出す
 export function tipsAgain() {
   save.seen.tips = {};
   save.seen.hints = {};

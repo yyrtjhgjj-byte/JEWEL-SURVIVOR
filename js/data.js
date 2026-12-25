@@ -762,10 +762,12 @@ export function shopCost(item, lv) {
   return Math.round(item.base * [1, 2.2, 3.8, 6, 9, 13][lv] / 10) * 20;
 }
 // 上位工房の値下げ：前の値段（宝箱の自動回収 500 万・賢者の石 1,000 万）で払っていたセーブに差額を返し、返した額を返す。
-// 払った記録（shopPaid.upper・philosPaid）で見分けるので、何度通しても 1 度しか返らない。前世にも合流のときに通す（rebirth.js）
+// 自動回収は、払った記録（shopPaid.upper）が今の値段で数えた額より差額ぶん多いときだけ返す（払った額の大きさで見ると、あとから足した
+// 高い強化を買ったセーブに、起動のたびに返してしまう）。賢者の石は philosPaid で見分ける。前世にも合流のときに通す（rebirth.js）
+const upperNow = (s) => UPPER_SHOP.reduce((a, it) => a + it.cost.slice(0, (s.upgrades2 || {})[it.id] || 0).reduce((x, y) => x + y, 0), 0);
 export function refundCut(s) {
   let back = 0;
-  if ((s.upgrades2 || {}).chestAuto && (s.shopPaid || {}).upper >= 5000000) {
+  if ((s.upgrades2 || {}).chestAuto && (s.shopPaid || {}).upper - upperNow(s) >= 4000000) {
     s.shopPaid.upper -= 4700000;
     back += 4700000;
   }
