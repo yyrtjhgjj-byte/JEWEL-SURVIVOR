@@ -3570,23 +3570,31 @@ html.lite .sl-marquee::before, html.lite .sl-marquee::after { animation: none; }
 .gear-screen > * { flex-shrink: 0; width: 100%; max-width: 520px; }
 .gw-count { font: 500 12px var(--font-mono); color: var(--muted); white-space: nowrap; }
 .gw-count b { font-size: 17px; font-weight: 700; color: var(--text); }
-/* 上に首飾り、真ん中に泉、左下に指輪、右下に耳飾り */
-.gear-screen > .gw-stage { --sq: clamp(84px, 14.5vh, 116px); position: relative; isolation: isolate; flex: 1 1 0; min-height: 0; max-width: 460px; }
-.gw-pool { position: absolute; left: 50%; top: 46%; width: min(78%, 41vh); padding: 0; border: 0; background: none; transform: translate(-50%, -50%); }
-.gw-pool:active .gw-well { transform: translateY(1px); }
-.gw-well { display: block; width: 100%; }
+/* 暗い広間（img/gear/hall.webp。tools/gear/hall.js）に、泉と 3 つの台座。置き場所の % は、同じファイルの spots() が出す値に合わせる。
+   絵は左右に余白を付けて描いてあり、台座の端から端（--in）が画面の幅に、首飾りから手前の台座の足もとまでが高さに収まる大きさにする */
+.gear-screen > .gw-stage { position: relative; flex: 1 1 0; min-height: 0; max-width: none; container-type: size; }
+.gw-room { --w: min(114cqw, 136cqh, 560px); position: absolute; left: 50%; top: 50%; width: var(--w); aspect-ratio: 0.66; margin: calc(var(--w) * -0.72) 0 0 calc(var(--w) / -2); }
+.gw-hall { position: absolute; inset: 0; background: center / 100% 100% no-repeat; -webkit-mask: linear-gradient(90deg, transparent, #000 9%, #000 91%, transparent), linear-gradient(transparent 2%, #000 16%, #000 84%, transparent 99%); -webkit-mask-composite: source-in; mask: linear-gradient(90deg, transparent, #000 9%, #000 91%, transparent), linear-gradient(transparent 2%, #000 16%, #000 84%, transparent 99%); mask-composite: intersect; pointer-events: none; }
+.gw-pool { position: absolute; left: 23.5%; width: 53%; top: 37.5%; height: 24.5%; padding: 0; border: 0; border-radius: 50%; background: none; }
+.gw-pool:active { background: radial-gradient(closest-side, rgba(143,214,238,0.28), transparent); }
 .gw-fx { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
-.gw-slot { --bc: color-mix(in srgb, var(--rc, #394052) 70%, #1a1d28); position: absolute; z-index: 1; width: var(--sq); height: var(--sq); padding: 0; display: grid; place-items: center; border: 1px solid var(--bc); background: linear-gradient(-45deg, var(--bc) 0 7px, transparent 7.4px) border-box, color-mix(in srgb, var(--rc, #20232e) 9%, #0a0b11); clip-path: polygon(0 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%); }
-.gw-slot.neck { left: 50%; top: 0; margin-left: calc(var(--sq) / -2); }
-.gw-slot.ring { left: 3%; bottom: 3%; }
-.gw-slot.ear { right: 3%; bottom: 3%; }
-.gw-slot img { width: 80%; height: 80%; margin-bottom: 9%; }
-.gw-slot .gs { position: absolute; left: 0; right: 0; bottom: 5px; text-align: center; font-size: 10px; }
-.gw-slot span:not(.gs) { font: 600 12px var(--font-jp); color: var(--muted); }
-.gw-slot:active, .gw-cell:active { transform: translateY(1px); }
-.gw-bless { display: block; margin-top: 10px; text-align: center; white-space: nowrap; font: 500 12px/1.5 var(--font-jp); color: var(--muted); }
-.gw-stage #gwsum { position: absolute; left: 50%; bottom: 3%; transform: translateX(-50%); min-height: 38px; }
-.gw-bless b { margin-left: 10px; font: 700 13px var(--font-jp); color: #8fd6ee; }
+/* 台座 1 つ（上に浮かぶ品から足もとまでが押せる）。--t は上の面の真ん中、--f は前の面の真ん中（箱の中の %） */
+.gw-slot { position: absolute; padding: 0; border: 0; background: none; }
+.gw-slot.neck { --t: 52%; --f: 77%; --v: 11%; left: 39%; width: 22%; top: 9%; height: 29%; }
+.gw-slot.ring, .gw-slot.ear { --t: 48%; --f: 82%; --v: 19%; left: 7.4%; width: 26%; top: 49.5%; height: 26%; }
+.gw-slot.ear { left: 66.6%; }
+.gw-slot img { position: absolute; left: 8%; width: 84%; bottom: calc(100% - var(--t) + var(--u, 0%)); filter: drop-shadow(0 5px 5px rgba(0,0,0,0.6)); }
+.gw-slot.neck img { --u: -14%; left: -9%; width: 118%; }
+.gw-slot .ray { position: absolute; left: -6%; right: -6%; bottom: calc(100% - var(--t) - 25%); height: 100%; background: radial-gradient(46% var(--v) at 50% 75%, color-mix(in srgb, var(--rc) 60%, transparent), transparent), radial-gradient(46% 44% at 50% 48%, color-mix(in srgb, var(--rc) 24%, transparent), transparent); pointer-events: none; }
+.gw-slot .pl { position: absolute; left: 0; right: 0; top: var(--f); transform: translateY(-50%); text-align: center; font: 600 12px/1 var(--font-jp); color: #aeb4c6; }
+.gw-slot .gs { font-size: clamp(9px, 2.9cqw, 12px); }
+.gw-slot .mn-badge { top: calc(var(--f) + 7%); right: auto; left: 50%; transform: translateX(-50%); }
+.gw-slot:active img { transform: translateY(2px); } .gw-cell:active { transform: translateY(1px); }
+/* 泉の手前の床：恵みと、効果の合計 */
+.gw-mid { position: absolute; left: 34%; right: 34%; top: 70.3%; display: grid; justify-items: center; gap: 8px; }
+.gw-mid #gwsum { min-height: 36px; background-color: rgba(8,9,14,0.72); }
+.gw-bless { display: block; text-align: center; white-space: nowrap; font: 500 11.5px/1.45 var(--font-jp); color: #aeb4c6; }
+.gw-bless b { margin-left: 7px; font: 700 14px var(--font-mono); color: #8fd6ee; }
 .gw-bless.hit b { animation: gwHit 0.7s ease-out; }
 @keyframes gwHit { 0% { color: #fff; transform: scale(1.12); } 100% { transform: none; } }
 .gw-bless b { display: inline-block; }

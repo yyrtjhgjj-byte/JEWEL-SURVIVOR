@@ -79,10 +79,12 @@ export function showGear(toss = null) {
   const node = el(`<div class="screen gear-screen" data-nav="gear">
     ${topbar('ACCESSORY', 'アクセサリー', '<div class="gw-count" id="gwn"></div>', 'gear')}
     <div class="gw-stage" id="gwstage">
-      <button class="gw-pool" id="gwpool" aria-label="泉に投げる"><img class="gw-well" id="gwwell" src="${imgUrl('img/gear/well.webp')}" alt=""><span class="gw-bless" id="gwbless"></span></button>
+      <div class="gw-room"><i class="gw-hall" style="background-image:url('${imgUrl('img/gear/hall.webp')}')"></i>
+        <button class="gw-pool" id="gwpool" aria-label="泉に投げる"></button>
+        ${GEAR_SLOTS.map((s) => `<button class="gw-slot ${s}" data-slot="${s}"></button>`).join('')}
+        <div class="gw-mid"><span class="gw-bless" id="gwbless"></span><button class="chip" id="gwsum">ボーナス ›</button></div>
+      </div>
       <div class="gw-fx" id="gwfx"></div>
-      ${GEAR_SLOTS.map((s) => `<button class="gw-slot ${s}" data-slot="${s}"></button>`).join('')}
-      <button class="chip" id="gwsum">ボーナス ›</button>
     </div>
   </div>`);
   show(node);
@@ -91,18 +93,18 @@ export function showGear(toss = null) {
   for (const s of GEAR_SLOTS) {
     const it = byId(g.on[s]), b = $(`.gw-slot.${s}`, node);
     b.classList.add(it ? `r${it.r}` : 'none');
-    b.innerHTML = `${it ? `${pic(it)}${stars(it.r)}` : `<span>${GEAR_SLOT_NAME[s]}</span>`}${gearFresh(s) ? '<b class="mn-badge">NEW</b>' : ''}`;
+    b.innerHTML = `${it ? `<i class="ray"></i>${pic(it)}` : ''}<span class="pl">${it ? stars(it.r) : GEAR_SLOT_NAME[s]}</span>${gearFresh(s) ? '<b class="mn-badge">NEW</b>' : ''}`;
   }
-  $('#gwbless', node).innerHTML = g.well ? `泉の恵み<b>★5 の出やすさ ×${blessing().toFixed(3)}</b>` : '泉を押して、要らないものを投げる';
+  $('#gwbless', node).innerHTML = g.well ? `泉の恵み<b>×${blessing().toFixed(3)}</b>` : '泉を押して<br>要らないものを投げる';
   // 弧を描いて飛び、水に落ちると輪が広がる
   const throwIn = async (items) => {
     await new Promise((r) => requestAnimationFrame(() => r()));
-    const W = $('#gwwell', node).getBoundingClientRect(), S = $('#gwstage', node).getBoundingClientRect(), fx = $('#gwfx', node), one = items.length === 1;
+    const W = $('#gwpool', node).getBoundingClientRect(), S = $('#gwstage', node).getBoundingClientRect(), fx = $('#gwfx', node), one = items.length === 1;
     await Promise.all(items.slice(0, 16).map(async (it, k) => {
       await wait((one ? 120 : 200) + k * 55);
       if (!node.isConnected) return;
       const side = k % 2 ? 1 : -1, a = Math.random() * 6.28, d = 0.12 + 0.2 * Math.random();
-      const tx = W.left - S.left + W.width * (0.5 + d * Math.cos(a)), ty = W.top - S.top + W.height * (0.6 + 0.1 * Math.sin(a));
+      const tx = W.left - S.left + W.width * (0.5 + d * Math.cos(a)), ty = W.top - S.top + W.height * (0.55 + 0.18 * Math.sin(a));
       const x0 = S.width * (0.5 + (one ? 0 : side * 0.42)), y0 = S.height * 1.1;
       const im = el(`<img class="gw-fly" src="${gearImg(it)}" alt="">`);
       fx.appendChild(im);
