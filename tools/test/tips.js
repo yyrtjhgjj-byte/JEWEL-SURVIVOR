@@ -1,4 +1,5 @@
-// 第5章のチュートリアルの説明が、画面に収まるか・照らした所（箱など）に重ならないか。画面の大きさ × 掘ったあとに歩く向きで見る
+// 照らす説明（tips.js・nest-tut.js）の点検。第5章：画面に収まるか・照らした所（箱など）に重ならないかを、画面の大きさ × 掘ったあとに歩く向きで見る。
+// ランの基本：1 つずつ出る場面を作り、収まるか・閉じて続くか・2 度目は出ないか・見たことにする印と「もう一度見る」
 // 使い方：NODE_PATH=/opt/node22/lib/node_modules node tools/test/tips.js [画像を残すフォルダ]
 const { chromium } = require('playwright');
 const BASE = process.env.BASE || 'http://localhost:8123', OUT = process.argv[2];
@@ -61,6 +62,65 @@ const SIZES = [[320, 568], [375, 667], [375, 600], [390, 844], [430, 932]], WALK
         if (OUT && wi < 2) { await p.waitForTimeout(250); await p.screenshot({ path: `${OUT}/tip_${st}_${w}_${wi}.png` }); }
       }
       await p.close();
+    }
+  }));
+  // ランの基本（tips.js の RUN と CARD）
+  const RUN_IDS = ['move', 'level', 'elite', 'evolve', 'break', 'fever', 'thief', 'warn', 'limit'], left = [[320, 568], [375, 667], [390, 844]].flatMap((z) => RUN_IDS.map((id) => [z, id]));
+  await Promise.all([0, 1, 2, 3].map(async () => {
+    for (let j; (j = left.shift());) {
+      const [[w, h], id] = j, p = await (await b.newContext({ viewport: { width: w, height: h }, serviceWorkers: 'block' })).newPage();
+      p.on('pageerror', (e) => { bad++; console.log('ERR', id, e.message); });
+      await p.goto(`${BASE}/?auto=ruby&tips&god&stage=${id === 'warn' ? 'magma' : 'wastes'}`);
+      await p.waitForFunction(() => window.__game);
+      const r = await p.evaluate(async (id) => {
+        const s = window.__save, g = window.__game, T = await import('/js/tips.js'), { WEAPONS } = await import('/js/data.js'), q = (x) => document.querySelector(x), wait = (ms) => new Promise((r) => setTimeout(r, ms));
+        T.tipsKnown(s);
+        s.settings.bgm = s.settings.sfx = 0;
+        // 印を付ける前に、始まりの説明が出ていたら閉じる
+        if (q('.nt')) { q('.nt').remove(); g.state = 'play'; }
+        const clear = () => { if (g.state === 'modal' && !q('.nt')) { q('#screens').innerHTML = ''; g.state = 'play'; } g.modalQueue.length = g.pendingLevels = 0; };
+        // その場面を作る
+        const scene = async (max) => {
+          clear();
+          g.clock = Math.max(g.clock, (g.tipAt || 0) + 30);
+          if (id === 'level' || id === 'limit') {
+            const w0 = g.weapons[0], roll = g.rollChoices;
+            if (id === 'limit') g.rollChoices = () => [{ type: 'lb', id: w0.id, stat: 0 }, { type: 'heal25' }];
+            g.modalQueue.push({ type: 'level' }); g.update(1 / 60);
+            g.rollChoices = roll;
+            await wait(700);
+            return;
+          }
+          const c = g.player;
+          if (id === 'elite') g.spawnEnemy('slime', c.x + 90, c.y - 90, { elite: true });
+          if (id === 'thief') g.spawnEnemy('thief', c.x - 80, c.y + 90).life = 12;
+          if (id === 'evolve') { if (!g.passives.length) g.addPassive(WEAPONS[g.weapons[0].id].evo.with); await wait(600); }
+          if (id === 'break') g.time = Math.max(g.time, 119.5);
+          if (id === 'fever') g.feverGauge = g.feverNeed * 0.5;
+          if (id === 'warn') g.time = Math.max(g.time, 60);
+          for (let k = 0; k < max && !q('.nt'); k++) { clear(); q('#banners').innerHTML = q('#toasts').innerHTML = ''; g.update(1 / 60); }
+          await wait(60);
+        };
+        await scene(150);
+        if (q('.nt')) return { err: '見たことにした説明が出た' };
+        s.seen.tips[id] = false;
+        await scene(3000);
+        if (!q('.nt')) return { err: `出ない（${g.time.toFixed(0)} 秒・ボス ${g.fighting()}・シーフ ${g.enemies.filter((e) => e.ai === 'thief').map((e) => [e.x - g.player.x, e.y - g.player.y].map(Math.round)).join(' ')}）` };
+        const a = q('.nt-hole').getBoundingClientRect(), c = q('.nt-card').getBoundingClientRect(), o = { top: Math.round(c.top), bottom: Math.round(innerHeight - c.bottom), over: Math.max(0, Math.round(Math.min(a.bottom, c.bottom) - Math.max(a.top, c.top))), name: q('.nt h2').textContent };
+        await wait(480);
+        q('.nt .btn').click();
+        if (q('.nt')) return { err: '閉じない' };
+        const lv = id === 'level' || id === 'limit';
+        if (g.state !== (lv ? 'modal' : 'play')) return { err: `閉じたあとの状態が ${g.state}` };
+        if (!s.seen.tips[id]) return { err: '見た印が付かない' };
+        T.tipsAgain();
+        if (s.seen.tips[id]) return { err: '「もう一度見る」で戻らない' };
+        return o;
+      }, id);
+      seen++;
+      if (OUT) await p.screenshot({ path: `${OUT}/run_${id}_${w}.png` });
+      if (r.err || r.top < 0 || r.bottom < 0 || r.over > 12) { bad++; console.log(`✗ ${id} ${w}x${h}`, JSON.stringify(r)); }
+      await p.context().close();
     }
   }));
   console.log(bad ? `NG ${bad}（説明 ${seen} 回）` : `ok 説明 ${seen} 回、全部画面に収まり、照らした所に重ならない`);

@@ -80,6 +80,7 @@
 | js/bgm-old.js | 旧曲（チップ音源にする前の BGM。ジュークボックスの「旧曲」だけで鳴らす） |
 | js/ui.js | 全画面（タイトル〜リザルト、HUD、バナー） |
 | js/menu.js | 画面の下のメニューと、カテゴリごとのハブ |
+| js/tips.js | 照らす説明（初めて出会ったものを、ゲームを止めてそこだけ照らして説明する。枠と板は第5章のチュートリアルも使う） |
 | js/unlock.js | 解放の演出（初めて開いた画面・モードを、置き場所まで連れて行って見せる） |
 | js/atelier.js / atelier-ui.js / auction.js / beasts.js | 宝石の研磨・コレクション・オークション・百獣（atelier-ui.js の showAtelier(tab) が各画面） |
 | js/artifacts.js / rank.js / loot.js | 秘宝、ユーザーランク、戦利品（章ごとの記念品。ランクの画面に並ぶ） |
@@ -107,7 +108,7 @@
 
 | 触るファイル | 先に読む手引き | 中身 |
 |---|---|---|
-| `index.html`・`css/style.css`・`js/ui.js`・`js/menu.js`・`js/unlock.js`・`js/howto.js`・`js/util.js`（`setHTML`・`imgUrl`・`preloadImages`）・`js/render.js`・`js/*-art.js`・`js/serpent.js`・`js/gem-gl.js`・`js/mughal-art.js`・`js/gem-view.js`・`js/gem-spec.js`・`js/loot.js`・`tools/loot/`・`img/` | `docs/ui.md` | 各画面の UI 仕様・UI 2.0 から戻した好み・描画・宝石の光線追跡・鑑賞・WebGL／低負荷の重さ対策 |
+| `index.html`・`css/style.css`・`js/ui.js`・`js/menu.js`・`js/unlock.js`・`js/tips.js`・`js/howto.js`・`js/util.js`（`setHTML`・`imgUrl`・`preloadImages`）・`js/render.js`・`js/*-art.js`・`js/serpent.js`・`js/gem-gl.js`・`js/mughal-art.js`・`js/gem-view.js`・`js/gem-spec.js`・`js/loot.js`・`tools/loot/`・`img/` | `docs/ui.md` | 各画面の UI 仕様・UI 2.0 から戻した好み・描画・宝石の光線追跡・鑑賞・WebGL／低負荷の重さ対策 |
 | `js/game.js`・`js/stages.js`・`js/weapons.js`・`js/enemies.js`・`js/ouroboros.js`・`js/hazards*.js`・`js/duel.js`・`js/zmey.js`・`js/peluda.js`・`js/rubble.js`・`js/nest-tut.js`・`js/gimmick-kit.js`・`js/elements.js`・`js/fx.js`・`js/input.js`・`js/main.js`（ラン・途中保存）・`js/data.js`（武器・敵・LB） | `docs/battle.md` | ステージ一覧・BOSS／トレーニング・第2〜4章・バランス・武器／チャーム・ボス／フィーバー・途中保存と再開・戦闘の注意・調整値 |
 | `js/biz*.js`・`js/atelier*.js`・`js/auction.js`・`js/beasts.js`・`js/artifacts.js`・`js/rank.js`・`js/jukebox.js`・`js/rebirth.js`・`js/slot*.js`・`js/legends*.js`・`js/gear*.js`・`tools/gear/`・`js/gem-facts.js`・`js/save.js`・`js/data.js`（工房・採掘・実績・宝石追加）・`js/main.js`（`migrateSave`） | `docs/meta.md` | 工房・採掘・研磨・百獣・オークション・アクセサリー・ジュークボックス・転生・スロット・伝説の宝石・経営・セーブ移行／バックアップ・宝石追加手順・経営の調整値 |
 | `js/audio.js`・`js/chip.js`・`js/songs.js`・`js/bgm-old.js` | `docs/audio.md` | 効果音・BGM の音源と楽譜（MML）・旋律の書き方・第4章の東方風 BGM・AudioWorklet 録音・音の見張り |
@@ -135,7 +136,7 @@
 ## 6. リリース手順
 
 1. 作業ブランチはセッションで指定されたもの。main に取り込むときに origin/main から作り直すので、先に `git status` で未コミットの新規ファイルを確認する。
-2. sw.js の `CACHE` の版数を 1 つ上げる（現在 `jewel-survivor-v405`）。新しいファイルは `ASSETS`（ボスの絵は `BOSS_PICS`）にも足す。**そのあと毎回** `PRELOAD=1 node tools/test/files.js` を実行する（index.html の JS の URL に、同じ版の番号 `?v=` が付く。番号が変わらないと、iPhone はアプリを終了するまでメモリにある古い JS を使い続ける）。
+2. sw.js の `CACHE` の版数を 1 つ上げる（現在 `jewel-survivor-v406`）。新しいファイルは `ASSETS`（ボスの絵は `BOSS_PICS`）にも足す。**そのあと毎回** `PRELOAD=1 node tools/test/files.js` を実行する（index.html の JS の URL に、同じ版の番号 `?v=` が付く。番号が変わらないと、iPhone はアプリを終了するまでメモリにある古い JS を使い続ける）。
 3. `node --check` と、変えた箇所だけのテスト。`files.js`・`fonts.js`・`quality.js`（§7。合わせて 15 秒ほど）は毎回回す。
 4. 取り込み：
    ```sh
@@ -193,7 +194,7 @@ node tools/test/quality.js                         # 画質の自動調整の点
 node tools/test/growth.js [ruby,kyanite …]         # 育ちきったときの点検（弾速 20 倍でも当たるか、分光プリズムがなめらかか。弾・当たり判定・攻撃範囲を変えたとき）
 node tools/test/pitfalls.js                       # ありがちな不具合の点検（HURRY の当たりの間隔・重なり・効かない強化の候補・スティック・連打・壊れたセーブ・時計の巻き戻し・画面の解放と転生。コマの進め方。戦闘の時計・操作・画面の開き方・解放の条件・セーブ・経営の時刻を変えたとき）
 node tools/test/unlock.js [フォルダ]                 # 解放の演出の点検（リザルトから順に出て、画面に収まり、行き先に着くか。解放の条件・ハブ・出撃設定のシートを変えたとき。1 分半ほど）
-node tools/test/tips.js [フォルダ]                   # 第5章のチュートリアルの説明が、どの画面の大きさでも切れず、照らした所に重ならないか（nest-tut.js・箱の飛び出し方・説明の文を変えたとき。30 秒ほど）
+node tools/test/tips.js [フォルダ]                   # 照らす説明（第5章のチュートリアルとランの基本）が、どの画面の大きさでも切れず、照らした所に重ならず、1 回だけ出て、閉じると続くか（tips.js・nest-tut.js・箱の飛び出し方・説明の文を変えたとき。45 秒ほど）
 node tools/test/flicker.js [shop,stage …]          # 押したときに画面や絵を作り直すところ（チラつき）を拾う
 node tools/test/replay.js [beasts,auction …]        # 続けて押したとき・重ねた画面の中・閉じて戻ったときに、画面やカードが一度消えて出直すところと、同じ絵の読み直しを拾う（画面の開き方・描き直し方を変えたとき。省くと全部で 2 分ほど）
 node tools/test/scrollback.js [legends,library …]  # 途中までスクロール → 項目を押す → ‹ で戻ったとき、元の位置に戻るか

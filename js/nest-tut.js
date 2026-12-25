@@ -3,9 +3,8 @@
 //  最後まで見たら、次からは出ない（save.seen.nestTut）。第5章のチュートリアルのステージ（stage.tut）では毎回出て、見たことにはしない
 //  残り時間 → 瓦礫 →（掘る）→ 金の宝箱 →（開ける）→ 残り時間の使い方
 // =====================================================================
-import { TAU } from './util.js';
-import { audio } from './audio.js';
 import { save } from './save.js';
+import { spot, toScreen } from './tips.js';
 
 const Q = (s) => document.querySelector(s);
 // tut：0 残り時間と瓦礫 → 1 掘る → 2 開ける → 99 終わり
@@ -15,12 +14,6 @@ export function tutStart(h) {
   if (h.g.stage.pair) { h.s.tut = 99; h.s.pairTip = !save.seen.pairTip; return; }
   h.s.tut = save.seen.nestTut && !h.g.stage.tut ? 99 : 0;
 }
-// 世界の座標 → 画面の座標
-function toScreen(g, x, y, r) {
-  const c = g.cam || g.player, z = g.zoom * (g.camK || 1);
-  const sx = (x - c.x) * z + g.W / 2, sy = (y - c.y) * z + g.H / 2;
-  return { x: sx - r * z, y: sy - r * z, w: r * 2 * z, h: r * 2 * z };
-}
 const timerRect = () => { const b = Q('#timer').getBoundingClientRect(); return { x: b.left - 14, y: b.top - 6, w: b.width + 28, h: b.height + 12 }; };
 
 function tip(g, rect, title, body, btn, next, after) {
@@ -28,31 +21,13 @@ function tip(g, rect, title, body, btn, next, after) {
   guide('');
   g.input.x = g.input.y = 0;
   g.stillDrawn = false;
-  const H = innerHeight;
-  const node = document.createElement('div');
-  node.className = 'nt screen';
-  node.innerHTML = `<div class="nt-hole" style="left:${rect.x}px;top:${rect.y}px;width:${rect.w}px;height:${rect.h}px"></div>
-    <div class="nt-card"><h2>${title}</h2>${body}<button class="btn primary">${btn}</button></div>`;
-  Q('#screens').appendChild(node);
-  // 説明は、照らした所の上か下の空いている方へ置く。どちらにも足りなければ広い方へ寄せ、画面の外へは出さない（少し重なる）
-  const card = node.querySelector('.nt-card'), pb = Q('#pausebtn'), lo = 8 + (pb ? Math.max(0, pb.getBoundingClientRect().top - 24) : 0), hi = H - 16;
-  card.style.maxHeight = `${hi - lo}px`;
-  const ch = card.offsetHeight, up = rect.y - 22 - lo, dn = hi - (rect.y + rect.h + 22), want = rect.y + rect.h / 2 < H * 0.5;
-  const below = (want ? dn : up) >= ch ? want : (want ? up : dn) >= ch ? !want : dn > up;
-  card.style.top = `${Math.max(lo, Math.min(hi - ch, below ? rect.y + rect.h + 22 : rect.y - 22 - ch))}px`;
-  const b = node.querySelector('button');
-  b.style.pointerEvents = 'none';
-  setTimeout(() => { b.style.pointerEvents = ''; }, 450);
-  audio.select();
-  b.onclick = () => {
-    audio.tap();
-    node.remove();
+  spot(rect, title, body, btn, () => {
     if (g.state === 'over') return;
     if (next) { next(); return; }
     if (after) guide(after);
     g.state = 'play';
     g.player.iT = Math.max(g.player.iT, 1);
-  };
+  });
 }
 function guide(text) {
   let n = Q('#ntguide');
