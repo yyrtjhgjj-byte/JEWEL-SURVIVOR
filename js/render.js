@@ -3,7 +3,7 @@
 // =====================================================================
 import { ENEMY_ART, drawEnemyArt, drawHalo } from './enemy-art.js';
 import { clearSerpent } from './serpent.js';
-import { BOSS_ART, bossPic, bossFrame, bossFrames, bossRoom, drawBossPic, loadBossArt, dropBossArt } from './boss-art.js';
+import { BOSS_ART, bossPic, bossFrame, bossFrames, bossRoom, drawBossPic, loadBossArt } from './boss-art.js';
 import './enemy-art1.js';
 import './enemy-art2.js';
 import './enemy-art3.js';

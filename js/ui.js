@@ -18,7 +18,7 @@ import { lootList, lootOf, lootImg } from './loot.js';
 import { RARITY_ORDER, HOWTO_LOOP, HELP_GROUPS, helpIds, helpTopicHTML, helpIndexHTML, flowMapHTML } from './howto.js';
 import { audio } from './audio.js';
 import { save, persist, resetSave, exportSave, parseBackup, importSave } from './save.js';
-import { ROUGH, ROUGH_IDS, totalRough, GRADES, COLLECTION_IDS, pickKey, pickRoughs } from './atelier.js';
+import { ROUGH, ROUGH_IDS, GRADES, COLLECTION_IDS, pickKey, pickRoughs } from './atelier.js';
 import { syncNav, refreshNav, showHub, NAV } from './menu.js';
 import { gearState, gearOpen, sixReady, gearStrip, revealGear } from './gear.js';
 import { cardTip, pageTip, tipsAgain } from './tips.js';
@@ -129,9 +129,11 @@ export function openSheet(html, bind) {
   screens().appendChild(ov);
   const sh = $('.bsheet', ov);
   requestAnimationFrame(() => ov.classList.add('on'));
-  const close = () => { ov.classList.remove('on'); setTimeout(() => ov.remove(), 220); };
-  // 開いた直後の操作は受けない（行を素早く 2 回押したとき、2 回目でシートの購入ボタンを押したり、閉じたりしないように）
-  ov.addEventListener('click', (e) => { if (performance.now() - t0 < SHEET_GUARD) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
+  let shut = false;
+  const close = () => { shut = true; ov.classList.remove('on'); setTimeout(() => ov.remove(), 220); };
+  // 開いた直後の操作は受けない（行を素早く 2 回押したとき、2 回目でシートの購入ボタンを押したり、閉じたりしないように）。
+  // 閉じる動きの間も受けない（ボタンを素早く 2 回押したとき、「着ける」のあとに「外す」まで押してしまわないように）
+  ov.addEventListener('click', (e) => { if (shut || performance.now() - t0 < SHEET_GUARD) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
   ov.addEventListener('click', (e) => { if (e.target === ov || e.target.closest('[data-close]')) { audio.tap(); close(); } });
   if (bind) bind(sh, close);
   return close;
@@ -3037,7 +3039,6 @@ export function results(res, cleared, extra) {
   const total = Math.max(1, ...Object.values(res.dmgBy));
   const sorted = Object.entries(res.dmgBy).filter(([id]) => WEAPONS[id]).sort((a, b) => b[1] - a[1]);
   for (const [id, v] of sorted) {
-    const w = res.weapons.find((x) => x.id === id);
     const c = gemColor(WEAPONS[id].gem);
     const r = el(`<div class="dmgrow"><img src="${gemIcon(WEAPONS[id].gem, 48)}"><div class="dn">${GEMS[WEAPONS[id].gem].jp}</div><div class="num">${fmt(v)}</div><div class="bar"><i style="background:${c};box-shadow:0 0 8px ${c}"></i></div></div>`);
     dmgEl.appendChild(r);

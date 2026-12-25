@@ -158,7 +158,8 @@ export function beginDuel(g, spawn) {
   audio.bomb(true);
   g.fx.screenFlash(0.5, '#ff9a3d');
   g.fx.shake(14);
-  const c = d.cine, tap = () => { if (seen && c.t > 0.7) c.tap = true; };
+  // ポーズの間は数えない（「再開」を押した指で飛ばさないように）。場面の途中でランをやめたときは、次に押したときに外す
+  const c = d.cine, tap = () => { if (g.state === 'over') c.off(); else if (seen && g.state === 'play' && c.t > 0.7) c.tap = true; };
   c.off = () => window.removeEventListener('pointerdown', tap);
   window.addEventListener('pointerdown', tap);
   return e;
@@ -224,7 +225,7 @@ export function stepScene(g, dt) {
     if (c.ringT <= 0) { c.ringT = 0.11; const [mx, my] = kind(g).mouth(e); g.fx.ring(mx, my, 14, 460, 0.55, kind(g).wall[2], 7); }
   }
   if (t < 2.2) g.updatePickups(dt);
-  if (h.gm && h.gm.duelStep) h.gm.duelStep(h, dt, t >= T.hit);
+  if (h.gm && h.gm.duelStep) h.gm.duelStep(h, dt, t >= T.hit, t >= T.end);
   g.fx.update(dt);
   if (t < T.end) return;
   // 戦い始め

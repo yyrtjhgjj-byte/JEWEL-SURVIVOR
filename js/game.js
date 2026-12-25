@@ -26,7 +26,7 @@ import { stoneInit, stoneBag, stoneUpdate } from './philos.js';
 import { K, setRed } from './red.js';
 import { drawShot, shotHit, drawFlamePetal, gemBlast } from './shot-art.js';
 import { BOSS_ART, BOSS_MATES } from './boss-art.js';
-import { spriteOf, putEnemy, bakedArt, drawPlayer, xpSprite, itemSprite, roughSprite, backgroundTile, starSprite, dotSprite, softSprite, gemSprite } from './render.js';
+import { spriteOf, putEnemy, bakedArt, drawPlayer, xpSprite, itemSprite, roughSprite, backgroundTile, starSprite, dotSprite, softSprite } from './render.js';
 import { audio, FEVER_TEMPO } from './audio.js';
 import { drawCircleWarn, warnLine } from './gimmick-kit.js';
 import './zmey.js';

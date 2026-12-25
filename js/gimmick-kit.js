@@ -85,11 +85,6 @@ export function* minions(g) {
   for (const e of g.enemies) if (e.alive && !e.boss && !e.prop && !e.segment) yield e;
 }
 
-// 画面の端（自機を中心に半径 R の円の上）の点
-export function rimPoint(g, a, R = g.viewR + 60) {
-  return { x: g.player.x + Math.cos(a) * R, y: g.player.y + Math.sin(a) * R };
-}
-
 // 金の宝箱（第5章）。真ん中が原点で、横 44・縦 34 ほど。盤面と、チュートリアルのカードの絵で使う
 export function paintGoldBox(x) {
   const line = (w, c) => { x.lineWidth = w; x.strokeStyle = c; x.stroke(); };

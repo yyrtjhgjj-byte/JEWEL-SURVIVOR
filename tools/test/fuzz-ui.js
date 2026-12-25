@@ -13,7 +13,8 @@ const CHARS = ['ruby', 'sapphire', 'garnet', 'opal', 'amethyst', 'emerald', 'pec
 const BLOCK = MODE === 'wild' ? /^$/ : /データを削除|データ削除|すべて消|転生する|合流する|前世と/;
 
 async function setup(page, mode) {
-  await page.goto(BASE + '/?speed=3');
+  // 照らす説明は、自動のテストでは tips を付けたときだけ出る（TIPS=1）
+  await page.goto(BASE + '/?speed=3' + (process.env.TIPS ? '&tips' : ''));
   await page.waitForFunction(() => window.__save);
   if (mode === 'new') return;
   // rich：工房は最大の 1 つ手前（上位工房は閉じたまま）／full・wild：工房は最大、上位工房も開いている
@@ -33,6 +34,10 @@ async function setup(page, mode) {
     for (const it of D.SHOP) s.upgrades[it.id] = process_env_full ? it.max : Math.max(0, it.max - 1);
     if (process_env_full) { s.upgrades2 = {}; for (const it of D.UPPER_SHOP) s.upgrades2[it.id] = it.max; s.upperShop = true; }
     for (const id of (A.COLLECTION_IDS || Object.keys(D.GEMS))) s.jewels[id] = { n: 25, best: 3, ct: 4.2, have: 25 };
+    // アクセサリー：各レア度をまぜて持たせ、2 か所に着ける
+    const GC = await import('/js/gear-core.js'), GE = await import('/js/gear.js');
+    GE.addGear(Array.from({ length: 140 }, (_, i) => GC.rollGear(Object.keys(D.GEMS).filter((id) => id !== 'philos'), 3, 6, { rank: 1 + (i % 6) })));
+    for (const k of ['ring', 'ear']) s.gear.on[k] = s.gear.list.find((x) => x.s === k).i;
     s.stats.runs = 50; s.stats.runCoins = 150000; s.stats.kills = 90000; s.stats.clears = 30;
     persist();
   }, [MODE !== 'rich', !!process.env.POOR]);

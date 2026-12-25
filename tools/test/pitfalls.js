@@ -18,6 +18,8 @@
 // 16. 最終ボスの撃破：残りの敵・弾・予告がその場で消え、新しく出ず、宝箱は出ずに中のコインだけ増えるか。
 //     時計が止まり、レベルアップの画面もフィーバーも出ないか。ENDLESS では変わらないか
 // 17. 返金：上位工房を全部上げたセーブを何度起動しても、コインが増えないか。値下げの前に買ったセーブには 1 度だけ差額が返るか
+// 18. 竜の場面：開けていない箱・飛んでいるケース・横切る影が、場面を最後まで見ても、飛ばしても、途中で保存して再開しても、戦いの床に残らないか
+// 19. シート：ボタンを素早く 2 回押したとき、閉じる動きの間の 2 回目が効かないか（「着ける」のあとに外れないか）
 const { chromium } = require('playwright');
 const BASE = process.env.BASE || 'http://localhost:8123';
 const KEY = 'jewel-survivor-save-v1', PAST = 'jewel-survivor-past-v1';
@@ -786,7 +788,52 @@ const freeze = () => {
     await p.context().close();
   };
 
+  // how：end 最後まで見る・skip 途中で飛ばす・save 途中で保存して再開する
+  const dragon = async (stage, how) => {
+    const p = await page(`?auto=ruby&god&norender&stage=${stage}`, freeze);
+    const r = await p.evaluate(async (how) => {
+      let g = window.__game, h = g.hazards, s = h.s;
+      const P = g.player, step = (n) => { for (let i = 0; i < n; i++) g.update(1 / 60); };
+      s.tut = 99; s.trioTip = s.pairTip = false;
+      const box = (x, y) => s.boxes.push({ x: P.x + x, y: P.y + y, x0: P.x + x, y0: P.y + y, x1: P.x + x, y1: P.y + y, t: 2, land: true, set: 0 });
+      box(120, -60); box(-120, 40); box(0, 0);
+      step(20);
+      const before = [s.boxes.length, s.cases.length, !!s.fly];
+      s.reel = null; s.reels.length = 0; s.skip = 0; g.modalQueue.length = g.pendingLevels = 0;
+      g.time = g.stageTime;
+      g.startDuel();
+      if (how === 'save') {
+        step(60);
+        const res = JSON.parse(JSON.stringify({ ...g.results(), resume: g.snapshot() }));
+        (await import('/js/ui.js')).getApp().startGame(res.charId, { stageId: res.stageId, heat: 0, resume: res.resume });
+        g = window.__game; h = g.hazards; s = h.s;
+      } else if (how === 'skip') { step(50); g.duel.cine.tap = true; step(1); } else for (let i = 0; i < 400 && g.duel.cine; i++) step(1);
+      step(60);
+      return { before, fight: !!g.duel && !g.duel.cine, 箱: s.boxes.length, ケース: s.cases.length, 影: !!s.fly };
+    }, how);
+    say(r.before.join() === '2,1,true' && r.fight && !r.箱 && !r.ケース && !r.影, `竜の場面のあとに残らない（${stage}・${how}）`, r);
+    await p.context().close();
+  };
+
+  const sheetTwice = async () => {
+    const p = await page('');
+    await p.evaluate(async () => {
+      const s = window.__save, GC = await import('/js/gear-core.js'), G = await import('/js/gear.js');
+      s.login = { last: (await import('/js/util.js')).todayStr(), days: 1 };
+      const [it] = [GC.rollGear(['ruby'], 3, 4, { rank: 3, slot: 'ring' })];
+      G.addGear([it]);
+      document.querySelector('#screens').innerHTML = '';
+      G.gearSheet(it);
+    });
+    await p.waitForTimeout(700);
+    // 続けて 2 回押す（2 回目は、閉じる動きの間に、まだ画面に残っているボタンへ届く）
+    const on = await p.evaluate(() => { for (let i = 0; i < 2; i++) { const q = document.querySelector('.bsheet [data-wear]'); if (q) q.click(); } return window.__save.gear.on.ring > 0; });
+    say(on, 'シートのボタンを素早く 2 回押しても、1 回だけ効く', { 着けている: on });
+    await p.context().close();
+  };
+
   const jobs = [
+    ...['end', 'skip', 'save'].map((how) => () => dragon('puchai', how)), () => dragon('huisne', 'end'), sheetTwice,
     ...['sapphire', 'opal', 'moonstone'].map((id) => () => hurry(id)),
     () => overlap('wastes', 'ruby,sapphire,garnet,opal'), () => overlap('rlyeh', 'diamond,kyanite,aquamarine,amethyst:evo'), () => overlap('coagulatio', 'emerald,alexandrite,tourmaline,pectolite:evo'),
     refund, limitBreak, stick, doubleTap, saves, training, biz, gates, notices, () => longBody('magma', 'worm'), () => longBody('coagulatio', 'ouroboros'), () => immune('magma', 'worm'), () => immune('coagulatio', 'ouroboros'), () => immune('void'), () => wall(370, 801), () => wall(801, 500), () => finalKill(false), () => finalKill(true), soundStop,

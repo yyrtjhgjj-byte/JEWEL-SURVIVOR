@@ -12,11 +12,11 @@ import { gemIcon, coinIcon, roughIcon } from './render.js';
 import { mountLiveGem } from './gem-gl.js';
 import { GEMS } from './data.js';
 import { gateOpen } from './stages.js';
-import { LEGENDS, legendTotal, legendsDone } from './legends-data.js';
+import { LEGENDS, legendsDone } from './legends-data.js';
 import { gradeBadge, polishMini } from './atelier-ui.js';
 import { refreshNav } from './menu.js';
 import * as B from './biz.js';
-import { PLACES, MINES, FACTORIES, SHOPS, RANKS, FIND, VIP, VIP_KINDS } from './biz-data.js';
+import { PLACES, MINES, FACTORIES, SHOPS, RANKS, FIND, VIP } from './biz-data.js';
 import { LAND, LAKES, projX, projY, MAP_W, MAP_H } from './biz-map.js';
 
 const avgRun = avgRunCoins;

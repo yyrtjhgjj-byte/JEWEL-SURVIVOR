@@ -196,7 +196,6 @@ button { font-family: inherit; cursor: pointer; color: inherit; }
 .title-hero .word small i { font-style: normal; font-family: var(--font-jp); font-weight: 900; letter-spacing: 0.04em; color: var(--acc); }
 .title-menu { display: flex; flex-direction: column; gap: 12px; width: 100%; max-width: 420px; align-self: center; align-items: stretch; margin: 8px 0 4px; }
 .title-menu #t-play { height: 70px; padding: 0; line-height: 1; font-size: 38px; letter-spacing: 0.16em; }
-.credit { font-family: var(--font-jp); font-size: 10px; color: rgba(141,138,166,0.8); text-align: center; margin-top: 8px; line-height: 1.6; }
 
 /* ------------------------------------------------------------------ キャラ選択 */
 .char-detail { display: flex; gap: 14px; align-items: center; }
@@ -616,7 +615,6 @@ button { font-family: inherit; cursor: pointer; color: inherit; }
 .gcard { width: 86px; border-radius: 12px; border: 1px solid var(--rc); background: rgba(14,13,22,0.92); padding: 8px 4px; text-align: center; animation: cardIn 0.4s cubic-bezier(.2,1.3,.4,1) both; position: relative; box-shadow: 0 0 14px color-mix(in srgb, var(--rc) 30%, transparent); }
 .gcard img { width: 50px; height: 50px; }
 .gcard .gn { font-family: var(--font-jp); font-size: 10.5px; font-weight: 700; line-height: 1.3; margin-top: 3px; }
-.gcard .gnew { position: absolute; top: -7px; right: -5px; font-size: 9px; font-weight: 700; letter-spacing: 0.1em; color: #111; background: var(--gold); border-radius: 4px; padding: 0 5px; }
 .gcard.r-UR { border-color: transparent; background: linear-gradient(#15121f,#15121f) padding-box, var(--prism) border-box; background-size: 100%, 200%; animation: cardIn 0.4s both, prismBorder 1.5s linear infinite; box-shadow: 0 0 22px rgba(200,120,255,0.6); }
 /* 100 連の結果：レア度ごとの山 */
 /* 採掘の上の台：祭壇も結果も同じ高さに収める（引くたびに下のボタンが動かないように） */
@@ -688,9 +686,7 @@ button { font-family: inherit; cursor: pointer; color: inherit; }
 .zitem.gemcard.unk .gem-ped img { filter: brightness(0) drop-shadow(0 0 1px rgba(255,255,255,0.45)); }
 .zitem.gemcard.unk .gem-ped { background: rgba(255,255,255,0.03); }
 /* 秘宝：金の額縁 */
-.art-frame { width: 64px; height: 64px; flex: none; display: grid; place-items: center; border-radius: 8px; align-self: flex-start; background: radial-gradient(circle at 50% 45%, rgba(255,220,140,0.18), rgba(10,8,14,0.9) 72%); border: 2px solid #8a6a2c; box-shadow: inset 0 0 0 1px rgba(255,230,160,0.35), inset 0 0 0 4px rgba(20,14,6,0.9), inset 0 0 0 5px rgba(232,197,106,0.4), 0 2px 8px rgba(0,0,0,0.6); }
-.zitem .art-frame img { width: 48px; height: 48px; }
-.zitem.artcard:not(.unk) .art-frame { border-color: #d8b25a; box-shadow: inset 0 0 0 1px rgba(255,240,190,0.6), inset 0 0 0 4px rgba(20,14,6,0.9), inset 0 0 0 5px rgba(255,215,120,0.6), 0 0 14px rgba(255,200,90,0.35), 0 2px 8px rgba(0,0,0,0.6); }
+
 /* 図鑑：ステージは風景 */
 .zitem.has-scene { background: linear-gradient(90deg, rgba(11,10,18,0.97) 0%, rgba(11,10,18,0.9) 44%, rgba(11,10,18,0.5) 74%, rgba(11,10,18,0.18) 100%), var(--scene, none) right center / cover no-repeat, var(--panel); }
 .zitem.has-scene .ztext, .zitem.has-scene .zname { text-shadow: 0 1px 3px rgba(0,0,0,0.9); }
@@ -990,7 +986,6 @@ button { font-family: inherit; cursor: pointer; color: inherit; }
 .coll-count { font-family: var(--font); font-size: 16px; color: var(--muted); }
 .coll-count b { font-size: 28px; color: var(--text); margin-right: 2px; }
 .coll-count small { float: right; font-family: var(--font-jp); font-size: 12px; margin-top: 12px; }
-.coll-bonus { font-family: var(--font-jp); font-size: 12px; line-height: 1.6; color: #cfe6ff; margin-top: 4px; }
 .coll-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-bottom: 24px; }
 .coll-cell { position: relative; aspect-ratio: 0.85; border-radius: 12px; border: 1px solid var(--line); background: var(--panel); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 4px; }
 .coll-cell img { width: 64%; }
@@ -1199,13 +1194,6 @@ button { font-family: inherit; cursor: pointer; color: inherit; }
 .lc-text { font: 400 13px/1.8 var(--font-jp); color: rgba(255,255,255,0.8); margin-bottom: 6px; }
 .loot-card .sht-kv, .loot-card .btn { width: 100%; }
 .loot-card .btn { margin-top: 6px; }
-.rank-card { width: min(340px, 90vw); display: flex; flex-direction: column; gap: 6px; }
-.rank-card > * { flex-shrink: 0; }
-.rk-head { display: flex; align-items: center; gap: 14px; margin: 2px 0 4px; }
-.rk-num { font-family: var(--font); font-weight: 700; font-size: 52px; line-height: 1; color: var(--rk); }
-.rk-cls { font-family: var(--font-jp); font-weight: 900; font-size: 20px; color: var(--rk); }
-.rk-cls.rk-crystal { background: var(--prism); -webkit-background-clip: text; background-clip: text; color: transparent; }
-.rk-en { font-family: var(--font); font-size: 11px; letter-spacing: 0.2em; color: var(--muted); }
 .rk-bar { height: 6px; border-radius: 3px; background: rgba(255,255,255,0.1); overflow: hidden; }
 .rk-bar i { display: block; height: 100%; background: var(--rk); border-radius: 3px; transition: width 0.45s ease-out; }
 .rk-next { font-family: var(--font-jp); font-size: 12px; color: var(--muted); text-align: right; }
@@ -1724,7 +1712,6 @@ button { font-family: inherit; cursor: pointer; color: inherit; }
 .bx-inv .qty-q { flex: none; }
 .bx-inv .qty-q .btn.on { background: #fff; color: #0b0c12; }
 .bx-inv .sht-kv { margin: 0; }
-.bx-ci { width: 12px; height: 12px; margin-right: 3px; vertical-align: -1px; }
 .bx-finds { display: flex; flex-direction: column; gap: 5px; }
 .bx-find {
   --bc: color-mix(in srgb, var(--mc) 45%, var(--line));
@@ -2036,12 +2023,11 @@ button { font-family: inherit; cursor: pointer; color: inherit; }
 .lg-total { position: absolute; top: 9px; right: 12px; font-size: 11px; color: var(--muted); }
 .lg-coin { display: inline-flex; align-items: center; gap: 3px; font-family: var(--font); font-weight: 700; color: var(--text); }
 .lg-coin img { width: 15px; height: 15px; }
-.lg-head { display: flex; gap: 14px; align-items: center; width: 100%; max-width: 520px; }
 .lg-big { width: 104px; height: 104px; flex: none; display: flex; filter: drop-shadow(0 0 16px rgba(255, 255, 255, 0.15)); }
-.lg-rows, .lg-rinfo { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 0; }
-.lg-rows div, .lg-rinfo div { display: flex; justify-content: space-between; gap: 10px; font: 12px var(--font-jp); }
-.lg-rows span, .lg-rinfo span { color: var(--muted); flex: none; }
-.lg-rows b, .lg-rinfo b { text-align: right; font-weight: 700; text-wrap: balance; word-break: keep-all; overflow-wrap: anywhere; }
+.lg-rinfo { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 0; }
+.lg-rinfo div { display: flex; justify-content: space-between; gap: 10px; font: 12px var(--font-jp); }
+.lg-rinfo span { color: var(--muted); flex: none; }
+.lg-rinfo b { text-align: right; font-weight: 700; text-wrap: balance; word-break: keep-all; overflow-wrap: anywhere; }
 .lg-steps { display: flex; flex-direction: column; width: 100%; max-width: 520px; }
 .lg-step { display: flex; gap: 10px; position: relative; padding-bottom: 12px; }
 .lg-step::before { content: ''; position: absolute; left: 21px; top: 22px; bottom: 0; width: 2px; background: var(--line2); }
@@ -2153,7 +2139,6 @@ button { font-family: inherit; cursor: pointer; color: inherit; }
 .setting:has(.switch), .setting:has(#tipagain), .toggle-row:has(.switch) { cursor: pointer; }
 .rough-row .lbtn { min-width: 0; padding: 8px 10px; font-family: var(--font-jp); }
 .rough-row .lbtn:not(.gold) { border-color: var(--line2); background: rgba(255,255,255,0.05); color: var(--text); }
-.tut-chip { align-self: center; }
 .sht-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .sht-grid .sht-kv { padding: 8px 10px; font-size: var(--t4); }
 .sht-grid .sht-kv.wide { grid-column: 1 / -1; }
@@ -2894,7 +2879,7 @@ html.lite .sl-marquee::before, html.lite .sl-marquee::after { animation: none; }
 .mon-detail { background-image: none; border-color: color-mix(in srgb, var(--mc, #8890a4) 55%, transparent); }
 .mon-detail.boss { background-image: none; border: 2px solid #c9a148; }
 .mon-detail .zname { font-family: var(--font-jp); font-weight: 700; font-size: 20px; }
-.zr-art, .art-frame { border-radius: 0; }
+.zr-art { border-radius: 0; }
 .jb-fever { border-radius: 0 !important; clip-path: none !important; font-family: var(--font-mono); }
 .hl-step i { border-radius: 0; background: var(--panel2); border: 1px solid var(--acc); color: var(--acc); font-family: var(--font-mono); }
 .hp-part h3 { color: var(--text); }

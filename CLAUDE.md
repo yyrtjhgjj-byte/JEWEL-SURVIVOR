@@ -127,7 +127,7 @@
 - ランの状態を足したら `snapshot` / `restore` にも足す（詳細は `docs/battle.md`）。
 - セーブに項目を足したら `mergeLives` と `migrateSave` にも足す（詳細は `docs/meta.md`）。
 - 時計は 2 つ：`game.time` は画面の時計（HURRY では 2 倍で進む。出現・難しさ・記録に使う）、`game.clock` は実際に進んだ秒数（当たりの間隔・見張り・蛇行・見た目の動きに使う）。
-- 押すとすぐ支払う画面・ボタンを、別の画面から 1 回押すだけで開くときは、`guard`（ui.js）で開いた直後の操作を受けない（素早い 2 度押しで支払ってしまう。`openSheet` は組み込み済み）。
+- 押すとすぐ支払う画面・ボタンを、別の画面から 1 回押すだけで開くときは、`guard`（ui.js）で開いた直後の操作を受けない（素早い 2 度押しで支払ってしまう。`openSheet` は、開いた直後も閉じる動きの間も受けない）。
 - 描き直しは `setHTML` で行う（`innerHTML` だとチラつく。詳細は `docs/ui.md`）。
 - 画像は `imgUrl` を通す（詳細は `docs/ui.md`）。
 - 効果音は `sample` を通す（詳細は `docs/audio.md`）。
@@ -138,7 +138,7 @@
 ## 6. リリース手順
 
 1. 作業ブランチはセッションで指定されたもの。main に取り込むときに origin/main から作り直すので、先に `git status` で未コミットの新規ファイルを確認する。
-2. sw.js の `CACHE` の版数を 1 つ上げる（現在 `jewel-survivor-v412`）。新しいファイルは `ASSETS`（ボスの絵は `BOSS_PICS`）にも足す。**そのあと毎回** `PRELOAD=1 node tools/test/files.js` を実行する（index.html の JS の URL に、同じ版の番号 `?v=` が付く。番号が変わらないと、iPhone はアプリを終了するまでメモリにある古い JS を使い続ける）。
+2. sw.js の `CACHE` の版数を 1 つ上げる（現在 `jewel-survivor-v413`）。新しいファイルは `ASSETS`（ボスの絵は `BOSS_PICS`）にも足す。**そのあと毎回** `PRELOAD=1 node tools/test/files.js` を実行する（index.html の JS の URL に、同じ版の番号 `?v=` が付く。番号が変わらないと、iPhone はアプリを終了するまでメモリにある古い JS を使い続ける）。
 3. `node --check` と、変えた箇所だけのテスト。`files.js`・`fonts.js`・`quality.js`（§7。合わせて 15 秒ほど）は毎回回す。
 4. 取り込み：
    ```sh
