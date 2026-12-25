@@ -11,13 +11,13 @@ const fs = require('fs'), path = require('path');
   // 集めた中から、火力がいちばん高くなる 3 つを選ぶ
   const fire = (t) => { const v = (k) => 1 + (t[k] || 0); return (v('might') * v('critDmg') * v('crit') * v('area') ** 0.5 * v('duration') ** 0.3) / Math.max(0.3, 1 - (t.cooldown || 0)); };
   for (const h of [100, 3000]) {
-    const T = 120, marks = [1, 5, 20, 100, 500], sum = marks.map(() => 0), hp = marks.map(() => 0), well = marks.map(() => 0);
+    const T = 60, marks = [1, 5, 20, 100, 500, 2000], sum = marks.map(() => 0), hp = marks.map(() => 0), well = marks.map(() => 0);
     let six = 0;
     for (let t = 0; t < T; t++) {
       const best = { ring: [], neck: [], ear: [] }, got = { ring: 0, neck: 0, ear: 0 }; let w = 0, done = 0, run = 0;
       marks.forEach((m, i) => {
         for (; run < m; run++) for (let k = 0; k < PER; k++) {
-          const it = G.rollGear(gems, G.gearLevel(h, 1, w)); w += G.wellGain([it]);
+          const it = G.rollGear(gems, G.gearLevel(h, 1, w), !!done); w += G.wellGain([it]);
           if (it.r === 5) { got[it.s]++; if (!done && Math.min(got.ring, got.neck, got.ear) >= 10) done = run + 1; }
           const b = best[it.s]; b.push(it); b.sort((x, y) => fire(G.gearTotal([y])) - fire(G.gearTotal([x]))); b.length = Math.min(b.length, 6);
         }
@@ -26,7 +26,7 @@ const fs = require('fs'), path = require('path');
       });
       six += done || marks[marks.length - 1];
     }
-    console.log(`HEAT ${h}：` + marks.map((m, i) => `${m} ランで火力 ×${(sum[i] / T).toFixed(2)}`).join('　') + `　★5 を 3 部位 10 個ずつ：平均 ${Math.round(six / T)} ラン${h < 1000 ? '以上' : ''}`);
+    console.log(`HEAT ${h}：` + marks.map((m, i) => `${m} ランで火力 ×${(sum[i] / T).toFixed(1)}`).join('　') + `　★5 を 3 部位 10 個ずつ：平均 ${Math.round(six / T)} ラン${h < 1000 ? '以上' : ''}`);
   }
   for (const r of [3, 5, 5, 6]) console.log(`例 ★${r}　` + G.rollGear(gems, 0, true, { rank: r }).fx.map(([k, v]) => `${G.GEAR_FX[k].t} ${v > 0 ? '+' : '−'}${Math.abs(v * 100).toFixed(1)}%`).join(' ／ '));
 })();

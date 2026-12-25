@@ -309,38 +309,115 @@ export function gearSheet(it) {
   });
 }
 
-// ---------------------------------------------------------------- 鑑定（手に入れたものを伏せて並べ、めくる）。MANY を超えたら★4 以上だけを並べ、残りは数で見せる
-const MANY = 15;
+// ---------------------------------------------------------------- 鑑定
+// 手に入れたものがケースに入って並び、レア度の低い順に開く。★5 からは 1 つずつ大きく見せる（showcase）。
+// MANY を超えたら★の高いものだけを並べ、残りは数で見せる。大きく見せるのは SHOW_MAX 個まで
+const MANY = 15, SHOW_MAX = 3;
+const caseImg = (n) => `<img class="cs c${n}" src="${imgUrl(`img/gear/case_${n}.webp`)}" alt="">`;
 export function revealGear(items, sunk = [], done = () => {}) {
-  const lost = new Set(sunk.map((x) => x.i)), many = items.length > MANY, top = (many ? items.filter((x) => x.r >= 4).sort((a, b) => b.r - a.r).slice(0, MANY) : items.slice().sort((a, b) => a.r - b.r));
+  const lost = new Set(sunk.map((x) => x.i)), many = items.length > MANY;
+  const top = many ? items.filter((x) => x.r >= 4).sort((a, b) => b.r - a.r).slice(0, MANY) : items.slice().sort((a, b) => a.r - b.r);
   const count = [6, 5, 4, 3, 2, 1].map((r) => [r, items.filter((x) => x.r === r).length]).filter(([, n]) => n);
-  const ov = el(`<div class="screen dim at-over gw-rev"><div class="gw-rt"><b>鑑定</b><span>${items.length} 個</span></div>
+  const big = new Set(top.filter((x) => x.r >= 5).sort((a, b) => b.r - a.r).slice(0, SHOW_MAX).map((x) => x.i));
+  const ov = el(`<div class="screen dim at-over gw-rev"><div class="gw-rt"><b>鑑定</b><span>${fmt(items.length)} 個</span></div>
     ${many ? `<div class="gw-counts">${count.map(([r, n]) => `<div class="r${r}">${stars(r)}<b>×${fmt(n)}</b></div>`).join('')}</div>` : ''}
-    <div class="gw-cards n${Math.min(9, top.length)}">${top.map((it, i) => `<button class="gw-card r${it.r}" data-c="${i}"><span class="bk"></span><span class="ft">${pic(it)}${stars(it.r)}<small>${GEMS[it.g].jp}</small></span></button>`).join('')}</div>
+    <div class="gw-cards n${Math.min(9, top.length)}">${top.map((it, i) => `<button class="gw-card r${it.r}" data-c="${i}" style="--i:${i}">${caseImg(0)}<i class="seam"></i>${caseImg(1)}<i class="beam"></i><span class="ft">${pic(it)}${stars(it.r)}<small>${GEMS[it.g].jp}</small></span></button>`).join('')}</div>
     <div class="gw-sunk"></div><button class="btn big primary" id="gwall">まとめて鑑定</button></div>`);
   $('#screens').appendChild(ov);
-  const cards = [...ov.querySelectorAll('.gw-card')], go = $('#gwall', ov);
-  let left = cards.length;
-  const end = () => { go.textContent = 'OK'; go.dataset.end = 1; const n = sunk.length; if (n) $('.gw-sunk', ov).textContent = `${n} 個は泉に落ちました`; cards.forEach((c, i) => { if (lost.has(top[i].i)) c.classList.add('lost'); }); };
-  const flip = async (c) => {
-    if (c.classList.contains('open')) return;
-    const it = top[+c.dataset.c];
-    c.classList.add('open');
-    left--;
-    if (it.r >= 5) { audio.capsule(4); haptic(); c.classList.add('hot'); } else audio.cardFlip(it.r);
-    if (!left) end();
+  const cards = [...ov.querySelectorAll('.gw-card')], go = $('#gwall', ov), shut = (c) => !c.classList.contains('open');
+  let busy = false, skip = false;
+  const end = () => {
+    if (cards.some(shut)) return;
+    go.textContent = 'OK';
+    go.dataset.end = 1;
+    if (sunk.length) $('.gw-sunk', ov).textContent = `${fmt(sunk.length)} 個は泉に落ちました`;
+    cards.forEach((c, i) => { if (lost.has(top[i].i)) c.classList.add('lost'); });
   };
-  if (!left) end();
+  // 1 つ開ける。quiet は音も大きい見せ方もなし（スキップ）
+  const open = async (c, quiet) => {
+    if (!shut(c)) return;
+    const it = top[+c.dataset.c];
+    if (!quiet && big.has(it.i)) { c.classList.add('away'); await showcase(ov, it); c.classList.remove('away'); if (!ov.isConnected) return; }
+    c.classList.add('open');
+    if (quiet) c.classList.add('still');
+    else { audio.cardFlip(it.r); if (it.r === 4) { audio.select(); haptic(); } }
+  };
+  end();
   ov.addEventListener('click', async (e) => {
     const c = e.target.closest('.gw-card');
-    if (c) { if (c.classList.contains('open')) { const it = byId(top[+c.dataset.c].i); if (it) { audio.tap(); gearSheet(it); } } else flip(c); return; }
+    if (c) {
+      if (!shut(c)) { const it = byId(top[+c.dataset.c].i); if (it) { audio.tap(); gearSheet(it); } } else if (!busy) { busy = true; await open(c); busy = false; end(); }
+      return;
+    }
     if (!e.target.closest('#gwall')) return;
     if (go.dataset.end) { audio.tap(); ov.remove(); done(); return; }
-    go.disabled = true;
-    // レア度の低い方から。★5 からは一拍ためる
-    for (const x of cards.filter((k) => !k.classList.contains('open')).sort((a, b) => top[+a.dataset.c].r - top[+b.dataset.c].r)) { const r = top[+x.dataset.c].r; await wait(r >= 6 ? 900 : r >= 5 ? 480 : 90); if (!ov.isConnected) return; flip(x); if (r >= 6) { audio.jpFanfare(); } else if (r >= 5) audio.bigWin(); }
-    await wait(300);
-    go.disabled = false;
+    if (busy) { skip = true; return; }
+    busy = true;
+    go.textContent = 'スキップ';
+    const L = cards.filter(shut).sort((a, b) => top[+a.dataset.c].r - top[+b.dataset.c].r);
+    for (const x of L) { if (!skip) await wait(top[+x.dataset.c].r >= 5 ? 420 : 170); if (!ov.isConnected) return; await open(x, skip); }
+    busy = false;
+    if (!skip) await wait(350);
+    end();
   });
   return ov;
+}
+// 1 つを大きく見せる：ケースが震えて光が漏れ → 開いて光の筋と菱形の破片 → 石が浮かび、★が 1 つずつ刻まれ、効果を数え上げる。
+// 途中で押すと最後まで飛ばし、見せ終わってから押すと閉じる
+function showcase(ov, it) {
+  return new Promise((resolve) => {
+    const six = it.r >= 6, mine = gearTotal([it], save.selected);
+    const s = el(`<div class="gw-show r${it.r} ${six ? 'six' : ''}"><i class="ry"></i><i class="glow"></i>
+      <div class="gw-big">${caseImg(0)}<i class="seam"></i>${caseImg(1)}<i class="beam"></i><i class="pop"></i><span class="it">${pic(it)}<i class="glint" style="--m:url('${gearImg(it)}')"></i></span></div>
+      <div class="gw-st">${'<b>★</b>'.repeat(it.r)}</div><div class="gw-nm">${gearName(it)}</div>
+      <div class="gw-ls">${it.fx.map(([k]) => `<div><span>${GEAR_FX[k].t}</span><b data-k="${k}">+0.0%</b></div>`).join('')}</div><div class="gw-tap">画面を押すと次へ</div></div>`);
+    ov.appendChild(s);
+    let fast = false, over = false;
+    const T = async (ms) => { const t0 = performance.now(); while (!fast && performance.now() - t0 < ms) await wait(16); };
+    const has = (c) => s.classList.add(c);
+    (async () => {
+      const hold = six ? 1700 : 850;
+      await T(380);
+      has('charge');
+      if (!fast) audio.drumroll(hold / 1000);
+      await T(hold);
+      has('open');
+      if (six) audio.jpFanfare(); else audio.bigWin();
+      haptic();
+      shards($('.gw-big', s), it.r);
+      await T(620);
+      for (const b of s.querySelectorAll('.gw-st b')) { b.classList.add('on'); if (!fast) audio.cardFlip(4); await T(110); }
+      has('named');
+      await T(200);
+      for (const d of s.querySelectorAll('.gw-ls div')) {
+        d.classList.add('on');
+        const b = d.querySelector('b'), v = mine[b.dataset.k], t0 = performance.now();
+        const step = () => { const k = fast ? 1 : Math.min(1, (performance.now() - t0) / 420); b.textContent = pct(v * (1 - (1 - k) ** 3)); if (k < 1 && s.isConnected) requestAnimationFrame(step); };
+        step();
+        if (!fast) audio.tap();
+        await T(130);
+      }
+      await T(250);
+      over = true;
+      has('over');
+    })();
+    s.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (!over) { fast = true; has('fast'); return; }
+      audio.tap();
+      has('out');
+      setTimeout(() => { s.remove(); resolve(); }, 200);
+    });
+  });
+}
+// 菱形の破片と細い光の線が、ケースの口から弾ける
+function shards(box, r) {
+  const n = r >= 6 ? 46 : 28, W = box.clientWidth;
+  for (let i = 0; i < n; i++) {
+    const a = -Math.PI / 2 + (Math.random() - 0.5) * 2.5, d = W * (0.45 + Math.random() * 0.75), line = i % 4 === 0, sz = 4 + Math.random() * 7;
+    const b = el(`<i class="shard ${line ? 'line' : ''}" style="width:${line ? 1.5 : sz}px;height:${line ? 26 : sz}px;background:${['#fff', '#ffe9b0', 'var(--rc)'][i % 3]}"></i>`);
+    box.appendChild(b);
+    const x = Math.cos(a) * d, y = Math.sin(a) * d, turn = line ? a + Math.PI / 2 : Math.PI / 4;
+    b.animate([{ transform: `translate(0, 0) rotate(${turn}rad) scale(0.4)`, opacity: 1 }, { transform: `translate(${x * 0.8}px, ${y * 0.8}px) rotate(${turn + (line ? 0 : 2)}rad) scale(1)`, opacity: 1, offset: 0.55 }, { transform: `translate(${x}px, ${y + (line ? 0 : 34)}px) rotate(${turn + (line ? 0 : 3.4)}rad) scale(0.5)`, opacity: 0 }], { duration: 700 + Math.random() * 650, easing: 'cubic-bezier(.12,.7,.3,1)', fill: 'forwards' }).finished.then(() => b.remove(), () => b.remove());
+  }
 }

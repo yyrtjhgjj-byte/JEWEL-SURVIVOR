@@ -11,33 +11,33 @@ export const GEAR_MAX = 300;
 
 // 効果：v は★5 に付く 1 つの最大。3 つの装備の分を足してから、ステータス ×（1 + 合計）にする（ユーザーの指定）
 export const GEAR_FX = {
-  might: { t: '攻撃力', v: 0.2 },
-  critDmg: { t: 'クリティカル威力', v: 0.3 },
-  crit: { t: 'クリティカル率', v: 0.2 },
-  cooldown: { t: 'クールダウン短縮', v: 0.1 },
-  area: { t: '攻撃範囲', v: 0.12 },
-  duration: { t: '持続', v: 0.2 },
-  breakUp: { t: 'ブレイク蓄積', v: 0.25 },
-  maxHp: { t: '最大HP', v: 0.3 },
-  taken: { t: '被ダメージ軽減', v: 0.12 },
-  healUp: { t: '回復量', v: 0.3 },
-  moveSpeed: { t: '移動速度', v: 0.06 },
-  growth: { t: '経験値', v: 0.2 },
-  greed: { t: '獲得コイン', v: 0.3 },
-  luck: { t: '幸運', v: 0.25 },
+  might: { t: '攻撃力', v: 0.3 },
+  critDmg: { t: 'クリティカル威力', v: 0.45 },
+  crit: { t: 'クリティカル率', v: 0.3 },
+  cooldown: { t: 'クールダウン短縮', v: 0.12 },
+  area: { t: '攻撃範囲', v: 0.18 },
+  duration: { t: '持続', v: 0.3 },
+  breakUp: { t: 'ブレイク蓄積', v: 0.4 },
+  maxHp: { t: '最大HP', v: 0.45 },
+  taken: { t: '被ダメージ軽減', v: 0.14 },
+  healUp: { t: '回復量', v: 0.45 },
+  moveSpeed: { t: '移動速度', v: 0.07 },
+  growth: { t: '経験値', v: 0.3 },
+  greed: { t: '獲得コイン', v: 0.45 },
+  luck: { t: '幸運', v: 0.4 },
 };
 const FX_IDS = Object.keys(GEAR_FX);
 // レア度 1〜6：w 出やすさ、n 効果の数、k 値の大きさ、lo 値の下限（上限を 1 として）、drop 泉に投げたときに増える恵み
 export const GEAR_RANKS = [
-  { w: 52, n: 1, k: 0.2, lo: 0.55, drop: 1 },
+  { w: 40, n: 1, k: 0.2, lo: 0.55, drop: 1 },
   { w: 30, n: 2, k: 0.34, lo: 0.55, drop: 3 },
-  { w: 13, n: 3, k: 0.5, lo: 0.55, drop: 10 },
-  { w: 4.6, n: 4, k: 0.72, lo: 0.55, drop: 40 },
-  { w: 0.4, n: 4, k: 1, lo: 0.8, drop: 200 },
-  { w: 0.006, n: 5, k: 1.25, lo: 0.8, drop: 3000 },
+  { w: 19, n: 3, k: 0.5, lo: 0.55, drop: 10 },
+  { w: 9, n: 4, k: 0.72, lo: 0.55, drop: 40 },
+  { w: 2, n: 4, k: 1, lo: 0.8, drop: 200 },
+  { w: 0.05, n: 5, k: 1.25, lo: 0.8, drop: 3000 },
 ];
 // 出やすさの段：HEAT は桁ごと。幸運（ステータスの値。1 が +0%）は 2 倍ごと、泉は桁ごとに、少しだけ効く。STEP^(レア度 × 段) を重みに掛ける
-const STEP = 1.24, LUCK_K = 0.15, WELL_K = 0.13;
+const STEP = 1.2, LUCK_K = 0.2, WELL_K = 0.16;
 export const gearLevel = (heat, luck = 1, well = 0) => Math.log10(1 + heat) + LUCK_K * Math.log2(Math.max(1, luck)) + WELL_K * Math.log10(1 + well / 10);
 // レア度ごとの確率。six：★6 が出るか
 export function gearOdds(level, six = false) {

@@ -1,5 +1,6 @@
 // 装備品の絵（img/gear/部位_宝石_金属.webp）を tools/gear/ の光線追跡で書き出す。絵を変えたら実行して、できた画像もコミットする。
 // 使い方：NODE_PATH=/opt/node22/lib/node_modules node tools/test/gear-bake.js [ring,neck,ear（省くと全部）] [ruby,opal …（省くと全部）] [出力フォルダ]
+//   gear-bake.js well・gear-bake.js case で、泉・鑑定のケースだけ
 //   SPP（重ねる枚数。既定 40）・SIZE（既定 320）・PAR（同時に描く数。既定 2）
 const { chromium } = require('playwright');
 const fs = require('fs');
@@ -16,13 +17,16 @@ const SPP = +(process.env.SPP || 40), SIZE = +(process.env.SIZE || 320), PAR = +
     await p.waitForFunction(() => window.ready);
     return p;
   };
-  // 泉だけ：gear-bake.js well
-  if (process.argv[2] === 'well') {
-    const p = await open(), W = +(process.env.SIZE || 640), H = Math.round(W * 0.77), n = +(process.env.SPP || (await p.evaluate(([w, h]) => window.well(w, h), [W, H])));
-    if (process.env.SPP) await p.evaluate(([w, h]) => window.well(w, h), [W, H]);
-    for (let k = 0; k < n; k += 4) await p.evaluate(() => window.add(4));
+  // 石のない絵（泉・ケース）：gear-bake.js well|case
+  const PROPS = { well: [['well', 640, 0.77]], case: [['case_0', 400, 0.94], ['case_1', 400, 0.94]] }[process.argv[2]];
+  if (PROPS) {
     fs.mkdirSync(DIR, { recursive: true });
-    fs.writeFileSync(path.join(DIR, 'well.webp'), Buffer.from((await p.evaluate(() => window.wellDone())).split(',')[1], 'base64'));
+    const p = await open();
+    for (const [id, w, k] of PROPS) {
+      const W = +(process.env.SIZE || w), spp = await p.evaluate((a) => window.prop(...a), [id, W, Math.round(W * k)]), n = +(process.env.SPP || spp);
+      for (let i = 0; i < n; i += 4) await p.evaluate(() => window.add(4));
+      fs.writeFileSync(path.join(DIR, `${id}.webp`), Buffer.from((await p.evaluate(() => window.wellDone())).split(',')[1], 'base64'));
+    }
     if (errs.length) console.log(errs.slice(0, 3).join('\n').slice(0, 3000));
     await b.close();
     return;
