@@ -261,7 +261,7 @@ export function cardTip(g, node, cards) {
 // 初めて開いた画面で、el（その画面の中の要素か、画面の四角）を順に照らす。q は pageTip に渡したもの
 const PAGE = {
   workshop: [{ el: '#list .lrow', t: '工房', b: '<p>コインを使って強化ができる。</p>' }],
-  masterworks: [{ el: '#list .lrow', t: '上位工房', b: '<p>始めのレベルアップや選択肢の追加など、<b>ランの遊び方が変わる</b>強化。</p>' }],
+  masterworks: [{ el: '#list .lrow', t: '上位工房', b: '<p>始めのレベルアップや選択肢の追加など、<b>遊び方が変わる</b>強化。</p>' }],
   mining: [{ el: '#gbtns', t: '採掘', b: '<p>コインで<b>原石</b>を掘る。</p><p>原石は「研磨」で宝石になる。</p>' }],
   exchange: [{ el: '#xl .exch-row', t: '交換所', b: '<p>採掘でたまる<b>ジェムダスト</b>を原石と交換できる。</p><p>指定原石は欲しい宝石を選べる。</p>' }],
   beasts: [{ el: (n) => n.querySelector('.beast-cell.ready') || n.querySelector('.beast-cell'), t: '百獣', b: '<p>宝石を使って<b>召喚・強化</b>する。</p><p>宝石を使っても、練度は下がらない。</p>' }],
