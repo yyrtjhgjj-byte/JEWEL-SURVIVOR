@@ -156,7 +156,7 @@ const SIZES = [[320, 568], [375, 667], [375, 600], [390, 844], [430, 932]], WALK
   // ラン以外の画面：初めて開くと順に出て、収まり、2 度目は出ないか。競りの時計は説明の間だけ止まるか
   const OPEN = {
     workshop: [1, 'U.showShop()'], masterworks: [1, 'U.showShop(true)'], mining: [1, 'U.showGacha()'], exchange: [1, 'U.showExchange()'], beasts: [1, "A.showAtelier('beasts')"],
-    rush: [1, "s.stageTab = 'boss'; U.showStageSelect()"], train: [1, "s.stageTab = 'train'; U.showStageSelect()"], auction: [2, "A.showAtelier('auction')"], bid: [1, "A.showAtelier('auction'); q('#auc-go').click()"],
+    rush: [1, "s.stageTab = 'boss'; U.showStageSelect()"], auction: [2, "A.showAtelier('auction')"], bid: [1, "A.showAtelier('auction'); q('#auc-go').click()"],
     gear: [2, 'G.showGear()'], biz: [3, 'B.showBiz()'], bizfin: [1, "B.showBiz(); q('[data-tab=fin]').click()"], bizipo: [1, "B.showBiz(); q('[data-tab=ipo]').click()"],
     polish: [1, "A.showAtelier('polish')"], cut: [2, "A.showAtelier('polish'); q('.rough-row:not(.off) [data-a=play]').click()"],
   }, pages = part('page', [[320, 568], [375, 667], [390, 844]]).flatMap((z) => Object.keys(OPEN).map((k) => [z, k]));

@@ -46,7 +46,7 @@ export function tutStep(h, dt) {
     save.seen.trioTip = true;
     // 3 つの箱と、上の秒数がちょうど入る枠
     const at = s.boxes.slice(-3).map((b) => toScreen(g, b.x, b.y, 0)), z = g.zoom, x0 = Math.min(...at.map((q) => q.x)) - 38 * z, x1 = Math.max(...at.map((q) => q.x)) + 38 * z, y0 = Math.min(...at.map((q) => q.y)) - 54 * z, y1 = Math.max(...at.map((q) => q.y)) + 34 * z;
-    tip(g, { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }, '3 つの宝箱', '<p>開けるかどうかは、1 つずつ選べる。開けるたびに残り時間が飛ぶ。</p><p>同じ 3 つの中身が <b>2 つそろう</b>と、その中身を<b>もう 1 回</b>もらえる。<b>3 つそろう</b>と <b>JACKPOT</b>。</p>', '開ける');
+    tip(g, { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }, '3 つの宝箱', '<p>開けるかどうかは 1 つずつ選べる。</p><p>同じ 3 つの中身が <b>2 つそろう</b>と、その中身を<b>もう 1 回</b>もらえる。<b>3 つそろう</b>と <b>JACKPOT</b>。</p>', '開ける');
     return;
   }
   if (s.pairTip) {
@@ -57,7 +57,7 @@ export function tutStep(h, dt) {
     save.seen.pairTip = true;
     // 2 つの箱と、上の中身・秒数がちょうど入る枠
     const at = s.boxes.slice(-2).map((b) => toScreen(g, b.x, b.y, 0)), z = g.zoom, x0 = Math.min(...at.map((q) => q.x)) - 58 * z, x1 = Math.max(...at.map((q) => q.x)) + 58 * z, y0 = Math.min(...at.map((q) => q.y)) - 86 * z, y1 = Math.max(...at.map((q) => q.y)) + 34 * z;
-    tip(g, { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }, '2 つの宝箱', '<p>開けられるのは<b>片方だけ</b>。開けると、もう片方は川に流される。</p><p>開けずに、次の瓦礫を掘ってもいい。</p>', '始める');
+    tip(g, { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }, '2 つの宝箱', '<p>開けられるのは<b>片方だけ</b>。開けるともう片方は川に流される。</p><p>開けずに次の瓦礫を掘ってもいい。</p>', '始める');
     return;
   }
   if (s.tut > 3) return;
@@ -76,8 +76,8 @@ export function tutStep(h, dt) {
     const hint = Q('#movehint');
     if (hint) hint.classList.add('hidden');
     s.tut = 1;
-    tip(g, timerRect(), '残り時間', '<p>3 分から減っていく。</p><p>0 になると<b>竜</b>が来て、囲いの中で一対一の戦いになる。それまでに強くなっておく。</p>', '次へ', () => {
-      tip(g, toScreen(g, o.x, o.y, 66), '瓦礫', '<p>上に<b>約 2 秒</b>とどまると崩れて、<b>金の宝箱</b>が飛び出す。</p><p>途中で離れると、掘った分は少しずつ戻る。</p>', '掘ってみる', null, '瓦礫の上にとどまる');
+    tip(g, timerRect(), '残り時間', '<p>3 分から減っていく。</p><p>0 になると<b>竜</b>が襲来する。</p>', '次へ', () => {
+      tip(g, toScreen(g, o.x, o.y, 66), '瓦礫', '<p>上に<b>約 2 秒</b>留まり続けると崩れて、<b>金の宝箱</b>が飛び出す。</p>', '掘ってみる', null, '瓦礫の上に留まる');
     });
     return;
   }
@@ -88,7 +88,7 @@ export function tutStep(h, dt) {
     if (!b || b.t < 0.6) return;
     s.tut = 2;
     s.tutHold = false;
-    tip(g, toScreen(g, b.x, b.y - 8, 58), '金の宝箱', '<p>触れると開く。中身は<b>運しだい</b>で、全部のウェポンが進化することもある。</p><p>代わりに、箱の上の秒数だけ<b>残り時間が飛ぶ</b>。飛ぶ秒数は、開けるたびに増える。</p>', '次へ', null, '金の宝箱に触れる');
+    tip(g, toScreen(g, b.x, b.y - 8, 58), '金の宝箱', '<p>触れると開き、中身は<b>運次第</b>。</p><p>代わりに、箱の上の秒数だけ<b>残り時間が減る</b>。減る秒数は、開けるたびに増える。</p>', '次へ', null, '金の宝箱に触れる');
     return;
   }
   if (s.tut === 2) {
@@ -98,7 +98,7 @@ export function tutStep(h, dt) {
     if (!s.opens || s.reel || s.reels.length || s.skip > 0) return;
     s.tut = 99;
     if (!g.stage.tut) save.seen.nestTut = true;
-    tip(g, timerRect(), '開けるか、開けないか', '<p>瓦礫はあちこちにある。たくさん開けて早く竜を呼んでも、開けずに時間いっぱい育ててもいい。</p>' + (g.stage.tut ? '<p>ここでは雑魚も竜も出ない。残り時間が 0 になると終わる。</p>' : '')
+    tip(g, timerRect(), '開けるか開けないか', '<p>瓦礫はあちこちにある。たくさん開けて早く竜を呼んでも、開けずに時間いっぱい育ててもいい。</p>' + (g.stage.tut ? '<p>ここでは雑魚も竜も出ない。残り時間が 0 になると終わる。</p>' : '')
       // オートコレクトを持っていれば入れ方を、まだなら買える場所を添える
       + (g.stats.autoPick > 0 ? '<p>強化が次々に来るので、<b class="nw">オートコレクト推奨</b>。レベルアップの画面の AUTO で ON になる。</p>' : '<p>強化が次々に来るので、<b class="nw">オートコレクト推奨</b>（上位工房で解放）。</p>'), '始める');
   }
