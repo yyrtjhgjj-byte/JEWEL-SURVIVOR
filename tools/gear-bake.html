@@ -17,7 +17,11 @@ window.spots = spots;
 OBJS.case_0 = { ...CASE, frag: caseFrag(false) };
 OBJS.case_1 = { ...CASE, frag: caseFrag(true) };
 window.prop = (id, w, h) => { cur = lootStart(id, w, h); return OBJS[id].spp; };
-window.wellDone = () => image(cur.read(), 0.92);
+window.wellDone = () => { const r = cur.read(); for (const m of mixed) { for (let i = 0; i < r.a.length; i++) r.a[i] += m.a[i]; r.n += m.n; } return image(r, 0.92); };
+// 分けて描いた分：raw で取り出し、mix でほかのタブの分を足す
+const mixed = [];
+window.raw = () => { const r = cur.read(), u = new Uint8Array(r.a.buffer); let s = ''; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode(...u.subarray(i, i + 32768)); return { b: btoa(s), n: r.n }; };
+window.mix = ({ b, n }) => { mixed.push({ a: new Float32Array(Uint8Array.from(atob(b), (c) => c.charCodeAt(0)).buffer), n }); };
 let cur;
 window.begin = (kind, id, s) => { cur = start(kind, id, s); };
 window.add = (k, seed) => cur.add(k, seed);
