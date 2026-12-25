@@ -399,6 +399,23 @@ STAGES.push({
     { t: 105, type: 'elite', enemy: 'golem' }, { t: 130, type: 'swarm', enemy: 'bat', n: 70 }, { t: 150, type: 'elite', enemy: 'leadknight' }, { t: 180, type: 'boss', enemy: 'zmey' },
   ],
   finalBoss: 'zmey',
+}, {
+  // 名前は、ペルーダ（la Velue）のいちばん古い記録『La Velue, Légende sarthoise』（1889 年、ル・マン）の一節。英語名の欄はその原文。
+  // pair：箱が 2 つ出て、開けられるのは片方だけ（hazards5.js）
+  id: 'huisne', no: 25, chapter: 5, name: '其の一刺し、死に至る', en: 'dont la piqûre était mortelle', count: true, time: 180,
+  desc: '毒針の獣が棲む川。2 つの宝箱は片方だけ開く。',
+  hazard: 'nest', rubble: 'ark', pair: true, hazardText: '瓦礫・2 つの宝箱', hp: 5.2, dmg: 3.2, reward: 50000, bgm: 'dragon', finalBgm: 'peluda',
+  pal: { bg: '#0a140c', grid: '130,210,110', mark: '180,240,140', dust: '215,250,190', glow: 'rgba(90,190,60,0.2)', accent: '#a8e05a' },
+  tint: '#4a7a34',
+  waves: [
+    [0, ['bat', 'slime'], 70, 9], [20, ['bat', 'slime', 'ghost'], 105, 13], [45, ['ghost', 'toge', 'bat', 'slime'], 140, 16],
+    [80, ['golem', 'toge', 'ghost', 'bat', 'hiki'], 175, 19], [125, ['knight', 'golem', 'toge', 'bat', 'hiki'], 210, 22],
+  ],
+  events: [
+    { t: 18, type: 'elite', enemy: 'toge' }, { t: 40, type: 'swarm', enemy: 'bat', n: 40 }, { t: 60, type: 'elite', enemy: 'hiki' }, { t: 85, type: 'ring', enemy: 'toge', n: 40 },
+    { t: 105, type: 'elite', enemy: 'golem' }, { t: 130, type: 'swarm', enemy: 'bat', n: 70 }, { t: 150, type: 'elite', enemy: 'knight' }, { t: 180, type: 'boss', enemy: 'peluda' },
+  ],
+  finalBoss: 'peluda',
 });
 
 // 12分ステージの 540秒前後はボス戦なので軽めに
@@ -458,6 +475,7 @@ const RUN = {
   coagulatio: [5.2, 2.5, [115, 450, 9010], [605, 910, 5170]],
   otoshi: [4, 2.4, [2000], [2000]],
   puchai: [4.4, 2.5, [3000], [3000]],
+  huisne: [4.8, 2.6, [4200], [4200]],
 };
 for (const st of STAGES) {
   const [hp, dmg, boss, rush] = RUN[st.id];

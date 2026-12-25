@@ -11,7 +11,8 @@ import { isBiz2, fromOld, runBoost } from './biz.js';
 import { checkPast } from './rebirth.js';
 import { ACHIEVEMENTS, CHAR_IDS, GEMS, ENEMIES, SHOP, UPPER_SHOP, shopCost, refundCut } from './data.js';
 import { openByGem } from './atelier.js';
-import { addGear } from './gear.js';
+import { addGear, revealGear } from './gear.js';
+import { refreshNav } from './menu.js';
 import { STAGES, STAGE_BY_ID, stageTag, GATES, GATE_NAME, gateOpen, noteOpened, openedBefore, showable, HEAT_MAX, heatTop, heatJump } from './stages.js';
 import { starSprite, clearEnemySprites, warmEnemySprites, readyBossArt, playerArt } from './render.js';
 import { dropBossArt } from './boss-art.js';
@@ -398,9 +399,12 @@ function recoverPendingRun() {
   if (!res || typeof res !== 'object' || !res.stageId) { delete save.pendingRun; return; }
   const settle = () => {
     const r = settleRun(res, !!res.cleared);
-    const got = [r.coinsEarned > 0 && `+${r.coinsEarned} コイン`, r.gear && `アクセサリー ${r.gear.items.length} 個`].filter(Boolean);
-    if (got.length) setTimeout(() => UI.toast('中断したプレイの報酬を反映', got.join('・'), 'RECOVERED'), 600);
-    UI.pendingUnlocks();
+    const after = () => {
+      if (r.coinsEarned > 0) setTimeout(() => UI.toast('中断したプレイの報酬を反映', `+${r.coinsEarned} コイン`, 'RECOVERED'), 600);
+      UI.pendingUnlocks();
+    };
+    // 手に入れていたアクセサリーは、ここで鑑定する
+    if (r.gear) revealGear(r.gear.items, r.gear.sunk, () => { refreshNav(); after(); }); else after();
   };
   if (res.resume && (!res.cleared || res.endless) && STAGE_BY_ID[res.stageId]) {
     UI.resumePrompt(res, () => {

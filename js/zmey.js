@@ -10,7 +10,7 @@ import { BOSS_ART } from './boss-art.js';
 import { enemySprite, softSprite, starSprite } from './render.js';
 import { inBeam, drawBeamWarn } from './gimmick-kit.js';
 import { rubble } from './rubble.js';
-import { DRAGON } from './duel.js';
+import { DRAGON, descend, coinRain } from './duel.js';
 
 const HEAD = {
   // u：口の位置（画像の幅を 1 とした位置。tools/boss/zmey.js の zmeyMouths）、c：弾の色、cut：落ちる首の絵の中心と大きさ
@@ -167,15 +167,7 @@ AI.zmey = (g, e, dt, dist, mv) => {
   if (!n || !A || n.mode === 'cine') return;
   // BOSS モードの 2 体目から：空から降りてくる
   if (n.mode === 'air') {
-    n.t += dt;
-    n.z = Math.max(0, 1 - Math.max(0, n.t - 0.7) / 0.55);
-    e.air = e.asleep = true; e.invulnT = 0.2;
-    e.x = n.x; e.y = n.y;
-    if (n.z > 0) return;
-    e.air = e.asleep = false; e.invulnT = 0;
-    g.fx.shake(15); g.fx.ring(e.x, e.y + 30, 20, 240, 0.45, '#8affd0', 10); audio.bomb(true);
-    e.nd = { mode: 'roam', t: 0, cd: 1.2, x: e.x, y: e.y };
-    begin(e, 0);
+    if (descend(g, e, dt, '#8affd0')) begin(e, 0);
     return;
   }
   n.t += dt;
@@ -207,10 +199,7 @@ function fall(g, e, lv) {
   n.lv = lv; n.i = 0; n.hold = 1.7; n.cd = 0.2;
   e.sprFrame = lv;
   n.off.push({ f: H.f, x, y, vx: s * 110, vy: -330, a: 0, va: s * 2.6, t: 0 });
-  g.ebullets.forEach((b, i) => { if (i < 90) g.fx.burst(b.x, b.y, '#ffd24a', 2, 90, 0.35, 7); if (i < 60) g.dropPickup('coin', b.x, b.y, randi(2, 5)); });
-  // 落ちたままだと敵弾と紛らわしいので、コインはすぐ自機へ集める
-  for (const k of g.pickups) if (k.kind === 'coin') k.vac = true;
-  g.ebullets.length = g.warns.length = 0;
+  coinRain(g);
   g.fx.screenFlash(0.45, H.hot);
   g.fx.ring(x, y, 12, 300, 0.55, H.hot, 12);
   g.fx.ring(x, y, 8, 170, 0.35, '#ffffff', 7);

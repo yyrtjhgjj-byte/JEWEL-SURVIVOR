@@ -64,6 +64,8 @@ const sign = (v) => (v < 0 ? 'dn' : 'up');
 const stars = (r) => `<span class="gs r${r}">${'★'.repeat(r)}</span>`;
 const pic = (it) => `<img src="${gearImg(it)}" alt="" decoding="async">`;
 const FX = Object.keys(GEAR_FX);
+// 並べ替えと絞り込みに出す効果：もう出ないものは、持っているときだけ
+const fxShown = () => FX.filter((k) => !GEAR_FX[k].off || gearState().list.some((x) => gearVal(x, k)));
 // 泉の恵みの見せ方：★5 が何倍出やすくなっているか
 const blessing = () => gearOdds(gearLevel(1000, 1, gearState().well))[4] / gearOdds(gearLevel(1000))[4];
 // 3 つの合計のシート
@@ -73,6 +75,15 @@ const sumSheet = () => {
     <div class="sht-body sht-grid">${L.map(([k, v]) => `<div class="sht-kv"><span>${GEAR_FX[k].t}</span><b>${pct(v)}</b></div>`).join('') || '<div class="sht-note">まだボーナスはありません</div>'}</div>
     <div class="sht-acts"><button class="btn" data-close>閉じる</button></div>`);
 };
+
+// 入口の台への載せ方：[倍率, 上下のずれ（枠の高さの %）, 宝石]。絵は宝石ごとに広さが違うので、首飾りの鎖・耳飾りの金具・指輪の輪の
+// 大きさと場所がそろうように直す（値は tools/test/gear-seat.js が出す）。先頭の行が、載っていない宝石の分
+const SEAT = {
+  ring: [[1, -14.4, 'labradorite opal amber angelite rhodochrosite moonstone jasper nephrite coral prase turquoise obsidian pectolite'], [1, -16.4, 'emerald kyanite aquamarine tourmaline peridot citrine'], [0.98, -15.4, 'garnet diamond alexandrite topaz redberyl'], [0.96, -14.4, 'ruby sapphire amethyst'], [1.04, -16.4, 'milkyquartz coal'], [0.94, -13.5, 'iolite titanite'], [1.06, -17.3, 'granite'], [1.26, -27, 'malachite']],
+  neck: [[1, 0, 'ruby sapphire labradorite opal amber kyanite tourmaline moonstone jasper granite coal turquoise obsidian pectolite amethyst'], [0.93, -3.5, 'angelite rhodochrosite nephrite milkyquartz coral prase malachite'], [0.97, -1.4, 'emerald aquamarine peridot citrine'], [0.89, -5.5, 'garnet alexandrite redberyl'], [0.91, -4.1, 'diamond topaz'], [0.94, -2.8, 'iolite'], [0.84, -7.6, 'titanite']],
+  ear: [[1, -3.6, 'labradorite opal amber moonstone jasper turquoise obsidian pectolite'], [1.04, -8, 'angelite rhodochrosite nephrite coral prase malachite'], [0.94, -4.5, 'emerald aquamarine peridot citrine'], [0.94, -5.4, 'ruby sapphire amethyst'], [0.98, -11.9, 'garnet alexandrite redberyl'], [0.98, -10, 'diamond topaz'], [0.9, -3.6, 'kyanite tourmaline'], [1.02, -3.7, 'granite coal'], [1.04, -8.3, 'milkyquartz'], [0.98, -5.7, 'iolite'], [1.02, -12, 'titanite']],
+};
+const seated = (it) => { const [k, y] = SEAT[it.s].find((x) => x[2].split(' ').includes(it.g)) || SEAT[it.s][0]; return `<span class="gw-set"><i><img src="${gearImg(it)}" alt="" style="transform:translateY(${y}%) scale(${k})"></i></span>`; };
 
 // 入口：3 つの枠と真ん中の泉だけ（ユーザーの指定）。枠を押すと着けるものの一覧へ、泉を押すと捨てるものの一覧へ移る。
 // toss は、一覧で選んだ、これから泉に落ちるもの
@@ -95,7 +106,7 @@ export function showGear(toss = null) {
   for (const s of GEAR_SLOTS) {
     const it = byId(g.on[s]), b = $(`.gw-slot.${s}`, node);
     b.classList.add(it ? `r${it.r}` : 'none');
-    b.innerHTML = `${it ? `<i class="ray"></i>${pic(it)}` : ''}<span class="pl">${it ? stars(it.r) : GEAR_SLOT_NAME[s]}</span>${gearFresh(s) ? '<b class="mn-badge">NEW</b>' : ''}`;
+    b.innerHTML = `${it ? `<i class="ray"></i>${seated(it)}` : ''}<span class="pl">${it ? stars(it.r) : GEAR_SLOT_NAME[s]}</span>${gearFresh(s) ? '<b class="mn-badge">NEW</b>' : ''}`;
   }
   $('#gwbless', node).innerHTML = g.well ? `泉の恵み<b>×${blessing().toFixed(3)}</b>` : '泉を押して<br>要らないものを投げる';
   // 弧を描いて飛び、水に落ちると輪が広がる
@@ -230,7 +241,7 @@ function sortSheet(v, done) {
     const draw = () => setHTML(sh, `<div class="sht-head"><div class="sht-name">並べ替え</div></div>
       <div class="sht-body gl-sheet"><div class="gl-two">${['rank', 'new'].map((k) => `<button class="chip ${v.by === k ? 'on' : ''}" data-by="${k}">${SORT_NAME[k]}</button>`).join('')}</div>
         <h4>効果で並べる<small>選んだ順に優先（${SORT_FX} つまで）</small></h4>
-        <div class="gl-two">${FX.map((k) => { const n = v.by === 'fx' ? v.fx.indexOf(k) : -1; return `<button class="chip ${n >= 0 ? 'on' : ''}" data-fx="${k}">${n >= 0 ? `<b>${n + 1}</b>` : ''}${GEAR_FX[k].t}</button>`; }).join('')}</div></div>
+        <div class="gl-two">${fxShown().map((k) => { const n = v.by === 'fx' ? v.fx.indexOf(k) : -1; return `<button class="chip ${n >= 0 ? 'on' : ''}" data-fx="${k}">${n >= 0 ? `<b>${n + 1}</b>` : ''}${GEAR_FX[k].t}</button>`; }).join('')}</div></div>
       <div class="sht-acts"><button class="btn big primary" data-ok>決定</button></div>`);
     draw();
     sh.addEventListener('click', (e) => {
@@ -258,7 +269,7 @@ function filterSheet(v, match, pool, done) {
       const P = pool(), gems = Object.keys(GEMS).map((id) => [id, P.filter((x) => x.g === id).length]).filter(([, n]) => n), top = sh.querySelector('.gl-sheet') ? sh.querySelector('.gl-sheet').scrollTop : 0;
       setHTML(sh, `<div class="sht-head"><div class="sht-name">絞り込み</div></div>
         <div class="sht-body gl-sheet"><h4>レア度</h4><div class="gl-row">${[1, 2, 3, 4, 5, 6].filter((r) => r < 6 || P.some((x) => x.r === 6)).map((r) => `<button class="chip r${r} ${f.r.includes(r) ? 'on' : ''}" data-r="${r}">★${r}</button>`).join('')}</div>
-          <h4>効果</h4><div class="gl-two">${FX.map((k) => `<button class="chip ${f.fx.includes(k) ? 'on' : ''}" data-fx="${k}">${GEAR_FX[k].t}</button>`).join('')}</div>
+          <h4>効果</h4><div class="gl-two">${fxShown().map((k) => `<button class="chip ${f.fx.includes(k) ? 'on' : ''}" data-fx="${k}">${GEAR_FX[k].t}</button>`).join('')}</div>
           ${f.fx.length > 1 ? `<div class="gl-need"><span>選んだ効果のうち</span>${f.fx.slice(0, 5).map((_, i) => `<button class="chip ${Math.min(f.need, f.fx.length) === i + 1 ? 'on' : ''}" data-need="${i + 1}">${i + 1 === f.fx.length ? 'すべて' : `${i + 1} つ以上`}</button>`).join('')}</div>` : ''}
           <h4>状態</h4><div class="gl-two">${[['lock', 1, '鍵をかけた'], ['lock', 2, '鍵なし'], ['worn', 1, '着用中'], ['worn', 2, '着用していない']].map(([k, n, t]) => `<button class="chip ${f[k] === n ? 'on' : ''}" data-st="${k}" data-n="${n}">${t}</button>`).join('')}</div>
           <h4>宝石</h4><div class="gl-gems">${gems.map(([id, n]) => `<button class="${f.g.includes(id) ? 'on' : ''}" data-g="${id}"><img src="${gemIcon(id, 64)}" alt="${GEMS[id].jp}"><small>${n}</small></button>`).join('')}</div></div>
@@ -366,21 +377,8 @@ export function revealGear(items, sunk = [], done = () => {}) {
   });
   return ov;
 }
-// リザルトの帯：手に入れた分のケースが並び、押すと鑑定が開く。鑑定したら中身の絵に変わり、もう押せない。got：{ items, sunk }
-export function gearStrip(got) {
-  const items = got.items.slice().sort((a, b) => a.r - b.r), N = 8;
-  const b = el(`<button class="gw-strip"><span class="gw-sl">アクセサリー<b>×${fmt(items.length)}</b></span><span class="gw-sc">${items.slice(-N).map((it) => `<i class="r${it.r}">${caseImg(0)}<i class="seam"></i></i>`).join('')}</span><span class="gw-sg">鑑定 ›</span></button>`);
-  b.onclick = () => {
-    if (b.classList.contains('done')) return;
-    audio.select();
-    revealGear(got.items, got.sunk, () => {
-      b.classList.add('done');
-      $('.gw-sc', b).innerHTML = items.slice(-N).map((it) => `<i class="r${it.r}">${pic(it)}</i>`).join('');
-      $('.gw-sg', b).textContent = '';
-    });
-  };
-  return b;
-}
+// リザルトの帯：鑑定した中身の絵が並ぶ（多いときは★の高い 8 個）
+export const gearStrip = (items) => el(`<div class="gw-strip"><span class="gw-sl">アクセサリー<b>×${fmt(items.length)}</b></span><span class="gw-sc">${items.slice().sort((a, b) => a.r - b.r).slice(-8).map((it) => `<i class="r${it.r}">${pic(it)}</i>`).join('')}</span></div>`);
 // 1 つを大きく見せる：ケースが震えて光が漏れ → 開いて光の筋と菱形の破片 → 石が浮かび、★が 1 つずつ刻まれ、効果を数え上げる。
 // 途中で押すと最後まで飛ばし、見せ終わってから押すと閉じる
 function showcase(ov, it) {

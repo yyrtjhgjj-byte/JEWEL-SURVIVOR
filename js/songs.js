@@ -4236,3 +4236,171 @@ song('zmey', () => {
     },
   });
 });
+
+// 針の獣（ペルーダ）：転がる 3 連のジーグ。退治のあと、町が笛と太鼓で踊って祝った言い伝えから、笛と、手回しの弦（ハーディガーディ）の
+// 鳴りっぱなしの 5 度。後半は、水の底をはう低音 → 5 度ずつ落ちて転がり続ける掛け合い → 全音上のサビ
+song('peluda', () => {
+  const c = (s, k = 0) => shift(s, k);
+  const PRE = 'Am Am G E';
+  const A = 'Am D Am G Am D G,E Am C G D Am F G E E';
+  const CH = 'F G Am D Dm G C E F G Am D F G E E';
+  const T1 = `o5 a6 b12 o6 c12 o5 b12 a12 o6 e4 e6 d12 | f+6 e12 d12 e12 f+12 a4 r6 a12 | g6 e12 c12 d12 e12 d6 c12 o5 a4 | b6 o6 c12 d4 o5 g4 b12 a12 g12 |
+          o5 a6 b12 o6 c12 o5 b12 a12 o6 e4 g6 e12 | f+12 e12 d12 f+12 g12 a12 b4 a6 f+12 | g6 f+12 e12 d12 o5 b12 g+6 b12 o6 e4 | o5 a2 r6 e12 g12 a12 b12 |`;
+  const T2 = `o6 c4 e6 g12 g4 e6 c12 | d4 o5 b6 o6 d12 g4 d4 | f+6 g12 a4 f+12 e12 d12 a4 | e4^12 d12 c12 o5 b12 a12 b12 o6 c4 |
+          o6 c6 o5 a12 f4 a12 o6 c12 f12 a4 | b6 a12 g12 a12 b12 d4 g4 | g+4^12 a12 b12 g+6 e12 o5 b4 | o6 e2 r6 e12 f+12 g+12 b12 |`;
+  // 3 度・4 度下
+  const T2L = `o5 g4 o6 c6 e12 e4 c6 o5 g12 | b4 g6 b12 o6 d4 o5 b4 | o6 d6 e12 f+4 d12 c12 o5 a12 o6 f+4 | c4^12 o5 b12 a12 g12 e12 g12 a4 |
+          o5 a6 f12 c4 f12 a12 o6 c12 f4 | g6 f12 d12 f12 g12 o5 b4 o6 d4 | e4^12 f+12 g+12 e6 o5 b12 g+4 | b2 r2 |`;
+  const LCH = `o6 c4^6 d12 f4 e6 d12 | d4^6 o5 b12 g4 b4 | o6 c4 e4 a2 | f+6 e12 f+4 d4 o5 a4 |
+          o5 a4^6 o6 d12 f4 a6 g12 | g4 d4 b4^12 a12 g12 | g4^6 e12 c4 g4 | g+2 e4 b4 |
+          o6 a4^6 g12 a4 f6 g12 | b4^6 a12 g4 d4 | e6 a12 a4^6 b12 o7 c4 | o6 a4 f+4 d6 e12 f+4 |
+          o6 a4 f4 c4 f6 a12 | b4 g4 d4 g6 b12 | o7 e2^6 d12 o6 b4 | g+2 r4 e12 f+12 g+12 |`;
+  const LOW = `o4 a4^6 g12 f4 a4 | b4^6 g12 d4 g4 | a4 o5 c4 e2 | d6 c12 d4 o4 a4 f+4 |
+          o4 f4^6 a12 o5 d4 f6 e12 | d4 o4 b4 o5 g4^12 f12 e12 | e4^6 c12 o4 g4 o5 e4 | e2 o4 b4 o5 g+4 |
+          o5 c4^6 o4 a12 o5 c4 o4 a6 b12 | o5 d4^6 c12 o4 b4 g4 | o5 c6 e12 e4^6 e12 a4 | f+4 d4 o4 a6 b12 o5 d4 |
+          o5 f4 c4 o4 a4 o5 c6 f12 | g4 d4 o4 b4 o5 d6 g12 | g+2^6 e12 e4 | e2 r2 |`;
+  const V = 'Am Bb Am Bb Dm Bb E E';
+  const W = 'Am,Dm G,C F,Bb E Am,Dm G,C F,E E';
+  const C3 = `${shift(CH.replace(/ E$/, ''), 2)} E`;
+  const cut = (x) => x.replace(/g\+2 r4 e12 f\+12 g\+12 \|\s*$|e2 r2 \|\s*$/, '');
+  // 転がる節：となりの音を行って戻る形を、5 度ずつ落とす
+  const R1 = `o6 a12 g+12 a12 e12 d12 e12 f12 e12 f12 d12 c+12 d12 | g12 f+12 g12 d12 c12 d12 e12 d12 e12 c12 o5 b12 o6 c12 | f12 e12 f12 c12 o5 b12 o6 c12 d12 c12 d12 o5 b-12 a12 b-12 | b12 o6 d12 e12 g+12 a12 b12 g+4 e4 |`;
+  const R2 = `o6 a12 g+12 a12 e12 d12 e12 f12 e12 f12 d12 c+12 d12 | g12 f+12 g12 d12 c12 d12 e12 d12 e12 c12 o5 b12 o6 c12 | f12 g12 a12 c12 d12 f12 e12 f+12 g+12 b12 a12 g+12 | o7 e4 o6 b4 g+12 f+12 e12 f+12 g+12 b12 |`;
+  const down = (x) => x.replace(/o(\d)/g, (_, n) => `o${n - 1}`);
+  const GAL = 'X6 x12 x12 x12 x12 X6 x12 x12 x12 x12';
+  const OPEN = 'X4 x6 X12 X4 x12 x12 x12';
+  const CREEP = 'X4 r6 x12 r6 x12 x12 x12 x12';
+  const DRN = (a, b) => `{${a} ${b}}6 {${a} ${b}}12 {${a} ${b}}12 {${a} ${b}}12 {${a} ${b}}12 {${a} ${b}}6 {${a} ${b}}12 {${a} ${b}}4 |`;
+  const JIG = [0, 1, 2, 3, 2, 1, 0, 1, 2, 4, 3, 2];
+  const S24 = 'r4 v12 s4 r4 s4 |';
+  const SH = 'r4 v12 s6 v8 s12 r4 v12 s6 v8 s12 |';
+  const SF = 'r4 v12 s4 v11 s12 s12 s12 v12 t12 m12 f12 |';
+  const SFF = 'v10 s12 s12 s12 v11 s12 s12 s12 v12 t12 t12 t12 m12 f12 f12 |';
+  const K6 = 'v12 k6 k12 k4 k6 k12 k4 |';
+  const KG = 'v11 k6 k12 k12 k12 k12 k6 k12 k12 k12 k12 |';
+  const KR = 'v11 k12 k12 k12 k12 k12 k12 k12 k12 k12 k12 k12 k12 |';
+  const H6 = 'v8 h6 h12 o6 h12 h6 h12 o6 h12 |';
+  const HC = 'v11 c4 v8 o6 h12 h6 h12 o6 h12 |';
+  const HO = 'v8 o4 o4 o4 o4 |';
+  const HOC = 'v12 c4 v8 o4 o4 o4 |';
+  // 祭りの長い太鼓
+  const TB = 'v10 m6 m12 t12 m12 m12 m6 m12 t4 |';
+  SONGS.peluda = {
+    bpm: 174,
+    melody: ['ff', 'vn', 'ld'],
+    chords: c(`${PRE} ${A} ${CH}`),
+    reverb: { size: 0.62, damp: 0.42 },
+    gain: 0.78,
+    ch: [
+      { id: 'ff', type: 'inst', pan: -0.1, rev: 0.26, poly: 2, gain: 1.25, mml: `
+        @dizi q7 v13 r1 | r2 r6 o5 e12 g12 a12 b12 | o6 d6 o5 b12 g12 b12 o6 d12 g4 f+6 d12 | e12 f+12 g+12 a12 g+12 f+12 e4 b4 | L
+        v14 ${T1} ${T2}
+        v9 ${arp(c(CH), { lo: 76, pat: JIG, len: 12 })}` },
+      { id: 'vn', type: 'inst', pan: 0.22, rev: 0.28, poly: 3, gain: 0.95, mml: `
+        @violin q8 [r1 |]4 L
+        [r1 |]4 v12 ${down(T1).split('|').slice(4, 8).join('|')}| v13 ${T2L}
+        v13 ${LCH}` },
+      { id: 'ld', type: 'inst', pan: 0.05, rev: 0.2, poly: 2, gain: 2.1, drive: 5, mml: `
+        @glead q8 [r1 |]4 L
+        [r1 |]7 r2 r4 v13 o4 e12 g12 b12 | v13 ${down(T2)}
+        v14 ${down(LCH)}` },
+      { id: 'hg', type: 'inst', pan: -0.4, rev: 0.14, poly: 4, gain: 0.9, mml: `
+        @bando q7 v12 ${rep(DRN('o3a', 'o4e'), 2)} ${DRN('o3g', 'o4d')} ${DRN('o3e', 'o3b')} L
+        v11 ${blocks(c(A), { lo: 52, rh: ['6', '12', '12', '12', '12', '6', '12', '4'], rh2: ['6', '12', '12', '12', '12'] })}
+        v9 ${blocks(c(CH), { lo: 57 })}` },
+      { id: 'cho', type: 'inst', pan: 0, rev: 0.5, poly: 8, gain: 0.48, mml: `
+        @cho q8 v11 ${blocks(c(PRE), { lo: 45 })} L
+        [r1 |]8 v9 ${blocks(c(A).split(' ').slice(8).join(' '), { lo: 48 })}
+        v12 @cha ${blocks(c(CH), { lo: 60 })}` },
+      { id: 'br', type: 'inst', pan: -0.25, rev: 0.28, poly: 4, gain: 1.1, mml: `
+        @brs q7 v12 o3 {a > e}6 {< a > e}12 r4 r2 | o3 {a > e}6 {< a > e}12 r4 r2 | o3 {g > d}4 r2. | o3 {e b}4 r4 {e b}4 {e b}4 | L
+        [r1 |]7 r2 v12 o4 {c e}6 {c e}12 {d g}4 | [r1 |]6 q8 o4 {e g+}1 | {e b}2 r2 |
+        v12 ${LOW}` },
+      { id: 'g1', type: 'inst', pan: -0.7, rev: 0.06, poly: 3, gain: 1.45, drive: 7, mml: `
+        v13 ${chug(c('Am Am'), 'X6 X12 r4 X6 X12 r4')} ${chug(c('G E'), GAL)} L
+        ${chug(c(A), GAL)}
+        ${chug(c(CH), OPEN)}` },
+      { id: 'g2', type: 'inst', pan: 0.7, rev: 0.06, poly: 3, gain: 1.45, drive: 6, mml: `
+        v13 D7 ${chug(c('Am Am'), 'X6 X12 r4 X6 X12 r4')} ${chug(c('G E'), GAL)} L
+        ${chug(c(A), GAL)}
+        ${chug(c(CH), OPEN)}` },
+      { id: 'bs', type: 'inst', pan: 0, rev: 0, poly: 2, gain: 0.8, mml: `
+        @ebass q6 v13 ${bass(c('Am Am'), 'R6 R12 r4 R6 R12 r4', { lo: 28, hi: 40 })} ${bass(c('G E'), 'R6 R12 R6 R12 R6 R12 R6 R12', { lo: 28, hi: 40 })} L
+        ${bass(c(A), 'R6 R12 F6 R12 R6 R12 F6 O12', { lo: 28, hi: 40 })}
+        ${bass(c(CH), 'R6 R12 R6 O12 R6 R12 F6 O12', { lo: 28, hi: 40 })}` },
+      { id: 'kk', type: 'perc', pan: 0, rev: 0.05, gain: 1.1, mml: `
+        v13 k6 k12 r4 k6 k12 r4 | k6 k12 r4 k6 k12 r4 | ${K6} ${KR} L
+        ${rep(KG, 7)} ${KR} ${rep(KG, 7)} ${KR}
+        ${rep(KR, 3)} ${KG} ${rep(KR, 3)} ${KG} ${rep(KR, 3)} ${KG} ${rep(KR, 4)}` },
+      { id: 'sn', type: 'perc', pan: 0, rev: 0.14, gain: 1.7, mml: `
+        ${TB} ${TB} ${S24} ${SFF} L
+        ${rep(SH, 7)} ${SF} ${rep(SH, 7)} ${SFF}
+        ${rep(S24, 7)} ${SF} ${rep(S24, 7)} ${SFF}` },
+      { id: 'tb', type: 'perc', pan: -0.2, rev: 0.2, gain: 1.3, mml: `
+        r1 | r1 | ${TB} r1 | L
+        ${rep(TB, 16)}
+        [r1 |]16` },
+      { id: 'hh', type: 'perc', pan: 0.12, rev: 0.12, gain: 2, mml: `
+        v12 c4 r2. | r1 | ${HOC} v10 c2 c2 | L
+        ${HC} ${rep(H6, 7)} ${HC} ${rep(H6, 7)}
+        ${HOC} ${rep(HO, 3)} ${HOC} ${rep(HO, 3)} ${HOC} ${rep(HO, 3)} ${HOC} ${rep(HO, 3)}` },
+    ],
+  };
+  more('peluda', {
+    chords: c(`${V} ${W} ${C3}`),
+    ch: {
+      ff: `
+        [r1 |]4 v11 o5 d2 f4 e6 d12 | f2 d4 o4 b-4 | o5 e4^6 f12 e4 d4 | e2 r6 b12 o6 d12 e12 g+12 |
+        v14 ${R1} v11 ${down(R2).split('|').slice(0, 3).join('|')}| r1 |
+        v10 ${arp(c(C3), { lo: 78, pat: JIG, len: 12 })}`,
+      vn: `
+        v12 o4 a2 e4 g6 a12 | b-2 f4 d4 | e4^6 g12 a4 o5 c4 | o4 b-2. a6 g12 | a2 f4 d4 | f2 b-2 | b1& | b2 r2 |
+        v10 ${down(R1)} v13 ${R2}
+        v14 k2 ${cut(LCH)} k0 o6 g+2 r4 e12 f+12 g+12 |`,
+      ld: `
+        [r1 |]8
+        [r1 |]4 v14 ${down(R2)}
+        v14 k2 ${down(cut(LCH))} k0 o5 g+2 r4 e12 f+12 g+12 |`,
+      hg: `
+        v9 ${rep(DRN('o3a', 'o4e'), 1)} ${DRN('o3b-', 'o4f')} ${DRN('o3a', 'o4e')} ${DRN('o3b-', 'o4f')} ${DRN('o3d', 'o3a')} ${DRN('o3b-', 'o4f')} ${DRN('o3e', 'o3b')} ${DRN('o3e', 'o3b')}
+        v11 ${blocks(c(W), { lo: 52, rh: ['6', '12', '12', '12', '12', '6', '12', '4'], rh2: ['6', '12', '12', '12', '12'] })}
+        v10 ${blocks(c(C3), { lo: 59 })}`,
+      cho: `
+        @cho v13 ${blocks(c(V), { lo: 45 })}
+        v9 ${blocks(c(W), { lo: 48 })}
+        @cha v13 ${blocks(c(C3), { lo: 62 })}`,
+      br: `
+        [r1 |]6 v11 o3 {e b}1 | {e b}2 o4 {e g+}2 |
+        [r1 |]3 v12 o4 {e g+}4 r4 {e b}4 r4 | [r1 |]3 v13 {e g+}4 {e b}4 {g+ > e}2 |
+        v13 k2 ${cut(LOW)} k0 o4 e2 r2 |`,
+      g1: `
+        ${chug(c(V), CREEP)}
+        ${chug(c(W), GAL)}
+        ${chug(c(C3), OPEN)}`,
+      g2: `
+        ${chug(c(V), CREEP)}
+        ${chug(c(W), GAL)}
+        ${chug(c(C3), OPEN)}`,
+      bs: `
+        ${bass(c(V), 'R4 r6 R12 R6 R12 F6 O12', { lo: 28, hi: 40 })}
+        ${bass(c(W), 'R6 R12 F6 R12 R6 R12 F6 R12', { lo: 28, hi: 40 })}
+        ${bass(c(C3), 'R6 R12 R6 O12 R6 R12 F6 O12', { lo: 28, hi: 40 })}`,
+      kk: `
+        ${rep('v12 k4 r6 k12 r6 k12 k6 k12 |', 7)} ${KR}
+        ${rep(KG, 3)} ${KR} ${rep(KG, 3)} ${KR}
+        ${rep(KR, 3)} ${KG} ${rep(KR, 3)} ${KG} ${rep(KR, 3)} ${KG} ${rep(KR, 3)} v12 k4 k4 k12 k12 k12 k4 |`,
+      sn: `
+        ${rep('r2 v13 s4 r4 |', 6)} r2 v12 s4 s4 | ${SFF}
+        ${rep(SH, 3)} ${SF} ${rep(SH, 3)} ${SFF}
+        ${rep(S24, 7)} ${SF} ${rep(S24, 7)} v12 s4 s4 t12 t12 m12 f4 |`,
+      tb: `
+        [r1 |]4 ${rep('v9 f4 r6 m12 r4 f4 |', 4)}
+        ${rep(TB, 8)}
+        [r1 |]16`,
+      hh: `
+        ${HOC} ${rep('v7 h4 h4 h4 h4 |', 3)} ${HOC} ${rep('v7 h4 h4 h4 h4 |', 3)}
+        ${HC} ${rep(H6, 3)} ${HC} ${rep(H6, 3)}
+        ${HOC} ${rep(HO, 3)} ${HOC} ${rep(HO, 3)} ${HOC} ${rep(HO, 3)} ${HOC} ${rep(HO, 2)} v12 c4 c4 c2 |`,
+    },
+  });
+});

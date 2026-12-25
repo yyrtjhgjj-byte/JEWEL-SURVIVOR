@@ -119,9 +119,70 @@ function riven(x, r, k) {
   for (let i = 0; i < 5 + k * 4; i++) { const a = r() * TAU, d = 26 + r() * 22; x.save(); x.translate(Math.cos(a) * d, 14 + Math.sin(a) * d * 0.42); x.rotate(r() * TAU); poly(x, [[-8, 0], [0, -2.4], [9, 0.4], [0, 2.2]]); x.fillStyle = i % 2 ? '#d8b070' : C[1]; x.fill(); x.lineWidth = 1.2; x.strokeStyle = '#0c0806'; x.stroke(); x.restore(); }
 }
 
+// ---- 針の獣（ペルーダ）：住みかの橋・乗せてもらえなかった方舟・あふれた川に壊された水車
+const leaf = (x, cx, cy, s, a, c) => { x.save(); x.translate(cx, cy); x.rotate(a); poly(x, [[0, -s], [s * 0.42, -s * 0.36], [s, -s * 0.3], [s * 0.52, s * 0.2], [s * 0.3, s * 0.8], [0, s * 0.42], [-s * 0.3, s * 0.8], [-s * 0.52, s * 0.2], [-s, -s * 0.3], [-s * 0.42, -s * 0.36]]); x.fillStyle = c; x.fill(); x.lineWidth = 0.9; x.strokeStyle = '#0a1a06'; x.stroke(); x.strokeStyle = 'rgba(220,255,170,0.5)'; x.lineWidth = 0.7; x.beginPath(); x.moveTo(0, -s * 0.8); x.lineTo(0, s * 0.3); x.stroke(); x.restore(); };
+const IVY = ['#2c5c1a', '#3f7c22', '#5a9e2e', '#7cc23e'];
+// ツタの絡む石橋
+function bridge(x, r, k) {
+  const n = 9, R0 = 25, R1 = 45, cy = 20, up = [n, 5, 2][k];
+  x.lineJoin = 'round';
+  // 散った石
+  for (let i = 0; i < 3 + k * 3; i++) { const a = r() * TAU, d = 22 + r() * 24, cx = Math.cos(a) * d, y = 12 + Math.sin(a) * d * 0.45, s = 6 + r() * 5; poly(x, [[cx - s, y - s * 0.4], [cx - s * 0.2, y - s * 0.9], [cx + s, y - s * 0.5], [cx + s * 0.9, y + s * 0.5], [cx - s * 0.8, y + s * 0.6]]); x.fillStyle = lin(x, cx - s, y - s, cx + s, y + s, '#9aa090', '#4a5046'); x.fill(); x.lineWidth = 1.8; x.strokeStyle = '#0c100a'; x.stroke(); }
+  for (let i = 0; i < up; i++) {
+    const a0 = Math.PI + (i / n) * Math.PI + 0.02, a1 = Math.PI + ((i + 1) / n) * Math.PI - 0.02, p = (R, a) => [Math.cos(a) * R, cy + Math.sin(a) * R], q = [p(R0, a0), p(R1 + (i % 2) * 3, a0), p(R1 + (i % 2) * 3, a1), p(R0, a1)], l = 0.5 - 0.5 * Math.cos(a0 + 0.6);
+    // 厚み
+    poly(x, q.map(([a, b]) => [a + 3, b + 6])); x.fillStyle = '#23281f'; x.fill(); x.lineWidth = 2; x.strokeStyle = '#0c100a'; x.stroke();
+    poly(x, q); x.fillStyle = lin(x, q[1][0], q[1][1], q[3][0], q[3][1], ['#b8bda8', '#8c927e'][l > 0.5 ? 0 : 1], '#565c4c'); x.fill(); x.stroke();
+    x.strokeStyle = 'rgba(240,250,220,0.35)'; x.lineWidth = 1; x.beginPath(); x.moveTo(q[1][0] * 0.96, cy + (q[1][1] - cy) * 0.96); x.lineTo(q[2][0] * 0.96, cy + (q[2][1] - cy) * 0.96); x.stroke();
+  }
+  // 垂れるツタ
+  for (let i = 0; i < [7, 4, 2][k]; i++) {
+    const a = Math.PI * (1.08 + i * 0.125), x0 = Math.cos(a) * 45, y0 = cy + Math.sin(a) * 45, L = 16 + r() * 20;
+    x.strokeStyle = '#1c3a10'; x.lineWidth = 1.8; x.beginPath(); x.moveTo(x0, y0); x.quadraticCurveTo(x0 + 5, y0 + L * 0.5, x0 - 1 + r() * 5, y0 + L); x.stroke();
+    for (let j = 0; j < 4; j++) leaf(x, x0 + (r() - 0.5) * 12, y0 + (j / 3) * L, 5 + r() * 2.6, (r() - 0.5) * 2 + 2.6, IVY[(i + j) % 4]);
+  }
+  for (let i = 0; i < 5; i++) leaf(x, (r() - 0.5) * 80, 14 + r() * 14, 4.6 + r() * 2.4, r() * TAU, IVY[i % 4]);
+}
+// 方舟の残骸：湾曲した肋材と、割れた舷側板
+function ark(x, r, k) {
+  const C = ['#1a100a', '#5a3a20', '#a87a48'];
+  const rib = (x0, h, t) => { x.beginPath(); x.moveTo(x0 - 4, 18); x.quadraticCurveTo(x0 - 13 + t, -h * 0.4, x0 + 6 + t, -h); x.lineTo(x0 + 13 + t, -h + 3); x.quadraticCurveTo(x0 - 4 + t, -h * 0.4, x0 + 5, 19); x.closePath(); x.fillStyle = lin(x, x0 - 12, 0, x0 + 12, 0, C[2], C[1], C[0]); x.fill(); x.lineWidth = 2; x.strokeStyle = '#0c0704'; x.lineJoin = 'round'; x.stroke(); };
+  [-34, -17, 0, 17, 34].slice(0, [5, 4, 2][k]).forEach((q, i) => rib(q, [40, 50, 56, 50, 38][i] * (1 - k * 0.24), 2 - i));
+  // 板：舳先へ向かって反り上がる
+  const N = [4, 2, 1][k];
+  for (let i = 0; i < N; i++) {
+    const y = 16 - i * 12, x1 = 46 - (i % 2) * 14 - k * 10, w = 9.5;
+    x.beginPath(); x.moveTo(-48 + i * 3, y - 6 - i * 2); x.quadraticCurveTo(-10, y + 5, x1, y - 2); x.lineTo(x1 + 3, y - 2 - w * 0.45); x.lineTo(x1 - 4, y - w * 0.8); x.lineTo(x1 + 1, y - w - 2); x.quadraticCurveTo(-10, y + 5 - w, -48 + i * 3, y - 6 - i * 2 - w); x.closePath();
+    x.fillStyle = lin(x, 0, y - w, 0, y + 4, '#c49a62', '#7a5028', '#3a2210'); x.fill(); x.lineWidth = 2; x.strokeStyle = '#0c0704'; x.stroke();
+    x.strokeStyle = 'rgba(30,14,4,0.55)'; x.lineWidth = 1; x.beginPath(); x.moveTo(-42 + i * 3, y - 10 - i * 2); x.quadraticCurveTo(-8, y + 1, x1 - 6, y - 6); x.stroke();
+    // 木釘と、継ぎ目の瀝青
+    for (const q of [-34, -17, 0, 17]) if (q < x1 - 6) { x.fillStyle = '#1a0d05'; x.beginPath(); x.arc(q, y - 5 + (Math.abs(q) < 20 ? 2.4 : -0.5), 1.7, 0, TAU); x.fill(); }
+  }
+  // 流れ着いた綱
+  if (k < 2) { x.strokeStyle = '#0c0704'; x.lineWidth = 5; const rope = () => { x.beginPath(); x.moveTo(24, -30 + k * 14); x.quadraticCurveTo(46, -8, 34, 14); x.quadraticCurveTo(26, 26, 40, 24); x.stroke(); }; rope(); x.strokeStyle = '#d8bc84'; x.lineWidth = 2.8; rope(); }
+  for (let i = 0; i < 4 + k * 3; i++) { const a = r() * TAU, d = 28 + r() * 18; x.save(); x.translate(Math.cos(a) * d, 14 + Math.sin(a) * d * 0.42); x.rotate(r() * TAU); poly(x, [[-9, -1.6], [7, -2.4], [10, 0], [-8, 2]]); x.fillStyle = i % 2 ? '#a87a48' : '#5a3a20'; x.fill(); x.lineWidth = 1.2; x.strokeStyle = '#0c0704'; x.stroke(); x.restore(); }
+}
+// 壊れた水車
+function mill(x, r, k) {
+  const R = 36, cx = 0, cy = -6, n = 10, from = -2.6, len = [TAU, 3.9, 2][k], C = '#0c0704', tall = 0.92;
+  const at = (a, q) => [cx + Math.cos(a) * q, cy + Math.sin(a) * q * tall];
+  soft(x, 0, 6, 56, 'rgba(90,220,200,0.2)');
+  x.lineJoin = 'round'; x.lineCap = 'butt';
+  const arc = (q, w, c) => { x.beginPath(); for (let i = 0; i <= 40; i++) x.lineTo(...at(from + (i / 40) * len, q)); x.lineWidth = w; x.strokeStyle = c; x.stroke(); };
+  // 羽根板
+  for (let i = 0; i < n; i++) { const a = from + (i / n) * TAU; if (a - from > len - 0.1) continue; const [x0, y0] = at(a, R - 5), [x1, y1] = at(a, R + 10), px = -Math.sin(a) * 6, py = Math.cos(a) * 6 * tall; poly(x, [[x0 - px, y0 - py], [x1 - px, y1 - py], [x1 + px, y1 + py], [x0 + px, y0 + py]]); x.fillStyle = lin(x, x0 - px, y0 - py, x0 + px, y0 + py, '#b08450', '#4e3018'); x.fill(); x.lineWidth = 1.8; x.strokeStyle = C; x.stroke(); }
+  for (const q of [R, R - 14]) { arc(q, 7.5, C); arc(q, 4.4, '#8a5e30'); arc(q - 0.8, 1.3, '#d0a468'); }
+  for (let i = 0; i < 5; i++) { const a = from + ((i + 0.5) / 5) * TAU; if (a - from > len) continue; const p = at(a, R); for (const [w, c] of [[7, C], [4, '#7a5028'], [1.2, '#c49a62']]) { x.beginPath(); x.moveTo(cx, cy); x.lineTo(...p); x.lineWidth = w; x.strokeStyle = c; x.stroke(); } }
+  x.beginPath(); x.arc(cx, cy, 7.5, 0, TAU); x.fillStyle = '#5a5f58'; x.fill(); x.lineWidth = 2; x.strokeStyle = C; x.stroke(); x.beginPath(); x.arc(cx - 1.5, cy - 1.5, 2.6, 0, TAU); x.fillStyle = '#aab0a4'; x.fill();
+  // 水草としぶき
+  for (let i = 0; i < 6; i++) { const q = -34 + i * 13 + r() * 5; x.strokeStyle = ['#2f6a2c', '#4a9238'][i % 2]; x.lineWidth = 2.6; x.beginPath(); x.moveTo(q, 28); x.quadraticCurveTo(q + 3, 14, q + (r() - 0.5) * 16, 4 + r() * 8); x.stroke(); }
+  for (let i = 0; i < 4 + k * 4; i++) { const a = r() * TAU, d = 28 + r() * 20; x.save(); x.translate(Math.cos(a) * d, 14 + Math.sin(a) * d * 0.42); x.rotate(r() * TAU); poly(x, [[-8, -2.4], [8, -2], [8, 2], [-8, 2.4]]); x.fillStyle = i % 2 ? '#b08450' : '#6a4220'; x.fill(); x.lineWidth = 1.2; x.strokeStyle = C; x.stroke(); x.restore(); }
+}
+
 // 絵の並びと、掘ったときに飛び散るかけらの色
 const KINDS = {
   stone: [[(x, r, v, k) => stone(x, r, v, k)], [['#a4968a', '#655a52', '#3a332f']]],
+  ark: [[(x, r, v, k) => bridge(x, r, k), (x, r, v, k) => ark(x, r, k), (x, r, v, k) => mill(x, r, k)], [['#9aa090', '#4a5046', '#5a9e2e'], ['#a87a48', '#5a3a20', '#d8bc84'], ['#b08450', '#4e3018', '#6fe0c8']]],
   river: [[(x, r, v, k) => burnt(x, r, k), (x, r, v, k) => frozen(x, r, k), (x, r, v, k) => riven(x, r, k)], [['#3a2c26', '#1c1614', '#ff7a2a'], ['#bdeeff', '#5ab4d4', '#ffffff'], ['#d8b070', '#4a3626', '#ffe95a']]],
 };
 export const rubble = (kind, z, v, k) => bakedArt(`nestrub:${kind}:${v}:${k}`, 76, z, (x) => {

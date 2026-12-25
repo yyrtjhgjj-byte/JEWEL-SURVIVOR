@@ -70,15 +70,14 @@ const ok = (name, v, note = '') => { if (!v) bad++; console.log(`${v ? 'ok ' : '
     await p.click('#quit');
     await p.waitForTimeout(500);
     if (await p.$('#quit')) await p.click('#quit');
-    await p.waitForSelector('.gw-strip', { timeout: 8000 });
-    await p.waitForTimeout(2600);
+    await p.waitForSelector('.gw-rev', { timeout: 8000 });
+    await p.waitForTimeout(1200);
     await shot(p, 'result1');
     const c = await st(p);
     ok('精算で持ち物に入る', c.gear && c.gear.list.length === 6 && !c.pend && c.gear.n === 6);
     ok('解放の演出が控えている', c.q.includes('gear'));
-    await p.click('.gw-strip');
-    await p.waitForTimeout(700);
-    await shot(p, 'result2');
+    // 鑑定を終えるまで、リザルトのボタンは押せない
+    ok('鑑定が先に開き、飛ばして進めない', await p.evaluate(() => { const r = document.querySelector('#again').getBoundingClientRect(), e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!e.closest('.gw-rev'); }));
     await p.click('#gwall');
     await p.waitForSelector('.gw-show', { timeout: 15000 });
     await p.waitForTimeout(500);
@@ -88,12 +87,9 @@ const ok = (name, v, note = '') => { if (!v) bad++; console.log(`${v ? 'ok ' : '
     // ★5 が続けて出ることもある
     for (let i = 0; i < 40 && !await p.evaluate(() => document.querySelector('#gwall').dataset.end); i++) { await p.evaluate(() => { const s = document.querySelector('.gw-show:not(.out)'); if (s) s.click(); }); await p.waitForTimeout(300); }
     await p.click('#gwall');
-    await p.waitForTimeout(400);
+    await p.waitForTimeout(3200);
     await shot(p, 'result4');
-    ok('鑑定のあとは中身の絵', await p.evaluate(() => document.querySelector('.gw-strip').classList.contains('done') && document.querySelectorAll('.gw-sc img').length === 6));
-    await p.click('.gw-strip');
-    await p.waitForTimeout(300);
-    ok('二度は鑑定できない', !await p.$('.gw-rev'));
+    ok('鑑定のあとにリザルト', await p.evaluate(() => !document.querySelector('.gw-rev') && document.querySelectorAll('.gw-sc img').length === 6 && document.querySelectorAll('.rrow.show').length > 4));
     // ホームへ：タブの解放
     await p.click('#home');
     await p.waitForSelector('.ul', { timeout: 8000 });
@@ -152,6 +148,7 @@ const ok = (name, v, note = '') => { if (!v) bad++; console.log(`${v ? 'ok ' : '
     await p.waitForSelector('#rs-end', { timeout: 40000 });
     await p.click('#rs-end');
     await p.waitForTimeout(900);
+    ok('精算だけのときも鑑定が開く', !!await p.$('.gw-rev'));
     const a = await st(p);
     ok('精算だけでも 1 回だけ入る', a.gear && a.gear.list.length === 3 && !a.pend);
     await p.goto(BASE + '/');
@@ -175,6 +172,9 @@ const ok = (name, v, note = '') => { if (!v) bad++; console.log(`${v ? 'ok ' : '
         const want = k === 'cooldown' || k === 'taken' ? 1 - v : 1 + v;
         out.push([k, r, want, Object.keys(S0).filter((q) => typeof S0[q] === 'number' && Math.abs(S[q] - S0[q]) > 1e-9 && ![n, 'areaIn', 'mightOut', 'overIn', 'mightIn'].includes(q))]);
       }
+      // もう出ない効果が、抽選に入っていないか
+      const drop = new Set(); for (let i = 0; i < 4000; i++) for (const [k] of C.rollGear(['ruby'], 0, 6, { rank: 6 }).fx) drop.add(k);
+      out.push(['抽選に移動速度が無い', drop.has('moveSpeed') ? 0 : drop.size, ids.length - 1, []]);
       // 共鳴：同じ宝石なら 1.1 倍
       s.gear = { n: 1, list: [{ i: 1, s: 'ring', g: 'sapphire', m: 'gold', r: 5, fx: [['might', 0.2]] }], on: { ring: 1 }, five: {}, seen: {}, well: 0, auto: 0 };
       out.push(['共鳴', mk().stats.might / S0.might, 1.22, []]);

@@ -6,7 +6,7 @@ const SIZES = [[320, 568], [375, 667], [375, 600], [390, 844], [430, 932]], WALK
 (async () => {
   const b = await chromium.launch();
   let bad = 0, seen = 0;
-  const jobs = SIZES.flatMap(([w, h]) => ['puchai', 'otoshi'].map((st) => [w, h, st]));
+  const jobs = SIZES.flatMap(([w, h]) => ['puchai', 'otoshi', 'huisne'].map((st) => [w, h, st]));
   await Promise.all([0, 1, 2, 3].map(async () => {
     while (jobs.length) {
       const [w, h, st] = jobs.shift();
@@ -20,7 +20,7 @@ const SIZES = [[320, 568], [375, 667], [375, 600], [390, 844], [430, 932]], WALK
           const s = window.__save, U = await import('/js/ui.js');
           s.login = { last: (await import('/js/util.js')).todayStr(), days: 3 };
           s.settings.bgm = s.settings.sfx = 0;
-          s.seen.nestTut = s.seen.trioTip = false;
+          s.seen.nestTut = s.seen.trioTip = window.__save.seen.pairTip = false;
           U.clearScreens();
           U.getApp().startGame('ruby', { stageId: st });
           const g = window.__game, h = g.hazards, out = [];
@@ -44,7 +44,7 @@ const SIZES = [[320, 568], [375, 667], [375, 600], [390, 844], [430, 932]], WALK
             g.enemies.length = 0;
             g.modalQueue.length = 0;
             g.state = 'play';
-            if (!on) { on = h.s.tutRub || (st === 'puchai' && h.around(g.player.x, g.player.y, []).find((o) => o.kind === 'rub' && !o.done)) || null; if (on && st === 'puchai') { g.player.x = on.x; g.player.y = on.y; } }
+            if (!on) { on = h.s.tutRub || (st !== 'otoshi' && h.around(g.player.x, g.player.y, []).find((o) => o.kind === 'rub' && !o.done)) || null; if (on && st !== 'otoshi') { g.player.x = on.x; g.player.y = on.y; } }
             if (on && !dug && st === 'otoshi' && h.s.tut === 1) { g.player.x = on.x; g.player.y = on.y + 10; }
             if (on && on.done) dug = true;
             g.input.x = dug ? walk[0] : 0;

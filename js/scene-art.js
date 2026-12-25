@@ -859,6 +859,48 @@ const SCENES = {
       ctx.globalAlpha = 1;
     });
   },
+  // 針の獣：ツタに覆われた石橋の下に、針を逆立てた影。川があふれ、手前に折れた針が刺さる
+  huisne(ctx, R) {
+    sky(ctx, '#040c08', '#1c4a30');
+    glow(ctx, 236, 40, 118, 'rgba(170,240,120,0.5)');
+    ctx.fillStyle = '#eaffc8'; ctx.beginPath(); ctx.arc(236, 34, 13, 0, TAU); ctx.fill();
+    dots(ctx, R, 24, '#e4ffd0', 1, 80);
+    // 岸の木立ち
+    ctx.fillStyle = '#04100a';
+    for (let i = 0; i < 24; i++) { const x = i * 17 - 8 + R() * 9, r0 = 9 + R() * 10; ctx.beginPath(); ctx.arc(x, 88 - r0 * 0.5, r0, 0, TAU); ctx.fill(); }
+    ctx.fillRect(0, 86, W, H - 86);
+    // 川
+    ctx.fillStyle = lin(ctx, 0, 92, 0, H, [[0, '#2f8c78'], [0.35, '#12463c'], [1, '#04120e']]); ctx.fillRect(0, 100, W, H - 100);
+    ctx.strokeStyle = 'rgba(190,255,225,0.4)'; ctx.lineWidth = 1.2;
+    for (let i = 0; i < 26; i++) { const y = 103 + R() * (H - 106), x = R() * W, l = 10 + R() * 34; ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(x + l / 2, y - 2.4, x + l, y); ctx.stroke(); }
+    // 橋：太いアーチと、垂れるツタ
+    const arch = (x0, x1, y, h) => { ctx.beginPath(); ctx.moveTo(x0, y); ctx.quadraticCurveTo((x0 + x1) / 2, y - h * 2, x1, y); };
+    ctx.fillStyle = lin(ctx, 0, 6, 0, 104, [[0, '#4e5c48'], [1, '#161e16']]);
+    ctx.beginPath(); ctx.moveTo(W + 4, 14); ctx.quadraticCurveTo(262, -2, 128, 34); ctx.lineTo(128, 104); ctx.lineTo(150, 104); ctx.quadraticCurveTo(238, -14, 334, 104); ctx.lineTo(W + 4, 104); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(200,220,170,0.5)'; ctx.lineWidth = 1.6; arch(150, 334, 104, 59); ctx.stroke();
+    ctx.strokeStyle = 'rgba(6,12,6,0.55)'; ctx.lineWidth = 1; for (let i = 0; i <= 14; i++) { const t = i / 14, x = 150 + 184 * t, y = 104 - 4 * 59 * t * (1 - t), a = Math.atan2(-4 * 59 * (1 - 2 * t), 184) - Math.PI / 2; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(a) * 13, y + Math.sin(a) * 13); ctx.stroke(); }
+    // 獣の影（img/bosses/peluda_1.webp の輪郭。1 辺 200 の座標）
+    const D = [129,31,132,32,128,46,130,49,132,48,139,34,141,34,142,37,137,48,138,52,141,48,144,46,148,40,151,41,151,44,140,66,140,68,156,48,159,49,158,52,161,52,162,54,146,77,145,80,146,82,150,82,153,88,153,90,155,92,154,96,156,97,156,100,157,103,158,111,157,113,159,116,157,120,160,121,164,121,167,119,168,112,163,94,163,84,166,77,168,74,170,73,173,75,174,88,184,112,182,126,180,132,170,139,162,140,154,140,152,143,150,151,146,156,141,159,134,159,124,155,122,152,123,148,122,147,120,150,121,154,119,158,120,160,113,168,107,170,96,170,88,166,88,162,90,157,90,150,86,152,78,154,76,156,64,150,64,142,55,142,47,138,40,133,37,128,34,119,27,127,20,130,15,128,16,122,14,120,12,120,6,122,0,121,0,116,4,116,2,115,0,112,1,106,8,102,16,102,24,96,28,96,38,92,42,94,46,93,46,96,50,100,57,101,58,98,60,96,50,90,50,88,52,87,60,90,62,90,40,74,40,72,42,72,51,76,54,72,43,61,42,59,44,58,50,62,53,62,62,70,64,70,66,70,58,60,58,58,60,56,56,52,58,50,60,50,67,58,66,55,67,52,64,47,66,45,67,45,76,58,84,72,86,72,84,66,81,58,81,54,84,53,82,46,82,43,84,44,92,64,94,59,91,44,94,42,95,38,96,38,98,40,100,51,102,52,104,54,104,38,105,37,108,38,108,44,111,44,113,34,114,32,116,32,117,33,117,48,120,49,122,44,125,43];
+    ctx.save();
+    ctx.translate(176, -4);
+    ctx.scale(0.66, 0.66);
+    ctx.beginPath();
+    for (let i = 0; i < D.length; i += 2) ctx.lineTo(D[i], D[i + 1]);
+    ctx.closePath();
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = 2.4;
+    ctx.strokeStyle = 'rgba(200,255,120,0.85)';
+    ctx.stroke();
+    ctx.fillStyle = lin(ctx, 0, 0, 0, 180, [[0, '#0c2010'], [1, '#030a05']]);
+    ctx.fill();
+    ctx.restore();
+    // 目
+    { const x = 176 + 0.128 * 132, y = -4 + 0.45 * 132; glow(ctx, x, y, 13, 'rgba(255,90,50,0.95)'); ctx.fillStyle = '#ffe6c0'; ctx.beginPath(); ctx.ellipse(x, y, 3.2, 1.5, 0.1, 0, TAU); ctx.fill(); }
+    // ツタ
+    for (let i = 0; i < 34; i++) { const t = R(), x = 134 + t * 226, y0 = 30 - Math.sin(t * Math.PI) * 21 + R() * 8, l = 8 + R() * 24; ctx.strokeStyle = '#1f4a18'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(x, y0); ctx.lineTo(x + 2, y0 + l); ctx.stroke(); for (let j = 0; j < 4; j++) { ctx.fillStyle = ['#2f6a20', '#4a9030', '#74bc44'][(i + j) % 3]; ctx.beginPath(); ctx.ellipse(x + (R() - 0.5) * 5, y0 + (j / 3) * l, 3, 2, R() * 3, 0, TAU); ctx.fill(); } }
+    // 水面に刺さった針
+    for (const [x, y, h, a] of [[150, 128, 34, 0.3], [292, 134, 40, -0.35], [330, 120, 26, 0.18], [222, 140, 30, 0.12], [356, 138, 36, -0.12]]) { ctx.save(); ctx.translate(x, y); ctx.rotate(a); ctx.beginPath(); ctx.moveTo(-2.6, 0); ctx.lineTo(0, -h); ctx.lineTo(2.6, 0); ctx.closePath(); ctx.fillStyle = lin(ctx, 0, 0, 0, -h, [[0, '#cbb98c'], [0.5, '#f0e2bc'], [0.6, '#a83cf0'], [1, '#ffb0ff']]); ctx.fill(); ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(0,0,0,0.7)'; ctx.stroke(); ctx.restore(); ctx.strokeStyle = 'rgba(200,255,235,0.7)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(x, y, 8, 2.4, 0, 0, TAU); ctx.stroke(); }
+  },
   // 第5章のチュートリアル：同じ場所に竜はいない。右に金の宝箱
   otoshi_tut(ctx, R) {
     sky(ctx, '#0c0603', '#4a2208');
