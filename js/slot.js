@@ -8,7 +8,7 @@ import { gemIcon, roughIcon, coinIcon } from './render.js';
 import { ROUGH } from './atelier.js';
 import { fmt, rand, randi, setHTML } from './util.js';
 import { audio, FEVER_TEMPO } from './audio.js';
-import { show, el, $, topbar, coinPill, refreshCoinPill, haptic, getApp, wait, countUp, firstHint, openSheet } from './ui.js';
+import { show, el, $, topbar, coinPill, refreshCoinPill, haptic, getApp, wait, countUp, openSheet } from './ui.js';
 
 export function slotState() {
   // 転生したあとは、JACKPOT の積立だけ前世から続ける
@@ -148,7 +148,6 @@ export function showSlot(back) {
         <p class="sl-note">FEVER：無料 ${SLOT_FEVER.spins} 回転・配当 ×${SLOT_FEVER.mul} ／ JP：賭け金比率で積立払出＋秘石（最高額で全額）</p></div>
     </div>`);
   show(node);
-  firstHint(node, 'slot');
   let busy = false;
   // 最初の絵柄
   const first = rollGrid();

@@ -167,7 +167,7 @@ async function fullSave(p) {
       }
       await back();
       await p.click('#h-mining'); await check('gacha');
-      if (await p.$('#gex')) { await p.click('#gex'); await check('exchange'); await p.evaluate(() => document.querySelector('#xok, #xd')?.click()); }
+      if (await p.$('#gex')) { await p.click('#gex'); await check('exchange'); await p.evaluate(() => document.querySelector('#back')?.click()); }
       await back();
       // 経営（留守中のまとめ → 3 つのタブ → 地図の印とシート）
       await nav('biz'); await check('biz-away');
