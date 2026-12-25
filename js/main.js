@@ -12,7 +12,7 @@ import { checkPast } from './rebirth.js';
 import { ACHIEVEMENTS, CHAR_IDS, GEMS, ENEMIES, SHOP, UPPER_SHOP, shopCost, refundCut } from './data.js';
 import { openByGem } from './atelier.js';
 import { addGear, revealGear } from './gear.js';
-import { tipsKnown } from './tips.js';
+import { tipsKnown, stageTipsKnown } from './tips.js';
 import { refreshNav } from './menu.js';
 import { STAGES, STAGE_BY_ID, stageTag, GATES, GATE_NAME, gateOpen, noteOpened, openedBefore, showable, HEAT_MAX, heatTop, heatJump } from './stages.js';
 import { starSprite, clearEnemySprites, warmEnemySprites, readyBossArt, playerArt } from './render.js';
@@ -588,6 +588,12 @@ function migrateSave() {
   if (!mig.tips) {
     mig.tips = true;
     if (save.stats.runs > 0) tipsKnown(save);
+    persist();
+  }
+  // ステージの仕掛けの説明も足した：クリアしたステージの分は見たことにする
+  if (!mig.tips2) {
+    mig.tips2 = true;
+    stageTipsKnown(save);
     persist();
   }
   // 百獣の強化に要る宝石が、レベルが上がるほど増えるようにした：使った宝石の数から数え直す
