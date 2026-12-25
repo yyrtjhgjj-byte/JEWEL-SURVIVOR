@@ -191,7 +191,7 @@ const CAST = {
     c.snd = (c.snd || 0) - dt;
     if (c.snd <= 0) { c.snd = 0.24; audio.whoosh(); }
     c.hit = Math.max(0, (c.hit || 0) - dt);
-    if (k < 0.86 && !c.hit && !shelter(g)) { c.hit = 0.6; g.hurtPlayer(e.dmg * 0.85, { src: 'fafnir' }); }
+    if (k < 0.86 && !c.hit && !shelter(g)) { c.hit = 0.6; g.hurtPlayer(e.dmg * 1.1, { src: 'fafnir' }); }
     return k >= 1;
   },
   // 恐怖の兜（ægishjálmr）：8 本の腕の光が、体のまわりをゆっくり回る。腕の間を歩いてついて行く
@@ -206,7 +206,7 @@ const CAST = {
     c.fire = Math.min(1, u / 0.2) * Math.min(1, (D - u) / 0.3);
     g.fx.shake(1.6);
     c.hit = Math.max(0, (c.hit || 0) - dt);
-    if (!c.hit && c.fire > 0.6) for (let i = 0; i < 8; i++) if (inBeam(p.x, p.y, c.x, c.y, c.a + (i / 8) * TAU, HELM.len, HELM.w * 0.8, p.r * 0.5)) { c.hit = 0.6; g.hurtPlayer(e.dmg * 0.9, { src: 'fafnir' }); break; }
+    if (!c.hit && c.fire > 0.6) for (let i = 0; i < 8; i++) if (inBeam(p.x, p.y, c.x, c.y, c.a + (i / 8) * TAU, HELM.len, HELM.w * 0.8, p.r * 0.5)) { c.hit = 0.6; g.hurtPlayer(e.dmg * 1.15, { src: 'fafnir' }); break; }
     return u >= D;
   },
 };
