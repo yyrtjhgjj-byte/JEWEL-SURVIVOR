@@ -7,6 +7,7 @@ import {
 } from './data.js';
 import { TAU, rand, randi, pick, chance, weightedPick, mix, ease } from './util.js';
 import { STAGES, STAGE_BY_ID, HEAT_FULL, heatMods, runPower, TIME_SCALE, rushStep, rushJump, RUSH_DMG } from './stages.js';
+import { stepTips } from './tips.js';
 import { AI, onEnemyKilled, thiefTick, spillEaten, spawnWall, tickWalls, moveInWall } from './enemies.js';
 import { FORM2, harmless, drawOuroboros, drawDevour } from './ouroboros.js';
 import { SERPENT_WARM, warmSerpent } from './serpent.js';
@@ -793,6 +794,8 @@ export class Game {
       this.hooks.checkAchievements(this.results(), true);
     }
 
+    // 初めて出会ったものを照らして説明する（止まったら、ここで終わり）
+    if (stepTips(this, dt)) return;
     if (this.modalQueue.length && this.state === 'play' && !(this.rush && this.slowT > 0)) this.openModal();
     else if (this.pendingClear && this.state === 'play') this.finishClear();
   }

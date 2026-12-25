@@ -21,6 +21,7 @@ import { save, persist, resetSave, exportSave, parseBackup, importSave } from '.
 import { ROUGH, ROUGH_IDS, totalRough, GRADES, COLLECTION_IDS, pickKey, pickRoughs } from './atelier.js';
 import { syncNav, refreshNav, showHub, NAV } from './menu.js';
 import { gearState, gearOpen, sixReady, gearStrip, revealGear } from './gear.js';
+import { cardTip, tipsAgain } from './tips.js';
 import { GEAR6_COST } from './gear-core.js';
 import { stageScene, stageSceneCached } from './scene-art.js';
 import { showcaseBack, showcaseFront } from './case-art.js';
@@ -2064,6 +2065,7 @@ export function showSettings(back, asOverlay, focus) {
         <div class="setting"><span>ダメージ表示</span><button class="switch ${save.settings.dmgNum ? 'on' : ''}" data-k="dmgNum"></button></div>
         <div class="setting"><span>画面の揺れ</span><button class="switch ${save.settings.shake ? 'on' : ''}" data-k="shake"></button></div>
         <div class="setting"><span>振動（iOS 18以降）</span><button class="switch ${save.settings.haptic ? 'on' : ''}" data-k="haptic"></button></div>
+        <div class="setting"><span>説明<small>初めてのものに出会ったときの案内</small></span><button class="btn small" id="tipagain">もう一度見る</button></div>
         <div class="setting"><span>軽量化<small>描画負荷の軽減</small></span><div class="tabs sub qseg" id="qseg">${[['off', 'オフ'], ['lite', '低負荷'], ['ultra', '超低負荷']].map(([k, n]) => `<button class="tab" data-q="${k}">${n}</button>`).join('')}</div></div>
         ${asOverlay ? '' : '<div class="setting"><span>セーブデータ削除</span><button class="btn small" id="reset">RESET</button></div>'}
       </div>
@@ -2116,6 +2118,7 @@ export function showSettings(back, asOverlay, focus) {
     if (k === 'haptic') haptic();
     persist();
   }));
+  $('#tipagain', node).onclick = (e) => { audio.tap(); tipsAgain(); e.currentTarget.disabled = true; notice('TIPS', '次に出会ったときから、また出します'); };
   if (!asOverlay) { setupBackup(node); setupDiag(node); }
   const reset = $('#reset', node);
   if (reset) {
@@ -2640,6 +2643,7 @@ export function levelUp(g, done) {
     cardEls[cur.indexOf(c)].onclick();
   };
   render(g.rollChoices());
+  cardTip(g, node, cur);
 }
 
 // ================================================================== 進化

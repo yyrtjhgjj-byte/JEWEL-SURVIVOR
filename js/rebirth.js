@@ -137,7 +137,7 @@ export function mergeLives(P, N) {
 // 次の起動の checkPast で、二重に足したり失ったりしないように直す
 const lifeOf = (s) => s.life || { id: null, n: 0 };
 
-// まっさらな人生（経営・ログインボーナス・設定・研磨の練習を見たかは引き継ぐ。会社があれば、経営の画面だけは最初から開けておく）
+// まっさらな人生（経営・ログインボーナス・設定・研磨の練習と説明を見たかは引き継ぐ。会社があれば、経営の画面だけは最初から開けておく）
 function freshLife(id, n) {
   const d = defaults();
   d.biz = save.biz;
@@ -146,6 +146,7 @@ function freshLife(id, n) {
   d.lastBackup = save.lastBackup;
   d.migrated = { ...save.migrated };
   d.seen.polishTut = (save.seen || {}).polishTut;
+  d.seen.tips = { ...((save.seen || {}).tips || {}) };
   if (save.biz) d.opened.biz = true;
   d.life = { id, n };
   return d;
