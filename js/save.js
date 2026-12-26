@@ -34,6 +34,7 @@ export function defaults() {
     upperShop: false, // 上位工房を解放済みか（一度解放したら、工房を返金しても閉じない）
     login: { last: '', days: 0 }, // ログインボーナス：最後に受け取った日と、受け取った日数の累計
     stages: {},
+    lose: { all: 0, st: {} }, // 連敗：続けてクリアできなかったランの数（all）と、ステージごとの数（st。ほかのステージをクリアしても残る）。リザルトの「攻略のヒント」に使う
     selectedStage: 'wastes',
     heatSels: {}, // ステージごとに選んでいる HEAT
     lastBackup: 0, // 最後にバックアップを書き出した時刻（ms）

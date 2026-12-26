@@ -3803,3 +3803,15 @@ html.lite .sl-marquee::before, html.lite .sl-marquee::after { animation: none; }
 .six-trio .neck { order: 1; width: min(38vw, 200px); height: min(38vw, 200px); }
 .six-trio .ear { order: 2; }
 .six-stars { margin-top: 6px; color: #ff5d68; font: 700 26px/1 var(--font-jp); letter-spacing: 0.12em; text-shadow: 0 0 16px rgba(255, 93, 104, 0.8); }
+
+/* リザルト：負けが続いたときの「攻略のヒント」 */
+.panel.hint-card {
+  --bc: #e2455b;
+  background-color: #3a0f18;
+  padding: 11px 14px 12px;
+}
+.hint-h { font: 700 15px/1.4 var(--font-jp); color: #ff8f9c; }
+.hint-card ul { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 5px; }
+.hint-card li { position: relative; padding-left: 14px; font: 500 13px/1.55 var(--font-jp); color: #f6e4e7; }
+.hint-card li::before { content: ''; position: absolute; left: 1px; top: 0.62em; width: 5px; height: 5px; background: #ff6f80; transform: rotate(45deg); }
+.hint-card b { font-weight: 700; color: #fff; }
