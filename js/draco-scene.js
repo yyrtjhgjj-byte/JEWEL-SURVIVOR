@@ -1,6 +1,6 @@
 // =====================================================================
 //  赤い竜の変身（rise）と、奪った冠の光。決着は draco-end.js。
-//  倒したと思わせる偽の撃破（draco-feint.js。初めてのときはリザルト画面まで出して、画面ごと砕ける。2 回目からは「BOSS DEFEATED」の文字が砕ける）→ 大地が割れて天に星が灯る → 合唱だけの聖歌に合わせて、これまでに戦った竜の幻が 1 体ずつ現れる
+//  倒したと思わせる偽の撃破（draco-feint.js）→ 出たままの「BOSS DEFEATED」が砕け、かけらが光になって倒した所へ集まる → 大地が割れて、竜が光の中から生まれ直す → 合唱だけの聖歌に合わせて、これまでに戦った竜の幻が 1 体ずつ現れる
 //  → 歌詞の「habens capita septem（七つの頭）」で、翼が開き、幻が光に飛び込んで 1 つずつ頭になる → 「septem」の終わりで光が砕けて姿を見せ、七つの冠が降りる
 //  → 尾が天を払い、星の三分の一が地に落ちる（黙示録 12 章 4 節）→ 咆哮と名前。
 //  流れている間はゲームを止め、2 回目からは「スキップ」を出す（save.seen.dracoRise。仕組みは nid-scene.js の play）。BOSS モードの 2 周目からは流さない
@@ -120,27 +120,27 @@ export const again = (g) => !!g.rush && g.rushKills > 0;
 
 // ---------------------------------------------------------------- 変身
 // 曲（draco）の前奏は 168 BPM の 8 小節：「et-ce・dra-co・ma-gnus・ru-fus・ha-bens・ca-pi-ta・sep・tem」。at(小節, 拍) がその時刻。9 小節目から楽隊が入る
-const BAR = 240 / 168, S0 = 2.3, at = (bar, beat = 0) => S0 + (bar - 1 + beat / 4) * BAR;
-const R = { sign: 0.8, crack: 1.72, song: S0, wings: at(5), legs: at(5, 2), h1: at(6), h2: at(6, 1.5), h3: at(6, 2), h4: at(7), show: at(8), crown: at(8, 1.2), tail: at(9), roar: at(11), end: at(12) };
+const BAR = 240 / 168, S0 = 3.4, at = (bar, beat = 0) => S0 + (bar - 1 + beat / 4) * BAR;
+const R = { sign: 0.8, crack: 1.72, back: S0 - 0.06, song: S0, wings: at(5), legs: at(5, 2), h1: at(6), h2: at(6, 1.5), h3: at(6, 2), h4: at(7), show: at(8), crown: at(8, 1.2), tail: at(9), roar: at(11), end: at(12) };
 // 幻の現れる時刻・光に飛び込む時刻・浮かぶ向き（3 番のゲヘナは、まん中の光そのもの）
 const COME = [at(1, 2), at(2, 2), at(3, 2), at(4, 2), at(4), at(3), at(2)], JOIN = [R.h1, R.h2, R.h3, R.h4, R.h3, R.h2, R.h1], SIDE = [2.36, Math.PI, -2.36, 0, -0.78, 0, 0.78];
-// 短い版（「BOSS DEFEATED」の文字が砕ける）の始まり
+// 場面の始まり（「BOSS DEFEATED」が出たところから）
 const FROM = R.sign + 0.36;
 export function rise(g, e) {
   const n = e.nd;
-  if (!again(g)) { feint(g, e, (full, sign) => scene(g, e, full, sign)); return; }
+  if (!again(g)) { feint(g, e, (sign) => scene(g, e, sign)); return; }
   n.c = null; dropMoves(e); coinRain(g); g.duel.shots = null;
   audio.stopBgm(); audio.bomb(true); audio.roar(1); g.hooks.haptic();
-  scene(g, e, false);
+  scene(g, e, null);
 }
-// full：リザルト画面が砕けたところから。短い版は、出ている「BOSS DEFEATED」の文字が砕けるところから
-function scene(g, e, full, at = null) {
+// sign：出ていた「BOSS DEFEATED」の場所と大きさ
+function scene(g, e, at) {
   const n = e.nd, F = frame(g), A = g.duel.arena, p = g.player, r = hashRng(30, 6, 1), lost = [...n.lost];
   setDim(true);
-  const D = { F, full, at, x0: e.x, y0: e.y, mini: g.duel.mini || 0, stones: [], coins: [], falls: [], hit: [],
+  const D = { F, at, x0: e.x, y0: e.y, mini: g.duel.mini || 0, stones: [], coins: [], falls: [], hit: [],
     cracks: Array.from({ length: 17 }, (_, i) => { let a = (i / 17) * TAU + r() * 0.3, x = 0, y = 0; const L = [[0, 0]]; for (let j = 0; j < 9; j++) { a += (r() - 0.5) * 0.7; const d = 34 + r() * 34; x += Math.cos(a) * d; y += Math.sin(a) * d * 0.8; L.push([x, y]); } return L; }) };
   // 囲いのまわりの財宝：金貨の流れになって、光に吸い込まれる
-  for (const o of g.duel.decor) if (!o.o) for (let i = 0; i < 4; i++) D.coins.push({ x: o.x + rand(-16, 16), y: o.y + rand(-10, 10), t0: S0 + rand(0, 3.4), T: rand(0.9, 1.5), s: rand(4, 7), w: rand(-90, 90), a: rand(TAU) });
+  for (const o of g.duel.decor) if (!o.o) for (let i = 0; i < 4; i++) D.coins.push({ x: o.x + rand(-16, 16), y: o.y + rand(-10, 10), t0: R.crack + 0.5 + rand(0, 4.4), T: rand(0.9, 1.5), s: rand(4, 7), w: rand(-90, 90), a: rand(TAU) });
   const O = { x: F.x, y: F.y + 34 * F.q };
   // 戦い始め
   const done = (M) => {
@@ -156,12 +156,17 @@ function scene(g, e, full, at = null) {
   };
   if (again(g)) { for (let i = 0; i < 3; i++) g.fx.ring(F.x, F.y, 20, 420 + i * 170, 0.7 + i * 0.15, ['#ffffff', '#ffd27a', '#ff5a3a'][i], 14); g.fx.shake(30); done({ skip: true }); return; }
   play(g, e, 'dracoRise', R.end, {
-    from: full ? R.crack - 0.02 : FROM,
+    from: FROM,
     step(M, dt) {
       const t = M.t, on = M.once;
       on('rumble', R.crack - 0.45, () => { audio.gnaw(); M.shake(8); });
-      on('crack', R.crack, () => { audio.bladeBreak(); audio.thunder(); g.hooks.haptic(); M.shake(24); if (!full) sign(M, g, D); audio.roar(0.7); });
-      if (t > R.crack - 0.45 && t < R.song + 1) M.sh = Math.max(M.sh, 5);
+      on('crack', R.crack, () => { audio.bladeBreak(); g.hooks.haptic(); M.shake(16); });
+      // 砕けた文字とまわりの光が、倒した所へ集まる
+      on('draw', R.crack + 0.5, () => audio.whoosh());
+      on('draw2', R.crack + 1, () => { audio.whoosh(); audio.gnaw(); });
+      if (t > R.crack + 0.35 && t < R.back - 0.3) for (let k = 0; k < 2; k++) if (Math.random() < dt * 34 * span(t, R.crack + 0.2, R.back - 0.3)) { const a = rand(TAU), d = rand(170, 420), T = rand(0.4, 0.7); M.P.push({ x: D.x0 + Math.cos(a) * d, y: D.y0 + Math.sin(a) * d, vx: (-Math.cos(a) * d) / T, vy: (-Math.sin(a) * d) / T, t: 0, T, s: rand(7, 15), c: pick(['#fff6d8', '#ffd27a', '#ff9a4a']) }); }
+      on('back', R.back, () => { audio.thunder(); audio.bomb(true); audio.roar(1); g.hooks.haptic(); M.shake(34); burst(M, D.x0, D.y0, 46, 760, 26, ['#fff6d8', '#ffb03a', '#ff6a24']); for (const [r, T, c] of [[520, 0.7, '#fff0c0'], [300, 0.45, '#ffffff']]) D.hit.push({ x: D.x0, y: D.y0, t: 0, T, r, c }); });
+      M.sh = Math.max(M.sh, t < R.crack - 0.45 ? 0 : t < R.crack ? 5 : t < R.back ? 1 + 5 * span(t, R.crack + 0.5, R.back) : t < R.song + 1 ? 5 : 0);
       on('song', R.song, () => audio.playBgm('draco'));
       // 光に包まれて浮かぶ
       const up = smooth(span(t, R.song + 0.2, R.wings - 0.5));
@@ -214,41 +219,41 @@ function tailLine(F, w) {
   const q = F.q, x = F.x, y = F.y, up = smooth(span(w, 0, 0.42)), sw = smooth(span(w, 0.46, 0.82)), bk = smooth(span(w, 1.25, 1.95)), a = mix(-0.5, -2.75, sw), P0 = [x + 250 * q, y - 196 * q], P1 = [x + Math.cos(a) * 330 * q, y - 60 * q + Math.sin(a) * 350 * q], z = up * (1 - bk);
   return spine([x + 70 * q, y + 96 * q], [x + mix(330, 390, z) * q, y + 190 * q], [x + mix(mix(380, 420, z), 150, sw * z) * q, y + mix(mix(-240, -330, z), -430, sw * z) * q], [mix(P0[0], P1[0], z), mix(P0[1], P1[1], z)], 10);
 }
-// 「BOSS DEFEATED」が砕ける：文字ごとに 3 つのかけらに割れて、落ちる
+// 「BOSS DEFEATED」が砕ける：文字ごとに 3 つのかけらに割れて漂い、光になって、倒した所へ吸い込まれる
 const SIGN = 'BOSS DEFEATED';
-function sign(M, g, D) { D.sign = []; for (let i = 0; i < SIGN.length; i++) for (let j = 0; j < 3; j++) D.sign.push({ i, j, t: -rand(0, 0.16), x: 0, y: 0, a: 0, vx: rand(-150, 150) + (i - 6) * 20, vy: rand(-230, 20), w: rand(-6, 6) }); void g; void M; }
+const PIECE = [[[-1, -1.2], [1, -1.2], [-1, 0.1]], [[1, -1.2], [1, 0.5], [-1, 0.1]], [[-1, 0.1], [1, 0.5], [1, 1.3], [-1, 1.3]]];
 function drawSign(M, ctx, S, D) {
-  const t = M.t, u = S.W / 390, k = D.at ? 1 : out(span(t, R.sign, R.sign + 0.3)), fs = D.at ? D.at.s * S.W : Math.min(27.3 * u, 30 * S.u), y0 = S.H * (D.at ? D.at.y : 0.36);
-  if (t < R.sign || t > R.crack + 1.4) return;
+  const t = M.t, V = M.g.fx.view;
+  if (!D.at || t < R.sign || t > R.back + 0.1) return;
+  const fs = D.at.s * S.W, y0 = S.H * D.at.y, H = fs * 0.62, gx = D.x0 * V.z + V.ex, gy = D.y0 * V.z + V.ey, heat = smooth(span(t, R.crack - 0.5, R.crack));
+  D.sign ||= Array.from({ length: SIGN.length * 3 }, (_, k) => ({ d: rand(0, 0.14), vx: rand(-120, 120) + (((k / 3) | 0) - 6) * 26, vy: rand(-170, 90), w: rand(-4, 4), go: rand(0.42, 0.95), T: rand(0.42, 0.62), side: rand(-90, 90) }));
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.font = `700 ${fs}px "Space Grotesk", sans-serif`; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
   const ls = fs * 0.12, wid = [...SIGN].map((c) => ctx.measureText(c).width + ls), W = wid.reduce((a, b) => a + b, 0) - ls;
   let x = S.W / 2 - W / 2;
-  const heat = smooth(span(t, R.crack - 0.5, R.crack));
   for (let i = 0; i < SIGN.length; i++) {
-    const cx = x + wid[i] / 2 - ls / 2, w = wid[i] - ls, H = fs * 0.62, jig = t < R.crack ? heat * 2.4 * S.u : 0;
+    const cx = x + wid[i] / 2 - ls / 2, w = wid[i] - ls;
     x += wid[i];
-    if (!D.sign) {
-      ctx.save(); ctx.translate(S.W / 2 + (cx - S.W / 2) * (1.8 - 0.8 * k) + rand(-jig, jig), y0 + rand(-jig, jig)); ctx.globalAlpha = k;
-      ctx.shadowColor = 'rgba(240,194,82,0.35)'; ctx.shadowBlur = 14 * S.u; ctx.fillStyle = heat > 0 ? `rgb(${Math.round(mix(245, 255, heat))},${Math.round(mix(247, 90, heat))},${Math.round(mix(252, 50, heat))})` : '#f5f7fc'; ctx.fillText(SIGN[i], -w / 2, 0); ctx.restore();
+    if (t < R.crack) {
+      const jig = heat * 2.4 * S.u;
+      ctx.save(); ctx.translate(cx + rand(-jig, jig), y0 + rand(-jig, jig));
+      ctx.shadowColor = 'rgba(240,194,82,0.35)'; ctx.shadowBlur = 14 * S.u; ctx.fillStyle = heat > 0 ? `rgb(${Math.round(mix(245, 255, heat))},${Math.round(mix(247, 120, heat))},${Math.round(mix(252, 60, heat))})` : '#f5f7fc'; ctx.fillText(SIGN[i], -w / 2, 0); ctx.restore();
       continue;
     }
     for (let j = 0; j < 3; j++) {
-      const o = D.sign[i * 3 + j];
-      if (o.t < 0) { /* まだ割れていない */ }
-      const a = Math.max(0, o.t), al = 1 - span(a, 0.55, 1.15);
-      if (al <= 0) continue;
-      ctx.save(); ctx.translate(cx + o.vx * a * S.u, y0 + (o.vy * a + 620 * a * a) * S.u); ctx.rotate(o.w * a); ctx.globalAlpha = al;
-      ctx.beginPath(); const Q = [[[-1, -1.2], [1, -1.2], [-1, 0.1]], [[1, -1.2], [1, 0.5], [-1, 0.1]], [[-1, 0.1], [1, 0.5], [1, 1.3], [-1, 1.3]]][j]; for (const [px, py] of Q) ctx.lineTo(px * (w / 2 + 2), py * H); ctx.closePath(); ctx.clip();
-      ctx.fillStyle = a < 0.18 ? '#ffe6b0' : '#ff6a3a'; ctx.fillText(SIGN[i], -w / 2, 0); ctx.restore();
+      const o = D.sign[i * 3 + j], a = Math.max(0, t - R.crack - o.d), f = (1 - Math.exp(-a * 2.6)) / 2.6, u = span(a, o.go, o.go + o.T);
+      if (u >= 1) continue;
+      // 漂う → 弧を描いて、だんだん速く吸い込まれる
+      const fx = cx + o.vx * f * S.u, fy = y0 + o.vy * f * S.u, k = u * u * u, l = Math.hypot(gx - fx, gy - fy) || 1, b = Math.sin(u * Math.PI) * o.side * S.u, px = mix(fx, gx, k) - ((gy - fy) / l) * b, py = mix(fy, gy, k) + ((gx - fx) / l) * b, lit = smooth(span(a, 0.12, o.go));
+      if (lit < 1) { ctx.save(); ctx.translate(px, py); ctx.rotate(o.w * f); ctx.globalAlpha = 1 - lit; ctx.beginPath(); for (const [qx, qy] of PIECE[j]) ctx.lineTo(qx * (w / 2 + 2), qy * H); ctx.closePath(); ctx.clip(); ctx.fillStyle = '#ffd9a0'; ctx.fillText(SIGN[i], -w / 2, 0); ctx.restore(); }
+      lum(ctx, '#ffb45a', px, py, (15 + 9 * lit) * S.u * (1 - 0.35 * u), 0.85 * lit); lum(ctx, '#ffffff', px, py, 6.5 * S.u, lit);
     }
   }
-  if (D.sign) for (const o of D.sign) o.t += 1 / 60;
   ctx.textBaseline = 'alphabetic'; ctx.globalAlpha = 1;
 }
 function drawRise(M, ctx, S, D, O) {
   const { g, e, t } = M, n = e.nd, F = D.F, q = F.q, T = now(g), H = M.home, A = g.duel.arena, p = g.player;
-  const near = smooth(D.full ? 1 : span(t, FROM, R.crack)) * (1 - smooth(span(t, R.song, R.song + 1.3))), form = smooth(span(t, R.wings - 0.7, R.wings + 0.3)), show = smooth(span(t, R.show, R.show + 0.22)), rest = smooth(span(t, R.tail + 0.6, R.end - 0.25));
+  const near = smooth(span(t, FROM, R.crack)) * (1 - smooth(span(t, R.song, R.song + 1.3))), form = smooth(span(t, R.wings - 0.7, R.wings + 0.3)), show = smooth(span(t, R.show, R.show + 0.22)), rest = smooth(span(t, R.tail + 0.6, R.end - 0.25));
   let k = 1 + 0.26 * near + 0.17 * form * (1 - show) - 0.05 * show * (1 - rest);
   for (const h of [R.wings, R.h1, R.h2, R.h3, R.h4]) { const u = t - h; if (u > 0 && u < 0.4) k += 0.05 * (1 - u / 0.4) ** 2; }
   const fx = mix(H.x, D.x0, near * 0.6), fy = mix(mix(mix(H.y, D.y0 + 130, near), F.y + 110 * q, form), H.y, rest), sky = smooth(span(t, R.song + 0.1, R.song + 1.9));
@@ -259,7 +264,7 @@ function drawRise(M, ctx, S, D, O) {
     drawDuelFloor(g, ctx);
   }
   drawHeaven(ctx, g, n, sky);
-  const ck = out(span(t, R.crack, R.crack + 0.7)) * (1 - smooth(span(t, R.wings, R.show)));
+  const ck = out(span(t, R.back, R.back + 0.7)) * (1 - smooth(span(t, R.wings, R.show)));
   if (ck > 0) { ctx.lineCap = ctx.lineJoin = 'round'; for (const [w, c] of [[15, 'rgba(10,2,2,0.8)'], [9, 'rgba(255,90,20,0.75)'], [3.2, '#ffe6a8']]) { ctx.strokeStyle = c; for (const L of D.cracks) { const m = L.length * ck; ctx.beginPath(); for (let i = 0; i < m; i++) ctx.lineTo(D.x0 + L[i][0], D.y0 + 70 + L[i][1]); ctx.lineWidth = w * (0.5 + 0.5 * ck); ctx.stroke(); } } ctx.lineCap = 'butt'; lum(ctx, '#ff7a2a', D.x0, D.y0 + 70, 300, 0.6 * ck, 0.6); }
   drawClouds(ctx, g, smooth(span(t, R.wings, R.show)));
   // 財宝が、光に吸い込まれる
@@ -274,9 +279,10 @@ function drawRise(M, ctx, S, D, O) {
     const u = t - COME[i], a = out(u / 0.55), P = spot(O, F, A, i, t), dx = P[0] - O.x, dy = P[1] - O.y, l = Math.hypot(dx, dy) || 1, d = span(t, JOIN[i] - 0.42, JOIN[i]) ** 2.2, far = (1 - a) * 300, size = 178 * Math.max(0.78, q) * (0.62 + 0.38 * a) * (1 - 0.7 * d);
     for (const [back, al] of d > 0 ? [[0.16, 0.25], [0.08, 0.45], [0, 1]] : [[0, 1]]) { const z = Math.max(0, d - back); spirit(ctx, i, mix(P[0] + (dx / l) * far, e.x, z), mix(P[1] + (dy / l) * far, e.y, z), size, Math.min(1, u * 5) * al, i < 3 ? -1 : 1, T); }
   }
-  // 倒した場所に火が灯り、消えたはずのゲヘナ・ドラゴンが戻ってくる → 光の形 → 赤い竜
+  // 集まる光がふくらみ、消えたはずのゲヘナ・ドラゴンが生まれ直す → 光の形 → 赤い竜
+  { const u = span(t, R.crack + 0.6, R.back), a = t < R.back ? u * u : 1 - span(t, R.back, R.back + 0.55); if (a > 0) { lum(ctx, '#ff8a3a', D.x0, D.y0, 60 + 210 * a, 0.7 * a); lum(ctx, '#ffffff', D.x0, D.y0, (18 + 92 * a) * (1 + 0.08 * Math.sin(T * 40)), a); } }
   if (t < R.wings + 0.2) {
-    const al = (1 - smooth(span(t, R.wings - 0.5, R.wings + 0.15))) * smooth(span(t, R.crack + 0.1, R.song + 0.9)), up = smooth(span(t, R.song + 0.2, R.wings - 0.5)), sh = t < 0.5 ? Math.sin(T * 60) * 4 : t > R.crack - 0.45 && t < R.song ? Math.sin(T * 52) * 2.2 : 0;
+    const al = (1 - smooth(span(t, R.wings - 0.5, R.wings + 0.15))) * smooth(span(t, R.back, R.back + 0.35)), up = smooth(span(t, R.song + 0.2, R.wings - 0.5)), sh = t < 0.5 ? Math.sin(T * 60) * 4 : t > R.crack - 0.45 && t < R.song ? Math.sin(T * 52) * 2.2 : 0;
     e.x += sh; if (al > 0) drawGehenna(ctx, g, e, { still: true, al, tilt: 0.2 * smooth(span(t, 0.1, 0.55)) * (1 - up), sc: 1 + 0.2 * up }); e.x -= sh;
     const core = smooth(span(t, R.song, R.wings)), fus = 1 + 0.5 * Math.max(0, 1 - Math.abs(t - COME[3] - 0.1) / 0.3); lum(ctx, '#fff2d0', e.x, e.y - 6, (60 + 110 * core) * q * fus, core); lum(ctx, '#ffffff', e.x, e.y - 6, 76 * q * core * fus, core);
   }
@@ -305,7 +311,7 @@ function drawRise(M, ctx, S, D, O) {
   const grow = 1 - 0.5 * D.mini * (1 - smooth(span(t, R.song, R.song + 0.8)));
   gem(ctx, g, p.x, p.y, grow);
   nameBand(ctx, g, fx, F.y0 + F.h * 0.5, smooth(span(t, R.roar + 0.1, R.roar + 0.4)) * (1 - span(t, R.end - 0.3, R.end)), '赤い竜');
-  if (!D.full) drawSign(M, ctx, S, D);
+  drawSign(M, ctx, S, D);
 }
 // 暗くした上に、もう一度だけ光の形を重ねる（まわりが息をひそめて、竜だけが光る）
 function put2(ctx, g, F, z, a) { const w = 820 * z, h = 720 * z; ctx.globalAlpha = a; ctx.drawImage(cv, F.x - w / 2, F.y - h * 0.55, w, h); ctx.globalAlpha = 1; }

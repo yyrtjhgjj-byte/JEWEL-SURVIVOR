@@ -566,7 +566,7 @@ const RUN = {
   hesperis: [5.4, 2.8, [6500], [6700]],
   izumo: [5.6, 2.9, [15400], [5400]],
   hvergelmir: [5.8, 3, [11025], [6300]],
-  patmos: [6.1, 3, [22500], [12300]],
+  patmos: [6.1, 3, [23400], [12800]],
 };
 for (const st of STAGES) {
   const [hp, dmg, boss, rush] = RUN[st.id];

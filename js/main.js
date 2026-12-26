@@ -201,16 +201,6 @@ const hooks = {
   checkAchievements: (r, live) => checkAchievements(r, live),
   gameOver: (res, cleared) => (game.free ? leaveFree() : finishRun(res, cleared)),
   freeEnd: () => leaveFree(),
-  // 赤い竜の偽の撃破（draco-feint.js）：本物と同じリザルトを出す（精算も記録もしない）。返すのは、出した画面。feintBack で戦いの画面に戻す
-  feintClear: (res) => {
-    input.enabled = false;
-    input.reset();
-    UI.hudShow(false);
-    const st = STAGE_BY_ID[res.stageId], rec = save.stages[st.id] || {}, firstClear = !res.chaos && !rec.cleared, newBest = {};
-    if (!res.chaos) for (const k of ['kills', 'level', 'damage']) newBest[k] = res[k] > (save.best[k] || 0) && save.stats.runs > 1;
-    return UI.results(res, true, { coinsEarned: Math.round(res.coins + (firstClear ? st.reward : 500)), gear: null, newBest, newAch: [], firstClear });
-  },
-  feintBack: () => { input.enabled = true; UI.hudShow(true); },
 };
 
 let achDuringRun = [];

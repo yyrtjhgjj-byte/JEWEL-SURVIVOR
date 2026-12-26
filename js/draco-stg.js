@@ -57,8 +57,8 @@ export const SHOTS = {
   flower(g, e, c, dt) {
     const [x, y] = gehMouth(e);
     c.a = c.a ?? rand(TAU);
-    tick(c, 'q', 0.145, dt, (i) => { c.a += 0.205; for (let j = 0; j < 5; j++) { fireStg(g, e, 'rice', 'rose', x, y, c.a + (j / 5) * TAU, 160); fireStg(g, e, 'rice', 'fire', x, y, -c.a + (j / 5) * TAU, 160); } if (i % 2 === 0) audio.danmaku(1); });
-    tick(c, 'w', 2.1, dt, () => { ring(g, e, 'dot', 'gold', x, y, 22, rand(TAU), 98); audio.danmaku(0); }, 1.4);
+    tick(c, 'q', 0.145, dt, (i) => { c.a += 0.205; for (let j = 0; j < 5; j++) { fireStg(g, e, 'rice', 'rose', x, y, c.a + (j / 5) * TAU, 200); fireStg(g, e, 'rice', 'fire', x, y, -c.a + (j / 5) * TAU, 200); } if (i % 2 === 0) audio.danmaku(1); });
+    tick(c, 'w', 2.1, dt, () => { ring(g, e, 'dot', 'gold', x, y, 22, rand(TAU), 122); audio.danmaku(0); }, 1.4);
     return c.t > LONG.flower;
   },
   // 星形：星の形のまま広がっていく輪が、向きをゆっくり変えながら続く（行ったり来たり）。自機ねらいの星が混じる
@@ -110,22 +110,22 @@ export const SHOTS = {
   },
 };
 // 弾の動き：加速・曲がる・弾ける。囲いの外へ出たら消す
+// 囲いの左右と上の壁で、b.bounce 回だけ跳ね返す（下へは抜ける）。どちらの形態でも、毎コマ呼ぶ
+export function bounce(g, b) {
+  const A = g.duel.arena, w = 11, l = b.x < A.x0 + w, r = b.x > A.x1 - w, u = b.y < A.y0 + w;
+  if (!((l && b.vx < 0) || (r && b.vx > 0) || (u && b.vy < 0))) return;
+  if (l || r) b.vx = Math.abs(b.vx) * (l ? 1 : -1);
+  if (u) b.vy = Math.abs(b.vy);
+  b.na = Math.atan2(b.vy, b.vx); b.bounce--;
+  g.fx.ring(b.x, b.y, 4, 26, 0.18, COL[b.sc][0], 3);
+}
 export function stepStg(g, e, dt) {
   const A = g.duel.arena, more = [];
   for (const b of g.ebullets) {
     if (!b.stg) continue;
     if (b.acc || b.turn) { const v = Math.hypot(b.vx, b.vy), w = b.acc ? Math.min(b.acc[1], v + b.acc[0] * dt) : v; b.na += (b.turn || 0) * dt; b.vx = Math.cos(b.na) * w; b.vy = Math.sin(b.na) * w; }
     if (b.fuse > 0 && (b.fuse -= dt) <= 0) { b.life = 0; more.push(b); continue; }
-    // 囲いの左右と上の壁で bounce 回だけ跳ね返る（下へは抜ける）
-    if (b.bounce > 0) {
-      const w = 11, l = b.x < A.x0 + w, r = b.x > A.x1 - w, u = b.y < A.y0 + w;
-      if ((l && b.vx < 0) || (r && b.vx > 0) || (u && b.vy < 0)) {
-        if (l || r) b.vx = Math.abs(b.vx) * (l ? 1 : -1);
-        if (u) b.vy = Math.abs(b.vy);
-        b.na = Math.atan2(b.vy, b.vx); b.bounce--;
-        g.fx.ring(b.x, b.y, 4, 26, 0.18, COL[b.sc][0], 3);
-      }
-    }
+    if (b.bounce > 0) bounce(g, b);
     const m = b.stg === 'big' ? 56 : 24;
     if (b.x < A.x0 - m || b.x > A.x1 + m || b.y > A.y1 + m || b.y < A.y0 - (b.up || 70)) b.life = 0;
   }

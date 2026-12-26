@@ -1,7 +1,7 @@
 // =====================================================================
 //  赤い竜の第 2 形態の技（段ごとに 2 つ。js/draco.js の PLAN）。[ゲヘナ] はゲヘナ・ドラゴンの技の強化・変化
 //   organ 七つの息 [火の息]：七つの頭が、七つの列へ火を吐く。燃えない列がいつも残る   tail 星を引き落とす尾：画面の三分の一に星が降る（12 章 4 節）
-//   flood 洪水：口から水を川のように吐く。地の裂け目のまわりだけ、水が飲み込まれて助かる（15・16 節）
+//   flood 洪水：口から水を川のように吐く。地の裂け目のまわりだけ、水が飲み込まれて助かる（15・16 節）。その間、天から雨の弾が降る
 //   river 火の川 [横切る飛行・飛びかかり]：空へ上がって 3 回横切り、燃える筋を残して、元の場所へ落ちる
 //   horns 十の角の光：角から 10 本の光が伸びて、ゆっくり回る   crowns 七つの冠：冠が飛んで来て、輪を撃つ
 //   medley 七つの頭の技：第5章で倒した 7 体の竜の技を、頭が使う。2 本の炎の柱（間を動く）と、跳ね返る輪から始まり、ほかの技が重なる
@@ -17,7 +17,7 @@ import { spine, headAt } from './neck.js';
 import { bossPic } from './boss-art.js';
 import { drawNeck } from './draco-body.js';
 import { frame, mouthOf, topOf, imgs, view, now, smooth, RED, GOLD, EMBER } from './draco.js';
-import { fireStg, tick } from './draco-stg.js';
+import { fireStg, tick, bounce } from './draco-stg.js';
 
 // 頭ごとの色（左から：ズメイ・ペルーダ・ファフニール・ゲヘナ・ラードーン・オロチ・ニーズヘッグ）。弾の色の名前と、光の色
 export const LAND = [{ c: 'violet', h: '#8f9bff' }, { c: 'lime', h: '#a8e05a' }, { c: 'gold', h: '#ffd24a' }, { c: 'fire', h: '#ff8a3d' }, { c: 'jade', h: '#4fd8c8' }, { c: 'red', h: '#ff5a4a' }, { c: 'ice', h: '#8fdcff' }];
@@ -206,8 +206,10 @@ const SOLO = [
   { init(g, e, o) { const A = g.duel.arena, F = frame(g), y = Math.max(F.y0 + 50, Math.min(F.y1 - 120, g.player.y)), d = y > (F.y0 + F.y1) / 2 ? -1 : 1; o.L = [{ s: 1, y }, { s: -1, y: y + d * 128 }].map((q, k) => ({ ...q, t: -k * 0.18, T: 0.95, hit: false, x: q.s > 0 ? A.x0 : A.x1 })); audio.warning(); },
     step(g, e, o, dt) { const p = g.player, A = g.duel.arena; for (const q of o.L) { const was = q.t; q.t += dt; if (was < q.T && q.t >= q.T) { audio.slash(); audio.roar(0.6); g.fx.shake(8); } const r = thrust(q); if (r > 0.05 && !q.hit && Math.abs(p.y - q.y) < 40 + p.r * 0.4 && (q.s > 0 ? p.x < A.x0 + r * (A.x1 - A.x0) * 0.94 : p.x > A.x1 - r * (A.x1 - A.x0) * 0.94)) { q.hit = true; hurt(g, e, 0.95); } } return o.t > 2.1; } },
 ];
+// 洪水の間の雨：gap 1 発ごとの間隔、v 速さ、lean 傾き
+const RAIN = { gap: 0.058, v: [270, 340], lean: 0.07 };
 // 跳ね返る輪：T 始めの 1 発までの秒数、gap 次の輪まで、n 1 つの輪の弾の数、v 速さ、k 跳ね返る回数
-const BOUNCE = { T: 0.9, gap: 0.42, n: 28, v: 180, k: 3 };
+const BOUNCE = { T: 0.9, gap: 0.42, n: 24, v: 180, k: 2 };
 // 炎の柱：T 予告、D 吐き続ける秒数、fan 2 本の間の角度の半分、sway 首を振る角度の半分、w 太さ
 const JET = { T: 1.2, D: 5.4, fan: 0.235, sway: 0.24, w: 52, len: 1300 };
 const jets = (o) => [-1, 1].map((k) => ({ x: o.x, y: o.y, a: o.a + k * JET.fan, len: JET.len, w: JET.w, t: o.t, T: JET.T, color: '#ff7a4a' }));
@@ -254,6 +256,8 @@ export function stepMoves(g, e, dt) {
   }
   n.thirds = n.thirds.filter((Q) => Q.t < Q.T + Q.D + 0.3);
   // 洪水
+  // 裂け目が開いてから水が引くまで、天から雨の弾が降る
+  if (n.floods.some((W) => W.t < W.T + FLOOD.D)) { n.rain = (n.rain || 0) - dt; while (n.rain <= 0) { n.rain += RAIN.gap; const A = g.duel.arena; fireStg(g, e, 'rice', 'sky', rand(A.x0 + 6, A.x1 + 60), A.y0 - 60, Math.PI / 2 + RAIN.lean, rand(...RAIN.v)); } }
   for (const W of n.floods) {
     const was = W.t; W.t += dt;
     if (W.t > W.T - 0.35 && W.t < W.T + FLOOD.D) for (const i of [1, 2, 3, 4, 5]) { n.H[i].on = 0.1; n.H[i].glow = 0.5; n.H[i].col = '#4ac8ff'; }
@@ -303,6 +307,7 @@ export function stepMoves(g, e, dt) {
   // 七つの頭の技
   for (const o of n.solos) { o.t += dt; const h = n.H[o.i]; if (o.i === 3) h.look = [o.x + Math.cos(o.a) * 400, o.y + Math.sin(o.a) * 400]; else if (o.i !== 2) { h.look = [p.x, p.y]; h.glow = Math.max(h.glow, o.t < 0.8 ? 0.7 : 0.2); } if (SOLO[o.i].step(g, e, o, dt)) o.done = true; }
   n.solos = n.solos.filter((o) => { if (o.done) n.H[o.i].look = null; return !o.done; });
+  for (const b of g.ebullets) if (b.bounce > 0) bounce(g, b);
   // 弾の片づけ（囲いの外へ出たもの）
   const A = g.duel.arena;
   for (const b of g.ebullets) if (b.stg && !b.stick && (b.x < A.x0 - 26 || b.x > A.x1 + 26 || b.y > A.y1 + 26 || b.y < A.y0 - 70)) b.life = 0;

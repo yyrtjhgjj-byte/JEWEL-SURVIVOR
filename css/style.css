@@ -3812,6 +3812,3 @@ html.lite .sl-marquee::before, html.lite .sl-marquee::after { animation: none; }
 .six-trio .neck { order: 1; width: min(38vw, 200px); height: min(38vw, 200px); }
 .six-trio .ear { order: 2; }
 .six-stars { margin-top: 6px; color: #ff5d68; font: 700 26px/1 var(--font-jp); letter-spacing: 0.12em; text-shadow: 0 0 16px rgba(255, 93, 104, 0.8); }
-
-/* 赤い竜の偽のリザルトが砕ける破片（js/draco-feint.js）：写しの中の動きは、終わった形で止める */
-.feint-shards * { animation-delay: -20s !important; transition: none !important; }
