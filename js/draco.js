@@ -106,6 +106,8 @@ export function sway(g, e, dt) {
     if (down) { oy += 46 + 8 * Math.sin(T * 2 + i); oa += sg * 0.4; }
     // 冠を奪われた頭は、うなだれている
     if (n.lost.has(i)) { oy += 20; oa += S.face ? 0 : sg * 0.3; }
+    // 決着で撃たれた頭は、力なく垂れる
+    if (h.dead) { oy += S.face ? 60 : 96; oa += S.face ? 0 : sg * 0.7; }
     h.ox += (ox * F.q - h.ox) * r; h.oy += (oy * F.q - h.oy) * r; h.oa += (oa - h.oa) * r;
     h.kick *= Math.exp(-dt * 6);
     h.open += ((h.on > 0 || n.roar > 0.25 ? 1 : 0) - h.open) * (1 - Math.exp(-dt * 16));

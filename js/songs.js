@@ -5314,20 +5314,49 @@ song('draco', () => {
   };
 });
 
-// 赤い竜の決着のあと、星が空へ帰るとき：合唱だけの短い聖歌（ホ長調）「nunc facta est salus（今や救いは来たれり）」（10 節）。1 回だけ流れて、あとは無音
+// 赤い竜の決着：演出（js/draco-end.js の K）の場面に合わせた、1 回だけの曲。150 BPM で 1 小節 1.6 秒。歌詞は黙示録 12 章 7・9・10 節と 20 章 2〜3 節のラテン語訳から
+// 1 天が開く「Michael」・3 光が 1 拍ごとに頭を撃つ「et angeli ejus」・5 剣が貫いて、息が止まる → 投げ落とされる「projectus est」（和音ごと半音ずつ下がる）
+// 7 地に落ちる → 鎖が 1 音ずつ縛る「ligavit eum」・9 淵へ「in abyssum」・10 封印「clausit」・11 夜明け（ホ長調）「nunc facta est salus」。15 小節目からは無音
 song('dracoend', () => {
-  const v = (id, voice, pan, gain, mml) => ({ id, type: 'vox', voice, pan, rev: 0.55, gain, mml: `q8 ${mml} | r1 | L r1 |`, words: 'nunk fak ta est sa lus' });
+  const UP = 'mi ka el et an ge li e jus a pro jek tus est li ga vit e um', END = 'klau sit nunk fak ta est sa lus', LOW = 'in a bis sum', Z = '| r1 | L r1 |';
+  const v = (id, voice, pan, gain, mml, low) => ({ id, type: 'vox', voice, pan, rev: 0.5, gain, mml: `q8 ${mml} ${Z}`, words: `${UP} ${low ? `${LOW} ` : ''}${END}` });
   SONGS.dracoend = {
-    bpm: 108,
-    chords: 'E A,B E E E E',
+    bpm: 150,
+    chords: 'C D Em,C Am,B Em Dm Em,F Em,F Em E F#m,E A,B E E E E',
     reverb: { size: 0.9, damp: 0.3 },
-    gain: 0.5,
+    gain: 0.42,
     ch: [
-      v('S', 's', 0.18, 2.9, 'v12 o5 g+4. g+8 a4 b4 | v14 > c+2 < b2 & | v13 b1 & | b1'), v('A', 'a', -0.18, 2.9, 'v12 o5 e4. e8 e4 f+4 | v14 a2 f+2 & | v13 g+1 & | g+1'),
-      v('T', 't', 0.12, 3.3, 'v12 o4 b4. b8 > c+4 < b4 | v14 > e2 d+2 & | v13 e1 & | e1'), v('B', 'b', -0.12, 3.8, 'v12 o3 e4. e8 c+4 d+4 | v14 < a2 b2 & | v13 > e1 & | e1'),
-      { id: 'bell', type: 'inst', pan: -0.2, rev: 0.6, poly: 6, gain: 1.3, mml: '@tubell v12 {o4e b}1 | {o4a o5e}2 {o4b o5f+}2 | v13 {o4e b o5e}1 | r1 | r1 | L r1 |' },
-      { id: 'org', type: 'inst', pan: 0, rev: 0.5, poly: 8, gain: 0.8, mml: '@organ q8 v9 {o2e b o3e g+}1 | {o1a o3e a o4c+}2 {o1b o3f+ b o4d+}2 | v10 {o1e o2e b o3e g+}1 | {o1e o2e b o3e g+}1 | r1 | L r1 |' },
-      { id: 'hp', type: 'inst', pan: 0.3, rev: 0.4, poly: 10, gain: 1, mml: '@harp q8 v11 o3 e16 b16 o4 e16 g+16 b16 o5 e16 g+16 b16 o6 e8 o5 b8 g+8 e8 | o3 a16 o4 e16 a16 o5 c+16 e16 a16 o6 c+8 o3 b16 o4 f+16 b16 o5 d+16 f+16 b16 o6 d+8 | v12 o2 e16 b16 o3 e16 g+16 b16 o4 e16 g+16 b16 o5 e16 g+16 b16 o6 e16 g+4 | r1 | r1 | L r1 |' },
+      v('S', 's', 0.18, 2.9, `v13 o5 e2. g4 | v14 a1 | v14 q6 g4 g4 e4 g4 | a4 q8 v13 f+2. | v15 q5 e4 r4 q8 v13 < b4 a+4 | a2 g+2 | r2 q6 v14 > e4 f4 | e4 f4 q8 v12 < b2 | r1 |
+        v15 o5 g+2 b2 | v11 o4 a2 b2 | v12 > c+2. d+4 | v13 e1 | e1`),
+      v('A', 'a', -0.18, 2.9, `v13 o5 c2. c4 | v14 d1 | q6 < b4 b4 > c4 c4 | c4 q8 v13 < b2. | v15 q5 b4 r4 q8 v13 g4 f+4 | f2 e2 | r2 q6 v14 b4 > c4 | < b4 > c4 q8 v12 < f2 | r1 |
+        v15 o4 b2 > e2 | v11 < f+2 e2 | v12 e2. f+4 | v13 a2 & g+2 | g+1`),
+      v('T', 't', 0.12, 3.3, `v13 o4 g2. g4 | v14 f+1 | q6 g4 g4 g4 e4 | e4 q8 v13 d+2. | v15 q5 g4 r4 q8 v13 e4 d+4 | d2 c+2 | r2 q6 v14 g4 a4 | g4 a4 q8 v12 d2 | v9 o3 g4 f+4 f4 e4 |
+        v15 o4 e2 g+2 | v11 c+2 < b2 | v12 > c+2. < b4 | v13 b1 | b1`, true),
+      v('B', 'b', -0.12, 3.8, `v13 o3 c2. c4 | v14 d1 | q6 e4 e4 c4 c4 | < a4 q8 v13 b2. | v15 q5 > e4 r4 q8 v13 e4 d+4 | d2 c+2 | r2 q6 v14 e4 f4 | e4 f4 q8 v12 < b2 | v10 g4 f+4 f4 e4 |
+        v15 o3 e2 e2 | v11 f+2 g+2 | v12 a2. < b4 | v13 > e1 | < e1`, true),
+      { id: 'org', type: 'inst', pan: 0, rev: 0.45, poly: 8, gain: 0.85, mml: `
+        @organ q8 v11 {o2c o3c o4c e g}1 | {o2d o3d o4d f+ a}1 | {o2e o3e g b}2 {o2c o3c e g}2 | {o1a o2a o3c e}4 {o1b o2b o3d+ f+}2. |
+        v13 q6 {o1e o2e b o3e g b}4 r4 q8 v10 {o2e b o3e g}4 {o2d+ a+ o3d+ f+}4 | {o2d a o3d f}2 {o2c+ g+ o3c+ e}2 | v14 {o1e o2e b}2 q6 {o2e b o3e g}4 {o2f o3c f a}4 | {o2e b o3e g}4 {o2f o3c f a}4 q8 {o1b o2f b o3d}2 |
+        v8 {o1e o2e b}1 | v14 {o1e o2e b o3e g+ b}1 | v9 {o2f+ o3c+ f+ a}2 {o2g+ o3e b}2 | {o2a o3e a o4c+}2. {o2b o3f+ b o4d+}4 | v11 {o1e o2e b o3e a}2 {o1e o2e b o3e g+}2 | {o1e o2e b o3e g+}1 ${Z}` },
+      { id: 'brs', type: 'inst', pan: -0.28, rev: 0.36, poly: 6, gain: 1.15, mml: `
+        @brs q8 v12 {o3c g o4e}2. {o3e o4c g}4 | v13 {o3f+ o4d a}1 | q5 v14 {o3g b o4g}4 {o3g b o4g}4 {o3g o4c g}4 {o3g o4c g}4 | {o3a o4c a}4 q8 v12 {o3b o4d+ b}2. |
+        q4 v15 {o3e b o4g}4 r2. | r1 | v14 q8 {o2e b}2 q5 {o3e b}4 {o3f o4c}4 | {o3e b}4 {o3f o4c}4 q8 v12 {o2b o3f}2 |
+        r1 | v15 {o3e b o4g+}1 | @horn v9 {o3a o4c+}2 {o3b o4e}2 | {o3a o4e}2. {o3b o4f+}4 | v11 {o3b o4e}1 | {o3b o4e}1 ${Z}` },
+      { id: 'str', type: 'inst', pan: 0.32, rev: 0.32, poly: 6, gain: 0.95, mml: `
+        @strst q6 v10 ${arp('C D Em,C', { lo: 60, pat: [0, 1, 2, 3, 4, 3, 2, 1, 0, 1, 2, 3, 4, 5, 4, 3] })} q8 v11 o5 a16 > c16 e16 a16 v9 {o5b o6d+}8 v10 {o5b o6d+}8 v11 {o5b o6f+}8 v12 {o5b o6f+}8 v13 {o5b o6a}8 v14 {o5b o6a}8 |
+        q5 v14 {o5e b o6g}4 r4 q8 v13 o6 e16 d+16 d16 c+16 c16 < b16 a+16 a16 | g+16 g16 f+16 f16 e16 d+16 d16 c+16 c16 < b16 a+16 a16 g+16 g16 f+16 f16 | r1 | r2 v8 ${rep('{o4b o5f}16', 8)} |
+        @strings v6 {o2e b}1 | v13 {o4e b o5e g+}1 | v9 {o4a o5c+ f+}2 {o4g+ b o5e}2 | v10 {o4a o5c+ e}2. {o4b o5d+ f+}4 | v11 {o4b o5e a}2 {o4b o5e g+}2 | {o4b o5e g+}1 ${Z}` },
+      { id: 'bell', type: 'inst', pan: -0.2, rev: 0.6, poly: 6, gain: 1.4, mml: `
+        @tubell v12 {o4c g}1 | {o4d a}1 | v13 o5 e4 e4 c4 c4 | o4 a4 b2. | v14 {o3e b}2 r2 | r1 | v14 {o3e o4e}2 o4 e4 f4 | e4 f4 < b2 | v7 o4 g4 f+4 f4 e4 | v15 {o3e b o4e}1 | v8 o4 a2 b2 | > c+2. d+4 | v12 {o4e b o5e}1 | r1 ${Z}` },
+      { id: 'tim', type: 'inst', pan: 0.1, rev: 0.4, poly: 6, gain: 1.8, mml: `
+        @timp v12 o2 c4 r4 r4 c8 c8 | d4 r4 r8 d8 d16 d16 d16 d16 | v14 e4 e4 c4 c4 | o1 a4 v7 b16 b16 b16 b16 v9 b16 b16 b16 b16 v12 b16 b16 b16 b16 | v15 o2 e4 r2. | r1 | v15 e2 e4 f4 | e4 f4 v8 o1 ${rep('b16', 8)} | v7 o2 e4 r2. |
+        v15 o2 e4 r4 e8 e8 e4 | r1 | r1 | v11 e2 r2 | r1 ${Z}` },
+      { id: 'hp', type: 'inst', pan: 0.3, rev: 0.4, poly: 10, gain: 1, mml: `
+        ${rep('r1 |', 10)} @harp q8 v11 o3 f+16 a16 o4 c+16 f+16 a16 o5 c+16 f+16 a16 o3 g+16 b16 o4 e16 g+16 b16 o5 e16 g+16 b16 | o3 a16 o4 c+16 e16 a16 o5 c+16 e16 a16 o6 c+16 e16 c+16 o5 a16 e16 o3 b16 o4 d+16 f+16 b16 | v12 o2 e16 b16 o3 e16 g+16 b16 o4 e16 g+16 b16 o5 e16 g+16 b16 o6 e16 g+4 | r1 ${Z}` },
+      { id: 'tb', type: 'perc', pan: -0.1, rev: 0.45, gain: 1.8, mml: `
+        v13 d2 r2 | d2 v11 j8 j8 j8 j8 | v14 d4 d4 d4 d4 | d4 v8 j8 j8 v10 j8 j8 v13 j8 j8 | v15 d4 r2. | r1 | v15 d2 j4 j4 | j4 j4 r2 | r1 | v15 d2 r2 | r1 | r1 | v11 d2 r2 | r1 ${Z}` },
+      { id: 'cy', type: 'perc', pan: 0.12, rev: 0.4, gain: 1.9, mml: `
+        v12 c1 | c1 | v13 c4 c4 c4 c4 | c4 r2. | v14 c2 r2 | r1 | v14 g1 | r1 | r1 | v14 g2 c2 | r1 | r1 | v10 c1 | r1 ${Z}` },
     ],
   };
 });
