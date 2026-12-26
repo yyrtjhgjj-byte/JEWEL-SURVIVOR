@@ -13,12 +13,12 @@ const PENTA = [0, 2, 4, 7, 9];
 // 音量のそろえ方。目安は、携帯ゲームの全体の大きさ −16 LUFS 前後・頂点 −1 dB 以下（tools/test/loud.js で測る）。
 // BUS は設定のつまみが最大（1）のときの倍率：BGM は −23 LUFS ほどで、効果音がその上に乗る。CEIL は出口の頂点を抑えたあとの倍率
 const BUS = { bgm: 0.75, sfx: 1.6 }, CEIL = 0.96;
-// 効果音ごとの足し引き（dB）。合成の音量の決め方がばらばらなので、役割でそろえる：危険の知らせ（警告・被弾・秒読み）は BGM に埋もれない大きさ、
-// 大きな出来事はその少し上、撃つ・当たる・拾うなど鳴り続ける音は BGM の下
+// 効果音ごとの足し引き（dB）。合成の音量の決め方がばらばらなので、役割でそろえる：危険の知らせ（警告・被弾・秒読み）は BGM に埋もれない程度に、
+// 大きな出来事は BGM の少し上、撃つ・当たる・拾うなど鳴り続ける音は BGM の下
 const LEVEL = {
-  warning: 12, hurt: 13, countdown: 9, countTick: 8,
-  levelUp: -3, jackpot: 8, milestone: 4, fever: 4, chestOpen: 4, magnet: -1, heal: 1, gameOver: 4, thunder: 3, splash: 12, whoosh: 17, drum: 6, taiko: -2, bladeBreak: -1,
-  shoot: 5, hit: 7, kill: 4, crit: 3, coin: 1, coinDrop: 2, clink: 2, tap: 5, flip: 3, jpFanfare: -4,
+  warning: 6, hurt: 7, countdown: 4, countTick: 4,
+  levelUp: -3, jackpot: 4, milestone: 2, fever: 2, chestOpen: 2, magnet: -1, heal: 1, gameOver: 2, thunder: 1, splash: 6, whoosh: 10, drum: 3, taiko: -2, bladeBreak: -1,
+  shoot: 3, hit: 5, kill: 3, crit: 1, coin: 1, coinDrop: 1, clink: 1, tap: 2, flip: 1, jpFanfare: -4,
 };
 const levelOf = (key) => 10 ** ((LEVEL[key.replace(/[\d._]+$/, '')] || 0) / 20);
 

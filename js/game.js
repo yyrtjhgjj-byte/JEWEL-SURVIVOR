@@ -35,6 +35,7 @@ import { drawBaugar } from './fafnir.js';
 import './ladon.js';
 import './orochi.js';
 import { beginDuel, resumeDuel, stepScene, stepArena, drawDuelFloor, drawDuelWall, drawScene, duelWon, dragonAir, dragonWarn, duelAvoid } from './duel.js';
+import { veil, THIN } from './veil.js';
 import { diagNote, diagQuality } from './diag.js';
 import { save } from './save.js';
 
@@ -3088,8 +3089,11 @@ export class Game {
     // じめん
     this.hazards.drawGround(ctx);
     if (this.duel) drawDuelFloor(this, ctx);
+    const thin = save.settings.clear;
+    if (thin) veil(ctx, THIN);
     for (const a of this.areas) if (this.inView(a, a.r)) drawArea(ctx, a, this.clock, this.fx.lite || this.fx.ultra);
     for (const w of this.drawn) if (w.id === 'angelite') LOGIC.angelite.draw(this, w, w.s, ctx);
+    if (thin) veil(ctx);
 
     // アイテム（宝箱だけは自機の攻撃に埋もれないよう、あとで敵弾の下に描く）
     // ペクトライトのしずく：イルカの光（星形）と見分けやすいよう、丸い光で脈打たせる。
@@ -3126,6 +3130,7 @@ export class Game {
     this.hazards.drawObjects(ctx);
 
     // ぶき（うしろ）
+    if (thin) veil(ctx, THIN);
     for (const w of this.drawn) if (w.id === 'aquamarine') LOGIC.aquamarine.draw(this, w, w.s, ctx);
 
     for (const w of this.drawn) {
@@ -3175,6 +3180,7 @@ export class Game {
       if (pr.shot) drawShot(ctx, pr, this.clock, this.fx.lite || this.fx.ultra);
     }
     calm();
+    if (thin) veil(ctx);
 
     this.fx.draw(ctx, this.clock);
 
@@ -3293,7 +3299,7 @@ export class Game {
       }
     }
     // アメジストが敵に育てた結晶（敵の絵に隠れないよう、敵の上に描く）
-    { const w = this.formOf('amethyst'); if (w) LOGIC.amethyst.drawMarks(this, w, w.s, ctx); }
+    { const w = this.formOf('amethyst'); if (w) { if (thin) veil(ctx, THIN); LOGIC.amethyst.drawMarks(this, w, w.s, ctx); if (thin) veil(ctx); } }
 
     // プレイヤー（いちばん うえ）
     if (this.state !== 'dying' && this.state !== 'over') {
