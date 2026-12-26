@@ -4,7 +4,7 @@
 //  第 2 形態：天の縁から身を乗り出し、動かずに七つの頭と尾で攻める（技は draco-moves.js）。
 //  決着：天からの光に打たれて地へ落ち、落とされた星が空へ帰る（draco-end.js の hurl）。
 //  体力は 1 本を FORM で 2 つに分け、体力バーは形態ごとに満ちて見える（e.bar）。段は EDGE（0〜3 第 1 形態、4〜7 第 2 形態）
-//  e.nd.c いましている技、e.nd.lv 段、e.nd.clk その段の秒数、e.nd.H 頭の動き、e.nd.N 首の骨
+//  e.nd.c いましている技、e.nd.lv 段、e.nd.H 頭の動き、e.nd.N 首の骨
 // =====================================================================
 import { TAU, rand, randi, pick } from './util.js';
 import { audio } from './audio.js';
@@ -23,9 +23,9 @@ import { rise, SPIRIT } from './draco-scene.js';
 import { hurl, goneSky } from './draco-end.js';
 
 const R0 = 48;
-// 形態の境目（体力の割合）と、段の境目（第 1 形態は 4 等分。第 2 形態は LEFT：段の終わりに残っている割合。最後の段だけ 1.6 倍長い）、段ごとの最低の秒数（[ふつう, BOSS モード]。火力が高くても、技をひととおり見せる）
+// 形態の境目（体力の割合）と、段の境目（第 1 形態は 4 等分。第 2 形態は LEFT：段の終わりに残っている割合。最後の段だけ 1.6 倍長い）
 export const FORM = 0.6814;
-const LEFT = [3.6, 2.6, 1.6, 0].map((k) => k / 4.6), EDGE = [0.75, 0.5, 0.25, 0].map((k) => FORM + (1 - FORM) * k).concat(LEFT.map((k) => FORM * k)), MIN = [[15, 16, 16, 17, 16, 16, 16, 30], [4, 4, 4, 5, 5, 5, 5, 6]];
+const LEFT = [3.6, 2.6, 1.6, 0].map((k) => k / 4.6), EDGE = [0.75, 0.5, 0.25, 0].map((k) => FORM + (1 - FORM) * k).concat(LEFT.map((k) => FORM * k));
 // 的（HP を本体と共有する見えない的）：頭 PARTS とその通り方 SOFT。腹と左右の前足 LIMBS（体のまんなかからの場所と半径）は胸と合わせて 1 つの体で、通り方は胸と同じ。上まで寄れば短い射程でも届く
 const PARTS = [0, 3, 6], SOFT = 0.35, AWAY = 5000, LIMBS = [[0, 66, 68], [-74, 124, 50], [74, 124, 50]];
 // 技の順番：[次の技までの秒数, 技]
@@ -53,7 +53,7 @@ function setup(g, e) {
   n.lv = n.lv ?? 0;
   // 呪いの箱を開けた数だけ、攻撃力も上がる（HP は出したときに掛けてある）
   if (e.curse === undefined) { const s = g.hazards.s; e.curse = (!g.rush && s && s.curse) || 0; e.dmg *= 1 + CURSE.dmg * e.curse; }
-  Object.assign(n, { q, aw: A.W, ah: A.H, c: null, clk: 0, sw: 0, hurtT: 0, heads: n.heads || [], limbs: n.limbs || [], flap: 0, tw: 0, roar: 0, lift: 0, fx: [], stars: n.stars || heaven() });
+  Object.assign(n, { q, aw: A.W, ah: A.H, c: null, sw: 0, hurtT: 0, heads: n.heads || [], limbs: n.limbs || [], flap: 0, tw: 0, roar: 0, lift: 0, fx: [], stars: n.stars || heaven() });
   n.H = HEADS.map((h, i) => ({ ox: 0, oy: 0, oa: 0, k: 1, open: 0, on: 0, look: null, glow: 0, kick: 0, crown: true }));
   n.N = HEADS.map((h, i) => neckOf(i, F.x, F.y, q));
   e.r = Math.round((n.lv < 4 ? R0 : 74) * q);
@@ -76,16 +76,13 @@ function step(g, e, dt) {
   g.duel.thin = Math.min(1, (g.duel.thin || 0) + dt * SHRINK);
   reach(g, n.lv < 4 ? REACH : 1);
   const down = e.breakT > 0;
-  n.clk += down ? 0 : dt;
   n.hurtT = Math.max(0, n.hurtT - dt); n.roar = Math.max(0, n.roar - dt * 1.1);
   if (n.lv < 4) stepOne(g, e, dt, down); else stepTwo(g, e, dt, down);
-  // 体力バーは、最低の秒数より速くは減って見えない（空になったまま待つように見えないように）
-  { const a = n.lv ? EDGE[n.lv - 1] : 1, b = EDGE[n.lv]; e.least = b + (a - b) * Math.max(0, 1 - n.clk / MIN[g.rush ? 1 : 0][n.lv]); }
-  // 段の境目：最低の秒数を過ぎてから進む
-  // BOSS モードで力の差が大きいときは、秒数を待たずに、その形態を終わらせる（2 周目からは、そのまま決着）
+  // 段の境目まで削れたら、すぐ次の段へ進む（空へ上がっている間だけは、降りてきてから）
+  // BOSS モードで力の差が大きいときは、残りの段を飛ばして、その形態を終わらせる（2 周目からは、そのまま決着）
   const rout = routed(g, e);
   if (rout && again(g)) { n.c = null; n.lift = 0; dropMoves(e); finish(g, e); return; }
-  if (e.hp <= e.floor && (rout || n.clk > MIN[g.rush ? 1 : 0][n.lv]) && !down && !n.lift) {
+  if (e.hp <= e.floor && !down && n.lift <= 160) {
     if (n.lv === 3 || (rout && n.lv < 3)) { e.hp = Math.min(e.hp, Math.round(e.maxHp * FORM)); rise(g, e); } else if (n.lv === 7 || (rout && n.lv > 3)) hurl(g, e); else fall(g, e, n.lv + 1);
   }
   void p;
@@ -211,14 +208,12 @@ AI.draco = (g, e, dt, dist, mv) => {
   const CAST = n.lv < 4 ? SHOTS : MOVES;
   if (n.c) {
     n.c.t += dt;
-    // 区切りまで削れて最低の秒数も過ぎたら、いましている弾幕は切り上げる
-    const cutIt = n.lv < 4 && e.hp <= e.floor && n.clk > MIN[g.rush ? 1 : 0][n.lv];
-    if (n.c.t >= 0 && (cutIt || CAST[n.c.k](g, e, n.c, dt))) n.c = null;
+    if (n.c.t >= 0 && CAST[n.c.k](g, e, n.c, dt)) n.c = null;
     return;
   }
   n.cd -= dt;
   if (n.cd > 0) return;
-  if (e.hp <= e.floor && n.clk > MIN[g.rush ? 1 : 0][n.lv]) return;
+  if (e.hp <= e.floor) return;
   const plan = PLAN[n.lv], [cd, k] = plan[n.i++ % plan.length];
   n.cd = cd;
   // 第 1 形態は、撃つ前に口が光る（t が負の間は溜め）
@@ -244,7 +239,7 @@ function stop(e) {
 function fall(g, e, lv) {
   const n = e.nd;
   n.c = null; dropMoves(e);
-  Object.assign(n, { lv, i: randi(0, 1), hold: lv < 4 ? 1.2 : 1.7, cd: 0.2, roar: 1.4, clk: 0, beat: 1.2 });
+  Object.assign(n, { lv, i: randi(0, 1), hold: lv < 4 ? 1.2 : 1.7, cd: 0.2, roar: 1.4, beat: 1.2, lift: 0 });
   if (lv === 7) n.i = 0;
   if (lv === 6) { audio.layerBgm('draco2'); Object.assign(n, { wt: 0, cue: { at: null, q: -1 }, hold: 9 }); }
   gate(e); coinRain(g);

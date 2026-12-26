@@ -5,7 +5,7 @@
 //  二幕「朝の空」：大鷲の背で、昇ってきた竜と戦う（段 2 羽ばたき・死者の列、段 3 急降下・羽の嵐）。道中で捕まえたリスの数だけ、大鷲の羽の矢が増える。
 //  決着：大鷲が竜を貫き、死者が光になって羽を離れ、竜は雲の下の闇へ沈む（nid-scene.js。最後の一行「いまや沈まねばならぬ」）。
 //  体は節 e.nd.Q（頭から尾へ）。根に巻く形・浮かぶ形へは寄せ、飛びかかるときは道（e.nd.P）を頭が進んで、体があとを追う。
-//  e.nd.c いましている技、e.nd.lv 段、e.nd.clk その段の秒数
+//  e.nd.c いましている技、e.nd.lv 段
 // =====================================================================
 import { TAU, rand, randi, pick, chance } from './util.js';
 import { audio } from './audio.js';
@@ -21,7 +21,7 @@ import { sinking } from './nid-scene.js';
 const R0 = 46, N = 66, SP = 9, HW = 27;
 const ICE = '#7fdcff', PALE = '#d8f6ff', BILE = '#9fe8b0', DAWN = '#ffd98a', GOLD = '#ffd24a', INK = '#06101a';
 // 段の境目（体力の割合）と、段ごとの最低の秒数（[ふつう, BOSS モード]。火力が高くても、技をひととおり見せる）
-const EDGE = [0.787, 0.556, 0.334, 0], MIN = [[7, 7, 8, 9], [3, 2.5, 3.5, 4]], CUTS = EDGE.slice(0, 3);
+const EDGE = [0.787, 0.556, 0.334, 0], CUTS = EDGE.slice(0, 3);
 // ダメージの通り方：ふだん・急降下で通り過ぎる体・的になる体の節
 const SOFT = { body: 1, part: 0.8 };
 const PARTS = 3, AWAY = 5000;
@@ -68,7 +68,7 @@ function setup(g, e) {
   const n = e.nd, A = g.duel.arena, b = Math.max(0.62, Math.min(1, (A.y1 - A.y0) / 960));
   n.lv = n.lv ?? 0;
   e.r = Math.round(R0 * b);
-  Object.assign(n, { C: coilPath(A, b), aw: A.W, ah: A.H, pose: n.lv < 2 ? 'coil' : 'hover', P: null, u: 0, c: null, falls: [], brood: [], venom: [], arrows: [], heads: n.heads || [], clk: 0, bite: 0, roar: 0, flap: 0, ally: 1, hurtT: 0, cut: null });
+  Object.assign(n, { C: coilPath(A, b), aw: A.W, ah: A.H, pose: n.lv < 2 ? 'coil' : 'hover', P: null, u: 0, c: null, falls: [], brood: [], venom: [], arrows: [], heads: n.heads || [], bite: 0, roar: 0, flap: 0, ally: 1, hurtT: 0, cut: null });
   n.hx = (A.x0 + A.x1) / 2; n.hy = A.y0 + 226 * b;
   n.Q = Array.from({ length: N }, (_, i) => (n.pose === 'coil' ? (n.C.Q[Math.min(i, n.C.Q.length - 1)]).slice(0, 2) : hoverAt(e, i, 0)));
   seat(e);
@@ -124,7 +124,6 @@ function step(g, e, dt) {
   e.air = true; n.z = 1; e.asleep = false; e.vx = e.vy = 0;
   if (n.lv > 1 && !n.song) { n.song = true; audio.playBgm('nidhogg2'); }
   const b = big(e), down = e.breakT > 0;
-  n.clk += down ? 0 : dt;
   n.bite = Math.max(0, n.bite - dt * 4.5); n.roar = Math.max(0, n.roar - dt * 1.2); n.hurtT = Math.max(0, n.hurtT - dt); n.back = Math.max(0, (n.back || 0) - dt);
   n.flap += dt * (n.c && (n.c.k === 'plume' || n.c.k === 'storm') ? 7.5 : 4.2);
   moveBody(g, e, dt); seat(e);
@@ -136,8 +135,9 @@ function step(g, e, dt) {
   // 的：体の節のうち、囲いの中に見えている所
   while (n.heads.length < PARTS) { const t = g.spawnEnemy('nidpart', e.x, e.y); Object.assign(t, { shareTo: e, shareMul: SOFT.part, hp: 1e12, maxHp: 1e12, dmg: 0, air: true, asleep: true }); n.heads.push(t); }
   n.heads.forEach((h, i) => { const q = n.Q[12 + i * 13], on = q[1] > A.y0 + 10 && q[1] < A.y1 && q[0] > A.x0 && q[0] < A.x1; h.asleep = !on; h.x = on ? q[0] : e.x; h.y = on ? q[1] : e.y - AWAY; });
-  // 段の境目：最低の秒数を過ぎてから、いましている技の切れ目で進む
-  if (e.hp <= e.floor && n.clk > MIN[g.rush ? 1 : 0][n.lv] && !down && n.pose !== 'path') {
+  // 段の境目まで削れたら、すぐ次の段へ進む。飛びかかっている途中なら、体は根へ戻っていく
+  if (e.hp <= e.floor && !down) {
+    if (n.pose === 'path' && n.lv < 2) { n.pose = 'coil'; n.back = 0.9; n.P = null; }
     if (n.lv === 1) curtain(g, e); else if (n.lv === 3) sinkStart(g, e); else fall(g, e, n.lv + 1);
   }
 }
@@ -353,8 +353,7 @@ AI.nidhogg = (g, e, dt, dist, mv) => {
   if (n.c) { n.c.t += dt; if (CAST[n.c.k](g, e, n.c, dt)) n.c = null; return; }
   n.cd -= dt;
   if (n.cd > 0) return;
-  // 区切りまで削れていて、最低の秒数も過ぎていれば、次の技は出さない
-  if (e.hp <= e.floor && n.clk > MIN[g.rush ? 1 : 0][n.lv]) return;
+  if (e.hp <= e.floor) return;
   const plan = PLAN[n.lv], [cd, k, o] = plan[n.i++ % plan.length];
   n.cd = cd;
   n.c = { k, t: 0, i: 0, ...o };
@@ -375,7 +374,7 @@ function stop(e) {
 function fall(g, e, lv) {
   const n = e.nd;
   n.c = null; n.falls.length = n.brood.length = n.venom.length = 0;
-  Object.assign(n, { lv, i: randi(0, 1), hold: 1.6, cd: 0.2, roar: 1.4, clk: 0 });
+  Object.assign(n, { lv, i: randi(0, 1), hold: 1.6, cd: 0.2, roar: 1.4 });
   gate(e); coinRain(g);
   g.dropPickup('heart', e.x, field(g, e).y0 + 30);
   g.fx.ring(e.x, e.y, 16, 460, 0.8, lv === 1 ? BILE : DAWN, 12); g.fx.ring(e.x, e.y, 10, 230, 0.45, '#ffffff', 7);
@@ -433,7 +432,7 @@ function stepCut(g, e, dt) {
   const over = Math.min(n.over, e.maxHp * (EDGE[1] - EDGE[2]) * 0.5);
   g.duel.cut = false;
   n.cut = null; n.pose = 'hover'; n.lv = 2; e.asleep = false; e.invulnT = 0;
-  Object.assign(n, { i: 0, hold: 0.7, cd: 0.2, clk: 0, ally: 0.8 });
+  Object.assign(n, { i: 0, hold: 0.7, cd: 0.2, ally: 0.8 });
   for (let i = 0; i < N; i++) n.Q[i] = hoverAt(e, i, now(g));
   gate(e);
   if (over > 0) g.damage(e, over, { wid: null, fixed: true, silent: true });

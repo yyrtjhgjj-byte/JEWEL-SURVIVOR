@@ -149,7 +149,7 @@ function scene(g, e, at) {
     g.duel.mini = 0; g.duel.hush = g.duel.cut = false;
     g.hooks.bossBar(e);
     if (M.skip) audio.playBgm('draco', false, true);
-    Object.assign(e.nd, { stars: n.stars, hold: 0.5, cd: 0.2, clk: 0 });
+    Object.assign(e.nd, { stars: n.stars, hold: 0.5, cd: 0.2 });
     g.dropPickup('heart', p.x, p.y - 70);
   };
   if (again(g)) { for (let i = 0; i < 3; i++) g.fx.ring(F.x, F.y, 20, 420 + i * 170, 0.7 + i * 0.15, ['#ffffff', '#ffd27a', '#ff5a3a'][i], 14); g.fx.shake(30); done({ skip: true }); return; }
