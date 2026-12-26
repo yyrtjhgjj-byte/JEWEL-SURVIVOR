@@ -6,6 +6,8 @@
 import { TAU, rand, pick } from './util.js';
 import { audio } from './audio.js';
 import { bakedArt, softSprite } from './render.js';
+import { save } from './save.js';
+import { THIN } from './veil.js';
 
 // 弾の種類ごとの、自機の中心から当たるまでの距離と、絵の半分の大きさ
 const HIT = { dot: 6.5, rice: 6, orb: 10, big: 23, star: 8 }, HALF = { dot: 17, rice: 20, orb: 24, big: 52, star: 24 };
@@ -122,6 +124,31 @@ export function stepStg(g, e, dt) {
     g.fx.burst(b.x, b.y, COL[col][0], 14, 300, 0.45, 9);
     audio.danmaku(4);
   }
+}
+
+// 自機のショット：この形態の間だけ、真上へ撃ち続ける（近くにしか届かないウェポンばかりでも戦えるように。竜の真下にいるほど削れる）。
+// 当たった分は、竜の最大 HP の割合で、まとめて当てる。dps は真下に居続けたときの 1 秒ぶん
+const SHOT = { gap: 0.085, v: 1350, dx: 10, dps: 0.0046, every: 0.3 };
+export function stepShots(g, e, dt) {
+  const D = g.duel, n = e.nd, L = (D.shots ||= []), p = g.player, top = D.arena.y0 - 8;
+  n.gun = (n.gun || 0) - dt;
+  if (n.gun <= 0) { n.gun = Math.max(n.gun + SHOT.gap, 0); for (const s of [-1, 1]) L.push({ x: p.x + s * SHOT.dx, y: p.y - 20, on: true }); }
+  for (const b of L) {
+    b.y -= SHOT.v * dt;
+    if (Math.abs(b.x - e.x) < e.r * 1.9 && b.y < e.y + e.r * 0.8) { b.on = false; n.dent = (n.dent || 0) + 1; if (Math.random() < 0.4) g.fx.add(b.x, b.y, rand(-120, 120), rand(20, 190), 0.25, rand(6, 12), '#d8f4ff', 'dot'); }
+    else if (b.y < top) b.on = false;
+  }
+  D.shots = L.filter((b) => b.on);
+  n.dentT = (n.dentT || 0) - dt;
+  if (n.dentT <= 0 && n.dent > 0) { n.dentT = SHOT.every; g.damage(e, e.maxHp * SHOT.dps * SHOT.gap * 0.5 * n.dent, { wid: null, fixed: true }); n.dent = 0; }
+}
+export function drawShots(ctx, g) {
+  const L = g.duel.shots;
+  if (!L || !L.length) return;
+  const k = save.settings.clear ? THIN : 1;
+  ctx.globalCompositeOperation = 'lighter';
+  for (const [w, h, c, a] of [[7, 40, '#3f9ad8', 0.4], [2.6, 32, '#e8faff', 0.75]]) { ctx.globalAlpha = a * k; ctx.fillStyle = c; ctx.beginPath(); for (const b of L) { ctx.moveTo(b.x, b.y - h * 0.6); ctx.lineTo(b.x + w / 2, b.y); ctx.lineTo(b.x, b.y + h * 0.4); ctx.lineTo(b.x - w / 2, b.y); ctx.closePath(); } ctx.fill(); }
+  ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
 }
 
 // ---------------------------------------------------------------- 描く

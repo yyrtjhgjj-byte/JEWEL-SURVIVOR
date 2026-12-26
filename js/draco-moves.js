@@ -24,7 +24,9 @@ export const LAND = [{ c: 'violet', h: '#8f9bff' }, { c: 'lime', h: '#a8e05a' },
 // 1 拍（曲は 168 BPM）
 const B = 60 / 168;
 const ORGAN = { T: 0.95, D: 0.44 }, TAIL = { T: 1.3, D: 1.05 }, FLOOD = { T: 1.6, run: 0.55, D: 1.35, R: 92 }, RIVER = { T: 0.95, G: 0.5, w: 124, burn: 1.7 }, RAYS = { T: 1.15, D: 4.4, w: 17, va: 0.155, r0: 176 };
-const hurt = (g, e, k) => g.hurtPlayer(e.dmg * k, { src: 'draco' });
+// 第 2 形態の攻撃。1 発ごとの重さは、ここでまとめて決める
+const POWER = 0.66;
+const hurt = (g, e, k) => g.hurtPlayer(e.dmg * POWER * k, { src: 'draco' });
 const lane = (F, i) => [F.x0 + (i / 7) * F.w, F.x0 + ((i + 1) / 7) * F.w];
 const laneOf = (F, x) => Math.max(0, Math.min(6, Math.floor(((x - F.x0) / F.w) * 7)));
 const alive = (n, i) => !n.lost.has(i);

@@ -18,16 +18,16 @@ import { DRAGON, coinRain, descend, turn } from './duel.js';
 import { CURSE } from './fafnir.js';
 import { even, tube, flipFor } from './neck.js';
 import { HEADS, ORDER, neckOf, drawNeck, drawHead, drawWing, drawBody, tailLine, tailWid, spot, MOUTH, TOP } from './draco-body.js';
-import { SHOTS, stepStg, gehMouth } from './draco-stg.js';
+import { SHOTS, stepStg, stepShots, drawShots, gehMouth } from './draco-stg.js';
 import { MOVES, stepMoves, warnMoves, overMoves, dropMoves, avoidMoves } from './draco-moves.js';
 import { rise, stepRise, drawRise, overRise, hurl, stepAfter, drawAfter, goneSky } from './draco-scene.js';
 
 const R0 = 48;
 // 形態の境目と、段の境目（体力の割合）、段ごとの最低の秒数（[ふつう, BOSS モード]。火力が高くても、技をひととおり見せる）
 export const FORM = 0.6;
-const EDGE = [0.9, 0.8, 0.7, FORM, 0.45, 0.3, 0.16, 0], MIN = [[10, 11, 11, 12, 11, 12, 12, 13], [4, 4, 4, 5, 5, 5, 5, 6]];
+const EDGE = [0.9, 0.8, 0.7, FORM, 0.45, 0.33, 0.17, 0], MIN = [[15, 16, 16, 17, 16, 16, 16, 18], [4, 4, 4, 5, 5, 5, 5, 6]];
 // 的になる頭（HP を本体と共有する見えない的）と、その通り方
-const PARTS = [0, 3, 6], SOFT = 0.8, AWAY = 5000;
+const PARTS = [0, 3, 6], SOFT = 0.35, AWAY = 5000;
 // 技の順番（段ごとに 2 つ）：[次の技までの秒数, 技]
 const PLAN = [
   [[1, 'rings'], [1, 'spray']], [[1, 'cross'], [1, 'flower']], [[1, 'snake'], [1, 'stars']], [[1, 'works'], [1, 'frenzy']],
@@ -87,6 +87,7 @@ function stepOne(g, e, dt, down) {
   e.x += (x - e.x) * k; e.y += (y - e.y) * k;
   n.vx = x - e.x;
   stepStg(g, e, dt);
+  stepShots(g, e, dt);
 }
 // 第 2 形態：首がゆらぎ、狙う所があればそちらを向く
 export function sway(g, e, dt) {
@@ -263,7 +264,7 @@ function warnDraw(ctx, e, w, g) {
   if (!n.H) setup(g, e);
   view(g);
   if (n.cut) { drawRise(ctx, g, e); return; }
-  if (n.lv < 4) { drawGehenna(ctx, g, e); return; }
+  if (n.lv < 4) { drawShots(ctx, g); drawGehenna(ctx, g, e); return; }
   warnMoves(ctx, g, e, w, 0);
   drawDraco(ctx, g, e);
   drawClouds(ctx, g, 1, true);
@@ -296,7 +297,7 @@ DRAGON.draco = {
   mouth: (e) => (e.nd && e.nd.H && e.nd.lv > 3 ? mouthOf(e.nd, 3) : gehMouth(e)),
   decor: (z, v) => rubble('stone', z, v, 1), gone: goneSky,
   die(g, e) { const c = e.nd.cut; if (c && c.off) c.off(); g.duel.hush = g.duel.cut = false; g.duel.core = 0; audio.clink(1); },
-  avoid(g, side, v) { const e = g.boss, n = e.nd; if (n.H && n.lv > 3) avoidMoves(g, e, side, v); else if (n.H) { const A = g.duel.arena, p = g.player; if (p.y < A.y0 + 460 * n.q) v[1] += 0.12; } },
+  avoid(g, side, v) { const e = g.boss, n = e.nd; if (n.H && n.lv > 3) avoidMoves(g, e, side, v); else if (n.H) { const A = g.duel.arena, p = g.player; if (p.y < A.y0 + 460 * n.q) v[1] += 0.12; v[0] += Math.max(-1, Math.min(1, (e.x - p.x) / 160)) * 0.05; } },
 };
 // 囲いの炎の色：変身してからは赤
 let red = false;

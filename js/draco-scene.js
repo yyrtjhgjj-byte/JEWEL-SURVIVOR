@@ -27,6 +27,7 @@ export function rise(g, e) {
   const n = e.nd;
   n.c = null; dropMoves(e); coinRain(g);
   g.projs.length = g.areas.length = g.lasers.length = 0;
+  g.duel.shots = null;
   n.cut = { t: 0, done: {}, tap: false, can: !!save.seen.enemies.draco, sky: 0, x0: e.x, y0: e.y };
   g.duel.cut = g.duel.hush = true;
   setDim(true);
