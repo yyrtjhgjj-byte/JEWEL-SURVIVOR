@@ -1,6 +1,6 @@
 // 饕餮：首だけの貪欲の怪物。青銅の獣の頭が、煙の尾を引いて大口で食らいつく
-import { D2R, Scene, paint, horn, BONE, GOLD, glow, ink, lock, path, css, tone, mix, clamp, lerp, rng, fbm, noise, shade, tubes, hair } from './kit.js';
-import { Rig, V, form, ridge, seam, limb, cuff } from './rig.js';
+import { D2R, Scene, paint, horn, BONE, GOLD, glow, ink, lock, path, css, clamp, lerp, rng, fbm, noise, shade, tubes } from './kit.js';
+import { Rig, V, form, ridge, limb, cuff } from './rig.js';
 
 const BZ = ['#010b0b', '#08302e', '#1f6a5c', '#6cc0a0', '#e6ffd8'], OLD = ['#0a0502', '#40240c', '#96602a', '#e0b068', '#fff0c8'], HN = ['#08080a', '#2c2a26', '#76705c', '#cfc8a4', '#fffbe4'], SMOKE = ['#010809', '#06262a', '#125448', '#36a084', '#a8ffe0'], RIM = '#8affd8';
 export function totetsu(f = 0) {

@@ -25,7 +25,7 @@ export function skull(S, H, o = {}) {
   return { J };
 }
 // 骨の腕：前腕の 2 本の骨と、骨の手
-export function boneArm(S, R, a, b, at, rot, k, side, o = {}) {
+function boneArm(S, R, a, b, at, rot, k, side, o = {}) {
   const n = V.norm(V.cross(V.sub(b, a), [0, 0, 1])), P = o.cols || BN, col = (f, g) => S.layer((x) => paint(x, f, P, { gain: g, rim: RIM }), { ol: 3.4 }); for (const q of [0.1, -0.1]) { const e = (p, m) => V.add(p, n, q * m); col(form(R, [[[...e(a, 1.2), 0.13], [...e(V.add(a, V.sub(b, a), 0.25), 1), 0.075], [...e(V.add(a, V.sub(b, a), 0.8), 1), 0.07], [...e(b, 1.1), 0.12]]], { k: 4 }), (o.gain || 1) * (q > 0 ? 1 : 0.85)); }
   if (!at) return; const Q = R.sub(at, ...rot, k), h = hand(Q, { spread: 17, curl: 22, side, len: 1.5, thin: 0.5, ...o }), T = h.T; col(form(Q, [[[0, 0, -0.16, 0.17], [0, 0, 0.05, 0.16]], ...[-0.27, -0.09, 0.09, 0.27].map((x) => [[x * 0.6, 0, 0.06, 0.075], [x, 0, 0.42, 0.085]]), ...T.map((t) => t.map((q) => [q[0], q[1], q[2], q[3] * 0.85]))], { k: 3.5, th: 5, bumps: T.flatMap((t) => t.map((q) => [q.slice(0, 3), V.add(q, [0.01, 0, 0]), 0.09, 0.14])) }), o.gain || 1); handClaws(S, Q, h, { len: 0.3, w: 0.055, cols: P.slice(1) }); return Q;
 }

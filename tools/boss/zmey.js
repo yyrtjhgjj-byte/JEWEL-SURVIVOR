@@ -1,6 +1,6 @@
 // ズメイ：三つ首の竜。四つ足の獣の体で座り（ビリービンの 1912 年の絵。民衆版画の決まりは「矢じりの長い尾と、かぎ爪の足」）、氷（左）・炎（中）・雷（右）の首が扇のように広がる。
 // コマ 0 首 3 本、1 氷の首が落ちた、2 炎の首だけ。落ちる首は zmeyhead（0 氷・1 雷）
-import { D2R, W, Scene, paint, path, horn, glow, css, tone, clamp, lerp, rng, curve, scales } from './kit.js';
+import { W, Scene, paint, path, horn, glow, css, tone, clamp, lerp, rng, curve, scales } from './kit.js';
 import { Rig, V, form, seam } from './rig.js';
 import { scaly, spikes } from './parts.js';
 import { dragonHead, dragonWing, drakeFoot, plates } from './dragon.js';
@@ -53,7 +53,7 @@ function stump(S, R, N) {
 }
 
 export function zmey(f = 0) {
-  const S = new Scene(), R = rig(), [ICE, BOLT, FIRE] = NECK, VN = [0, -0.35, 0.94], HN = ['#0a0c08', '#4a4630', '#b8a878', '#fff8dc'];
+  const S = new Scene(), R = rig(), [ICE, BOLT, FIRE] = NECK, HN = ['#0a0c08', '#4a4630', '#b8a878', '#fff8dc'];
   const skin = (x, m, g = 1) => { paint(x, m, SC, { gain: g * 0.7, rim: RIM }); scales(x, m, { size: 6, gap: 5.6, cols: () => SC, dir: m.dir, rim: RIM, gain: g }); };
   glow(S.x, 500, 470, 480, '#1fae84', 0.34);
   // ---- 翼：首の後ろへ、左右に高く
@@ -89,7 +89,8 @@ export function zmey(f = 0) {
 }
 // 落ちる首：切れた所から先
 export function zmeyhead(f = 0) {
-  const S = new Scene(), N = NECK[f], R = rig(), m = neck(S, R, N, CUT, 1);
+  const S = new Scene(), N = NECK[f];
+  neck(S, rig(), N, CUT, 1);
   return S.finish({ edge: '#b8ffe0', edgeA: 0.75, glow: [[500, 500, 330, N.hot, 0.3]] });
 }
 // 口の位置（画像の幅を 1 とした位置）。duel.js の MOUTHS に写す

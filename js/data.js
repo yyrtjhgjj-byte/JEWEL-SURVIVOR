@@ -1,6 +1,4 @@
-// =====================================================================
-//  ジュエルのデータ
-// =====================================================================
+// データ：宝石・ウェポン・チャーム・ジュエル・敵・工房・上位工房・実績・採掘と交換所・リミットブレイクの定義
 // 経営の実績は、放置型に作り直したあとの会社（biz.js の v100 以降）だけで判定する
 const bizOf = (s) => (s.biz && s.biz.v >= 100 ? s.biz : null);
 const bizStat = (s, k) => { const b = bizOf(s); return (b && b.stat && b.stat[k]) || 0; };
@@ -132,11 +130,12 @@ export const GEMS = {
 // ---------------------------------------------------------------------
 //  武器
 //  base: Lv1 の性能 / levels: Lv2〜8 で加算 / evo: 進化
+//  dmgMul: 火力の係数（tools/measure/weapons.js で、群れと単体の総合点をそろえる） / lowBoost: 低いレベルの補正
 // ---------------------------------------------------------------------
 export const WEAPONS = {
   ruby: {
     gem: 'ruby', name: 'ブレイブ・バレット',
-    dmgMul: 1.65, // 武器ごとの火力の係数（tools/test/wbench.js の計測で総合点をそろえる）
+    dmgMul: 1.65,
     lowBoost: 0.81, // 低レベル時の補正（Lv1 で ×1.81、Lv8 で ×1）
     desc: '最も近い敵へ紅玉の弾丸を撃ち込む',
     base: { dmg: 95, cd: 1.1, amount: 1, speed: 1, pierce: 0, area: 1, life: 1.4 },
@@ -156,7 +155,7 @@ export const WEAPONS = {
   },
   sapphire: {
     gem: 'sapphire', name: 'ボンド・オービット',
-    dmgMul: 2.89, // 武器ごとの火力の係数（tools/test/wbench.js の計測で総合点をそろえる）
+    dmgMul: 2.89,
     lowBoost: -0.1, // 低レベル時の補正（Lv1 で ×0.9、Lv8 で ×1）
     desc: '周囲を旋回する蒼玉。近くの敵へ援護射撃も行う',
     base: { dmg: 85, cd: 1.8, amount: 2, speed: 1, area: 1, duration: 4 },
@@ -173,7 +172,7 @@ export const WEAPONS = {
   },
   garnet: {
     gem: 'garnet', name: 'アムール・ハート',
-    dmgMul: 2.19, // 武器ごとの火力の係数（tools/test/wbench.js の計測で総合点をそろえる）
+    dmgMul: 2.19,
     lowBoost: -0.11, // 低レベル時の補正（Lv1 で ×0.89、Lv8 で ×1）
     desc: '放物線を描くハートを投擲。命中するとHPを吸収',
     base: { dmg: 150, cd: 1.5, amount: 1, speed: 1, area: 1, pierce: 4 },
@@ -190,7 +189,7 @@ export const WEAPONS = {
   },
   labradorite: {
     gem: 'labradorite', name: 'ヒドゥン・ボルト',
-    dmgMul: 1.3, // 武器ごとの火力の係数（tools/test/wbench.js の計測で総合点をそろえる）
+    dmgMul: 1.3,
     lowBoost: -0.3, // 低レベル時の補正（Lv1 で ×0.7、Lv8 で ×1）
     desc: '画面内のランダムな敵へ落雷',
     base: { dmg: 190, cd: 2.2, amount: 2, area: 1 },
@@ -207,7 +206,7 @@ export const WEAPONS = {
   },
   opal: {
     gem: 'opal', name: 'ミラクル・プリズム',
-    dmgMul: 2.33, // 武器ごとの火力の係数（tools/test/wbench.js の計測で総合点をそろえる）
+    dmgMul: 2.33,
     lowBoost: 0.2, // 低レベル時の補正（Lv1 で ×1.2、Lv8 で ×1）
     desc: '回転する虹色の光線。確率で10倍ダメージの「奇跡」',
     base: { dmg: 45, cd: 3.5, amount: 1, area: 1, speed: 1, duration: 2 },
@@ -224,7 +223,7 @@ export const WEAPONS = {
   },
   amber: {
     gem: 'amber', name: 'ゴールド・レイン',
-    dmgMul: 1.66, // 武器ごとの火力の係数（tools/test/wbench.js の計測で総合点をそろえる）
+    dmgMul: 1.66,
     lowBoost: -0.25, // 低レベル時の補正（Lv1 で ×0.75、Lv8 で ×1）
     desc: '敵の頭上に金貨を落とす。このウェポンで倒すとコインをドロップ',
     base: { dmg: 120, cd: 1.7, amount: 2, area: 1 },
@@ -241,7 +240,7 @@ export const WEAPONS = {
   },
   angelite: {
     gem: 'angelite', name: 'セラフ・オーラ',
-    dmgMul: 2.68, // 武器ごとの火力の係数（tools/test/wbench.js の計測で総合点をそろえる）
+    dmgMul: 2.68,
     lowBoost: 0.55, // 低レベル時の補正（Lv1 で ×1.55、Lv8 で ×1）
     desc: '周囲に光のオーラを展開。接近した敵にダメージ、自身はHPを回復し続ける。HP30%未満でオーラが広がり回復3倍',
     base: { dmg: 25, cd: 0.5, area: 1, knock: 0.4 },
@@ -258,7 +257,7 @@ export const WEAPONS = {
   },
   diamond: {
     gem: 'diamond', name: 'ブリリアント・カット',
-    dmgMul: 3.83, // 武器ごとの火力の係数（tools/test/wbench.js の計測で総合点をそろえる）
+    dmgMul: 3.83,
     lowBoost: -0.48, // 低レベル時の補正（Lv1 で ×0.52、Lv8 で ×1）
     desc: '金剛石の破片を全方位へ炸裂させる',
     base: { dmg: 90, cd: 1.4, amount: 5, speed: 1, pierce: 1, life: 0.5 },
@@ -275,7 +274,7 @@ export const WEAPONS = {
   },
   emerald: {
     gem: 'emerald', name: 'ハーモニー・フィールド',
-    dmgMul: 1.59, // 武器ごとの火力の係数（tools/test/wbench.js の計測で総合点をそろえる）
+    dmgMul: 1.59,
     lowBoost: -0.25, // 低レベル時の補正（Lv1 で ×0.75、Lv8 で ×1）
     desc: '地面に光のクローバー畑を展開し、上の敵に継続ダメージ。畑で倒した敵がまれにアイテムを落とす',
     base: { dmg: 40, cd: 2.6, amount: 1, area: 1, duration: 2.5 },
@@ -292,7 +291,7 @@ export const WEAPONS = {
   },
   rhodochrosite: {
     gem: 'rhodochrosite', name: 'パッション・フレイム',
-    dmgMul: 2.66, // 武器ごとの火力の係数（tools/test/wbench.js の計測で総合点をそろえる）
+    dmgMul: 2.66,
     lowBoost: 0.49, // 低レベル時の補正（Lv1 で ×1.49、Lv8 で ×1）
     desc: '進行方向へ炎を放射する',
     base: { dmg: 22, cd: 2.2, amount: 1, area: 1, duration: 1.2 },
@@ -309,7 +308,7 @@ export const WEAPONS = {
   },
   kyanite: {
     gem: 'kyanite', name: 'ディサイシブ・ランス',
-    dmgMul: 1.54, // 武器ごとの火力の係数（tools/test/wbench.js の計測で総合点をそろえる）
+    dmgMul: 1.54,
     lowBoost: -0.36, // 低レベル時の補正（Lv1 で ×0.64、Lv8 で ×1）
     desc: '最もHPの高い敵へ槍を投擲。無限貫通',
     base: { dmg: 300, cd: 2.2, amount: 1, speed: 1, area: 1 },
@@ -326,7 +325,7 @@ export const WEAPONS = {
   },
   aquamarine: {
     gem: 'aquamarine', name: 'タイダル・ウェーブ',
-    dmgMul: 1.61, // 武器ごとの火力の係数（tools/test/wbench.js の計測で総合点をそろえる）
+    dmgMul: 1.61,
     lowBoost: 0.85, // 低レベル時の補正（Lv1 で ×1.85、Lv8 で ×1）
     areaMul: 0.8, // 範囲の係数（AREA_K とは別に掛ける）
     desc: '周囲に波動を放ち、敵を押し返す',
@@ -344,7 +343,7 @@ export const WEAPONS = {
   },
   alexandrite: {
     gem: 'alexandrite', name: 'ドリーム・シフト',
-    dmgMul: 1.87, // 武器ごとの火力の係数（tools/test/wbench.js の計測で総合点をそろえる）
+    dmgMul: 1.87,
     lowBoost: -0.28, // 低レベル時の補正（Lv1 で ×0.72、Lv8 で ×1）
     desc: '敵を追尾する光弾を放つ。翠の弾は貫通、紅の弾は爆発と交互に変化',
     base: { dmg: 110, cd: 1.5, amount: 2, speed: 1, pierce: 1, area: 1, life: 2.2 },
@@ -361,7 +360,7 @@ export const WEAPONS = {
   },
   tourmaline: {
     gem: 'tourmaline', name: 'ボンド・リコシェ',
-    dmgMul: 1.3, // 武器ごとの火力の係数（tools/test/wbench.js の計測で総合点をそろえる）
+    dmgMul: 1.3,
     lowBoost: 0.31, // 低レベル時の補正（Lv1 で ×1.31、Lv8 で ×1）
     desc: '命中するたびに近くの敵へ跳ね移る雷光を放つ',
     base: { dmg: 100, cd: 1.3, amount: 1, speed: 1, bounce: 3, area: 1 },
@@ -378,7 +377,7 @@ export const WEAPONS = {
   },
   moonstone: {
     gem: 'moonstone', name: 'ルナ・ハロ',
-    dmgMul: 1.49, // 武器ごとの火力の係数（tools/test/wbench.js の計測で総合点をそろえる）
+    dmgMul: 1.49,
     lowBoost: -0.12, // 低レベル時の補正（Lv1 で ×0.88、Lv8 で ×1）
     desc: '往復する三日月の刃。命中した敵を確率で魅了し、他の敵を襲わせる',
     base: { dmg: 90, cd: 1.8, amount: 1, speed: 1, area: 1, charm: 0.12 },
@@ -395,7 +394,7 @@ export const WEAPONS = {
   },
   obsidian: {
     gem: 'obsidian', name: 'ヴォルカニック・エッジ',
-    dmgMul: 2.86, // 武器ごとの火力の係数（tools/test/wbench.js の計測で総合点をそろえる）
+    dmgMul: 2.86,
     lowBoost: 0.1, // 低レベル時の補正（Lv1 で ×1.1、Lv8 で ×1）
     desc: '黒曜の刃で間近の敵を薙ぎ払う。一撃は重いが、会心は出にくい',
     base: { dmg: 160, cd: 1.6, amount: 1, area: 1 },
@@ -412,7 +411,7 @@ export const WEAPONS = {
   },
   pectolite: {
     gem: 'pectolite', name: 'ピースフル・ドルフィン',
-    dmgMul: 1.7, // 武器ごとの火力の係数（tools/test/wbench.js の計測で総合点をそろえる）
+    dmgMul: 1.7,
     lowBoost: 0.5, // 低レベル時の補正（Lv1 で ×1.5、Lv8 で ×1）
     desc: 'イルカが近くの敵へ跳びかかる。当たった敵から癒しのしずくが飛び散り、拾うとHP回復',
     base: { dmg: 70, cd: 1.6, amount: 1, speed: 1, area: 1 },
@@ -429,7 +428,7 @@ export const WEAPONS = {
   },
   amethyst: {
     gem: 'amethyst', name: 'フェイスフル・ジオード',
-    dmgMul: 1.6, // 武器ごとの火力の係数（tools/test/wbench.js の計測で総合点をそろえる）
+    dmgMul: 1.6,
     lowBoost: 0.4, // 低レベル時の補正（Lv1 で ×1.4、Lv8 で ×1）
     desc: 'ボスやHPの高い敵を狙い続け、紫水晶の結晶を撃ち込む。結晶が5つ育つと砕けて大ダメージ',
     base: { dmg: 60, cd: 1.0, amount: 1, speed: 1, area: 1 },
@@ -1031,7 +1030,7 @@ export const GACHA10_COST = 2700;
 // 値段は、まとめるほど無料になる分の割合が増える：10 連 10%・100 連 15%・1000 連 20%・10000 連 25%・10 万連 30%・100 万連 35%・1000 万連 40%・1 億連 45%
 export const GACHA_BULK = [{ n: 100, cost: 25500, lv: 1, ur: 5 }, { n: 1000, cost: 240000, lv: 2, ur: 50 }, { n: 10000, cost: 2250000, lv: 3, ur: 500 }, { n: 100000, cost: 21000000, lv: 4, ur: 5000 }, { n: 1000000, cost: 195000000, lv: 5, ur: 50000 }, { n: 10000000, cost: 1800000000, lv: 6, ur: 500000 }, { n: 100000000, cost: 16500000000, lv: 7, ur: 5000000 }];
 // ガチャの中身は原石。引くたびにジェムダストが貯まり、交換所で使える
-export const GACHA_TABLE = [
+const GACHA_TABLE = [
   { rank: 'UR', p: 0.03, tier: 'mystic', n: 1, dust: 10 },
   { rank: 'SSR', p: 0.10, tier: 'large', n: 1, dust: 5 },
   { rank: 'SR', p: 0.27, tier: 'rough', n: 1, dust: 2 },
@@ -1066,11 +1065,3 @@ export const EXCHANGE = {
   // 選べる原石（中身の宝石を選べる。狙った宝石が出るまで研磨し続けなくて済むための天井なので高め）
   pick: { shard: 200, rough: 300, large: 400, mystic: 500 },
 };
-export const RARITY = {
-  N: { name: 'N', color: '#7dffb0', rank: 0 },
-  R: { name: 'R', color: '#7fd0ff', rank: 1 },
-  SR: { name: 'SR', color: '#c78bff', rank: 2 },
-  SSR: { name: 'SSR', color: '#ffd24a', rank: 3 },
-  UR: { name: 'UR', color: 'rainbow', rank: 4 },
-};
-

@@ -1,25 +1,8 @@
-// =====================================================================
-//  第3章のギミック：鎌鼬とつむじ風（窮奇）／鉄砲水と濁流（檮杌）／饕餮の大口と鼎（饕餮）／舞の拍子と七つの穴（渾沌）
-// =====================================================================
+// 第3章のギミック：鎌鼬とつむじ風（窮奇）／鉄砲水と濁流（檮杌）／饕餮の大口と鼎（饕餮）／舞の拍子と七つの穴（渾沌）
 import { TAU, rand, randi } from './util.js';
 import { softSprite, enemySprite, putEnemy } from './render.js';
 import { audio } from './audio.js';
-import { inBeam, drawBeamWarn, minions } from './gimmick-kit.js';
-
-const awayFrom = (p, x, y, r, w = 0.4) => {
-  const dx = p.x - x, dy = p.y - y, d = Math.hypot(dx, dy) || 1;
-  return d < r ? [(dx / d) * w, (dy / d) * w] : null;
-};
-// 線の予告の上なら、線から離れる向き
-function beamAway(p, list, extra = 30) {
-  for (const b of list) {
-    if (b.fired || !inBeam(p.x, p.y, b.x, b.y, b.a, b.len, b.w + extra, p.r)) continue;
-    const nx = -Math.sin(b.a), ny = Math.cos(b.a);
-    const side = (p.x - b.x) * nx + (p.y - b.y) * ny >= 0 ? 1 : -1;
-    return [nx * side * 0.6, ny * side * 0.6];
-  }
-  return null;
-}
+import { inBeam, drawBeamWarn, minions, awayFrom, beamAway } from './gimmick-kit.js';
 
 // ================================================================ 窮奇：鎌鼬とつむじ風
 const YUSHU = {

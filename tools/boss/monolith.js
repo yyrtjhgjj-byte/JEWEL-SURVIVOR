@@ -1,6 +1,6 @@
 // ニャルラトホテプ：黒い石板。裂け目から燃える三裂の目が開き、裏から無数の手足が這い出す
-import { D2R, Scene, paint, horn, BONE, gem, glow, ink, path, css, tone, mix, clamp, lerp, rng, fbm, noise, solid, shade, maskOf, tentacle } from './kit.js';
-import { Rig, V, form, seam, hand, handClaws } from './rig.js';
+import { Scene, paint, horn, BONE, gem, glow, ink, path, css, tone, clamp, lerp, rng, fbm, noise, solid, shade, maskOf, tentacle } from './kit.js';
+import { Rig, V, form, hand, handClaws } from './rig.js';
 import { slimy } from './parts.js';
 
 const ST = ['#010106', '#0c0a1c', '#28243e', '#5c5678', '#b4b0d0'], FL = ['#020106', '#1a0c28', '#4a2858', '#a0688c', '#f0c8d0'], UN = ['#1a0206', '#7a1420', '#dc4a2a', '#ffb060', '#fff4c8'], RIM = '#ff7a4a';

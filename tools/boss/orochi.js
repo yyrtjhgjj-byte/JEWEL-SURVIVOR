@@ -2,7 +2,7 @@
 // 手足の記述はないので付けない。配色は石見神楽の大蛇から：白銀の大きな鱗に墨の縁、朱の腹、金の角、黒いたてがみ。
 // 首は 1 本ずつ動かすので、部品に分けて書き出す：orochi（0 全身。図鑑と影・1 体だけ）、orochineck（首の帯。0 背・1 腹。横は端がつながる）、
 // orochihead（真上から。0 ふだん・1 酔って眠る）、orochiface（もたげた頭。0 ふだん・1 口を開く）
-import { D2R, W, Scene, canvas, paint, horn, glow, css, tone, mix, lerp, clamp, rng, ink, path, lock, hair, curve, fbm, noise } from './kit.js';
+import { D2R, W, Scene, canvas, paint, horn, glow, css, tone, mix, lerp, clamp, rng, ink, path, lock, hair, curve, noise } from './kit.js';
 import { Rig, V, form, seam } from './rig.js';
 import { scaly } from './parts.js';
 import { plates } from './dragon.js';
@@ -16,7 +16,7 @@ const MOSS = ['#030a06', '#123420', '#2c6a38', '#62a44a', '#c4e88a'], BARK = ['#
 const EYE = ['#fff6c8', '#ff5a1c', '#a80c00'], RIM = '#ff9a6a';
 
 // 頭。R は頭の座標系（z が鼻先。長さはおよそ 2.3）。神楽の蛇頭のように、鼻づらが広く、目が丸く張り出し、まゆとたてがみがうねる
-export function orochiHead(S, R, o = {}) {
+function orochiHead(S, R, o = {}) {
   const jaw = o.jaw ?? 20, J = R.sub([0, -0.17, -0.02], 0, -jaw), u = R.u(0, 0, 0.8), sz = o.size || 10, r = rng(o.seed || 7);
   const vw = R.view(), seen = (s) => V.dot(V.norm([0.8 * s, 0.55, 0.25]), vw) > 0.12, near = V.dot([1, 0, 0], vw) > 0 ? 1 : -1, both = (f) => [-1, 1].flatMap(f);
   const M = (l, s) => l.map((q) => [q[0] * s, ...q.slice(1)]);
@@ -139,7 +139,7 @@ export function orochihead(n = 0) {
   return c;
 }
 // もたげた頭（斜め前から。左向き）。n 1 は口を開く。首とつながる所 J のまわりで回して貼る
-export const FJ = [600, 560];
+const FJ = [600, 560];
 export function orochiface(n = 0) {
   const S = new Scene(), R = new Rig({ yaw: -58, pitch: 16, k: 168, c: FJ, at: [0, -0.1, -0.5], eye: 26 });
   { const b = [[0, -0.6, -2.4, 0.6], [0, -0.35, -1.3, 0.58], [0, -0.1, -0.5, 0.48]]; scaly(S, form(R, [b], { k: 9, th: 10 }), SC, { rim: RIM, size: 30, over: (x, f) => plates(x, R, f, b, [0, -1, 0.1], 46, 9, BL, { gain: 1, rim: '#ffc0a0' }) }); }
@@ -151,7 +151,7 @@ export function orochiface(n = 0) {
   return c;
 }
 // 風になびく松（横から）：後ろ（右）へ曲がった幹に、平たい葉の雲が 3 つ
-export function bonsai(x, px, py, h, sd, dir = 1, k = 0) {
+function bonsai(x, px, py, h, sd, dir = 1, k = 0) {
   const r = rng(sd), P = [[px, py], [px - dir * h * 0.1, py - h * 0.34], [px + dir * h * 0.2, py - h * 0.62], [px + dir * h * 0.56, py - h * 0.86]];
   ink(x, P, h * 0.17, css(tone(BARK, 0.1)), 1, 0.4); ink(x, P, h * 0.11, css(tone(BARK, 0.55 + k)), 1, 0.4); ink(x, [P[1], [px - dir * h * 0.4, py - h * 0.52]], h * 0.08, css(tone(BARK, 0.45 + k)), 1, 0.3);
   for (const [u, v, w] of [[-0.42, 0.58, 0.3], [0.2, 0.68, 0.36], [0.62, 0.96, 0.42]]) pad(x, px + dir * u * h, py - v * h, w * h, r, k);
@@ -196,7 +196,7 @@ function tails(S, R) {
   for (const T of [TAILS[2], TAILS[1], TAILS[0], TAILS[3]]) for (const s of [-1, 1]) { const b = T.map((q, i) => [q[0] * s, q[1] + (s > 0 ? 0.35 * Math.sin(i * 1.6) : 0), q[2], q[3]]); scaly(S, form(R, [b], { k: 7, th: 9 }), C, { rim: RIM, size: 21, gain: 0.86, ol: 3.6, over: (x, f) => plates(x, R, f, b, [s * 0.5, -0.6, 0.6], 34, 22, B, { gain: 0.8, rim: '#ffc0a0' }) }); }
 }
 // part 1：奥の胴・尾・森（奥の 4 本の首は、この絵より先に描く）。2：手前の胴と雲（手前の 4 本の首は、この絵より先に描く）
-export function orochibody(part = 1) {
+function orochibody(part = 1) {
   const S = new Scene(), R = bodyRig();
   if (part === 1) {
     tails(S, R);

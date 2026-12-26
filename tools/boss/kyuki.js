@@ -1,5 +1,5 @@
 // 窮奇：翼のある虎。頭を低くして、こちらへ忍び寄る
-import { Scene, rng } from './kit.js';
+import { Scene } from './kit.js';
 import { Rig } from './rig.js';
 import { use, furry, leg, wing, tail, head } from './cat.js';
 

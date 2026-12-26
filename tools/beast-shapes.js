@@ -14,7 +14,7 @@ const U = (k, ...f) => (x, y) => { let d = f[0](x, y); for (let i = 1; i < f.len
 // 毛先：根元 (x,y) から向き a（度）へ、長さ l・根元の太さ r
 const F = (r, l, ...t) => min(...t.map(([x, y, a, m = 1, c = 0.35]) => { const u = Math.cos(a * R) * l * m, v = Math.sin(a * R) * l * m; return B([x, y], [x + u * 0.6 + v * c * 0.5, y + v * 0.6 - u * c * 0.5], [x + u - v * c * 0.5, y + v + u * c * 0.5], r, r * 0.52, 0.008, 8); }));
 
-export const SHAPES = {
+const SHAPES = {
   // ニホンウサギ
   ruby: { f: U(0.04,
     U(0.16, E(-0.25, -0.3, 0.48, 0.4), E(-0.4, -0.42, 0.4, 0.34), E(0.12, -0.32, 0.29, 0.3), L(0.2, -0.12, 0.42, 0.1, 0.2, 0.16), E(0.47, 0.13, 0.22, 0.185, -14)),

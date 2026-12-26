@@ -1,7 +1,7 @@
 // 孔雀：身を乗り出して叫ぶ。尾羽の目玉模様は本物の目。f = 1 で尾を広げ、目がすべて開く
-import { D2R, Scene, paint, horn, glow, gem, ink, hair, css, tone, mix, clamp, lerp, rng, fbm, curve, GOLD } from './kit.js';
+import { D2R, Scene, paint, glow, gem, ink, hair, css, tone, mix, clamp, lerp, rng, fbm, curve, GOLD } from './kit.js';
 import { Rig, V, form } from './rig.js';
-import { plume, plumage, foot, birdHead } from './bird.js';
+import { plumage, foot, birdHead } from './bird.js';
 import { use, wing } from './cat.js';
 
 const BL = ['#030a2a', '#0c2a86', '#1a5ae0', '#4ab4ff', '#d0fbff'], TL = ['#021a1c', '#046a5c', '#0cb48a', '#5af0b0', '#e8ffd8'], VI = ['#10062e', '#3c1a8c', '#7a3ae0', '#c48cff', '#f8e8ff'], GR = ['#04160a', '#1a5a1c', '#5aa82a', '#c0e84a', '#fffcc0'], BZ = ['#2a0e04', '#8a4210', '#e09a30', '#ffe08a', '#fffbe0'], RIM = '#9affe8';

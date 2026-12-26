@@ -1,11 +1,9 @@
-// =====================================================================
-//  宝石の絵（カット別のテンプレートに、GEMS の色を乗せて描く）
-//  ブリリアント系・ステップカット系・カボション・原石風の 4 系統
-// =====================================================================
+// 宝石の絵（コードで描く小さい絵。カット別の型に GEMS の色を乗せる）
+// ブリリアント系・ステップカット系・カボション・原石風の 4 系統
 import { TAU, mix, rgba } from './util.js';
 
 // 宝石ごとのカット
-export const GEM_CUT = {
+const GEM_CUT = {
   diamond: 'brilliant', topaz: 'brilliant',
   sapphire: 'oval', ruby: 'oval', amethyst: 'oval',
   garnet: 'cushion', alexandrite: 'cushion', redberyl: 'cushion',
@@ -16,11 +14,6 @@ export const GEM_CUT = {
   opal: 'cabOval', amber: 'cabOval', angelite: 'cab', turquoise: 'cabOval', coral: 'cab',
   moonstone: 'cabOval', labradorite: 'cabOval', nephrite: 'cab', prase: 'cab', jasper: 'cabOval', rhodochrosite: 'cab', pectolite: 'cabOval', malachite: 'sphere',
   milkyquartz: 'step', granite: 'step', coal: 'cabOval',
-};
-export const CUT_NAMES = {
-  brilliant: 'ラウンドブリリアント', oval: 'オーバル', cushion: 'クッション', pear: 'ペアシェイプ', trillion: 'トリリアント',
-  step: 'エメラルドカット', baguette: 'バゲット', cab: 'カボション（丸）', cabOval: 'カボション（楕円）', sphere: '球',
-  crystal: '原石：結晶', tumble: '原石：丸石', lump: '原石：塊',
 };
 
 const LIGHT = Math.atan2(-0.8, -0.6); // 左上から光

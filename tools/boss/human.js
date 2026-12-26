@@ -1,6 +1,6 @@
 // 人の形に共通の部品：顔・髪・冠
-import { W, D2R, TAU, solid, addBumps, shade, paint, maskOf, path, horn, glow, gem, ink, css, tone, mix, lerp, rng, noise, fbm, hair, curve, tubes, BONE, clamp, sstep, GOLD, lock } from './kit.js';
-import { V, form, seam } from './rig.js';
+import { D2R, TAU, solid, addBumps, shade, paint, maskOf, path, horn, glow, gem, ink, css, tone, mix, lerp, rng, noise, fbm, hair, curve, tubes, BONE, clamp, lock } from './kit.js';
+import { form, seam } from './rig.js';
 
 export const PALE = ['#0c0a16', '#54566a', '#b0b4b4', '#eeeedc', '#ffffff'];
 // 顔。c 中心・k 大きさ・a 傾き・fx 1 で左向き（-1 で右向き）・eyes 'glow' | 'open' | 'shut' | 'none'・col 目の色 [芯, 中, 外]・lip 唇の色

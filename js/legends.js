@@ -1,7 +1,5 @@
-// =====================================================================
-//  伝説の宝石の画面：名石の一覧 → 来歴の工程（1 つずつ払って進める。割る・磨く・彫るはミニゲーム）→ 完成のお披露目
-//  中身（名石と工程と値段）は legends-data.js
-// =====================================================================
+// 伝説の宝石の画面：名石の一覧 → 来歴の工程（1 つずつ払って進める。割る・磨く・彫るはミニゲーム）→ 完成のお披露目
+// 中身（名石と工程と値段）は legends-data.js
 import { LEGENDS, LEGEND_BY_ID, LEGEND_GAMES, LEGEND_PASS, LEGEND_DMG, legendTotal, legendsDone, dmgShowPct } from './legends-data.js';
 import { save, persist, avgRunCoins } from './save.js';
 import * as B from './biz.js';
@@ -13,7 +11,7 @@ import { audio } from './audio.js';
 import { show, el, $, topbar, cornerBtn, coinPill, refreshCoinPill, haptic, getApp, guard } from './ui.js';
 import { polishMini } from './atelier-ui.js';
 
-export function legendState(id) {
+function legendState(id) {
   if (!save.legends || typeof save.legends !== 'object') save.legends = {};
   const st = save.legends[id] || (save.legends[id] = { step: 0, paid: 0, done: false });
   return st;

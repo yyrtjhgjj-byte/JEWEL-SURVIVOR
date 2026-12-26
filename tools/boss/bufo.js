@@ -1,12 +1,12 @@
 // 大蟇：岩のような体で踏み出し、大口を開ける。背の白鷲とは鎖でつながれている。f は 0 鷲がいる・1 その構え・2 鷲が飛び去った後・3 その構え
-import { D2R, Scene, paint, horn, glow, ink, chain, GOLD, clamp, lerp, rng, fbm, mix, curve } from './kit.js';
+import { Scene, paint, ink, chain, GOLD, clamp, fbm, mix, curve } from './kit.js';
 import { Rig, V, form, seam, hand, cuff } from './rig.js';
 import { slimy, eyes } from './parts.js';
 import { eagle } from './bird.js';
 
 const SK = ['#080a04', '#2c3010', '#6a7228', '#b4b45a', '#f4f0b8'], DK = ['#050604', '#1c1c0c', '#443c18', '#8a7438', '#dcc890'], BE = ['#1c1608', '#6a5424', '#c0a45c', '#f0deA0', '#fffbe4'], RIM = '#d8e07a';
 export function bufo(f = 0) {
-  const S = new Scene(), r = rng(31), R = new Rig({ yaw: -30, pitch: 13, k: 69, c: [506, 672], at: [0, 1.8, 0], eye: 13 }), bird = f < 2, jaw = f % 2 ? 40 : 15;
+  const S = new Scene(), R = new Rig({ yaw: -30, pitch: 13, k: 69, c: [506, 672], at: [0, 1.8, 0], eye: 13 }), bird = f < 2, jaw = f % 2 ? 40 : 15;
   const spot = (X, Y) => { const k = clamp((fbm(X * 0.013 + 3, Y * 0.013) - 0.5) * 9); return SK.map((c, i) => mix(c, DK[i], k)); }, belly = (X, Y) => { const k = clamp((fbm(X * 0.03, Y * 0.03) - 0.6) * 8); return BE.map((c, i) => mix(c, SK[i], k * 0.6)); };
   const skin = (m, g = 1, o = {}) => slimy(S, m, o.cols || spot, { rim: RIM, wart: o.wart ?? 7, bare: 0.44, wet: 260, gain: g, ...o });
   // 大きないぼ：[位置, 太さ]

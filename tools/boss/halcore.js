@@ -1,7 +1,7 @@
 // H.A.L.コア：静かに見つめる赤い大レンズ。割れた装甲から機械がのぞき、ちぎれたケーブルを垂らして斜めに浮く
 import { D2R, Scene, paint, glow, ink, lock, css, tone, lerp, rng, noise, fbm, curve, solid, maskOf, shade, tubes, path } from './kit.js';
 
-const MT = ['#04060c', '#1c2432', '#566276', '#aab8c8', '#ffffff'], DK = ['#010204', '#0a0e16', '#222a38', '#5a687c', '#c8d8ec'], RD = ['#120004', '#5a0408', '#d81414', '#ff7a3a', '#fff4c0'], CU = ['#120602', '#5a2408', '#b8601c', '#ffb060', '#fff0c8'], RIM = '#ff8a6a', WIRE = [['#0a0204', '#5a0a14', '#c02a34', '#ff8a8a', '#ffffff'], ['#020610', '#0c2450', '#2a5ab8', '#8ac0ff', '#ffffff'], ['#0a0802', '#54420a', '#c8a01c', '#ffe88a', '#ffffff'], DK, DK];
+const MT = ['#04060c', '#1c2432', '#566276', '#aab8c8', '#ffffff'], DK = ['#010204', '#0a0e16', '#222a38', '#5a687c', '#c8d8ec'], CU = ['#120602', '#5a2408', '#b8601c', '#ffb060', '#fff0c8'], RIM = '#ff8a6a', WIRE = [['#0a0204', '#5a0a14', '#c02a34', '#ff8a8a', '#ffffff'], ['#020610', '#0c2450', '#2a5ab8', '#8ac0ff', '#ffffff'], ['#0a0802', '#54420a', '#c8a01c', '#ffe88a', '#ffffff'], DK, DK];
 export function halcore() {
   const S = new Scene(), r = rng(42), A = -17 * D2R, C = [495, 430], sq = 0.9, rx = 318;
   // 面の座標：レンズの正面。(u, v) は −1〜1、d は奥行き（正で手前）

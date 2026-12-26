@@ -1,15 +1,13 @@
-// =====================================================================
-//  経営：放置で育つ宝石の会社の計算。鉱山・節目・提携工場と名ルート・直営店・再上場（★）と自動化・
-//  名石と宝物庫・来客・ランの後押し・配当と出資・伝説の宝石への支払い・古い経営からの引き継ぎ
-//  DOM と save.js は読まない（Node の tools/test/biz-sim.js からも動かす）。状態は save.biz
-//  時刻はミリ秒（Date.now() と同じ）。乱数は状態の種 rng から取る（開き直しで結果を変えないため）
-// =====================================================================
+// 経営の計算：放置で育つ宝石の会社（画面もセーブも読まないので、Node から動かせる）
+// 鉱山・節目・提携工場と名ルート・直営店・再上場（★）と自動化・名石と宝物庫・来客・ランの後押し・配当と出資・伝説の宝石への支払い・古い経営からの引き継ぎ
+// 状態は save.biz（釣り合いは tools/measure/biz.js で確かめる）
+// 時刻はミリ秒（Date.now() と同じ）。乱数は状態の種 rng から取る（開き直しで結果を変えないため）
 import { PLACES, MINES, FACTORIES, SHOPS, ROUTES, RANKS, FIND, FIND_WORDS, VIP, VIP_KINDS, BIZ_GEMS } from './biz-data.js';
 
 const HOUR = 3600e3, MIN = 60e3;
 const r4 = (v) => Math.round(v * 1e4) / 1e4;
 
-// 調整値（tools/test/biz-sim.js で時間割を確かめる。値を変えたら回し直す）
+// 調整値（tools/measure/biz.js で時間割を確かめる。値を変えたら回し直す）
 export const B2 = {
   // 最初の資金（鉱山 1 つ目はタップで少し足して買う）
   start: 15,
@@ -67,7 +65,7 @@ function pickW(st, mix) {
 const span = (st, [a, b]) => a + rand(st) * (b - a);
 
 // ---------------------------------------------------------------- 状態
-export const BIZ2_VER = 100;
+const BIZ2_VER = 100;
 export const isBiz2 = (st) => !!st && st.v >= 100;
 export function newBiz2(now) {
   return {
@@ -94,8 +92,8 @@ export function nextMs(lv) {
   const m = B2.ms.find(([l]) => l > lv);
   return m ? m[0] : Math.floor(lv / 25) * 25 + 25;
 }
-export const cost0 = (i) => (i < B2.early.length ? B2.early[i] : B2.early[B2.early.length - 1] * Math.pow(B2.costK, i - B2.early.length + 1)) * Math.pow(B2.lateK, Math.max(0, i - B2.lateFrom + 1));
-export const baseRate = (i) => cost0(i) / (B2.p0 * Math.pow(B2.payG, i));
+const cost0 = (i) => (i < B2.early.length ? B2.early[i] : B2.early[B2.early.length - 1] * Math.pow(B2.costK, i - B2.early.length + 1)) * Math.pow(B2.lateK, Math.max(0, i - B2.lateFrom + 1));
+const baseRate = (i) => cost0(i) / (B2.p0 * Math.pow(B2.payG, i));
 export const mainGem = (id) => Object.entries(MINES[id].mix).sort((a, b) => b[1] - a[1])[0][0];
 const lvOf = (st, id) => (st.mines[id] ? st.mines[id].lv : 0);
 // 鉱山 id の今の Lv から n 上げる値段
@@ -152,7 +150,7 @@ export function setPartner(st, id, fac, now) {
 
 // ---------------------------------------------------------------- 稼ぎ
 export const mineRate = (st, id) => { const m = st.mines[id]; return m ? baseRate(MINE_I[id]) * m.lv * msMul(m.lv) * facMulOf(id, m.fac) : 0; };
-export const shopsMul = (st) => SHOP_IDS.reduce((m, id, k) => (st.shops[id] ? m * B2.shopMul[k] : m), 1);
+const shopsMul = (st) => SHOP_IDS.reduce((m, id, k) => (st.shops[id] ? m * B2.shopMul[k] : m), 1);
 export const starMul = (st) => 1 + st.stars * B2.starK;
 export const gmul = (st) => starMul(st) * shopsMul(st);
 // 1 秒あたりの稼ぎ（後押しを入れない）
@@ -277,10 +275,10 @@ function autoTick(st, now) {
 }
 
 // ---------------------------------------------------------------- 再上場（★）
-export const starsFor = (run) => (run > B2.starS ? Math.floor(B2.starA * Math.log10(run / B2.starS) ** 2) : 0);
+const starsFor = (run) => (run > B2.starS ? Math.floor(B2.starA * Math.log10(run / B2.starS) ** 2) : 0);
 export const starGain = (st) => Math.max(0, starsFor(st.run) - st.starBest);
 // 再上場したあとの最初の資金（★ が多いほど先の鉱山まで一気に開ける）
-export const startCash = (stars) => (stars >= 1 ? cost0(Math.min(8, Math.floor(Math.log2(1 + stars)))) : B2.start);
+const startCash = (stars) => (stars >= 1 ? cost0(Math.min(8, Math.floor(Math.log2(1 + stars)))) : B2.start);
 export function ipo(st, now) {
   const g = starGain(st);
   if (g < 1) return 0;

@@ -1,5 +1,5 @@
 // ダゴン：深きものどもの父。尾をくねらせて躍り上がり、三叉の銛を突き出す
-import { D2R, Scene, paint, horn, BONE, GOLD, gem, glow, ink, path, css, tone, mix, clamp, lerp, rng, fbm, tentacle, shade, tubes, lock } from './kit.js';
+import { D2R, Scene, paint, horn, BONE, gem, ink, path, css, mix, clamp, lerp, rng, fbm, tentacle, shade, tubes } from './kit.js';
 import { Rig, V, form, seam, hand, handClaws, cuff } from './rig.js';
 import { scaly, fin, eyes, zone, grip } from './parts.js';
 

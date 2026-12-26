@@ -1,8 +1,6 @@
-// =====================================================================
-//  研磨工房（原石 → 研磨 → コレクション）
-//  ラン中に拾った原石を研磨して宝石にし、宝石ごとの「練度」に応じて
-//  小さな永続ボーナスを得る。
-// =====================================================================
+// 研磨工房（原石 → 研磨 → コレクション）
+// ラン中に拾った原石を研磨して宝石にし、宝石ごとの「練度」に応じて
+// 小さな永続ボーナスを得る。
 import { GEMS, CHARACTERS } from './data.js';
 import { save } from './save.js';
 import { hitCap } from './beasts.js';
@@ -66,7 +64,7 @@ export function statText(k, v) {
 }
 
 // 練度：最高品質（C=1〜SS=5）＋ 研磨数 3 / 10 / 30 で +1 ずつ（最大 8）
-export const COUNT_MILESTONES = [3, 10, 30];
+const COUNT_MILESTONES = [3, 10, 30];
 export const MASTERY_MAX = 8;
 export function mastery(rec) {
   if (!rec || !rec.n) return 0;
@@ -89,7 +87,7 @@ export function collectionStats() {
   return s;
 }
 // 最大カラットによる倍率：3.69ct なら ×1.369
-export function caratMul(ct) {
+function caratMul(ct) {
   return 1 + (ct || 0) / 10;
 }
 export function gemBonusText(id, m, ct = save.jewels[id] ? save.jewels[id].ct : 0) {
@@ -111,7 +109,7 @@ function gemWeight(id, tier) {
   const a = ABUNDANCE[id] || 3;
   return ABUNDANCE_W[a] * Math.pow(ROUGH[tier].rare, (5 - a) / 4);
 }
-export function rollGem(tier) {
+function rollGem(tier) {
   return weightedPick(COLLECTION_IDS, (id) => gemWeight(id, tier));
 }
 // 次に磨く原石の中身（等級ごと）。最初に決めた時点でセーブに書き、研磨の途中でアプリを終了しても変わらない
@@ -199,7 +197,7 @@ export function polishMany(tier, count) {
 
 // 自動研磨：品質は C か B（B の確率 AUTO_B）
 const AUTO_B = 0.6;
-export function autoGrade() {
+function autoGrade() {
   return chance(AUTO_B) ? 1 : 0;
 }
 

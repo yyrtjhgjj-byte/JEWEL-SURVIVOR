@@ -1,5 +1,5 @@
 // 海と宇宙のものの部品：鱗の肌、ひれ、立体の目玉、とげ
-import { W, D2R, paint, scales, warts, wet, maskOf, solid, shade, tubes, path, ink, horn, BONE, css, tone, mix, clamp, lerp, curve, rng, fbm, glow } from './kit.js';
+import { D2R, paint, scales, warts, wet, maskOf, solid, shade, tubes, path, ink, horn, BONE, css, mix, clamp, lerp, curve, rng, fbm, glow } from './kit.js';
 import { V, form } from './rig.js';
 
 // 体の一部の色替え：立体の線 left と right（上から下へ、同じ数の点）にはさまれた所だけ cols2 にする

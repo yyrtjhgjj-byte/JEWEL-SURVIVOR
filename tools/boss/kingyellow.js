@@ -1,7 +1,7 @@
 // 黄衣の王：風にあおられたぼろの衣をまとい、青白い仮面の奥から手を差しのべる
 import { PALE, crown } from './human.js';
 import { Rig, form, hand, handClaws } from './rig.js';
-import { W, D2R, TAU, Scene, tubes, solid, addBumps, shade, paint, maskOf, path, place, horn, glow, gem, ink, curve, css, tone, mix, clamp, lerp, sstep, rng, noise, fbm, tentacle, cloth, GOLD } from './kit.js';
+import { TAU, Scene, solid, shade, paint, maskOf, path, place, glow, gem, ink, curve, lerp, rng, fbm, tentacle, cloth, GOLD } from './kit.js';
 
 const YL = ['#120804', '#5a3408', '#b87c18', '#ecc048', '#fff2b0'], IN = ['#050204', '#1e0f0a', '#4a2a10', '#8a5c1c', '#d0a040'], SKIN = ['#0c0c12', '#4a5058', '#a2aca8', '#e6ecd8', '#ffffff'], TN = ['#08040c', '#2c1a2c', '#6a4a58', '#b89a90', '#f4e6d0'];
 // ぼろぼろの裾：点の並びを、布の裂けた先にする

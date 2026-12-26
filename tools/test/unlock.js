@@ -1,20 +1,19 @@
-// 解放の演出（js/unlock.js）の点検：ステージを初めてクリアしたリザルトから、見せるべきものが順に出て、
-// 字とボタンが画面に収まり、目当ての所に重ならず、押した行き先へ着くか。途中でアプリを閉じたとき・百獣・画面を途中で押したときも見る
-// 使い方：node tools/test/unlock.js [画像を残すフォルダ]   （1 分半ほど。ONLY=0,-1 で項目の番号を選ぶ）
-const { chromium } = require('playwright');
-const BASE = process.env.BASE || 'http://localhost:8123', OUT = process.argv[2];
+// 解放の演出：初めてクリアしたリザルトから、見せるべきものが順に出て、字とボタンが収まり、行き先に着くか。途中で閉じたとき・百獣も
+//@ on: js/unlock.js js/stages.js js/menu.js
+//@ sec: 60
+// 使い方：node tools/test/unlock.js [画像を残すフォルダ]   （ONLY=0,-1 で項目の番号を選ぶ）
+const { here, hear, launch, pool, tally } = require('../lib.js');
+const BASE = here(), OUT = process.argv[2], T = tally(), say = (ok, name, v) => T.ok(name, ok, v);
 const KEY = 'jewel-survivor-save-v1';
-let bad = 0;
-const say = (ok, name, v = '') => { if (!ok) bad++; console.log(`${ok ? 'ok' : 'NG'}  ${name}${v ? `  ${typeof v === 'string' ? v : JSON.stringify(v)}` : ''}`); };
 (async () => {
   // 最後のステージの番号（全ステージのクリアで開くものを見る）
   const LAST = (await import('../../js/stages.js')).STAGES.length;
-  const b = await chromium.launch();
+  const b = await launch('fast');
   // no 番を初めてクリアしたリザルト。no が 0 ならホーム。crash：リザルトの前に落ちて、次の起動で精算されたところ
   const open = async (no, size = [390, 844], crash, beasts) => {
     const c = await b.newContext({ viewport: { width: size[0], height: size[1] } }), p = await c.newPage();
     p.setDefaultTimeout(15000);
-    p.on('pageerror', (e) => say(false, 'エラー', e.message));
+    hear(p, (m) => say(false, 'エラー', m));
     await p.goto(BASE + '/');
     await p.waitForFunction(() => window.__save);
     const id = await p.evaluate(async ([no, KEY, beasts]) => {
@@ -114,10 +113,7 @@ const say = (ok, name, v = '') => { if (!ok) bad++; console.log(`${ok ? 'ok' : '
     },
   ];
   if (only) jobs = only.split(',').map((i) => jobs.at(+i));
-  // 3 つずつ並べて回す
-  const next = async () => { for (let j; (j = jobs.shift());) await j().catch((e) => say(false, '途中で止まった', e.message.split('\n').slice(0, 3).join(' '))); };
-  await Promise.all([next(), next(), next()]);
+  await pool(jobs, 4, (j) => j().catch((e) => say(false, '途中で止まった', e.message.split('\n').slice(0, 3).join(' '))));
   await b.close();
-  console.log('問題', bad);
-  process.exit(bad ? 1 : 0);
+  T.end();
 })();

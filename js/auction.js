@@ -1,10 +1,8 @@
-// =====================================================================
-//  オークション（研磨工房のタブ）：ランを 1 回終えるごとに「開催」が入れ替わり、3 点が順に競りにかけられる。
-//  出品は宝石（品質 S 以上・大きなカラット）2 点と、原石の詰め合わせ 1 点。
-//  ライバル 3 人はその回の予算を持っていて、落札するたびに減る（先の品で使わせると、あとの品が安く取れる）。
-//  品ごとの欲しがり具合（本命・狙い・様子見）と、財布の残りは画面に出す。
-//  裏オークション（上位工房で解放）は別枠の開催で、品質・カラットの下限が高く、値も張る。
-// =====================================================================
+// オークション：開催・ライバル・競りの計算（画面は atelier-ui.js）
+// 出品は宝石（品質 S 以上・大きなカラット）2 点と、原石の詰め合わせ 1 点。
+// ライバル 3 人はその回の予算を持っていて、落札するたびに減る（先の品で使わせると、あとの品が安く取れる）。
+// 品ごとの欲しがり具合（本命・狙い・様子見）と、財布の残りは画面に出す。
+// 裏オークション（上位工房で解放）は別枠の開催で、品質・カラットの下限が高く、値も張る。
 import { save } from './save.js';
 import { COLLECTION_IDS, ABUNDANCE, GRADES, openByGem } from './atelier.js';
 import { weightedPick } from './util.js';
@@ -13,7 +11,7 @@ const r100 = (v) => Math.round(v / 100) * 100;
 const rnd = (a, b) => a + Math.random() * (b - a);
 
 // 開催の中身：SS の確率、カラットの下限と幅、予想落札価格の倍率、詰め合わせの中身
-export const AUCTION_KINDS = {
+const AUCTION_KINDS = {
   front: { key: 'auction', ss: 0.25, ct: [7, 5], priceMul: 1, bundle: [{ large: 3, mystic: 1 }, { large: 5 }, { rough: 6, large: 2, mystic: 1 }] },
   black: { key: 'auction2', ss: 0.5, ct: [10, 6], priceMul: 2.5, bundle: [{ mystic: 4 }, { large: 6, mystic: 3 }, { mystic: 6 }] },
 };
@@ -22,7 +20,7 @@ const ROUGH_VALUE = { shard: 200, rough: 900, large: 2400, mystic: 8000 };
 
 // 予想落札価格。宝石：20,000 × 珍しさ（産出量 5→1 で 1.0〜2.6）× 品質（SS 1.8）×（カラット ÷ 7）^1.6。詰め合わせ：中身の値打ちの合計
 const RARITY = [0, 2.6, 2.0, 1.6, 1.3, 1.0];
-export function lotEstimate(lot) {
+function lotEstimate(lot) {
   if (lot.kind === 'bundle') return r100(Object.entries(lot.rough).reduce((a, [t, n]) => a + ROUGH_VALUE[t] * n, 0));
   const mul = lot.black ? AUCTION_KINDS.black.priceMul : 1;
   return r100(20000 * mul * RARITY[ABUNDANCE[lot.gem] || 3] * (lot.grade >= 4 ? 1.8 : 1) * Math.pow(lot.ct / 7, 1.6));
@@ -36,13 +34,13 @@ const TRAITS = [
   { budget: [0.55, 0.75], step: [0.06, 0.12], wait: [1.0, 2.4], want: (lot) => (lot.kind === 'gem' ? 0.86 + (5 - (ABUNDANCE[lot.gem] || 3)) * 0.12 : 0.8), likes: '珍しい宝石' },
   { budget: [0.6, 0.8], step: [0.12, 0.22], wait: [0.4, 1.0], rash: true, want: (lot, i) => [1.3, 1.05, 0.85][i] * (lot.kind === 'bundle' ? 1.15 : 1), likes: '最初の品' },
 ];
-export const RIVALS = [
+const RIVALS = [
   { id: 'appraiser', name: '鑑定士', mark: '鑑', color: '#7fd0ff', ...TRAITS[0] },
   { id: 'collector', name: '蒐集家', mark: '蒐', color: '#c78bff', ...TRAITS[1] },
   { id: 'tycoon', name: '成金', mark: '成', color: '#ffd24a', ...TRAITS[2] },
 ];
 // 裏オークションのライバル（顔ぶれは裏の世界の住人。競り方は表と同じ 3 タイプ）
-export const BLACK_RIVALS = [
+const BLACK_RIVALS = [
   { id: 'fence', name: '影の故買屋', mark: '影', color: '#8fa3ff', ...TRAITS[0] },
   { id: 'count', name: '仮面の伯爵', mark: '仮', color: '#d77bff', ...TRAITS[1] },
   { id: 'broker', name: '闇ブローカー', mark: '闇', color: '#ff6b8a', ...TRAITS[2] },
@@ -64,7 +62,7 @@ function newBundleLot(black) {
 }
 
 // 新しい開催：3 点（宝石 2・詰め合わせ 1 を混ぜた順）と、ライバルの予算・品ごとの欲しがり具合
-export function newSession(black = false) {
+function newSession(black = false) {
   const lots = [newGemLot(black), newGemLot(black), newBundleLot(black)].sort(() => Math.random() - 0.5);
   lots.forEach((l, i) => {
     if (black) l.black = true;

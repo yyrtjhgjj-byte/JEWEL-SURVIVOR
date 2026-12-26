@@ -1,5 +1,5 @@
 // 水星の水銀：翼の帽子と翼のサンダルで、地面すれすれを飛ぶ使者。二匹の蛇の杖を突き出し、体から水銀のしずくが散る
-import { D2R, Scene, paint, path, glow, ink, css, tone, rng, lerp, gem, curve } from './kit.js';
+import { D2R, Scene, paint, glow, ink, css, rng, lerp, gem } from './kit.js';
 import { Rig, V, form, seam } from './rig.js';
 import { grip } from './parts.js';
 import { head3, scalp } from './human.js';
@@ -39,7 +39,7 @@ export function mercurius() {
   };
   { const c = R.p(...at(0)), t = R.p(...at(1)); grip(S, c, Math.atan2(t[1] - c[1], t[0] - c[0]), u * 0.55, R.p(...V.add(sh, V.sub(Hn, sh), 0.88), 0.15), (x, m, n) => skin(x, m, n * 0.95), staff, { nail: '#ffffff', thin: 0.92 }); }
   // ---- 手前の脚（体の左）：後ろへまっすぐ蹴る
-  { const L = [[0.36, 0.05, -0.3, 0.44], [0.42, 0.1, -1.5, 0.35], [0.42, 0.22, -2.1, 0.27], [0.42, 0.4, -2.85, 0.27], [0.4, 0.7, -3.75, 0.15]]; const Q = foot([0.4, 0.78, -3.9], [8, -128, 0], 0.7, 0.92, -1, GD); flesh(L, 0.94, [...seam([[0.7, 0.2, -0.6], [0.72, 0.14, -1.6]], 0.05, -0.1), ...seam([[0.6, 0.3, -2.3], [0.6, 0.5, -3.0]], 0.045, -0.1)]); { const p = R.p(0.6, 0.66, -3.42); winglet(S, p, -122, R.u(0, 0, 0) * 1.75, 1, HG); } }
+  { const L = [[0.36, 0.05, -0.3, 0.44], [0.42, 0.1, -1.5, 0.35], [0.42, 0.22, -2.1, 0.27], [0.42, 0.4, -2.85, 0.27], [0.4, 0.7, -3.75, 0.15]]; foot([0.4, 0.78, -3.9], [8, -128, 0], 0.7, 0.92, -1, GD); flesh(L, 0.94, [...seam([[0.7, 0.2, -0.6], [0.72, 0.14, -1.6]], 0.05, -0.1), ...seam([[0.6, 0.3, -2.3], [0.6, 0.5, -3.0]], 0.045, -0.1)]); { const p = R.p(0.6, 0.66, -3.42); winglet(S, p, -122, R.u(0, 0, 0) * 1.75, 1, HG); } }
   // ---- 胴
   { const m = chestM(T); S.layer((x) => { skin(x, m, 1); }, { ol: 4 }); }
   // 腰布

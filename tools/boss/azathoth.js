@@ -1,5 +1,5 @@
 // アザトース：宇宙の中心で眠る、目と口だらけの肉塊。f = 1 で目覚める
-import { W, D2R, Scene, paint, glow, ink, css, tone, mix, clamp, lerp, rng, fbm, noise, tentacle, gem } from './kit.js';
+import { W, D2R, Scene, paint, glow, css, mix, clamp, rng, fbm, tentacle } from './kit.js';
 import { Rig, V, form, seam } from './rig.js';
 import { slimy, eyes, maw } from './parts.js';
 

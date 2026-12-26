@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>絵の書き出し</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@700&display=swap">
+<style>body { margin: 0; background: #0e0c18; color: #889; font: 10px sans-serif }</style>
+<script type="module">
+// tools/bake.js が開く。?gem・?boss・?loot・?gear・?sheet で、要る道具だけを window に置く
+const el = (tag, o = {}) => Object.assign(document.createElement(tag), o);
+const canvas = (w, h = w) => el('canvas', { width: w, height: h });
+const fit = (src, size, type, q) => { const c = canvas(size), x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(src, 0, 0, size, size); return c.toDataURL(type, q); };
+const KIT = {
+  async gem() {
+    const { GEM_LOOK, bakeGem } = await import('../js/gem-gl.js'), { BEAST_IDS } = await import('../js/beasts.js'), { bakeBeast } = await import('./beast-art.js');
+    Object.assign(window, { ids: { gem: Object.keys(GEM_LOOK), beast: BEAST_IDS }, gem: bakeGem, beast: bakeBeast });
+  },
+  async boss() {
+    const { BOSSES } = await import('./boss/index.js');
+    window.ids = Object.keys(BOSSES);
+    // 絵の上の口・目・付け根などの位置（画像の幅を 1 とした値）
+    const [Z, P, F, L, D] = await Promise.all(['zmey', 'peluda', 'fafnir', 'ladon', 'draco'].map((f) => import(`./boss/${f}.js`)));
+    window.spots = () => ({ 'zmey.js HEAD の u': Z.zmeyMouths(), 'peluda.js SPOT': P.peludaSpots(), 'fafnir.js SPOT': F.fafnirSpots(), 'ladon.js SPOT': L.ladonSpots(), 'draco-body.js（首の付け根）': D.sockets() });
+    window.boss = (id, size) => { const c = BOSSES[id](); return { head: c.headRatio, url: fit(c, size, 'image/webp', 0.84) }; };
+  },
+  // begin → add を枚数ぶん → finish。枚数は OBJS の spp（省くと 200）
+  async loot() {
+    const { start, image } = await import('./loot/bake.js'), { OBJS } = await import('./loot/shader.js');
+    let cur;
+    Object.assign(window, { ids: Object.keys(OBJS), begin: (id) => { cur = start(id, 640); return OBJS[id].spp || 200; }, add: (k) => cur.add(k), finish: () => image(cur.read()) });
+    await document.fonts.load("700 20px 'Space Grotesk'");
+  },
+  async gear() {
+    const { start } = await import('./gear/bake.js'), { HALL, hallFrag, spots } = await import('./gear/hall.js'), { CASE, caseFrag } = await import('./gear/case.js');
+    const { OBJS } = await import('./loot/shader.js'), L = await import('./loot/bake.js'), { GEMS } = await import('../js/data.js');
+    // 石のない絵：入口の画面の広間と、鑑定のケース（閉じた・開いた）
+    Object.assign(OBJS, { hall: { ...HALL, frag: hallFrag }, case_0: { ...CASE, frag: caseFrag(false) }, case_1: { ...CASE, frag: caseFrag(true) } });
+    let cur;
+    const more = [];
+    Object.assign(window, {
+      ids: Object.keys(GEMS), spots,
+      begin: (kind, id, s) => { cur = start(kind, id, s); }, add: (k, seed) => cur.add(k, seed),
+      finish: (size) => { const r = cur.finish(), out = {}; for (const k in r) out[k] = fit(r[k], size, 'image/webp', 0.9); return out; },
+      prop: (id, w, h) => { cur = L.start(id, w, h); return OBJS[id].spp; },
+      // ほかのタブで描いた分：raw で取り出し、mix で足す
+      raw: () => { const r = cur.read(), u = new Uint8Array(r.a.buffer); let s = ''; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode(...u.subarray(i, i + 32768)); return { b: btoa(s), n: r.n }; },
+      mix: ({ b, n }) => { more.push({ a: new Float32Array(Uint8Array.from(atob(b), (c) => c.charCodeAt(0)).buffer), n }); },
+      propDone: () => { const r = cur.read(); for (const m of more) { for (let i = 0; i < r.a.length; i++) r.a[i] += m.a[i]; r.n += m.n; } return L.image(r, 0.92); },
+      // 入口の画面で品物を台に載せる値（js/gear.js の SEAT）。ref は基準の絵の広さ（gear/hall.js の seat と同じ）
+      seat: async (kind, ref, tgt) => {
+        const out = {}, D = Math.PI / 180, x = canvas(320).getContext('2d', { willReadFrequently: true });
+        for (const g of window.ids) {
+          const q = start(kind, g, 96, { tgt, half: 1.9 });
+          q.add(2);
+          const { tgt: t, half } = q.box();
+          let up = 0;
+          // 指輪：輪の真ん中を絵の真ん中へ（見下ろし 53 度・横 26 度）
+          if (kind === 'ring') up = -Math.sin(53 * D) * Math.sin(26 * D) * t[0] + Math.cos(53 * D) * t[1] - Math.sin(53 * D) * Math.cos(26 * D) * t[2];
+          // 首飾り：鎖の上の端をそろえる
+          if (kind === 'neck') up = (ref - half) / 1.035;
+          // 耳飾り：金具の上の端をそろえる
+          if (kind === 'ear') {
+            const im = new Image(); im.src = `/img/gear/ear_${g}_gold.webp`; await im.decode();
+            x.clearRect(0, 0, 320, 320); x.drawImage(im, 0, 0, 320, 320);
+            const d = x.getImageData(0, 0, 320, 320).data; let i = 3; while (d[i] <= 60) i += 4;
+            up = 0.95 - half * (1 - 2 * Math.floor(i / 1280) / 320);
+          }
+          (out[`${+(half / ref).toFixed(2)}, ${+(-up / ref * 50).toFixed(1)}`] ||= []).push(g);
+        }
+        return `  ${kind}: [${Object.entries(out).sort((a, c) => c[1].length - a[1].length).map(([k, v]) => `[${k}, '${v.join(' ')}']`).join(', ')}],`;
+      },
+    });
+  },
+  // コードで描く絵の一覧。敵は、右下にラン中の大きさも添える
+  async sheet() {
+    const R = await import('../js/render.js'), { ENEMIES, SHOP, UPPER_SHOP, GEMS } = await import('../js/data.js'), { ARTIFACTS } = await import('../js/artifacts.js');
+    const { drawArtifact } = await import('../js/artifact-art.js'), { drawShopIcon } = await import('../js/shop-art.js'), { drawCutGem } = await import('../js/gem-art.js');
+    const plain = (ids, draw) => ({ ids, cell: (id, c, x, S) => { x.translate(S, S); draw(x, id, S); } });
+    const SETS = {
+      artifact: plain(ARTIFACTS.map((a) => a.id), (x, id, S) => drawArtifact(x, id, S * 1.7)),
+      shop: plain([...SHOP, ...UPPER_SHOP].map((a) => a.id), (x, id, S) => drawShopIcon(x, id, S * 1.7)),
+      gem: plain(Object.keys(GEMS), (x, id, S) => drawCutGem(x, S * 0.72, GEMS[id], id)),
+      enemy: { ids: [...new Set(Object.entries(ENEMIES).map(([k, e]) => e.sprite || k))], cell: (id, c, x, S) => {
+        const [a, tint] = id.split('@'), [t, f] = a.split(':'), e = Object.entries(ENEMIES).find(([k, v]) => (v.sprite || k) === t)?.[1] || { r: 20 }, r = Math.round(S / 3.4);
+        const put = (r, w, cx, cy) => { const k = w / (r * 4.1); x.setTransform(k, 0, 0, k, cx, cy); R.putEnemy(x, R.enemySprite(t, r, +f || 0, tint), 0, 0); };
+        put(r, S * 2, S, S);
+        if (!e.boss) { const s = e.r * 8.2; put(e.r, s, S * 2 - s / 2, S * 2 - s / 2); }
+      } },
+    };
+    window.sheet = (kind, list, cols, S) => {
+      const T = SETS[kind];
+      document.body.style.cssText = `display:grid;grid-template-columns:repeat(${cols},${S}px)`;
+      for (const id of list ? list.split(',') : T.ids) {
+        const d = el('div', { style: `position:relative;height:${S}px` }), c = canvas(S * 2);
+        c.style.cssText = `width:${S}px;height:${S}px`;
+        T.cell(id, c, c.getContext('2d'), S);
+        d.append(c, el('span', { textContent: id, style: 'position:absolute;left:4px;top:3px' }));
+        document.body.append(d);
+      }
+    };
+  },
+};
+await KIT[location.search.slice(1)]();
+window.ready = true;
+</script>

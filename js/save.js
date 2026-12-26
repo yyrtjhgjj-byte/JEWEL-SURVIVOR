@@ -1,4 +1,4 @@
-// セーブデータ（localStorage）。使えない環境でもゲームは動くようにする。
+// セーブデータ（localStorage）：初期値・読み書き・控え・バックアップ。使えない環境でもゲームは動く
 const KEY = 'jewel-survivor-save-v1';
 // 転生でしまった前世（rebirth.js）。ラン中の保存を重くしないよう、ふだんのセーブとは別にしまう
 const PAST_KEY = 'jewel-survivor-past-v1';
@@ -22,12 +22,11 @@ export function defaults() {
     endless: false,
     hyper: false, // ハイパーモード（ステージ選択の切り替え）
     hurry: false, // ハリーモード
-    chaos: false, // CHAOS（全ステージクリアで解放。ステージ選択の切り替え）
+    chaos: false, // CHAOS（ステージ選択の切り替え）
     chaosOpen: false, // CHAOS を開いたか（一度開いたら、章を足しても閉じない）
     chaosRec: {}, // CHAOS の記録（ステージごとの { cleared, best }。ふつうの記録とは別）
     artSel: null, // 持ち込む秘宝
     artSel2: null, // 2 つ目の持ち込む秘宝（上位工房「秘宝の持ち込み」）
-    upgradesOff: {}, // 工房：最大まで上げた強化のうち、無効にしているもの
     upgrades2: {}, // 上位工房の強化レベル
     upgrades2Off: {}, // 上位工房：最大まで上げた強化のうち、無効にしているもの
     rank: { lv: 1, xp: 0 }, // ユーザーランク（js/rank.js）

@@ -1,6 +1,4 @@
-// =====================================================================
-//  エフェクト：パーティクル / ダメージすうじ / リング / カミナリ
-// =====================================================================
+// エフェクト：粒・ダメージの数字・輪・稲妻・揺れ・光
 import { TAU, rand, pick, RAINBOW, fmtShort } from './util.js';
 import { starSprite, dotSprite } from './render.js';
 import { drawPiece, isPiece } from './shot-art.js';

@@ -1,9 +1,9 @@
 // ホムンクルス：フラスコの中の小人。f は 0 内側からガラスに手をつく・1 ひびが入り腕が突き抜ける・2 割れたふちをつかんで身を乗り出す
-import { D2R, Scene, paint, path, horn, glow, gem, ink, css, tone, mix, clamp, lerp, rng, fbm, solid, shade, maskOf, tentacle, GOLD, BONE } from './kit.js';
+import { D2R, Scene, paint, path, horn, glow, gem, ink, mix, clamp, lerp, rng, fbm, solid, shade, maskOf, tentacle, GOLD, BONE } from './kit.js';
 import { Rig, V, form, seam, hand, handClaws } from './rig.js';
 import { slimy, eyes } from './parts.js';
 
-const FL = ['#1a0418', '#6e2448', '#d0708a', '#ffc0b8', '#fff4ea'], VN = ['#0c0224', '#4a1a5a', '#a04a80', '#f0a0b0', '#fff0ea'], GL = ['#04141c', '#1a5a6a', '#6ac8d0', '#d0fff8', '#ffffff'], RIM = '#8affea', TAU = Math.PI * 2;
+const FL = ['#1a0418', '#6e2448', '#d0708a', '#ffc0b8', '#fff4ea'], VN = ['#0c0224', '#4a1a5a', '#a04a80', '#f0a0b0', '#fff0ea'], RIM = '#8affea', TAU = Math.PI * 2;
 export function homunculus(f = 0) {
   const out = f === 2, S = new Scene(), r = rng(17), R = new Rig({ yaw: -20, pitch: 9, k: 82, c: [566, 585], at: [0, 3, 0], eye: 13 }), both = (g) => [-1, 1].flatMap(g), x0 = S.x;
   const c = R.p(0, 2.7, 0), Q = R.u(0, 2.7, 0) * 3.25, tilt = 13 * D2R, G = (a, k = 1) => [c[0] + Math.cos(a) * Q * k, c[1] + Math.sin(a) * Q * k], up = (d, w = 0) => [c[0] + Math.sin(tilt) * d * Q + Math.cos(tilt) * w * Q, c[1] - Math.cos(tilt) * d * Q + Math.sin(tilt) * w * Q];

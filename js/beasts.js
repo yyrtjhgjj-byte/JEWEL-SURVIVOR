@@ -1,4 +1,4 @@
-// 百獣：同じ宝石を使って動物の彫刻を召喚し、以降も同じ宝石で強化する
+// 百獣：同じ宝石で動物の彫刻を召喚し、同じ宝石で強化する
 import { save } from './save.js';
 import { imgUrl } from './util.js';
 

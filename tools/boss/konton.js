@@ -1,6 +1,6 @@
 // 渾沌：顔のない中央の帝。黄色い袋の体に六本の脚と四枚の翼で舞う。体の表はつるつるで何もなく、f は開いた竅の数（0〜6。左目・右目・左耳・右耳・左の鼻・右の鼻の順）
 import { D2R, Scene, paint, gem, glow, mix, clamp, lerp, sstep, rng, GOLD, lock } from './kit.js';
-import { Rig, V, form, seam, limb, cuff } from './rig.js';
+import { Rig, V, form, seam, cuff } from './rig.js';
 import { use, wing, leg } from './cat.js';
 
 const SK = ['#240406', '#8a200e', '#e87418', '#ffc44c', '#fff6d0'], LOW = ['#180208', '#6a0c14', '#c8301a', '#ff7a34', '#ffd8a0'], RED = ['#1c0206', '#6a0a14', '#c8281e', '#ff6a3a', '#ffd0a0'];

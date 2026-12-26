@@ -1,15 +1,15 @@
-// 画面のでたらめ操作：見えていて押せるものを片っ端から押し、例外・セーブの壊れ（NaN・負の数）・固まった画面・
-// ゲームと画面の食い違い（画面待ちなのに画面が無い、など）を拾う。ときどき再読み込みと裏に回す操作もはさむ
+// でたらめな操作：押せるものを片っ端から押し、例外・セーブの壊れ（数でない値・負の数）・固まった画面・ゲームと画面の食い違いを拾う。ときどき読み込み直しと、裏に回す操作もはさむ
+//@ manual: 20 分（STEPS=200 PAGES=1 なら 1 分）
 // 使い方：STEPS=1500 PAGES=2 SEED=1 MODE=rich node tools/test/fuzz-ui.js
 //   MODE：new（新規のセーブ）・rich（育ったセーブ。工房は最大の 1 つ手前）・full（工房も上位工房も最大）・
-//         play（ランの中を重点的に。でたらめな条件でランを始める）・wild（データ削除や転生も押す）。POOR=1 でコインとダストを少なく
-const { chromium } = require('playwright');
-const fs = require('fs');
-const BASE = process.env.BASE || 'http://localhost:8123';
+//         play（ランの中を重点的に。でたらめな条件でランを始める）・wild（データ削除や転生も押す）
+//   POOR=1 でコインとダストを少なく、TIPS=1 で照らす説明も出す、OUT=フォルダ で固まった画面の画像の置き場所
+const os = require('os'), path = require('path');
+const { here, hear, launch } = require('../lib.js');
+const BASE = here(), OUT = process.env.OUT || os.tmpdir();
+let STAGE_IDS = [], CHARS = [];
 const STEPS = +(process.env.STEPS || 1500), PAGES = +(process.env.PAGES || 2), SEED0 = +(process.env.SEED || 1);
-const MODE = process.env.MODE || 'rich'; // rich：育ったセーブ ／ new：新規 ／ wild：消去や転生も押す
-const STAGE_IDS = ['wastes', 'cavern', 'magma', 'tundra', 'void', 'deep', 'rlyeh', 'lake', 'carcosa', 'space', 'azathoth', 'yushu', 'uzan', 'sanki', 'chuou', 'calcinatio', 'solutio', 'separatio', 'coniunctio', 'fermentatio', 'distillatio', 'coagulatio', 'otoshi', 'puchai', 'huisne', 'gnita', 'hesperis', 'izumo', 'hvergelmir', 'patmos'];
-const CHARS = ['ruby', 'sapphire', 'garnet', 'opal', 'amethyst', 'emerald', 'pectolite', 'obsidian', 'moonstone', 'tourmaline'];
+const MODE = process.env.MODE || 'rich';
 const BLOCK = MODE === 'wild' ? /^$/ : /データを削除|データ削除|すべて消|転生する|合流する|前世と/;
 
 async function setup(page, mode) {
@@ -17,30 +17,7 @@ async function setup(page, mode) {
   await page.goto(BASE + '/?speed=3' + (process.env.TIPS ? '&tips' : ''));
   await page.waitForFunction(() => window.__save);
   if (mode === 'new') return;
-  // rich：工房は最大の 1 つ手前（上位工房は閉じたまま）／full・wild：工房は最大、上位工房も開いている
-  await page.evaluate(async ([process_env_full, poor]) => {
-    const { todayStr } = await import('/js/util.js');
-    const D = await import('/js/data.js');
-    const A = await import('/js/atelier.js');
-    const { STAGES } = await import('/js/stages.js');
-    const { persist } = await import('/js/save.js');
-    const s = window.__save;
-    s.login = { last: todayStr(), days: 3 };
-    s.coins = poor ? 30000 : 3e8; s.totalCoins = 3e8; s.dust = poor ? 250 : 400000;
-    s.rough = { shard: 300, rough: 300, large: 200, mystic: 120 };
-    for (const st of STAGES) s.stages[st.id] = { cleared: true, heat: 4, best: 420 };
-    s.chaosOpen = true;
-    for (const id of D.CHAR_IDS) s.unlocked[id] = true;
-    for (const it of D.SHOP) s.upgrades[it.id] = process_env_full ? it.max : Math.max(0, it.max - 1);
-    if (process_env_full) { s.upgrades2 = {}; for (const it of D.UPPER_SHOP) s.upgrades2[it.id] = it.max; s.upperShop = true; }
-    for (const id of (A.COLLECTION_IDS || Object.keys(D.GEMS))) s.jewels[id] = { n: 25, best: 3, ct: 4.2, have: 25 };
-    // アクセサリー：各レア度をまぜて持たせ、2 か所に着ける
-    const GC = await import('/js/gear-core.js'), GE = await import('/js/gear.js');
-    GE.addGear(Array.from({ length: 140 }, (_, i) => GC.rollGear(Object.keys(D.GEMS).filter((id) => id !== 'philos'), 3, 6, { rank: 1 + (i % 6) })));
-    for (const k of ['ring', 'ear']) s.gear.on[k] = s.gear.list.find((x) => x.s === k).i;
-    s.stats.runs = 50; s.stats.runCoins = 150000; s.stats.kills = 90000; s.stats.clears = 30;
-    persist();
-  }, [MODE !== 'rich', !!process.env.POOR]);
+  await page.evaluate(async ([full, poor]) => { await (await import('/tools/test/rich.mjs')).rich(window.__save, { shop: full ? 1 : -1, upper: full, poor }); (await import('/js/save.js')).persist(); }, [MODE !== 'rich', !!process.env.POOR]);
   await page.reload();
   await page.waitForFunction(() => window.__save);
 }
@@ -54,8 +31,7 @@ async function monkey(browser, idx) {
   const hist = [];
   const problems = new Map();
   const add = (k, extra = '') => { const key = k.slice(0, 260); if (!problems.has(key)) problems.set(key, { n: 0, at: hist.slice(-10).join(' > '), extra }); problems.get(key).n++; };
-  page.on('pageerror', (e) => add('pageerror: ' + e.message + ' @ ' + String(e.stack || '').split('\n').slice(1, 3).join(' | ').replace(/http:\/\/localhost:8123/g, '')));
-  page.on('console', (m) => { if (m.type() === 'error' && !/WebGL|swiftshader|GPU stall|Failed to load resource|favicon|navigator\.vibrate/i.test(m.text())) add('console.error: ' + m.text().replace(/http:\/\/localhost:8123/g, '').slice(0, 400)); });
+  hear(page, add);
   page.on('dialog', (d) => { hist.push(`dialog(${d.type()}:${d.message().slice(0, 20)})`); (rnd() < 0.6 ? d.accept(d.type() === 'prompt' ? '' : undefined) : d.dismiss()).catch(() => {}); });
   page.on('filechooser', () => {});
   await setup(page, MODE);
@@ -123,7 +99,7 @@ async function monkey(browser, idx) {
         await page.mouse.click(60 + rnd() * 270, 200 + rnd() * 400);
         await page.waitForTimeout(350);
         if (stuck >= 40) {
-          const shot = `stuck-${seed}-${i}.png`;
+          const shot = path.join(OUT, `stuck-${seed}-${i}.png`);
           await page.screenshot({ path: shot });
           add(`STUCK screen="${info.screen}" game=${info.game}`, shot);
           stuck = 0;
@@ -151,12 +127,14 @@ async function monkey(browser, idx) {
           if (g.state === 'over' && !kids.length) return 'over-without-screen';
           return '';
         });
-        if (d && d === lastDesync) { if (++desyncN === 25) { const shot = `desync-${seed}-${i}.png`; await page.screenshot({ path: shot }); add('DESYNC ' + d, shot); } } else { lastDesync = d; desyncN = 0; }
+        if (d && d === lastDesync) { if (++desyncN === 25) { const shot = path.join(OUT, `desync-${seed}-${i}.png`); await page.screenshot({ path: shot }); add('DESYNC ' + d, shot); } } else { lastDesync = d; desyncN = 0; }
       }
       if (i % 5 === 0) {
         const bad = await page.evaluate(() => {
           const out = [];
           const s = window.__save;
+          // 「今すぐ更新」で読み込み直している途中
+          if (!s) return out;
           const scan = (v, p, d) => { if (typeof v === 'number') { if (!Number.isFinite(v)) out.push(p + '=' + v); } else if (v && typeof v === 'object' && d < 7) for (const k in v) scan(v[k], p + '.' + k, d + 1); };
           scan(s, 'save', 0);
           if (s.coins < 0) out.push('coins<0 ' + s.coins);
@@ -185,12 +163,17 @@ async function monkey(browser, idx) {
 }
 
 (async () => {
-  const browser = await chromium.launch();
-  const rs = await Promise.all(Array.from({ length: PAGES }, (_, i) => monkey(browser, i)));
-  for (const r of rs) {
-    console.log(`--- seed ${r.seed} mode ${MODE}: ${r.problems.size} kinds, reloads ${r.reloads}, save ${r.size} bytes`);
-    console.log('  screens: ' + [...r.cov].sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k}:${n}`).join(' '));
-    for (const [k, v] of r.problems) console.log(`  x${v.n} ${k}\n      at: ${v.at}${v.extra ? '\n      ' + v.extra : ''}`);
-  }
+  STAGE_IDS = (await import('../../js/stages.js')).STAGES.map((x) => x.id);
+  CHARS = (await import('../../js/data.js')).CHAR_IDS;
+  const browser = await launch(), rs = await Promise.all(Array.from({ length: PAGES }, (_, i) => monkey(browser, i)));
   await browser.close();
+  let bad = 0;
+  for (const r of rs) {
+    bad += r.problems.size;
+    console.log(`種 ${r.seed}（${MODE}）：問題 ${r.problems.size} 種類、読み込み直し ${r.reloads} 回、セーブ ${r.size} バイト`);
+    console.log('  通った画面：' + [...r.cov].sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k}:${n}`).join(' '));
+    for (const [k, v] of r.problems) console.log(`  NG ×${v.n} ${k}\n      手順：${v.at}${v.extra ? '\n      ' + v.extra : ''}`);
+  }
+  console.log(bad ? `NG ${bad} 件` : 'ok 問題は無い');
+  process.exit(bad ? 1 : 0);
 })();

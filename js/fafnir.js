@@ -1,13 +1,11 @@
-// =====================================================================
-//  ファフニール（第5章 STAGE 26）：黄金の山にとぐろを巻く、翼のない大蛇。
-//  囲いの中に穴が 3 つある（原典：シグルズは竜の這う道に穴を掘って隠れ、上を通った腹を突いた。毒は頭の上を飛び越した。
-//  老人は「穴をいくつも掘れ。血はそこへ流し、お前は 1 つに座れ」と教えた）。
-//  這ってくるとき穴の中にいれば、体は上を通り過ぎ、腹を突ける。突いた穴は血で埋まり、しばらく使えない。画面いっぱいの毒の息は、穴の中だけが安全。
-//  穴の中でも、敵弾と光には当たる（居座れないように）。
-//  体力 2/3 で恐怖の兜（ægishjálmr）をかぶって 8 本の光を回し、1/3 で黄金が燠のように赤く燃える（glóðrauða fé）。
-//  箱を開けた数（呪い。hazards5.js）だけ、HP と攻撃力が上がる。
-//  e.nd.c はいましている技、e.nd.lv は段（0〜2）。穴は g.duel.pits
-// =====================================================================
+// ファフニール（第5章 STAGE 26）：黄金の山にとぐろを巻く、翼のない大蛇。
+// 囲いの中に穴が 3 つある（原典：シグルズは竜の這う道に穴を掘って隠れ、上を通った腹を突いた。毒は頭の上を飛び越した。
+// 老人は「穴をいくつも掘れ。血はそこへ流し、お前は 1 つに座れ」と教えた）。
+// 這ってくるとき穴の中にいれば、体は上を通り過ぎ、腹を突ける。突いた穴は血で埋まり、しばらく使えない。画面いっぱいの毒の息は、穴の中だけが安全。
+// 穴の中でも、敵弾と光には当たる（居座れないように）。
+// 体力 2/3 で恐怖の兜（ægishjálmr）をかぶって 8 本の光を回し、1/3 で黄金が燠のように赤く燃える（glóðrauða fé）。
+// 箱を開けた数（呪い。hazards5.js）だけ、HP と攻撃力が上がる。
+// e.nd.c はいましている技、e.nd.lv は段（0〜2）。穴は g.duel.pits
 import { TAU, rand, randi, pick } from './util.js';
 import { audio } from './audio.js';
 import { AI, warn } from './enemies.js';
@@ -16,6 +14,7 @@ import { softSprite, starSprite, bakedArt } from './render.js';
 import { inBeam, warnLine, routeArrow, hashRng } from './gimmick-kit.js';
 import { rubble } from './rubble.js';
 import { DRAGON, descend, coinRain, heap } from './duel.js';
+import { even } from './neck.js';
 
 // 絵の上の位置（画像の幅を 1 とした値。tools/boss/fafnir.js の fafnirSpots）
 const SPOT = { mouth: [0.252, 0.376], eye: [0.33, 0.309], chest: [0.559, 0.57] };
@@ -59,19 +58,7 @@ function route(P) {
     Q.push([0, 1].map((k) => 0.5 * (2 * b[k] + (c[k] - a[k]) * t + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * t * t + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * t ** 3)));
   }
   Q.push(P[n - 1]);
-  const out = [Q[0]];
-  let left = STEP;
-  for (let i = 1; i < Q.length; i++) {
-    let [x, y] = Q[i - 1];
-    for (;;) {
-      const dx = Q[i][0] - x, dy = Q[i][1] - y, L = Math.hypot(dx, dy);
-      if (L < left) { left -= L; break; }
-      x += (dx / L) * left; y += (dy / L) * left;
-      out.push([x, y]);
-      left = STEP;
-    }
-  }
-  return out.map((q, i) => { const a = out[Math.max(0, i - 2)], b = out[Math.min(out.length - 1, i + 2)]; return [q[0], q[1], Math.atan2(b[1] - a[1], b[0] - a[0])]; });
+  return even(Q, STEP, 2);
 }
 // 道の上の d 進んだ所：[x, y, 向き]
 const on = (R, d) => { const f = Math.max(0, Math.min(R.length - 1, d / STEP)), i = Math.min(R.length - 2, Math.floor(f)), k = f - i, a = R[i], b = R[i + 1]; let q = b[2] - a[2]; if (q > Math.PI) q -= TAU; if (q < -Math.PI) q += TAU; return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + q * k]; };
@@ -181,7 +168,6 @@ const CAST = {
   },
   // 毒の息（eitr）：囲いの中いっぱいに吹く。穴の中だけは、頭の上を通り過ぎる
   eitr(g, e, c, dt) {
-    const p = g.player;
     if (!c.in) { c.in = true; if (!pits(g).some(open)) return true; audio.warning(); audio.roar(0.5); }
     if (c.t < EITR.T) { const [x, y] = mouth(e); if (Math.random() < dt * 60) { const a = rand(TAU), d = rand(60, 150); g.fx.add(x + Math.cos(a) * d, y + Math.sin(a) * d, -Math.cos(a) * d * 2.2, -Math.sin(a) * d * 2.2, 0.42, rand(8, 18), pick([VENOM, '#e2ff9a', '#5a8a1c']), 'dot'); } return false; }
     if (!c.on) { c.on = true; audio.roar(1); audio.whoosh(); g.fx.shake(16); g.fx.screenFlash(0.3, VENOM); }
@@ -434,7 +420,7 @@ function sign(ctx, g, x, y, text, col) {
 }
 // 自機より上：這う体・穴の手前の縁・合図
 function over(ctx, g, e) {
-  const n = e.nd, S = g.duel.pits && shelter(g), p = g.player, T = g.clock;
+  const n = e.nd, S = g.duel.pits && shelter(g), T = g.clock;
   if (n.mode === 'cine' || n.mode === 'air') return;
   const c = n.c;
   // 穴に入っている：暗がりに沈み、手前の縁が足元を隠す

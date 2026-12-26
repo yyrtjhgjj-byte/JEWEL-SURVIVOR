@@ -1,22 +1,17 @@
-// 照らす説明（tips.js・nest-tut.js）の点検。第5章：画面に収まるか・照らした所（箱など）に重ならないかを、画面の大きさ × 掘ったあとに歩く向きで見る。
-// ランの基本：1 つずつ出る場面を作り、収まるか・閉じて続くか・2 度目は出ないか・見たことにする印と再表示。ステージの仕掛け：歩いて 2 分以内に出るか。ラン以外の画面：順に出て、2 度目は出ないか
-// 使い方：NODE_PATH=/opt/node22/lib/node_modules node tools/test/tips.js [画像を残すフォルダ]（1 分ほど。PART=nest・run・stage・page でそこだけ）
-const { chromium } = require('playwright');
-const BASE = process.env.BASE || 'http://localhost:8123', OUT = process.argv[2];
+// 照らす説明：第5章のチュートリアル（nest）・ランの基本（run）・ステージの仕掛け（stage）・ラン以外の画面（page）が、どの大きさの画面でも切れず、照らした所に重ならず、1 回だけ出て、閉じると続くか
+//@ on: js/tips.js js/nest-tut.js js/hazards5.js>nest
+//@ parts: nest run stage page
+//@ sec: 60
+// 使い方：node tools/test/tips.js [nest,run,stage,page（省くと全部）]   （OUT=フォルダ で画像も残す）
+const { launch, open, pool, tally } = require('../lib.js');
+const OUT = process.env.OUT, want = process.argv[2] && process.argv[2].split(','), part = (k, list) => (!want || want.includes(k) ? list : []);
 const SIZES = [[320, 568], [375, 667], [375, 600], [390, 844], [430, 932]], WALK = [[0, 0], [0, 1], [0, -1], [1, 0], [-1, 0]];
 (async () => {
-  const b = await chromium.launch();
-  let bad = 0, seen = 0;
-  const PART = process.env.PART, part = (k, list) => (!PART || PART === k ? list : []);
+  const b = await launch('fast'), T = tally();
+  let seen = 0;
   const jobs = part('nest', SIZES).flatMap(([w, h]) => ['puchai', 'otoshi', 'huisne', 'gnita', 'hesperis', 'izumo', 'hvergelmir', 'patmos'].map((st) => [w, h, st]));
-  await Promise.all([0, 1, 2, 3].map(async () => {
-    while (jobs.length) {
-      const [w, h, st] = jobs.shift();
-      const p = await (await b.newContext({ viewport: { width: w, height: h }, serviceWorkers: 'block' })).newPage();
-      p.on('pageerror', (e) => { bad++; console.log('ERR', e.message); });
-      p.on('console', (m) => { if (m.type() === 'error' && !/vibrate/.test(m.text())) { bad++; console.log('C', m.text().slice(0, 200)); } });
-      await p.goto(BASE + '/');
-      await p.waitForFunction(() => window.__save);
+  await pool(jobs, 4, async ([w, h, st]) => {
+      const p = await open(b, '', { size: [w, h], onErr: T.err(st) });
       for (const [wi, walk] of WALK.entries()) {
         const r = await p.evaluate(async ([st, walk]) => {
           const s = window.__save, U = await import('/js/ui.js');
@@ -60,21 +55,16 @@ const SIZES = [[320, 568], [375, 667], [375, 600], [390, 844], [430, 932]], WALK
         for (const q of r) {
           seen++;
           const ng = q.top < 0 || q.bottom < 0 || q.btn < 0 || q.over > 12;
-          if (ng) { bad++; console.log(`✗ ${st} ${w}x${h} 歩く向き ${walk} 「${q.name}」 上 ${q.top}・下 ${q.bottom}・重なり ${q.over}`); }
+          if (ng) T.ok(`${st} ${w}x${h} 歩く向き ${walk} 「${q.name}」`, false, `上 ${q.top}・下 ${q.bottom}・重なり ${q.over}`);
         }
         if (OUT && wi < 2) { await p.waitForTimeout(250); await p.screenshot({ path: `${OUT}/tip_${st}_${w}_${wi}.png` }); }
       }
-      await p.close();
-    }
-  }));
+      await p.context().close();
+  });
   // ランの基本（tips.js の RUN と CARD）
   const RUN_IDS = ['move', 'level', 'elite', 'evolve', 'break', 'fever', 'thief', 'warn', 'limit'], left = part('run', [[320, 568], [375, 667], [390, 844]]).flatMap((z) => RUN_IDS.map((id) => [z, id]));
-  await Promise.all([0, 1, 2, 3].map(async () => {
-    for (let j; (j = left.shift());) {
-      const [[w, h], id] = j, p = await (await b.newContext({ viewport: { width: w, height: h }, serviceWorkers: 'block' })).newPage();
-      p.on('pageerror', (e) => { bad++; console.log('ERR', id, e.message); });
-      await p.goto(`${BASE}/?auto=ruby&tips&god&stage=${id === 'warn' ? 'magma' : 'wastes'}`);
-      await p.waitForFunction(() => window.__game);
+  await pool(left, 4, async ([[w, h], id]) => {
+      const p = await open(b, `?auto=ruby&tips&god&stage=${id === 'warn' ? 'magma' : 'wastes'}`, { size: [w, h], onErr: T.err(id) });
       const r = await p.evaluate(async (id) => {
         const s = window.__save, g = window.__game, T = await import('/js/tips.js'), { WEAPONS } = await import('/js/data.js'), q = (x) => document.querySelector(x), wait = (ms) => new Promise((r) => setTimeout(r, ms));
         T.tipsKnown(s);
@@ -122,19 +112,16 @@ const SIZES = [[320, 568], [375, 667], [375, 600], [390, 844], [430, 932]], WALK
       }, id);
       seen++;
       if (OUT) await p.screenshot({ path: `${OUT}/run_${id}_${w}.png` });
-      if (r.err || r.top < 0 || r.bottom < 0 || r.over > 12) { bad++; console.log(`✗ ${id} ${w}x${h}`, JSON.stringify(r)); }
+      if (r.err || r.top < 0 || r.bottom < 0 || r.over > 12) T.ok(`${id} ${w}x${h}`, false, r);
       await p.context().close();
-    }
-  }));
+  });
   // ステージの仕掛け：自動で歩かせて、2 分以内に出て、収まるか（地形しだいなので、出なければもう 1 度だけ試す）
-  const kinds = (await import('../../js/stages.js')).STAGES.filter((s) => s.no >= 6 && s.no <= 22), todo = part('stage', [[320, 568], [390, 844]]).flatMap((z) => kinds.map((s) => [z, s, 1]));
-  await Promise.all([0, 1, 2, 3].map(async () => {
-    for (let j; (j = todo.shift());) {
-      const [[w, h], st, again] = j, p = await (await b.newContext({ viewport: { width: w, height: h }, serviceWorkers: 'block' })).newPage();
-      p.on('pageerror', (e) => { bad++; console.log('ERR', st.id, e.message); });
-      await p.goto(`${BASE}/?auto=ruby&tips&god&stage=${st.id}`);
-      await p.waitForFunction(() => window.__game);
-      const r = await p.evaluate(async (id) => {
+  const kinds = (await import('../../js/stages.js')).STAGES.filter((s) => s.no >= 6 && s.no <= 22), todo = part('stage', [[320, 568], [390, 844]]).flatMap((z) => kinds.map((s) => [z, s]));
+  await pool(todo, 4, async ([[w, h], st]) => {
+    let r;
+    for (let i = 0; i < 2 && (!r || r.none); i++) {
+      const p = await open(b, `?auto=ruby&tips&god&stage=${st.id}`, { size: [w, h], onErr: T.err(st.id) });
+      r = await p.evaluate(async (id) => {
         const s = window.__save, g = window.__game, T = await import('/js/tips.js'), q = (x) => document.querySelector(x);
         if (q('.nt')) { q('.nt').remove(); g.state = 'play'; }
         T.tipsKnown(s);
@@ -150,11 +137,10 @@ const SIZES = [[320, 568], [375, 667], [375, 600], [390, 844], [430, 932]], WALK
         return { top: Math.round(c.top), bottom: Math.round(innerHeight - c.bottom), over: Math.max(0, Math.round(Math.min(a.bottom, c.bottom) - Math.max(a.top, c.top))), mark: !!s.seen.tips[id] };
       }, st.hazard);
       await p.context().close();
-      if (r.none && again) { todo.push([[w, h], st, 0]); continue; }
-      seen++;
-      if (r.none || !r.mark || r.top < 0 || r.bottom < 0 || r.over > 12) { bad++; console.log(`✗ STAGE ${st.no} ${w}x${h}`, JSON.stringify(r)); }
     }
-  }));
+    seen++;
+    if (r.none || !r.mark || r.top < 0 || r.bottom < 0 || r.over > 12) T.ok(`STAGE ${st.no} ${w}x${h}`, false, r);
+  });
   // ラン以外の画面：初めて開くと順に出て、収まり、2 度目は出ないか。競りの時計は説明の間だけ止まるか
   const OPEN = {
     workshop: [1, 'U.showShop()'], masterworks: [1, 'U.showShop(true)'], mining: [1, 'U.showGacha()'], exchange: [1, 'U.showExchange()'], beasts: [1, "A.showAtelier('beasts')"],
@@ -162,12 +148,8 @@ const SIZES = [[320, 568], [375, 667], [375, 600], [390, 844], [430, 932]], WALK
     gear: [2, 'G.showGear()'], biz: [3, 'B.showBiz()'], bizfin: [1, "B.showBiz(); q('[data-tab=fin]').click()"], bizipo: [1, "B.showBiz(); q('[data-tab=ipo]').click()"],
     polish: [1, "A.showAtelier('polish')"], cut: [2, "A.showAtelier('polish'); q('.rough-row:not(.off) [data-a=play]').click()"],
   }, pages = part('page', [[320, 568], [375, 667], [390, 844]]).flatMap((z) => Object.keys(OPEN).map((k) => [z, k]));
-  await Promise.all([0, 1, 2, 3].map(async () => {
-    for (let j; (j = pages.shift());) {
-      const [[w, h], k] = j, p = await (await b.newContext({ viewport: { width: w, height: h }, serviceWorkers: 'block' })).newPage();
-      p.on('pageerror', (e) => { bad++; console.log('ERR', k, e.message); });
-      await p.goto(`${BASE}/?tips`);
-      await p.waitForFunction(() => window.__save);
+  await pool(pages, 4, async ([[w, h], k]) => {
+      const p = await open(b, `?tips`, { size: [w, h], onErr: T.err(k) });
       const r = await p.evaluate(async ([k, n, js]) => {
         const s = window.__save, q = (x) => document.querySelector(x), wait = (ms) => new Promise((r) => setTimeout(r, ms)), out = [];
         const { STAGES, noteOpened } = await import('/js/stages.js'), U = await import('/js/ui.js'), A = await import('/js/atelier-ui.js'), G = await import('/js/gear.js'), B = await import('/js/biz-ui.js');
@@ -201,11 +183,10 @@ const SIZES = [[320, 568], [375, 667], [375, 600], [390, 844], [430, 932]], WALK
         return { out };
       }, [k, ...OPEN[k]]);
       seen += OPEN[k][0];
-      if (r.err || r.out.some(([t, d, o]) => t < 0 || d < 0 || o > 12)) { bad++; console.log(`✗ ${k} ${w}x${h}`, JSON.stringify(r)); }
+      if (r.err || r.out.some(([t, d, o]) => t < 0 || d < 0 || o > 12)) T.ok(`${k} ${w}x${h}`, false, r);
       await p.context().close();
-    }
-  }));
-  console.log(bad ? `NG ${bad}（説明 ${seen} 回）` : `ok 説明 ${seen} 回、全部画面に収まり、照らした所に重ならない`);
+  });
   await b.close();
-  process.exit(bad ? 1 : 0);
+  T.ok(`説明を ${seen} 回見た`, seen > 0);
+  T.end();
 })();

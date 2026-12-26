@@ -1,6 +1,4 @@
-// =====================================================================
-//  ステージギミックの共通の道具（hazards.js と、章ごとのギミック hazards2〜4.js が使う）
-// =====================================================================
+// ステージの仕掛けの共通の道具：予告の線・宝箱の絵・地形の置き方など
 import { TAU } from './util.js';
 
 // 地形を置く単位（この大きさの区画ごとに、座標から決まる乱数で置く）
@@ -25,6 +23,21 @@ export function inBeam(px, py, x, y, a, len, w, r = 0) {
   if (t < -r || t > len + r) return false;
   const nx = px - (x + ax * t), ny = py - (y + ay * t);
   return nx * nx + ny * ny < (w / 2 + r) ** 2;
+}
+// 自動プレイの逃げる向き：(x, y) の半径 r の中なら、そこから離れる
+export const awayFrom = (p, x, y, r, w = 0.4) => {
+  const dx = p.x - x, dy = p.y - y, d = Math.hypot(dx, dy) || 1;
+  return d < r ? [(dx / d) * w, (dy / d) * w] : null;
+};
+// 線の予告の上なら、線から離れる
+export function beamAway(p, list, extra = 30) {
+  for (const b of list) {
+    if (b.fired || !inBeam(p.x, p.y, b.x, b.y, b.a, b.len, b.w + extra, p.r)) continue;
+    const nx = -Math.sin(b.a), ny = Math.cos(b.a);
+    const side = (p.x - b.x) * nx + (p.y - b.y) * ny >= 0 ? 1 : -1;
+    return [nx * side * 0.6, ny * side * 0.6];
+  }
+  return null;
 }
 
 // 予告の線。敵弾と同じく 黒の外縁 → 白の縁 → 色の芯 の順に重ねる（どんな背景・攻撃の上でも見えるように。形は先に作っておく）。

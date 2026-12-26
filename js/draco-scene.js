@@ -1,10 +1,8 @@
-// =====================================================================
-//  赤い竜の変身（rise）。決着は draco-end.js。
-//  倒したと思わせる偽の撃破（draco-feint.js）→ 出たままの「BOSS DEFEATED」が砕け、かけらが光になって倒した所へ集まる → 大地が割れて、竜が光の中から生まれ直す → 合唱だけの聖歌に合わせて、これまでに戦った竜の幻が 1 体ずつ現れる
-//  → 歌詞の「habens capita septem（七つの頭）」で、翼が開き、幻が光に飛び込んで 1 つずつ頭になる → 「septem」の終わりで光が砕けて姿を見せ、七つの冠が降りる
-//  → 尾が天を払い、星の三分の一が地に落ちる（黙示録 12 章 4 節）→ 咆哮と名前。
-//  流れている間はゲームを止め、2 回目からは「スキップ」を出す（save.seen.dracoRise。仕組みは nid-scene.js の play）。BOSS モードの 2 周目からは流さない
-// =====================================================================
+// 赤い竜の変身（rise）
+// 倒したと思わせる偽の撃破（draco-feint.js）→ 出たままの「BOSS DEFEATED」が砕け、かけらが光になって倒した所へ集まる → 大地が割れて、竜が光の中から生まれ直す → 合唱だけの聖歌に合わせて、これまでに戦った竜の幻が 1 体ずつ現れる
+// → 歌詞の「habens capita septem（七つの頭）」で、翼が開き、幻が光に飛び込んで 1 つずつ頭になる → 「septem」の終わりで光が砕けて姿を見せ、七つの冠が降りる
+// → 尾が天を払い、星の三分の一が地に落ちる（黙示録 12 章 4 節）→ 咆哮と名前。
+// 流れている間はゲームを止め、2 回目からは「スキップ」を出す（save.seen.dracoRise。仕組みは nid-scene.js の play）。BOSS モードの 2 周目からは流さない
 import { TAU, rand, pick } from './util.js';
 import { audio } from './audio.js';
 import { save } from './save.js';
@@ -15,7 +13,7 @@ import { hashRng } from './gimmick-kit.js';
 import { spine } from './neck.js';
 import { play, gem } from './nid-scene.js';
 import { feint } from './draco-feint.js';
-import { frame, place, sway, drawDraco, drawGehenna, drawHeaven, drawClouds, view, now, smooth, span, setRed, setDim, topOf, mouthOf, begin, FORM, GOLD } from './draco.js';
+import { frame, place, sway, drawDraco, drawGehenna, drawHeaven, drawClouds, view, now, smooth, span, setRed, setDim, topOf, mouthOf, begin, GOLD } from './draco.js';
 import { LAND, dropMoves, drawCrown } from './draco-moves.js';
 
 // ---------------------------------------------------------------- 演出の道具（draco-end.js も使う）
@@ -99,7 +97,7 @@ export function spirit(ctx, i, x, y, size, al, flip = 1, T = 0) {
   ctx.restore(); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
 }
 // 名前の帯（登場の場面と同じ形）
-export function nameBand(ctx, g, x, y, k, text) {
+function nameBand(ctx, g, x, y, k, text) {
   if (k <= 0) return;
   const w = g.viewW * 1.3, s = 58;
   ctx.globalAlpha = k; ctx.fillStyle = 'rgba(0,0,0,0.62)'; ctx.fillRect(x - w / 2, y - s * 1.15, w, s * 2.3);
@@ -107,7 +105,7 @@ export function nameBand(ctx, g, x, y, k, text) {
   ctx.font = `700 ${s}px "IBM Plex Sans JP", sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#fff'; ctx.fillText(text, x, y + 2); ctx.textBaseline = 'alphabetic'; ctx.globalAlpha = 1;
 }
 // 降ってくる星：(x0, y0) から (x, y) へ。k 0〜1
-export function falling(ctx, x0, y0, x, y, k, w = 9) {
+function falling(ctx, x0, y0, x, y, k, w = 9) {
   if (k <= 0 || k >= 1) return;
   const px = mix(x0, x, k), py = mix(y0, y, k * k), tx = mix(x0, x, Math.max(0, k - 0.22)), ty = mix(y0, y, Math.max(0, k - 0.22) ** 2), G = ctx.createLinearGradient(tx, ty, px, py);
   G.addColorStop(0, 'rgba(255,180,80,0)'); G.addColorStop(1, 'rgba(255,240,190,0.95)');

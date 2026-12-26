@@ -1,7 +1,5 @@
-// =====================================================================
-//  ジュエル・スロットの中身（抽選と払い戻しの計算）。画面は slot.js。
-//  Node の tools/test/slot-sim.js からも動かす（ここでは何も import しない）
-// =====================================================================
+// ジュエル・スロットの計算：抽選と払い戻し（何も読み込まない。画面は slot.js）
+// 還元率は tools/measure/slot.js で数える
 
 // 1 回の賭け金
 export const SLOT_BETS = [10000, 100000, 1000000];
@@ -35,7 +33,7 @@ export const DUST_VALUE = 60;
 export const ROUGH_VALUE = { shard: 60, rough: 300, large: 900, mystic: 2400 };
 
 // 不正モード：先に料金を払うと、JP が出るまで JP の出やすさが w になる。料金は JP でもらえる分の値打ちの fee 倍
-// （ほかの当たりが続いても、収支がプラスにならない額。ユーザーの指定。変えたら tools/test/slot-sim.js の RIG=1 で確かめる）
+// （ほかの当たりが続いても、収支がプラスにならない額。ユーザーの指定。変えたら tools/measure/slot.js の RIG=1 で確かめる）
 export const SLOT_RIG = { w: 35, fee: 2 };
 
 const REST_W = SLOT_SYMS.reduce((a, s) => a + (s.id === 'jp' ? 0 : s.w), 0);

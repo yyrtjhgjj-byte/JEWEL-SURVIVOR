@@ -1,6 +1,4 @@
-// =====================================================================
-//  UI：タイトル / レベルアップ / 宝箱 / ガチャ / 図鑑 / リザルト
-// =====================================================================
+// 画面：タイトルからリザルトまで・ラン中の計器・知らせ・シート
 import {
   ACH_GROUPS, PHILOS, charUnlockText, GEMS, WEAPONS, WEAPON_IDS, WEAPON_MAX, PASSIVES, PASSIVE_IDS, MAX_WEAPONS, MAX_CHARMS, CHARACTERS, CHAR_IDS, ENEMIES, SHOP, UPPER_SHOP, shopCost,
   ACHIEVEMENTS, GACHA_COST, GACHA10_COST, GACHA_BULK, gachaPull, gachaBulk, EXCHANGE, LIMIT_BREAK, charmLbText, charmLbMax,
@@ -112,7 +110,7 @@ async function copyText(text) {
   }
 }
 
-// 下から上がるシート（一覧の行を押すと、くわしい中身と操作をここに出す。UI 2.0 の共通の部品）。
+// 下から上がるシート（一覧の行を押すと、くわしい中身と操作をここに出す）。
 // 重ねて開いた画面の左上の印。ページの ‹（topbar）とまったく同じ位置に置く（1 つ前に戻る・閉じるは、どの画面でも左上）。
 // ✕ は重ねて開いたものを閉じる、‹ は前の画面に戻る。go は閉じ方：関数か、押したのと同じにする下のボタン。
 // ms は開いた直後に受けない時間（画面全体に guard が付いていれば要らない）
@@ -1226,7 +1224,7 @@ function sixScene() {
 }
 export function showShop(upper = false) {
   const up = upper ? save.upgrades2 : save.upgrades;
-  const upOff = upper ? save.upgrades2Off : save.upgradesOff;
+  const upOff = save.upgrades2Off; // ON／OFF は上位工房だけ
   const ITEMS = upper ? UPPER_SHOP : SHOP; // 上位工房は専用の強化（data.js の UPPER_SHOP）
   const costOf = (it, lv) => (upper ? it.cost[lv] : shopCost(it, lv));
   // 上位工房の一部は、先のステージをクリアしてから買える（stages.js の GATES）
@@ -1255,7 +1253,7 @@ export function showShop(upper = false) {
     save.coins += v;
     paid[pk] = 0;
     for (const k of Object.keys(up)) delete up[k];
-    for (const k of Object.keys(upOff)) delete upOff[k];
+    if (upper) for (const k of Object.keys(upOff)) delete upOff[k];
     persist();
     audio.coin();
     render();
@@ -1265,7 +1263,6 @@ export function showShop(upper = false) {
   const act = (it) => {
     const lv = up[it.id] || 0;
     if (shut(it)) return false;
-    // ON／OFF は上位工房だけ（工房は最大なら何もしない）
     if (lv >= it.max && !upper) return false;
     if (lv >= it.max) {
       if (upOff[it.id]) delete upOff[it.id];

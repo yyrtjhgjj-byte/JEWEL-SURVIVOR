@@ -3,13 +3,13 @@
 // ラン中は体をくねらせて動かすので、部品に分けて書き出す：nidhogg（0 全身。図鑑と影）、nidbody（体の帯・真上から。右が頭の側。横は端がつながる）、
 // nidhead（真上から。右が鼻先）、nidface（こちらを向いた顔。0 ふだん・1 口を開く）、nidwing（右の翼・真上から。根もとが左、下が尾の側。0 死者を乗せている・1 降ろしたあと）、
 // nideagle（大鷲。0 体・1 右の翼。頭が上）、nidroot（世界樹の根。0〜2 かじられた深さ）
-import { W, D2R, Scene, canvas, paint, horn, glow, css, tone, mix, lerp, clamp, rng, ink, path, curve, feather, fbm, noise, ribbon } from './kit.js';
-import { Rig, V, form } from './rig.js';
+import { W, D2R, Scene, canvas, horn, glow, css, tone, lerp, clamp, rng, ink, path, curve, feather, noise, ribbon } from './kit.js';
+import { Rig, form } from './rig.js';
 import { scaly } from './parts.js';
 import { dragonHead } from './dragon.js';
 import { above, wrap } from './fafnir.js';
 import { plume, plumage, birdHead } from './bird.js';
-import { even, tube, headAt, flipFor } from '../../js/neck.js';
+import { even, tube } from '../../js/neck.js';
 
 const SC = ['#010206', '#0a101e', '#1e2d4c', '#46669c', '#a8d0f6'], BL = ['#0a0c14', '#39424f', '#8b98a6', '#d3dde4', '#ffffff'];
 const FE = ['#010207', '#0b0f1e', '#1d2745', '#46608f', '#b4d6ff'], HN = ['#0c0a10', '#4a4250', '#a89c9c', '#eee4d4', '#ffffff'];
@@ -54,8 +54,7 @@ export function nidhead() {
   skull(S, H, { jaw: 14, size: 15, top: 1 });
   return faded(S.finish({ fit: false, edge: '#bfe8ff', edgeA: 0.6, glow: [] }));
 }
-// こちらを向いた顔。首は上の端で消える。NJ は首とつながる所
-export const NJ = [500, 300];
+// こちらを向いた顔。首は上の端で消える（首とつながる所は [500, 300]）
 export function nidface(n = 0) {
   const S = new Scene(), R = new Rig({ yaw: 0, pitch: n ? 12 : 30, k: 150, c: [500, 470], at: [0, 0, 0], eye: 14 });
   { const b = [[0, 1.6, -3.0, 0.72], [0, 0.7, -1.7, 0.72], [0, 0.05, -0.6, 0.56]]; scaly(S, form(R, [b], { k: 9, th: 10 }), SC, { rim: RIM, size: 26, gain: 1.05 }); }
@@ -113,7 +112,7 @@ export function nideagle(n = 0) {
 
 // ---------------------------------------------------------------- 世界樹の根（上から降りてくる太い根。右側をかじられる）
 export function nidroot(n = 0) {
-  const S = new Scene(), r = rng(12), main = [[470, -60, 0], [500, 200, 0], [470, 460, 0], [520, 700, 0], [500, 900, 0]], cw = (t) => lerp(168, 92, t);
+  const S = new Scene(), r = rng(12), main = [[470, -60, 0], [500, 200, 0], [470, 460, 0], [520, 700, 0], [500, 900, 0]];
   const strand = (pts, w0, w1, lum, sd) => S.layer((x) => {
     const wf = (t) => lerp(w0, w1, t ** 1.3), c = curve(pts, 26), m = c.length - 1; x.fillStyle = css(tone(BARK, lum * 0.5)); ribbon(x, pts, wf, 26);
     // 縦に走る木肌の筋：左上から当たる光で、丸みを付ける

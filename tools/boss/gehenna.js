@@ -1,5 +1,5 @@
 // ゲヘナ・ドラゴン：財宝の上に構える炎の竜。四つ足で踏みしめた重い体、溶岩のように割れ目が光る鱗、金の腹と金の飾り、王冠のような角、燃える翼
-import { D2R, W, canvas, Scene, paint, path, horn, glow, gem, ink, css, tone, mix, clamp, lerp, rng, fbm, cells, curve, solid, maskOf, shade, lock, scales, GOLD } from './kit.js';
+import { D2R, W, canvas, Scene, paint, path, horn, glow, gem, ink, css, tone, clamp, lerp, rng, fbm, cells, curve, solid, maskOf, shade, lock, scales, GOLD } from './kit.js';
 import { Rig, V, form, seam, cuff } from './rig.js';
 import { scaly, spikes } from './parts.js';
 import { dragonHead, dragonWing, drakeFoot, plates } from './dragon.js';

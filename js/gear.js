@@ -1,6 +1,4 @@
-// =====================================================================
-//  アクセサリー（指輪・首飾り・耳飾り）の画面：3 つの枠と真ん中の泉（入口）、一覧（着替え・泉に投げる）、鑑定。中身の計算は gear-core.js
-// =====================================================================
+// アクセサリー（指輪・首飾り・耳飾り）の画面：3 つの枠と真ん中の泉（入口）、一覧（着替え・泉に投げる）、鑑定。中身の計算は gear-core.js
 import { GEAR_SLOTS, GEAR_SLOT_NAME, GEAR_FX, GEAR_MAX, RESONANCE, gearLevel, gearOdds, gearTotal, wornOf, trimGear, fiveDone, wellGain, gearVal, gearSorter, gearMatch, filterCount, viewDefault, SET_MAX, setIds, sameOn } from './gear-core.js';
 import { GEMS } from './data.js';
 import { save, persist } from './save.js';
@@ -22,7 +20,7 @@ export function gearState() {
 export const gearOpen = () => !!(save.gear && save.gear.n > 0);
 const byId = (id) => gearState().list.find((x) => x.i === id);
 export const wornGear = () => wornOf(gearState());
-export const wornTotal = (gem = save.selected) => gearTotal(wornGear(), gem);
+const wornTotal = (gem = save.selected) => gearTotal(wornGear(), gem);
 export const sixReady = () => fiveDone(gearState());
 // 上位工房に★6 の行が現れて、まだ押していない
 export const sixNew = () => gearOpen() && !save.gear.six && !save.seen.gear6 && sixReady();
@@ -59,7 +57,7 @@ function sink(items) {
 // ---------------------------------------------------------------- 見せ方
 export const gearImg = (it) => imgUrl(`img/gear/${it.s}_${it.g}_${it.m}.webp`);
 // 長い名前は「の」のあとで折り返す
-export const gearName = (it) => `<span class="nw">${GEMS[it.g].jp}の</span><wbr><span class="nw">${GEAR_SLOT_NAME[it.s]}</span>`;
+const gearName = (it) => `<span class="nw">${GEMS[it.g].jp}の</span><wbr><span class="nw">${GEAR_SLOT_NAME[it.s]}</span>`;
 const pct = (v) => `${v < 0 ? '−' : '+'}${(Math.abs(v) * 100).toFixed(1)}%`;
 const sign = (v) => (v < 0 ? 'dn' : 'up');
 const stars = (r) => `<span class="gs r${r}">${'★'.repeat(r)}</span>`;
@@ -78,7 +76,7 @@ const sumSheet = () => {
 };
 
 // 入口の台への載せ方：[倍率, 上下のずれ（枠の高さの %）, 宝石]。絵は宝石ごとに広さが違うので、首飾りの鎖・耳飾りの金具・指輪の輪の
-// 大きさと場所がそろうように直す（値は tools/test/gear-seat.js が出す）。先頭の行が、載っていない宝石の分
+// 大きさと場所がそろうように直す（値は tools/bake.js seat が出す）。先頭の行が、載っていない宝石の分
 const SEAT = {
   ring: [[1, -14.4, 'labradorite opal amber angelite rhodochrosite moonstone jasper nephrite coral prase turquoise obsidian pectolite'], [1, -16.4, 'emerald kyanite aquamarine tourmaline peridot citrine'], [0.98, -15.4, 'garnet diamond alexandrite topaz redberyl'], [0.96, -14.4, 'ruby sapphire amethyst'], [1.04, -16.4, 'milkyquartz coal'], [0.94, -13.5, 'iolite titanite'], [1.06, -17.3, 'granite'], [1.26, -27, 'malachite']],
   neck: [[1, 0, 'ruby sapphire labradorite opal amber kyanite tourmaline moonstone jasper granite coal turquoise obsidian pectolite amethyst'], [0.93, -3.5, 'angelite rhodochrosite nephrite milkyquartz coral prase malachite'], [0.97, -1.4, 'emerald aquamarine peridot citrine'], [0.89, -5.5, 'garnet alexandrite redberyl'], [0.91, -4.1, 'diamond topaz'], [0.94, -2.8, 'iolite'], [0.84, -7.6, 'titanite']],
@@ -480,7 +478,7 @@ function showcase(ov, it) {
   return new Promise((resolve) => {
     const six = it.r >= 6, mine = gearTotal([it], save.selected);
     const s = el(`<div class="gw-show r${it.r} ${six ? 'six' : ''}"><i class="ry"></i><i class="glow"></i>
-      <div class="gw-big">${caseImg(0)}<i class="seam"></i>${caseImg(1)}<i class="beam"></i><i class="pop"></i><span class="it">${pic(it)}<i class="glint" style="--m:url('${gearImg(it)}')"></i></span></div>
+      <div class="gw-big">${caseImg(0)}<i class="seam"></i>${caseImg(1)}<i class="beam"></i><i class="pop"></i><span class="it">${pic(it)}<i class="glint" style="--m:url('${new URL(gearImg(it), document.baseURI).href}')"></i></span></div>
       <div class="gw-st">${'<b>★</b>'.repeat(it.r)}</div><div class="gw-nm">${gearName(it)}</div>
       <div class="gw-ls">${it.fx.map(([k]) => `<div><span>${GEAR_FX[k].t}</span><b data-k="${k}">+0.0%</b></div>`).join('')}</div><div class="gw-tap">画面を押すと次へ</div></div>`);
     ov.appendChild(s);

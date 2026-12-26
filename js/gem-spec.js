@@ -1,7 +1,5 @@
-// =====================================================================
-//  武器・チャームのくわしいページ（図鑑のカードを押すと開く）
-//  数値はどれも強化（攻撃力・工房・チャームなど）を入れない素の値。くわしい動きの文は WEAPON_SPEC・CHARM_SPEC
-// =====================================================================
+// 図鑑のくわしいページ：ウェポン・チャームの詳しい動きの文と、数値の表
+// 数値はどれも強化（攻撃力・工房・チャームなど）を入れない素の値。くわしい動きの文は WEAPON_SPEC・CHARM_SPEC
 import { GEMS, WEAPONS, PASSIVES, CHARACTERS, LIMIT_BREAK, WEAPON_MAX, charmLbText, charmLbMax, WEAPON_IDS, charUnlockText } from './data.js';
 import { ELEMENTS, elemOf } from './elements.js';
 import { MASTERY_BONUS, statText } from './atelier.js';
@@ -11,7 +9,7 @@ import { save } from './save.js';
 import { audio } from './audio.js';
 
 // 武器のくわしい動き（base：いつもの動き、evo：進化で変わること）
-export const WEAPON_SPEC = {
+const WEAPON_SPEC = {
   ruby: {
     base: [
       '弾数の分だけ 0.07 秒おきに続けて撃つ',
@@ -316,7 +314,7 @@ export const WEAPON_SPEC = {
 };
 
 // チャームの特別な決まり
-export const CHARM_SPEC = {
+const CHARM_SPEC = {
   malachite: [
     '取ったときに復活の回数が 1 増える',
     '復活はマラカイトの分から先に使う',

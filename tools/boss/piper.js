@@ -7,7 +7,7 @@ const DR = ['#04020c', '#1a1040', '#40298a', '#846ad4', '#e0d2ff'], IN = ['#0201
 const BN = ['#160c12', '#66503e', '#ccb488', '#f8edcc', '#ffffff'], BZ = ['#140a04', '#5c3c16', '#b0863a', '#f0d48c', '#fffae0'], LE = ['#0c0406', '#34101c', '#6e2836', '#c06860', '#ffd0b8'], NL = ['#04161a', '#1a5a5c', '#6ac8b8', '#e8fff8'], TL = '#7dffd8', RIM = '#8affe0';
 // f = 1 は吹き鳴らす瞬間：笛を持ち上げ、穴と笛の先から光と音の輪が出る
 export function piper(f = 0) {
-  const S = new Scene(), r = rng(33), M = [470, 291], up = f ? 9 * D2R : 0;
+  const S = new Scene(), M = [470, 291], up = f ? 9 * D2R : 0;
   const weave = (X, Y) => ((X + Y * 2) % 5 < 1.4 ? -0.03 : 0.012) + (noise(X * 0.4, Y * 0.06) - 0.5) * 0.08 + (fbm(X * 0.02, Y * 0.02) - 0.5) * 0.14;
   const skin = (x, m, n = 1) => paint(x, m, SK, { gain: n, rim: RIM, rimA: 0.4, tex: (X, Y) => (fbm(X * 0.09, Y * 0.09) - 0.5) * 0.34 });
   // 骨 l の途中 t で、直角に渡る線（輪・布の巻き目）

@@ -1,7 +1,5 @@
-// =====================================================================
-//  ウェポンの攻撃の絵（弾・刃・波・畑・光の尾・破片。イルカは render.js の dolphinSprite）
-//  座標は半径 1。石は平らな面に分け、面の向きで明暗をつける（光は左上から。敵の絵の「結晶カット」と同じ考え方）
-// =====================================================================
+// ウェポンの攻撃の絵（弾・刃・波・畑・光の尾・破片。イルカは render.js の dolphinSprite）
+// 座標は半径 1。石は平らな面に分け、面の向きで明暗をつける（光は左上から。敵の絵の「結晶カット」と同じ考え方）
 import { TAU, rand, ease } from './util.js';
 import { softSprite as soft0, dotSprite as dot0, starSprite as star0 } from './render.js';
 import { K, isRed, redRGB, reddenCtx, onRedChange } from './red.js';
@@ -10,7 +8,7 @@ import { K, isRed, redRGB, reddenCtx, onRedChange } from './red.js';
 const softSprite = (c) => soft0(K(c)), dotSprite = (c) => dot0(K(c)), starSprite = (c) => star0(K(c));
 
 // [いちばん暗い, 暗い, 中間, 明るい, 光]、edge：外の縁、rim：内の縁、glow：まわりの光
-export const SHOT_COL = {
+const SHOT_COL = {
   ruby: { ramp: ['#4a0314', '#960a2a', '#e0103c', '#ff4a66', '#ffd9dd'], edge: '#2a030d', rim: '#ffc4cd', glow: '#ff2d55' },
   sapphire: { ramp: ['#071650', '#1231a0', '#2358e0', '#5f97ff', '#e4efff'], edge: '#050d33', rim: '#cfe2ff', glow: '#3f7dff' },
   diamond: { ramp: ['#2d5f88', '#7fb4d6', '#c6e6f6', '#f0fbff', '#ffffff'], edge: '#0d2233', rim: '#ffffff', glow: '#8fd8ff' },
@@ -124,9 +122,9 @@ const HEART = [...H, [0, 0.98], ...H.slice(1).reverse().map(([a, b]) => [-a, b])
 const HEART_TAB = HEART.map(([a, b]) => [a * 0.54, b * 0.5 - (b < -0.4 && Math.abs(a) < 0.1 ? -0.03 : 0)]);
 const LIGHT = -Math.PI * 0.75;
 
-export const boltSprite = (id, half) => sprite(`bolt:${id}`, half, (x, u) => drawBolt(x, u, SHOT_COL[id]));
-export const orbSprite = (f, half) => sprite(`orb:${f}`, half, (x, u) => drawCut(x, u, SHOT_COL.sapphire, ORB_RIM, ORB_TAB, LIGHT + (f ? 1.5 : 0), f ? null : [[-0.4, -0.3], [-0.14, -0.44], [-0.3, -0.12]]));
-export const heartSprite = (half) => sprite('heart', half, (x, u) => drawCut(x, u, SHOT_COL.garnet, HEART, HEART_TAB, LIGHT, [[-0.42, -0.34], [-0.2, -0.4], [-0.34, -0.14]]));
+const boltSprite = (id, half) => sprite(`bolt:${id}`, half, (x, u) => drawBolt(x, u, SHOT_COL[id]));
+const orbSprite = (f, half) => sprite(`orb:${f}`, half, (x, u) => drawCut(x, u, SHOT_COL.sapphire, ORB_RIM, ORB_TAB, LIGHT + (f ? 1.5 : 0), f ? null : [[-0.4, -0.3], [-0.14, -0.44], [-0.3, -0.12]]));
+const heartSprite = (half) => sprite('heart', half, (x, u) => drawCut(x, u, SHOT_COL.garnet, HEART, HEART_TAB, LIGHT, [[-0.42, -0.34], [-0.2, -0.4], [-0.34, -0.14]]));
 const chipSprite = (id) => sprite(`chip:${id}`, 8, (x, u) => {
   const C = SHOT_COL[id], P = [[0.9, -0.1], [-0.3, -0.7], [-0.8, 0.45]];
   edges(x, P, { edge: C.edge, rim: C.ramp[3] }, u);

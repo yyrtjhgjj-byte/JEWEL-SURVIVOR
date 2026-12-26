@@ -1,56 +1,59 @@
-# デバッグ用 URL パラメータとファズテストの手引き
+# 点検・道具・デバッグ
 
-対象：`main.js` の `DEBUG`・`tools/test/fuzz-*.js`・`boss-resume.js`・`settle.js`（ふだん使うテストコマンドは `CLAUDE.md` §7 を参照）
+## 点検（`tools/check.js`）
 
-デバッグ用の URL パラメータ（main.js の DEBUG）：
+```sh
+node tools/check.js                 # 変えたファイル（公開中の main と比べて）から選んで回す
+node tools/check.js bosses:void     # 名前で選ぶ（: のあとは渡す値）
+node tools/check.js list            # 一覧（何を見るか・いつ回るか・秒数）
+```
 
-| パラメータ | 内容 |
+- サーバーは道具が自分で立てて、終わると一緒に消える。前の版を見るときは `BASE=prev`（公開中の版。`PREV=<版>` で選べる）を付ける。測定も同じ。
+- 落ちたものは、点検 1 本を直に動かして見る（`node tools/test/cases.js battle`）。使い方は各ファイルの先頭。
+- 手で回すもの：`fuzz-run`・`fuzz-ui`・`fuzz-save`（でたらめに動かして例外を拾う。「コードの精査」を頼まれたとき・セーブの項目を足したとき）、`diff-run`・`diff-draw`・`diff-sound`（前の版との比べ。遊びを変えない書き直しをしたとき）。
+- 同時に回しすぎると、時間切れで落ちることがある。落ちたら、まず単独でもう一度。
+
+**点検を足すとき**
+- 新しいファイルを作る前に、合う所に 1 つ足せないかを見る。ありがちな壊れ方は `tools/test/cases/` の合うファイル、画面なら `screens.js` の `SCREENS` か `probe`、ボスなら `bosses.js`。
+- 「前と違う」という報告の原因がわかったら、同じ種類のものを拾う形にして足す。
+- 足したら、**直す前の版で落ちることを確かめる**（`BASE=prev node tools/test/cases.js battle`）。
+- 正しい値を決めて確かめる。前の版と比べるだけの点検は、前から壊れているものを見逃す。
+- 1 分ほどで終わる長さにし、悪いところがあれば終了コード 1（`lib.js` の `tally`）。先頭に `//@ on:`（変えたら回すファイル）を書く。
+
+**書くときの落とし穴**
+- ゲームの状態は play・modal（画面待ち）・paused・dying・over。レベルアップの画面で止まるので、`modalQueue` を空にして `state` を戻すか、開いたカードを押す。
+- クリアと死亡の画面は、実時間のタイマーで出る。`update` を直に回す点検でも、実時間で待つ。
+- ラン中の例外は `main.js` の `loop` が受けて `console.error` に出す（`pageerror` には出ない）。`lib.js` の `hear`（`open` でも使う）が、両方と、届かなかったファイル（画像の場所の書き間違いなど）を拾う。
+- 新しいセーブでは、ログインボーナスが最初に出る（`#lok`）。育ったセーブは `rich.mjs`。
+- この環境は GPU が無い。宝石を WebGL で描くと数秒止まるので、要らないときは `launch('fast')`。
+
+## 目で見る
+
+見た目を変えたら、375×667 と 390×844 の両方で画像を撮って見る（390 で収まっていても、375 で 1 文字だけ折れることがある）。`OUT=<フォルダ> node tools/test/screens.js <画面>` で画像が残る。ユーザーに見せる画像は、画素の倍率を 2 にする。
+
+## 道具
+
+| 道具 | すること |
 |---|---|
-| `auto=ruby` | すぐ開始（ジュエルの id） |
+| `tools/check.js`・`tools/test/` | 点検 |
+| `tools/measure/` | 強さ・経営・音量の測定（`balance.md`） |
+| `tools/bake.js` | 絵の書き出し（`art.md`） |
+| `tools/listen.js` | BGM を音声ファイルに書き出す（`audio.md`） |
+| `tools/release.js` | 版と一覧・公開（`CLAUDE.md`） |
+| `tools/lib.js` | 道具の共通部分 |
+
+## デバッグ用の URL（`main.js` の `DEBUG`）
+
+| 付けるもの | 内容 |
+|---|---|
+| `auto=ruby` | すぐ始める（ジュエルの id） |
 | `bot` | 自動プレイ。結果は `window.__lastResult` |
-| `speed=8` / `norender` | 早送り / 描画なし |
-| `t=300` | 開始時刻（それより前のボスは出ない） |
+| `speed=8`・`norender` | 早送り・描画なし |
+| `t=300` | 開始の時刻（それより前のボスは出ない） |
 | `god` | 無敵 |
+| `build=ruby,amber:evo` | ウェポンを Lv8 で持つ（`:evo` で進化済み、`all` で枠いっぱい） |
+| `rush=ruby,opal/topaz/7` | BOSS モード（ウェポン／チャーム／始める位置） |
+| `stage=`・`heat=`・`endless`・`hyper`・`hurry`・`chaos`・`art=grail`・`cam=0.8` | ステージ・モード・秘宝・カメラ |
 | `tips` | 照らす説明を出す（自動のテストでは、付けないと出ない） |
-| `build=ruby,amber:evo` | 武器を Lv8（対応チャーム付き）で持たせる。`:evo` を末尾に付けると全部進化済み。`all` で先頭から枠いっぱい |
-| `rush=ruby,opal/topaz/7` | BOSS モード（武器/チャーム/CHECKPOINT の開始位置） |
-| `stage=` / `heat=` / `endless` / `hyper` / `hurry` / `chaos` / `art=grail` / `cam=0.8` | ステージ・各モード・秘宝・カメラ倍率 |
 
-ラン中の例外は `main.js` の `loop` が受けて `console.error` に出す（ゲームを止めないため）。自動のテストでは `pageerror` だけでなく `console` の error も見る（描画が毎コマ失敗して画面が消えていても、`pageerror` には出ない）。
-
-`window.__game` でゲームの状態を直接操作できる（`g.addWeapon(id)`、`g.modalQueue.push({type:'level'})`、`g.startFever()` など）。`window.__save` はセーブ。
-
-動かして不具合を探す道具（「コードの精査」を頼まれたとき。例外・NaN・食い違いを拾う。全部で 1〜2 時間かかるので、裏で回す）：
-
-```sh
-PAR=4 node tools/test/fuzz-run.js ruby:wastes opal:void:chaos,heat20 garnet:finale1:rush   # ランの総当たり（ジュエル:ステージ:旗。途中保存 → 再開もはさむ。旗はファイルの先頭）
-node tools/test/boss-resume.js [void …]            # 最終ボス戦の途中で中断 → 再開 → 撃破 → クリアまで（全ステージ。通常と ENDLESS）
-node tools/test/settle.js                          # 中断・再開・精算でコインが二重に入らないか（実際の再読み込み）
-STEPS=1500 PAGES=2 MODE=rich node tools/test/fuzz-ui.js   # 画面のでたらめ操作（MODE：new・rich・full・play・wild。POOR=1 で所持金を少なく）
-STEPS=700 PAGES=1 MODE=full TIPS=1 node tools/test/fuzz-ui.js   # 照らす説明も出して回す（ふだんのテストでは出ない）
-node tools/test/fuzz-save.js                       # 古いセーブの再現（項目を 1 つずつ欠けさせて読み込み、全画面と短いランを通す）
-```
-
-描画の軽量化を直したとき（見た目が変わっていないことと、軽くなったことの両方を確かめる。前の版は `git worktree add --detach <フォルダ> origin/main` で用意し、そこで `http-server -p 8125` を動かす）：
-
-```sh
-node tools/test/perf-diff.js "A=stage=void&t=500&chaos&build=all:evo" [画像を残すフォルダ]   # 同じ乱数・同じ時計で前後の画面を画素で比べ、描画命令の数・絵を貼る面積・時間を測る
-for i in 0 1 2 3; do node tools/test/same.js $i/4 & done; wait   # 全ステージの始めと終わり・全ウェポン・各モードで、敵や弾の 1 つずつ・乱数・効果音の順番・画素が前の版と同じか（4 つ並べて 3〜4 分）
-```
-
-敵の動きや弾の数まで変えない書き直しなら `same.js`、描き方だけを直したなら `perf-diff.js` を使う。計算を軽くするときは、乱数を引く順番と回数を変えない（1 回でもずれると、その先が全部変わる）。ランや敵に項目を足したときは、`SKIP=名前,名前` で足した項目を除いて比べる。
-
-前の版との比べは「前の版が正しい」ことが前提で、前から壊れているものは「差なし」になる。エラーも差も出ない不具合は、正解を決めて確かめる点検で拾う（公開の前に毎回回す。悪いところがあれば終了コード 1）：
-
-```sh
-node tools/test/files.js      # index.html の JS の一覧に今の版の番号が付いているか、起動に要る JS が先読みと sw.js の ASSETS に全部入っているか
-node tools/test/update.js     # アプリを開いたまま版が変わったとき、読み込み直しのあとに新しい版が動くか（iPhone と同じ WebKit で見る。Chromium では古い JS の使い回しが出ない）
-node tools/test/fonts.js      # 名前を出している書体・太さが読み込まれているか、キャンバスの書体が起動だけで使えるか
-node tools/test/quality.js    # autoRes を端末の条件（普通・低電力・途中だけ重い …）で動かし、下がる・戻る・動作の記録が正しいか
-node tools/test/growth.js     # 弾速 20 倍でも火力が落ちないか、分光プリズムの範囲がなめらかか（弾・当たり判定・攻撃範囲を変えたとき。10 秒ほど）
-node tools/test/pitfalls.js   # ゲームでありがちな壊れ方を 1 つずつ条件を作って確かめる（中身はファイルの先頭。40 秒ほど）
-```
-
-「なんか前と違う」という報告から原因がわかったら、同じ種類のものを拾う点検をここに足す。
-
-この環境は GPU が無いので、時間より命令の数と面積を見る（iPhone では命令が描画の別プロセスへ送られ、面積は GPU が塗る）。
+`window.__game` でゲームを直に動かせる（`addWeapon(id)`・`modalQueue.push({ type: 'level' })`・`startFever()` など）。`window.__save` はセーブ。

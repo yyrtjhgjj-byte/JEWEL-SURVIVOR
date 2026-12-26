@@ -1,9 +1,5 @@
-// =====================================================================
-//  BGM の音源：楽譜（MML）の読み込みと合成。8bit 風のチップ音源（パルス波・三角波・のこぎり波・ノイズのドラム）と、
-//  楽器の音源（笛・弦・金管・合唱・はじく弦・打楽器と残響。第2・3章）
-//  AudioWorklet（'chip'）でも、メインスレッド（AudioWorklet が使えないとき）でも、Node（tools/test/chip-render.js）でも同じ音が出る。
-//  DOM もセーブも読まない
-// =====================================================================
+// BGM の音源：楽譜（MML）の読み込みと合成（チップ音源・楽器・ギター・歌）・残響・効果音の混ぜ合わせ
+// AudioWorklet（'chip'）でも、メインスレッド（AudioWorklet が使えないとき）でも、Node（tools/listen.js）でも同じ音が出る（DOM もセーブも読まない）
 
 // 4 分音符の長さ（tick）
 export const TPQ = 48;
@@ -594,7 +590,7 @@ const noise = (x, n) => {
 // 打楽器（perc のチャンネル）。t 音程が下がる正弦波 [始め Hz, 終わり Hz, 下がる時間, 長さ, 大きさ]
 //  n ノイズ [0 低域・1 帯域・2 高域, Hz, Q, 長さ, 大きさ, 何回打つか, 打つ間隔]  m 金属音 [基音 Hz, 高域フィルター Hz, 長さ, 大きさ]
 //  p 倍音（銅鑼） [[比, 大きさ, 長さ]...] と基音 pf、立ち上がり sw
-export const PERC = {
+const PERC = {
   k: { t: [[150, 46, 0.045, 0.42, 1]], n: [[0, 1500, 0.7, 0.025, 0.35]] },
   // w：ばちの当たる音が立つバスドラム（小さいスピーカーでも拍が聞こえる）
   w: { t: [[170, 50, 0.035, 0.3, 1], [420, 160, 0.012, 0.05, 0.5]], n: [[1, 3000, 0.7, 0.03, 0.95]] },
@@ -853,7 +849,7 @@ class InstVoice {
       const pr = P.pairs;
       this.np = Math.min(3, pr.length);
       for (let k = 0; k < this.np; k++) {
-        const [c, m, i0, is, it, amp, adec] = pr[k];
+        const [c, m, i0, , it, amp, adec] = pr[k];
         this.ph[2 * k] = 0;
         this.ph[2 * k + 1] = 0;
         this.rt[2 * k] = c;
@@ -1728,7 +1724,7 @@ class Reverb {
 }
 
 // 続きから流す位置：フレーズ（4 小節）の途中から始めると唐突なので、その頭へ戻す
-export function resumeTick(c, t) {
+function resumeTick(c, t) {
   if (!(t > c.loop && t < c.T)) return 0;
   const ph = c.bar * 4;
   return c.loop + Math.floor((t - c.loop) / ph) * ph;

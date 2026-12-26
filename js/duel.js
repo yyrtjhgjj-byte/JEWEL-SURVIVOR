@@ -1,8 +1,6 @@
-// =====================================================================
-//  一対一（第5章のボス。data.js の ENEMIES に duel: true）：ボスが来る場面（ゲームを止めて、カメラを引く）、画面の大きさの囲い、竜の動き。
-//  状態は g.duel（囲い・場面・飾り）と e.nd（竜の動き）。カメラは g.cam（位置）と g.camK（引く倍率）
-//  竜ごとに違うところは DRAGON にまとめる（ゲヘナ・ドラゴンはこのファイル、ズメイは zmey.js）
-// =====================================================================
+// 一対一（第5章のボス。data.js の ENEMIES に duel: true）：ボスが来る場面（ゲームを止めて、カメラを引く）、画面の大きさの囲い、竜の動き。
+// 状態は g.duel（囲い・場面・飾り）と e.nd（竜の動き）。カメラは g.cam（位置）と g.camK（引く倍率）
+// 竜ごとに違うところは DRAGON にまとめる（ゲヘナ・ドラゴンはこのファイル、ズメイは zmey.js）
 import { TAU, rand, randi, pick, chance } from './util.js';
 import { ENEMIES } from './data.js';
 import { softSprite, enemySprite, bakedArt } from './render.js';
@@ -113,13 +111,25 @@ export function descend(g, e, dt, color) {
   e.nd = { mode: 'roam', t: 0, cd: 1.2, x: e.x, y: e.y };
   return true;
 }
+// 技を、段ごとの順番 PLAN[段] の [次までの秒数, 技, 添える値] で 1 つずつ出す。also の技は lag 秒おくれて重ねる。CAST の技は、終わったら true を返す
+export function castPlan(g, e, CAST, PLAN, dt, lag) {
+  const n = e.nd;
+  if (n.s) { n.s.t += dt; if (n.s.t >= 0 && CAST[n.s.k](g, e, n.s, dt)) n.s = null; }
+  if (n.c) { n.c.t += dt; if (CAST[n.c.k](g, e, n.c, dt)) n.c = null; return; }
+  if (n.s) return;
+  n.cd -= dt;
+  if (n.cd > 0) return;
+  const plan = PLAN[n.lv], [cd, k, o] = plan[n.i++ % plan.length];
+  n.cd = cd;
+  n.c = { k, t: 0, i: 0, ...o };
+  if (n.c.also) n.s = { k: n.c.also, t: -lag, i: 0, ...n.c.ao };
+}
 // 体力の節目：盤面の弾を全部コインにする。落ちたままだと敵弾と紛らわしいので、コインはすぐ自機へ集める
 export function coinRain(g) {
   g.ebullets.forEach((b, i) => { if (i < 90) g.fx.burst(b.x, b.y, '#ffd24a', 2, 90, 0.35, 7); if (i < 60) g.dropPickup('coin', b.x, b.y, randi(2, 5)); });
   for (const k of g.pickups) if (k.kind === 'coin') k.vac = true;
   g.ebullets.length = g.warns.length = 0;
 }
-// 倒したとき（game.js の bossDefeated）
 // BOSS モードで力の差が大きいとき：段の区切りで止めた分のダメージが最大 HP の半分を超えたら、仕掛けも演出も待たずに決着にする（周回のテンポを止めない）
 export const routed = (g, e) => !!g.rush && e.floor > 0 && e.hp <= e.floor && (e.over || 0) > e.maxHp * 0.5;
 export function finish(g, e) { e.floor = 0; e.invulnT = 0; e.breakT = 0; e.asleep = false; g.ebullets.length = 0; coinRain(g); g.damage(e, e.hp * 2 + 9, { wid: null, fixed: true }); }
@@ -131,6 +141,7 @@ export function stepShow(e, dt) { const n = e.nd; if (!(n.show > 0)) return; n.s
 export const quick = (g) => !!g.rush && !!g.stage.finale;
 // 幕間と決着の演出を飛ばすか。ふつうの BOSS モードは 2 周目から（毎周流すと長い）
 export const again = (g) => !!g.rush && (g.rushKills > 0 || quick(g));
+// 倒したとき（game.js の bossDefeated）
 export function duelWon(g, e) { const K = DRAGON[e.type]; if (K && K.die) K.die(g, e); }
 // ボスを置く所：囲いの奥の真ん中
 const perch = (A, type) => { const at = DRAGON[type].at ?? 0.3; return { x: (A.x0 + A.x1) / 2, y: typeof at === 'function' ? at(A) : A.y0 + (A.y1 - A.y0) * at }; };

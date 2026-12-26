@@ -1,13 +1,13 @@
-// 更新の点検：アプリを開いたまま新しい版を配り、自動の読み込み直しのあとに新しい版の JS・CSS・HTML が動くか。悪ければ終了コード 1
-//   node tools/test/update.js [前の版のフォルダ]      （省くと今の版どうし。1 通り 30 秒ほど、3 通りを同時に回す）
-// iPhone と同じ WebKit で見る（Chromium では、メモリに残った古い JS を使い回す不具合が出ない）。
-// 要るもの：apt-get install -y webkit2gtk-driver（WebKitGTK と WebKitWebDriver）、xvfb、openssl
+// 更新：アプリを開いたまま新しい版を配ると、自動の読み込み直しのあとに新しい JS・CSS・HTML が動き、描き直した絵だけが取り直されるか。iPhone と同じ WebKit で見る（Chromium では、メモリに残った古い JS を使い回す不具合が出ない）
+//@ on: sw.js index.html js/main.js tools/release.js
+//@ sec: 45
+// 使い方：node tools/test/update.js   （前の版も今の中身で作る。PREV=origin/main で、公開中の版から上げる。要るもの：apt-get install -y webkit2gtk-driver xvfb）
 // 見るもの：アプリに戻ったときの自動の更新（auto）、ホームの「今すぐ更新」（button）、初めて入れて一度も開き直していないとき（first）
 const https = require('https'), fs = require('fs'), path = require('path'), os = require('os'), crypto = require('crypto');
 const { spawn, execFileSync } = require('child_process');
 process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';
 process.removeAllListeners('warning');
-const ROOT = path.resolve(__dirname, '../..'), PREV = path.resolve(process.argv[2] || ROOT);
+const { ROOT, prevDir } = require('../lib.js'), FROM = process.env.PREV ? prevDir() : ROOT;
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'jsupd-'));
 const MB = '/usr/lib/x86_64-linux-gnu/webkit2gtk-4.1/MiniBrowser';
 const kids = [], sleep = (t) => new Promise((r) => setTimeout(r, t));
@@ -16,9 +16,10 @@ const finish = (code) => {
   fs.rmSync(TMP, { recursive: true, force: true });
   process.exit(code);
 };
-if (!fs.existsSync(MB)) { console.log('WebKit が無い：apt-get install -y webkit2gtk-driver'); finish(1); }
+if (!fs.existsSync(MB)) { console.log('ok 見送り：WebKit が無い（apt-get install -y webkit2gtk-driver xvfb）'); finish(0); }
 
 // 版の写しを作り、どの版の JS・CSS・HTML が動いているか見えるように印を付ける
+const REDRAW = ['img/bosses/boss1.webp', 'img/bosses/boss2.webp', 'img/bosses/boss3.webp'];
 const MARK = { 'js/main.js': 'main', 'js/game.js': 'game', 'js/audio.js': 'audio' };
 function copy(src, name, bump) {
   const d = path.join(TMP, name), at = (f) => path.join(d, f);
@@ -28,19 +29,22 @@ function copy(src, name, bump) {
   edit('css/style.css', (s) => `${s}\n:root { --ver: ${name}; }\n`);
   edit('index.html', (s) => s.replace('<title>', `<meta name="ver" content="${name}"><title>`));
   if (!bump) return d;
-  edit('sw.js', (s) => s.replace(/jewel-survivor-v\d+/, 'jewel-survivor-v99999'));
-  fs.cpSync(path.join(ROOT, 'tools/test/files.js'), at('tools/test/files.js'), { recursive: true });
-  execFileSync('node', [at('tools/test/files.js')], { env: { ...process.env, PRELOAD: '1' } });
+  // ボスの絵を 1 枚、別の絵に描き直したことにして、版を上げる
+  fs.copyFileSync(at(REDRAW[1]), at(REDRAW[0]));
+  fs.cpSync(path.join(ROOT, 'tools/release.js'), at('tools/release.js'));
+  const w = require(at('tools/release.js')).written(99999);
+  for (const f in w) fs.writeFileSync(at(f), w[f]);
   return d;
 }
 
 // GitHub Pages と同じ見出し（10 分の保存・ETag）で配る。dir を入れ替えると新しい版が配られる
 const TYPE = { '.js': 'application/javascript', '.css': 'text/css', '.html': 'text/html; charset=utf-8', '.webp': 'image/webp', '.png': 'image/png' };
 function serve(dir) {
-  const s = { dir };
+  const s = { dir, asked: [] };
   s.srv = https.createServer({ key: fs.readFileSync(`${TMP}/k.pem`), cert: fs.readFileSync(`${TMP}/c.pem`) }, (q, r) => {
     const u = decodeURIComponent(new URL(q.url, 'https://x').pathname), f = path.join(s.dir, u.endsWith('/') ? `${u}index.html` : u);
     if (!fs.existsSync(f)) { r.writeHead(404); r.end(); return; }
+    s.asked.push(u.slice(1));
     const b = fs.readFileSync(f), etag = `"${crypto.createHash('md5').update(b).digest('hex')}"`;
     const h = { 'content-type': TYPE[path.extname(f)] || 'application/octet-stream', 'cache-control': 'max-age=600', etag };
     const same = q.headers['if-none-match'] === etag;
@@ -80,17 +84,21 @@ async function check(how, port, A, B) {
   await sleep(1200);
   const t0 = await run('return performance.timeOrigin');
   s.dir = B;
+  s.asked.length = 0;
   await run(how === 'button' ? "document.getElementById('t-upd').click()" : "document.dispatchEvent(new Event('visibilitychange'))");
   const moved = await until(`return performance.timeOrigin !== ${t0} && !!window.__ver`, 20);
   await sleep(500);
   const v = await run("return { html: document.querySelector('meta[name=ver]').content, css: getComputedStyle(document.documentElement).getPropertyValue('--ver').trim(), ...window.__ver }");
+  // 描き直した絵は新しいものが、描き直していない絵は端末にある分がそのまま出るか
+  const pic = await run(`return fetch('${REDRAW[0]}').then((r) => r.arrayBuffer()).then((b) => crypto.subtle.digest('SHA-1', b)).then((d) => [...new Uint8Array(d)].map((x) => x.toString(16).padStart(2, '0')).join(''))`);
+  const fresh = pic === crypto.createHash('sha1').update(fs.readFileSync(path.join(B, REDRAW[0]))).digest('hex'), again = s.asked.filter((f) => f.startsWith('img/bosses/') && f !== REDRAW[0]).length;
   s.srv.close();
-  return [moved && Object.values(v).every((x) => x === 'new'), how, moved ? '' : '読み込み直しが起きない', JSON.stringify(v)];
+  return [moved && Object.values(v).every((x) => x === 'new') && fresh && !again, how, moved ? '' : '読み込み直しが起きない', JSON.stringify(v), fresh ? '' : '描き直した絵が古いまま', again ? `ほかの絵を ${again} 枚取り直した` : ''];
 }
 
 (async () => {
   execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', `${TMP}/k.pem`, '-out', `${TMP}/c.pem`, '-days', '2', '-subj', '/CN=localhost'], { stdio: 'ignore' });
-  const A = copy(PREV, 'old', false), B = copy(ROOT, 'new', true), base = 20000 + (process.pid % 20000);
+  const A = copy(FROM, 'old', false), B = copy(ROOT, 'new', true), base = 20000 + (process.pid % 20000);
   const rows = await Promise.all(['auto', 'button', 'first'].map((how, i) => check(how, base + i, A, B).catch((e) => [false, how, e.message])));
   for (const [ok, ...r] of rows) console.log(ok ? 'ok' : 'NG', ...r);
   finish(rows.every((r) => r[0]) ? 0 : 1);
