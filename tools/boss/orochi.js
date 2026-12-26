@@ -55,9 +55,11 @@ export function orochiHead(S, R, o = {}) {
   if (jaw > 6) fangs(near);
   // ---- 目：赤いほおずき。眠っている目は、弓なりのまぶたと酔いの赤み
   for (const s of [-near, near].filter(seen)) {
-    const p = [(o.top ? 0.43 : 0.36) * s, 0.24, 0.66], c = R.p(...p), e = R.u(...p) * 0.2, q = R.d(p, [0, 0, 1])[2] * D2R;
+    const p = [(o.top ? 0.43 : 0.36) * s, 0.24, 0.66], c = R.p(...p), e = R.u(...p) * (o.top ? 0.165 : 0.19), q = R.d(p, [0, 0, 1])[2] * D2R;
     S.layer((x) => {
       x.save(); x.translate(c[0], c[1]); x.rotate(q);
+      // 真上から見ると、丸い目が 2 つ並んで飛び出た目玉に見える。眉の下の、つり上がった細い目にする
+      if (o.top && !o.sleep) { x.rotate(s * -0.3); x.scale(1.24, 0.66); }
       x.beginPath(); x.ellipse(0, 0, e * 1.24, e * 1.12, 0, 0, 7); x.fillStyle = '#0a0304'; x.fill();
       if (o.sleep) {
         x.beginPath(); x.ellipse(0, 0, e * 1.08, e * 0.98, 0, 0, 7); const g = x.createRadialGradient(-e * 0.3, -e * 0.4, 0, 0, 0, e * 1.1); g.addColorStop(0, css(FC[4])); g.addColorStop(0.6, css(FC[2])); g.addColorStop(1, css(FC[1])); x.fillStyle = g; x.fill();
@@ -71,7 +73,7 @@ export function orochiHead(S, R, o = {}) {
       }
       x.restore();
     }, { ol: 1.4, sh: 0.4, shB: 4 });
-    if (!o.sleep) { glow(S.x, c[0], c[1], e * 4.6, '#ff4a14', 0.75); glow(S.x, c[0], c[1], e * 1.8, '#ffd08a', 0.5); }
+    if (!o.sleep) { const k = o.top ? 0.72 : 1; glow(S.x, c[0], c[1], e * 2.7 * k, '#ff4a14', 0.5); glow(S.x, c[0], c[1], e * 1.1 * k, '#ffd08a', 0.3); }
   }
   if (o.sleep) {
     S.layer((x) => { const P = R.l([[0.06, -0.3, 1.8], [0.14, -0.4, 2.25], [0.34, -0.44, 2.5], [0.62, -0.46, 2.46]]), f = u * 0.2; ink(x, P, f * 1.3, '#5a0a10', 1, 0.7); ink(x, P, f, '#ff7a6a', 1, 0.7); ink(x, P, f * 0.24, '#c8323a', 1, 0.3); }, { ol: 1.8, sh: 0.4 });
