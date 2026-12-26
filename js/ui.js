@@ -2283,7 +2283,8 @@ export function hud(g) {
   } else H.combo.classList.add('hidden');
   lastCombo = g.combo;
   if (g.boss && g.boss.alive) {
-    H.bossFill.style.transform = `scaleX(${Math.max(0, g.boss.ai === 'ouroboros' ? formHp(g.boss) : g.boss.hp / g.boss.maxHp)})`;
+    H.bossFill.style.transform = `scaleX(${Math.max(0, g.boss.ai === 'ouroboros' ? formHp(g.boss) : g.boss.bar ? Math.min(1, ((Math.max(g.boss.hp / g.boss.maxHp, g.boss.least || 0) - g.boss.bar[0]) / (g.boss.bar[1] - g.boss.bar[0])) * (g.boss.barK ?? 1)) : g.boss.hp / g.boss.maxHp)})`;
+    if (H.cuts !== g.boss.cuts) cutBar(H.cuts = g.boss.cuts);
     // ブレイクゲージ：ブレイク中は残り時間、それ以外はたまり具合。近くで戦っていると明るくなる
     const b = g.boss;
     H.bossBreak.style.transform = `scaleX(${b.breakT > 0 ? b.breakT / BREAK_TIME : Math.min(1, b.breakG || 0)})`;
@@ -2291,12 +2292,15 @@ export function hud(g) {
     H.boss.classList.toggle('near', !(b.breakT > 0) && !(b.breakLock > 0) && (b.breakNear || 0) >= 1.5);
   }
 }
+// 段に分けて戦うボス（e.cuts：段の境目。バーの長さを 1 とした割合）：段が変わる所に切れ目を入れる
+function cutBar(L) {
+  const at = (x, d) => `calc(${(x * 100).toFixed(2)}% ${d} 1.5px)`;
+  H.boss.querySelector('.btrack').style.setProperty('--cuts', L ? `linear-gradient(90deg, ${[...L].sort((a, b) => a - b).map((x) => `transparent 0 ${at(x, '-')}, #0a0506 0 ${at(x, '+')}`).join(', ')}, transparent 0)` : 'none');
+}
 export function bossBar(e) {
   if (!e) { H.boss.classList.add('hidden'); return; }
   H.boss.classList.remove('hidden');
-  H.boss.classList.toggle('quarter', e.type === 'orochi');
-  H.boss.classList.toggle('half', e.type === 'nidhogg');
-  H.bossName.textContent = ENEMIES[e.type].name;
+  H.bossName.textContent = e.title || ENEMIES[e.type].name;
 }
 // 一対一（duel.js）：場面の間（cine）は計器をしまい、戦いの間（fight）は要らない数字を出さない
 export function duelHud(k) {

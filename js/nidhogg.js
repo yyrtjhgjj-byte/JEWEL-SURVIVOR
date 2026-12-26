@@ -21,7 +21,7 @@ import { sinking } from './nid-scene.js';
 const R0 = 46, N = 66, SP = 9, HW = 27;
 const ICE = '#7fdcff', PALE = '#d8f6ff', BILE = '#9fe8b0', DAWN = '#ffd98a', GOLD = '#ffd24a', INK = '#06101a';
 // 段の境目（体力の割合）と、段ごとの最低の秒数（[ふつう, BOSS モード]。火力が高くても、技をひととおり見せる）
-const EDGE = [0.787, 0.556, 0.334, 0], MIN = [[7, 7, 8, 9], [3, 2.5, 3.5, 4]];
+const EDGE = [0.787, 0.556, 0.334, 0], MIN = [[7, 7, 8, 9], [3, 2.5, 3.5, 4]], CUTS = EDGE.slice(0, 3);
 // ダメージの通り方：ふだん・急降下で通り過ぎる体・的になる体の節
 const SOFT = { body: 1, part: 0.8 };
 const PARTS = 3, AWAY = 5000;
@@ -42,7 +42,7 @@ export const big = (e) => e.r / R0;
 const smooth = (k) => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); };
 const span = (t, a, b) => Math.max(0, Math.min(1, (t - a) / (b - a)));
 const stage = (left) => Math.max(0, EDGE.findIndex((x) => left >= x - 1e-6));
-const gate = (e) => { e.floor = Math.max(1, Math.round(e.maxHp * EDGE[e.nd.lv])); e.over = 0; };
+const gate = (e) => { e.floor = Math.max(1, Math.round(e.maxHp * EDGE[e.nd.lv])); e.over = 0; e.cuts = CUTS; };
 const allies = (g) => Math.min(ALLY.max, g.rush ? ALLY.rush : (g.hazards.s && g.hazards.s.tattle) || 0);
 // 自機が動く所（一幕は根の下から）
 const field = (g, e) => { const A = g.duel.arena, y0 = A.y0 + (e.nd.lv < 2 ? 320 : 350) * big(e); return { x0: A.x0, x1: A.x1, y0, y1: A.y1, w: A.x1 - A.x0, h: A.y1 - y0 }; };

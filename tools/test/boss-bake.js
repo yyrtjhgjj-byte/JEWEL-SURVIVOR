@@ -4,7 +4,7 @@ const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
 // 画面いっぱいに映る絵は、細かく書き出す
-const BIG = { orochi_1: 900, orochi_2: 900 };
+const BIG = { orochi_1: 900, orochi_2: 900, dracobody: 900 };
 const BASE = process.env.BASE || 'http://localhost:8123', SIZE = 640, DIR = path.join(__dirname, '..', '..', 'img', 'bosses');
 (async () => {
   const b = await chromium.launch(), errs = [];

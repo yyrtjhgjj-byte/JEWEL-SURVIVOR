@@ -19,7 +19,9 @@ const BASE = process.env.BASE || 'http://localhost:8123';
     while (Date.now() - t0 < 60000) { await p.waitForTimeout(1500); r = await p.evaluate(() => {
       // 一対一のボス（第5章）は、この装備だと倒すのに長くかかるので、体力を 4 割まで減らす（1/3 で起きることは通る）
       const g = window.__game;
-      if (g && g.duel && !g.duel.cine && g.boss && g.boss.hp > g.boss.maxHp * 0.4) g.boss.hp = g.boss.maxHp * 0.4;
+      // 段の境目で体力が止まる竜（floor）は、その段の終わりまで減らす
+      const B = g && g.duel && !g.duel.cine && g.boss, to = B && (B.bar ? B.floor : B.maxHp * 0.4);
+      if (B && B.hp > to) B.hp = to;
       return window.__lastResult && { c: window.__lastResult.cleared, t: window.__lastResult.time | 0 };
     }); if (r) break; }
     await p.waitForTimeout(2500);

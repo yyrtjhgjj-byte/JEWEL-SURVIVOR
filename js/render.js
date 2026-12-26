@@ -951,7 +951,7 @@ const ENEMY_COLORS = {
   hane: '#2a8a6a', taru: '#9a5a2a', alembic: '#c8783a', retort: '#3a8ae8', kakera: '#d82a4a', kogane: '#e8b030',
   saturnus: '#5a5e6a', iuppiter: '#8a96a8', mars: '#8a4a40', venus: '#c8784a', mercurius: '#b8c0d0', luna: '#c8d0e8', sol: '#e8b830',
   salamander: '#c83a1a', undine: '#3a8ab8', sylph: '#c8e0f0', gnome: '#6a4a2a', corvus: '#2e2a3e', pelican: '#e8ecf4', phoenix: '#e83a2a',
-  leoruber: '#c8402a', leoviridis: '#4a9a3a', bufo: '#6a7a3a', aquila: '#e8eef8', rebis: '#c8a860', pavo: '#2a6ad8', homunculus: '#a8d8f0', ouroboros: '#3a8a4a', ouroseg: '#3a8a4a', gehenna: '#8a1f1f', zmey: '#1f7a5c', zmeyhead: '#1f7a5c', peluda: '#5a9a1e', peludaball: '#5a9a1e', peludatail: '#c08a1c', fafnir: '#c8901c', ladon: '#c85a24', orochi: '#b8bcc8', nidhogg: '#3a5c9c',
+  leoruber: '#c8402a', leoviridis: '#4a9a3a', bufo: '#6a7a3a', aquila: '#e8eef8', rebis: '#c8a860', pavo: '#2a6ad8', homunculus: '#a8d8f0', ouroboros: '#3a8a4a', ouroseg: '#3a8a4a', gehenna: '#8a1f1f', zmey: '#1f7a5c', zmeyhead: '#1f7a5c', peluda: '#5a9a1e', peludaball: '#5a9a1e', peludatail: '#c08a1c', fafnir: '#c8901c', ladon: '#c85a24', orochi: '#b8bcc8', nidhogg: '#3a5c9c', draco: '#c8281e',
 };
 
 // ------------------------------------------------------------------ プレイヤー
@@ -1015,7 +1015,8 @@ export function playerArt(gemId, hurt, z) {
   return bakedArt(`player:${gemId}:${hurt ? 1 : 0}`, PLAYER_R * 1.8 + 16 / z, z, (x, blur) => paintPlayer(x, PLAYER_R, g, playerGlow(g), hurt, blur));
 }
 // z：1 あたりの画素数（ラン中は game.js の zoom × dpr）
-export function drawPlayer(ctx, p, time, gemId, z = ctx.getTransform().a) {
+// k：体の大きさ（赤い竜の第 1 形態では、当たり判定の大きさまで縮める。まわりの光はそのまま残して、見失わないようにする）
+export function drawPlayer(ctx, p, time, gemId, z = ctx.getTransform().a, k = 1) {
   const glow = playerGlow(GEMS[gemId] || GEMS.ruby), r = PLAYER_R;
   const bob = Math.sin(time * 6) * (p.moving ? 2 : 1.2);
   const hurt = p.hurtT > 0 && Math.floor(time * 30) % 2 === 0;
@@ -1031,11 +1032,11 @@ export function drawPlayer(ctx, p, time, gemId, z = ctx.getTransform().a) {
   ctx.strokeStyle = rgba(glow, 0.35);
   ctx.lineWidth = 1;
   ctx.beginPath();
-  ctx.ellipse(0, r + 5, r * 0.9, r * 0.28, 0, 0, TAU);
+  ctx.ellipse(0, (r + 5) * k, r * 0.9 * k, r * 0.28 * k, 0, 0, TAU);
   ctx.stroke();
 
-  ctx.translate(0, bob - 2);
-  ctx.scale(p.face, 1);
+  ctx.translate(0, (bob - 2) * k);
+  ctx.scale(p.face * k, k);
   const c = playerArt(gemId, hurt, z);
   ctx.drawImage(c, -c.half, -c.half, c.half * 2, c.half * 2);
   ctx.restore();

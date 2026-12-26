@@ -21,7 +21,7 @@ import { FX } from './fx.js';
 import { rankCoinMul } from './rank.js';
 const CAM_SCALE = +new URLSearchParams(location.search).get('cam') || 1; // 試し用：?cam=0.8
 import { ELEMENTS, recalcElements, procElement, elementVs, tickElements, elementMove, blindDt, touchMul, onElementHit, onElementKill, updateElements, earthGuard, earthBreak } from './elements.js';
-import { LOGIC, weaponStats, stoneMul, drawArea, bodyOf } from './weapons.js';
+import { LOGIC, weaponStats, stoneMul, drawArea, bodyOf, oneLimb } from './weapons.js';
 import { stoneInit, stoneBag, stoneUpdate } from './philos.js';
 import { K, setRed } from './red.js';
 import { drawShot, shotHit, drawFlamePetal, gemBlast } from './shot-art.js';
@@ -35,8 +35,10 @@ import { drawBaugar } from './fafnir.js';
 import './ladon.js';
 import './orochi.js';
 import { drawNid } from './nidhogg.js';
+import { drawStg } from './draco-stg.js';
+import './draco.js';
 import { beginDuel, resumeDuel, stepScene, stepArena, drawDuelFloor, drawDuelWall, drawScene, duelWon, dragonAir, dragonWarn, duelAvoid } from './duel.js';
-import { veil, THIN } from './veil.js';
+import { veil, thinOf } from './veil.js';
 import { diagNote, diagQuality } from './diag.js';
 import { save } from './save.js';
 
@@ -468,7 +470,10 @@ export class Game {
   // いま攻撃しているウェポン。石なら変化先
   get acting() { const w = this.stone; return w ? (w.cur ? [w.cur] : []) : this.weapons; }
   // 描くウェポン。石なら変化先と、その前の変化の残り
-  get drawn() { const w = this.stone; return w ? w.live : this.weapons; }
+  // 自機の体の大きさ（赤い竜と戦っている間だけ小さくなる。draco.js の g.duel.mini）
+  get bodyScale() { return this.duel && this.duel.mini ? 1 - 0.5 * this.duel.mini : 1; }
+  // 武器を止めている間（竜の変身など）は、止まった玉などが浮いて残らないように描かない
+  get drawn() { if (this.duel && this.duel.hush) return []; const w = this.stone; return w ? w.live : this.weapons; }
   // ウェポン id の状態。石なら、その id に変化したときのもの
   formOf(id) { const w = this.stone; return w ? w.forms[id] : this.getWeapon(id); }
 
@@ -689,6 +694,8 @@ export class Game {
     if (this.duel && this.duel.cine && this.state === 'play') { stepScene(this, dt); return; }
     // 戦いの途中の演出（nid-scene.js）も同じ
     if (this.duel && this.duel.show && this.state === 'play') { this.duel.show.step(dt); return; }
+    // 赤い竜の偽の撃破（draco-feint.js）：実時間で進める
+    if (this.feint) { this.feint.step(dt / (this.slowT > 0 ? Math.max(0.05, this.timeScale) : 1)); if (this.duel.show) return; }
     // 最終ボスを倒したら画面の時計を止める（倒した時刻が生存時間になる）
     if (!this.won()) this.time += dt * (this.hurry ? 2 : 1) + this.hazards.skip(dt);
     this.clock += dt;
@@ -1247,7 +1254,8 @@ export class Game {
       e.dmg *= k ** RUSH_DMG;
     }
     this.enemies.push(e);
-    if (!d.prop && !d.dummy) save.seen.enemies[type] = true;
+    // veil：別の姿で現れるボス（赤い竜）は、正体を見せたときに印を付ける（draco-scene.js の rise）
+    if (!d.prop && !d.dummy && !d.veil) save.seen.enemies[type] = true;
     return e;
   }
 
@@ -1424,7 +1432,7 @@ export class Game {
   bossAI(e, dt, dist, mv) {
     const p = this.player;
     // 奏者はアザトースの周りを回るだけ、竜の頭（的）は本体が置く。一対一の竜は囲いの中で決まった動きをするので、追いかけてのワープはしない（囲いの奥に構える竜は、離れているのがふつう）
-    if (e.ai === 'piper' || e.ai === 'ladonhead' || e.ai === 'orochihead' || e.ai === 'nidpart' || e.nd) { AI[e.ai](this, e, dt, dist, mv); return; }
+    if (e.ai === 'piper' || e.ai === 'ladonhead' || e.ai === 'orochihead' || e.ai === 'nidpart' || e.ai === 'dracopart' || e.nd) { AI[e.ai](this, e, dt, dist, mv); return; }
     // にげても ワープで おいかけてくる
     if (dist > this.viewR * 0.95 && !(e.dash > 0)) {
       e.warpT = (e.warpT || 0) + dt;
@@ -1728,7 +1736,7 @@ export class Game {
       if (a.tt <= 0) {
         a.tt += a.tick;
         this.grid.query(a.x, a.y, a.r + 30, Q);
-        for (const e of Q) {
+        for (const e of oneLimb(this, Q, a.x, a.y)) {
           if (!e.alive) continue;
           if ((e.x - a.x) ** 2 + (e.y - a.y) ** 2 > (a.r + e.r) ** 2) continue;
           const wasAlive = e.alive;
@@ -1755,7 +1763,7 @@ export class Game {
     this.grid.query(x, y, R + 40, Q);
     const ex = o.exclude ? bodyOf(o.exclude) : null;
     let hit = 0;
-    for (const e of Q) {
+    for (const e of oneLimb(this, Q, x, y)) {
       if (!e.alive || bodyOf(e) === ex) continue;
       const dx = e.x - x, dy = e.y - y;
       if (dx * dx + dy * dy > (R + e.r) ** 2) continue;
@@ -2022,6 +2030,28 @@ export class Game {
     else this.dropPickup(r, e.x, e.y);
   }
 
+  // ボスを倒した瞬間の見た目と音・こぼれる経験値とコイン・敵弾を消すところ（赤い竜の偽の撃破 draco-feint.js も使う）
+  bossBlast(e) {
+    this.fx.shake(20);
+    this.fx.screenFlash(0.9);
+    this.fx.confetti(e.x, e.y, 80, 500);
+    this.fx.burst(e.x, e.y, 'rainbow', 60, 500, 1.2, 20);
+    this.timeScale = 0.25;
+    this.slowT = 1.2;
+    audio.bossDie();
+    setTimeout(() => audio.bigWin(), 400);
+  }
+  bossShower(e) {
+    for (let i = 0; i < 30; i++) this.dropXp(e.x + rand(-60, 60), e.y + rand(-60, 60), Math.ceil(e.xp / 30));
+    for (let i = 0; i < 25; i++) this.dropPickup('coin', e.x, e.y, randi(3, 8));
+  }
+  dropShots() {
+    for (let i = 0; i < this.ebullets.length; i++) {
+      const b = this.ebullets[i];
+      if (i < 120) this.fx.burst(b.x, b.y, '#ffd6f5', 3, 90, 0.35, 6);
+    }
+    this.ebullets.length = 0;
+  }
   bossDefeated(e) {
     this.bosses++;
     // 最終ボス：ここでクリアが決まる（ENDLESS でもクリアは記録する。ランはそのまま続く）
@@ -2036,14 +2066,7 @@ export class Game {
       this.hooks.bossBar(other);
     }
     if (this.duel) duelWon(this, e);
-    this.fx.shake(20);
-    this.fx.screenFlash(0.9);
-    this.fx.confetti(e.x, e.y, 80, 500);
-    this.fx.burst(e.x, e.y, 'rainbow', 60, 500, 1.2, 20);
-    this.timeScale = 0.25;
-    this.slowT = 1.2;
-    audio.bossDie();
-    setTimeout(() => audio.bigWin(), 400);
+    this.bossBlast(e);
     // ウロボロス：蛇の輪が中心へ縮んで、賢者の石が結晶する（描画は render の stoneFx。時間は実時間）
     if (e.ai === 'ouroboros') {
       const r = e.ring;
@@ -2065,10 +2088,9 @@ export class Game {
     } else this.dropPickup('bigchest', e.x, e.y);
     if (e.artChest && this.arts.length < this.artMax && this.artifactChoices().length) this.modalQueue.push({ type: 'artifact' });
     if (!this.rush) this.dropPickup('rough', e.x, e.y, upgradeTier(bossDrop(e.type === this.stage.finalBoss, this.heat), this.stage.no, this.heat, this.stats.roughUp));
-    // けいけんちの シャワー
-    for (let i = 0; i < 30; i++) this.dropXp(e.x + rand(-60, 60), e.y + rand(-60, 60), Math.ceil(e.xp / 30));
-    for (let i = 0; i < 25; i++) this.dropPickup('coin', e.x, e.y, randi(3, 8));
-    if (this.state !== 'over' && !other && !this.rush) audio.playBgm(this.stage.bgm, true);
+    this.bossShower(e);
+    // hymn：決着の演出の曲を、終わりの和音まで鳴らす（赤い竜）
+    if (this.state !== 'over' && !other && !this.rush && !(this.duel && this.duel.hymn)) audio.playBgm(this.stage.bgm, true);
     // BOSS モード：撃破数を数えて、RUSH_GAP 秒後に次のボス（クリアにはしない）
     if (this.rush && !other) {
       this.rushDone = ++this.rushKills;
@@ -2083,12 +2105,7 @@ export class Game {
       }
     }
     this.lasers.length = 0;
-    // 盤面の敵弾をすべて消す
-    for (let i = 0; i < this.ebullets.length; i++) {
-      const b = this.ebullets[i];
-      if (i < 120) this.fx.burst(b.x, b.y, '#ffd6f5', 3, 90, 0.35, 6);
-    }
-    this.ebullets.length = 0;
+    this.dropShots();
     if (last) {
       if (this.endless) {
         this.hooks.banner('ENDLESS 突入', 'victory');
@@ -2262,7 +2279,8 @@ export class Game {
   }
 
   // 最終ボスを倒して、ランが終わるところか（ENDLESS は続くので当てはまらない）
-  won() { return this.cleared && !this.endless; }
+  // feint：赤い竜の偽の撃破の間も、倒したことにする
+  won() { return (this.cleared && !this.endless) || !!this.feint; }
   // ボスと戦っている間か
   fighting() {
     return this.enemies.some((e) => e.alive && e.boss);
@@ -2474,7 +2492,7 @@ export class Game {
         break;
       case 'rough': {
         const R = ROUGH[pk.value];
-        this.roughGot[pk.value]++;
+        if (!pk.fake) this.roughGot[pk.value]++;
         audio.chestOpen();
         this.fx.burst(p.x, p.y, R.color, 14, 160, 0.6, 10);
         this.fx.text(p.x, p.y - 30, R.name + ' 入手', { size: 15, color: R.color, stroke: 'rgba(0,0,0,0.7)', life: 1.1 });
@@ -2490,7 +2508,7 @@ export class Game {
         break;
       case 'chest':
       case 'bigchest':
-        if (this.won()) { const big = pk.kind === 'bigchest'; this.clearCoins += this.chestCoins(big, this.chestCount(big)); break; }
+        if (this.won() && !this.feint) { const big = pk.kind === 'bigchest'; this.clearCoins += this.chestCoins(big, this.chestCount(big)); break; }
         this.modalQueue.push({ type: 'chest', big: pk.kind === 'bigchest' });
         audio.chestOpen();
         break;
@@ -2503,6 +2521,7 @@ export class Game {
     return this._rookie && this.time < ROOKIE_T ? ROOKIE_XP : 1;
   }
   gainXp(v) {
+    if (this.feint) return;
     this.xp += v;
     while (this.xp >= this.xpNext) {
       this.xp -= this.xpNext;
@@ -3093,8 +3112,8 @@ export class Game {
     // じめん
     this.hazards.drawGround(ctx);
     if (this.duel) drawDuelFloor(this, ctx);
-    const thin = save.settings.clear;
-    if (thin) veil(ctx, THIN);
+    const TH = thinOf(this), thin = TH < 1;
+    if (thin) veil(ctx, TH);
     for (const a of this.areas) if (this.inView(a, a.r)) drawArea(ctx, a, this.clock, this.fx.lite || this.fx.ultra);
     for (const w of this.drawn) if (w.id === 'angelite') LOGIC.angelite.draw(this, w, w.s, ctx);
     if (thin) veil(ctx);
@@ -3134,7 +3153,7 @@ export class Game {
     this.hazards.drawObjects(ctx);
 
     // ぶき（うしろ）
-    if (thin) veil(ctx, THIN);
+    if (thin) veil(ctx, TH);
     for (const w of this.drawn) if (w.id === 'aquamarine') LOGIC.aquamarine.draw(this, w, w.s, ctx);
 
     for (const w of this.drawn) {
@@ -3303,12 +3322,12 @@ export class Game {
       }
     }
     // アメジストが敵に育てた結晶（敵の絵に隠れないよう、敵の上に描く）
-    { const w = this.formOf('amethyst'); if (w) { if (thin) veil(ctx, THIN); LOGIC.amethyst.drawMarks(this, w, w.s, ctx); if (thin) veil(ctx); } }
+    { const w = this.formOf('amethyst'); if (w) { if (thin) veil(ctx, TH); LOGIC.amethyst.drawMarks(this, w, w.s, ctx); if (thin) veil(ctx); } }
 
     // プレイヤー（いちばん うえ）
     if (this.state !== 'dying' && this.state !== 'over') {
       if (p.iT > 0 && Math.floor(this.clock * 20) % 2 === 0) ctx.globalAlpha = 0.5;
-      drawPlayer(ctx, p, this.clock, this.charId, this.zoom * this.dpr);
+      drawPlayer(ctx, p, this.clock, this.charId, this.zoom * this.dpr, this.bodyScale);
       if (this.earthT > 0) {
         // 土の加護：足元に回る土色の輪
         ctx.strokeStyle = ELEMENTS.earth.color;
@@ -3368,11 +3387,12 @@ export class Game {
 
     // てきの たま
     ctx.globalCompositeOperation = 'lighter';
-    let needles = 0, baugar = 0, nids = 0;
+    let needles = 0, baugar = 0, nids = 0, stgs = 0;
     for (const b of this.ebullets) {
       if (b.needle !== undefined) { needles++; continue; }
       if (b.baug) { baugar++; continue; }
       if (b.nid !== undefined) { nids++; continue; }
+      if (b.stg) { stgs++; continue; }
       if (!this.inView(b, 20)) continue;
       if (b.stop > 0) { const q = b.r * 0.9; ctx.globalAlpha = 0.5; ctx.drawImage(dotSprite(b.color), b.x - q, b.y - q, q * 2, q * 2); ctx.globalAlpha = 1; continue; }
       const s = b.r * 2.2;
@@ -3382,7 +3402,7 @@ export class Game {
     // 敵弾は 黒の外縁 → 白の縁 → 色の芯 の順に重ねる（どんな背景・エフェクトの上でも見えるように）
     const vis = this._eb || (this._eb = []);
     vis.length = 0;
-    for (const b of this.ebullets) if (b.needle === undefined && !b.baug && b.nid === undefined && this.inView(b, 20) && !(b.stop > 0)) vis.push(b);
+    for (const b of this.ebullets) if (b.needle === undefined && !b.baug && b.nid === undefined && !b.stg && this.inView(b, 20) && !(b.stop > 0)) vis.push(b);
     for (const b of this.ebullets) {
       // 置く所の印（破線の輪）と、飛び出す直前に縮む輪
       const near = b.stop > 0 ? 0 : b.wait > 0 && b.wait < 0.4 ? b.wait / 0.4 : -1;
@@ -3396,6 +3416,7 @@ export class Game {
     if (needles) drawNeedles(ctx, this);
     if (baugar) drawBaugar(ctx, this);
     if (nids) drawNid(ctx, this);
+    if (stgs) drawStg(ctx, this);
     const disc = (grow, color) => {
       ctx.fillStyle = color;
       ctx.beginPath();
@@ -3427,20 +3448,20 @@ export class Game {
 
     // HP バー（ニーズヘッグの幕間で、海に沈んでいる間は出さない）
     if (this.state !== 'dying' && !(this.duel && this.duel.hush)) {
-      const w = 34;
+      const small = (1 - this.bodyScale) * 2, w = 34 - 10 * small, hy = p.y + 21 - 9 * small;
       ctx.fillStyle = 'rgba(255,255,255,0.12)';
-      ctx.fillRect(p.x - w / 2 - 1, p.y + 21, w + 2, 6);
+      ctx.fillRect(p.x - w / 2 - 1, hy, w + 2, 6);
       const r = Math.max(0, p.hp / p.maxHp), eat = w * this.hpEaten;
       if (eat) {
         // 石に吸われた分：赤黒くつぶれて、回復しない
         ctx.fillStyle = '#2b0409';
-        ctx.fillRect(p.x + w / 2 - eat, p.y + 21, eat + 1, 6);
+        ctx.fillRect(p.x + w / 2 - eat, hy, eat + 1, 6);
         ctx.fillStyle = '#7c0d1c';
-        ctx.fillRect(p.x + w / 2 - eat, p.y + 21, 1, 6);
-        ctx.fillRect(p.x + w / 2 - eat, p.y + 26, eat + 1, 1);
+        ctx.fillRect(p.x + w / 2 - eat, hy, 1, 6);
+        ctx.fillRect(p.x + w / 2 - eat, hy + 5, eat + 1, 1);
       }
       ctx.fillStyle = r > 0.5 ? '#4ade80' : r > 0.25 ? '#ffc21a' : '#ff3d6e';
-      ctx.fillRect(p.x - w / 2, p.y + 22, (w - eat) * r, 4);
+      ctx.fillRect(p.x - w / 2, hy + 1, (w - eat) * r, 4);
     }
 
     // がめんの はしの やじるし（ボス / たからばこ）
@@ -3506,7 +3527,7 @@ export class Game {
   drawIndicators(ctx, camX, camY) {
     if (this.duel && (this.duel.cine || this.duel.cut)) return;
     const items = [];
-    if (this.boss && this.boss.alive) items.push({ x: this.boss.x, y: this.boss.y, color: '#ff3ddc', label: 'BOSS' });
+    if (this.boss && this.boss.alive && !(this.boss.nd && this.boss.nd.lift > 0)) items.push({ x: this.boss.x, y: this.boss.y, color: '#ff3ddc', label: 'BOSS' });
     for (const pk of this.pickups) if (pk.kind === 'chest' || pk.kind === 'bigchest') items.push({ x: pk.x, y: pk.y, color: '#ffc21a', label: 'CHEST' });
     for (const e of this.enemies) if (e.alive && e.ai === 'thief') items.push({ x: e.x, y: e.y, color: '#ffd24a', label: 'THIEF', left: e.life / THIEF_LIFE, top: e.r + 26 });
     // 箱をくわえて逃げているリス（hazards5.js）

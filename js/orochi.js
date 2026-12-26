@@ -26,8 +26,8 @@ const RED = '#ff5a34', GOLD = '#ffd24a', BLOOD = '#e0241c', LAMP = '#ff7a2a', RA
 const SOFT = { body: 0.9, stay: 1.4, sleep: 2.3 };
 // 噛みつき：w 首の幅、T 予告の秒数（段ごと）、out 突き出す・hit 当たる・stay 伸びきっている・back 戻る秒数
 const BITE = { w: 74, T: [1.05, 1, 0.95, 0.86], out: 0.13, hit: 0.24, stay: 0.95, back: 0.42 };
-// 段の境目（体力の割合。体力バーの切れ目 css の #bossbar.quarter と同じ値）と、首が落ちる組（左右から 1 本ずつ）
-const EDGE = [0.89, 0.74, 0.596, 0];
+// 段の境目（体力の割合。体力バーの区切り e.cuts にもなる）と、首が落ちる組（左右から 1 本ずつ）
+const EDGE = [0.89, 0.74, 0.596, 0], CUTS = EDGE.slice(0, 3);
 // 最後の段で草薙剣が出る所（段の半分）
 const HALF = 0.298;
 const PAIRS = [[0, 3], [4, 7], [1, 6], [2, 5]];
@@ -106,7 +106,7 @@ function setup(g, e) {
   gate(e);
 }
 // 段の終わりで体力を止める所。最後の段は、草薙剣が出る所
-const gate = (e) => { e.floor = Math.max(1, Math.round(e.maxHp * (e.nd.lv === 3 ? HALF : EDGE[e.nd.lv]))); e.over = 0; };
+const gate = (e) => { e.floor = Math.max(1, Math.round(e.maxHp * (e.nd.lv === 3 ? HALF : EDGE[e.nd.lv]))); e.over = 0; e.cuts = CUTS; };
 const sips = (g) => (g.rush ? SAKE.rush : Math.min(SAKE.max, (g.hazards.s && g.hazards.s.opens) || 0));
 // 構える高さ：囲いの上の端から。首の角が、画面の上の表示にかかりすぎない所
 const place = (A) => A.y0 + 172 * Math.max(0.6, Math.min(1, (A.y1 - A.y0) / 960));
