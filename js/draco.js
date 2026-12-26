@@ -122,6 +122,8 @@ export function sway(g, e, dt) {
 }
 function stepTwo(g, e, dt, down) {
   const n = e.nd, p = g.player, F = frame(g);
+  // 途中保存から第 2 形態に戻ったときは、曲も赤い竜のものにする
+  if (!n.song) { n.song = true; if (!audio.bgmTrack || audio.bgmTrack.name !== 'draco') audio.playBgm('draco', false, true); }
   sway(g, e, dt); place(g, e);
   // 竜のいる天へは上がれない
   if (p.y < F.y0 - 24) p.y = F.y0 - 24;
