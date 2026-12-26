@@ -123,6 +123,10 @@ export function coinRain(g) {
 // BOSS モードで力の差が大きいとき：段の区切りで止めた分のダメージが最大 HP の半分を超えたら、仕掛けも演出も待たずに決着にする（周回のテンポを止めない）
 export const routed = (g, e) => !!g.rush && e.floor > 0 && e.hp <= e.floor && (e.over || 0) > e.maxHp * 0.5;
 export function finish(g, e) { e.floor = 0; e.invulnT = 0; e.breakT = 0; e.asleep = false; g.ebullets.length = 0; coinRain(g); g.damage(e, e.hp * 2 + 9, { wid: null, fixed: true }); }
+// 瞬殺で形態の境目を越えたとき、次の形態の姿が見えるように、出てから SHOW 秒だけは倒れない（nd.show で数える。竜の invulnT は、ひとりでには減らない）
+const SHOW = 0.8;
+export function showForm(e) { e.nd.show = SHOW; e.invulnT = SHOW; }
+export function stepShow(e, dt) { const n = e.nd; if (!(n.show > 0)) return; n.show -= dt; e.invulnT = Math.max(0, n.show); }
 // 最終ボス連戦（stages.js の FINALE_STAGES）：来る場面・幕間・変身・段の締めの仕掛け・決着の演出を、1 周目から全部飛ばす（ユーザーの指定）
 export const quick = (g) => !!g.rush && !!g.stage.finale;
 // 幕間と決着の演出を飛ばすか。ふつうの BOSS モードは 2 周目から（毎周流すと長い）

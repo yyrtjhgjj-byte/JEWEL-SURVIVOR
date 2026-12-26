@@ -13,7 +13,7 @@ import { bossPic, loadBossArt } from './boss-art.js';
 import { enemySprite, softSprite, starSprite, bakedArt } from './render.js';
 import { hashRng } from './gimmick-kit.js';
 import { rubble } from './rubble.js';
-import { DRAGON, coinRain, descend, turn, routed, finish, again } from './duel.js';
+import { DRAGON, coinRain, descend, turn, routed, finish, again, showForm, stepShow } from './duel.js';
 import { CURSE } from './fafnir.js';
 import { even, tube, flipFor } from './neck.js';
 import { HEADS, ORDER, neckOf, drawNeck, drawHead, drawWing, drawBody, tailLine, tailWid, spot, MOUTH, TOP } from './draco-body.js';
@@ -79,11 +79,12 @@ function step(g, e, dt) {
   n.hurtT = Math.max(0, n.hurtT - dt); n.roar = Math.max(0, n.roar - dt * 1.1);
   if (n.lv < 4) stepOne(g, e, dt, down); else stepTwo(g, e, dt, down);
   // 段の境目まで削れたら、すぐ次の段へ進む（空へ上がっている間だけは、降りてきてから）
-  // BOSS モードで力の差が大きいときは、残りの段を飛ばして、その形態を終わらせる（2 周目からは、そのまま決着）
+  // BOSS モードで力の差が大きいときは、残りの段を飛ばして、その形態を終わらせる（第 1 形態なら、必ず第 2 形態が出る）
+  stepShow(e, dt);
   const rout = routed(g, e);
-  if (rout && again(g)) { n.c = null; n.lift = 0; dropMoves(e); finish(g, e); return; }
+  if (rout && n.lv > 3 && again(g)) { n.c = null; n.lift = 0; dropMoves(e); finish(g, e); return; }
   if (e.hp <= e.floor && !down && n.lift <= 160) {
-    if (n.lv === 3 || (rout && n.lv < 3)) { e.hp = Math.min(e.hp, Math.round(e.maxHp * FORM)); rise(g, e); } else if (n.lv === 7 || (rout && n.lv > 3)) hurl(g, e); else fall(g, e, n.lv + 1);
+    if (n.lv === 3 || (rout && n.lv < 3)) { e.hp = Math.min(e.hp, Math.round(e.maxHp * FORM)); rise(g, e); if (rout && again(g)) showForm(e); } else if (n.lv === 7 || (rout && n.lv > 3)) hurl(g, e); else fall(g, e, n.lv + 1);
   }
   void p;
 }

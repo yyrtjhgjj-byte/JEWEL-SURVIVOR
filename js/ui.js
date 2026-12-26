@@ -2827,7 +2827,7 @@ export function chest(g, big, done, plus = 0) {
 // BOSS モードを最高記録の続きから始めるときと、飛び級したとき（m.lap：飛ばした周）：まとめて開けた BOSS TREASURE の結果を 1 画面で見せる
 export function rushWarp(g, m, done) {
   haptic();
-  const sum = [m.evo ? `進化 ${m.evo}` : '', m.up ? `レベルアップ ${m.up}` : '', m.lb ? `リミットブレイク ${m.lb}` : ''].filter(Boolean).join(' ・ ');
+  const sum = [m.evo ? `進化 ${m.evo}` : '', m.up ? `レベルアップ ${m.up}` : '', m.lb ? `リミットブレイク ${m.lb}` : ''].filter(Boolean).map((t) => `<span class="nw">${t}</span>`).join('　');
   const per = g.rushOrder.length;
   let i = 0;
   const node = el(`
@@ -2843,7 +2843,7 @@ export function rushWarp(g, m, done) {
         ${m.lap ? `<div class="hint">BOSS TREASURE ×${m.n}</div>` : ''}
         ${sum ? `<div class="hint">${sum}</div>` : ''}
       </div>
-      <div class="sub-title">${m.lap ? `${m.from / per + 1} 周目から` : `${m.from + 1} 体目から`}</div>
+      <div class="sub-title">${m.lap ? `${Math.floor(m.from / per) + 1} 周目${m.from % per ? ` ${(m.from % per) + 1} 体目` : ''}から` : `${m.from + 1} 体目から`}</div>
       <button class="btn big primary" id="ok">OK</button>
     </div>`);
   screens().appendChild(node);
