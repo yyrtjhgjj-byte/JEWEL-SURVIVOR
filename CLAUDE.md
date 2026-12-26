@@ -139,7 +139,7 @@
 ## 6. リリース手順
 
 1. 作業ブランチはセッションで指定されたもの。main に取り込むときに origin/main から作り直すので、先に `git status` で未コミットの新規ファイルを確認する。
-2. sw.js の `CACHE` の版数を 1 つ上げる（現在 `jewel-survivor-v426`）。新しいファイルは `ASSETS`（ボスの絵は `BOSS_PICS`）にも足す。**そのあと毎回** `PRELOAD=1 node tools/test/files.js` を実行する（index.html の JS の URL に、同じ版の番号 `?v=` が付く。番号が変わらないと、iPhone はアプリを終了するまでメモリにある古い JS を使い続ける）。
+2. sw.js の `CACHE` の版数を 1 つ上げる（現在 `jewel-survivor-v427`）。新しいファイルは `ASSETS`（ボスの絵は `BOSS_PICS`）にも足す。**そのあと毎回** `PRELOAD=1 node tools/test/files.js` を実行する（index.html の JS の URL に、同じ版の番号 `?v=` が付く。番号が変わらないと、iPhone はアプリを終了するまでメモリにある古い JS を使い続ける）。
 3. `node --check` と、変えた箇所だけのテスト。`files.js`・`fonts.js`・`quality.js`（§7。合わせて 15 秒ほど）は毎回回す。
 4. 取り込み：
    ```sh
@@ -174,6 +174,7 @@ node tools/test/bot.js ruby 6 240 "" tag          # 自動プレイ（キャラ�
 node tools/test/wbench.js                          # 武器の潜在火力（進化後の相方込みは PAIR=1 REPS=3 … "" evo）
 node tools/test/sim.js out.jsonl 4 ruby:void:0:none:1:3:view   # ランのシミュレーション（キャラ:ステージ:ヒート:工房 none/half/max:無敵:回数:view）
 node tools/test/stage-curve.js 1-11 3 mid          # ステージの難しさの並び（番号、回数、腕前 nov/mid/pro、ヒート、育ち）。倒れた回数・ボス戦の秒数・コイン。REAL=1 でクリア率、CHAOS=1 で CHAOS のラン（育ちは 2）
+node tools/test/dragon-slope.js                    # 第5章の竜の強さの傾斜（同じ育ち・同じ装備で、受けるダメージが番号順に増えるか。竜の攻撃力・体力を変えたとき、竜を足したとき。25 秒ほど）
 node tools/test/boss-time.js wastes,void           # ボスを倒すのにかかる秒数（ステージの id、all で全部。ふつうの装備 6 通り）。敵の強さは docs/battle.md「バランスの考え方」
 node tools/test/rush-time.js void,finale4 3 3         # BOSS モードを宝箱で育ちながら連戦して倒す秒数（ステージの id・all・finale、装備の数、周）
 node tools/test/clear.js [wastes void …]           # 最終ボス撃破〜リザルト（省くと全ステージ。3 つに分けて並べると速い）
