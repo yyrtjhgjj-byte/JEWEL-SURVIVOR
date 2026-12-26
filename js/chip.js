@@ -65,7 +65,7 @@ const mac = (a, f, loop) => {
 //  A0,4,7 アルペジオ（/2 で 1 段を 2 フレームに。A0 で解除）
 //  [ ... : ... ]3 くり返し（: の後ろは最後の回だけ飛ばす）  $name 曲の pat の中身  L ループの戻り先  | 小節線（長さを確かめる）
 //  {c e g}4 和音（楽器のチャンネルだけ。中の > < はかっこの中だけ効く）
-//  ドラムのチャンネルは k j s x h o z c t m f g（大文字は強く）と r。打楽器（perc）のチャンネルはさらに y u n b e d
+//  ドラムのチャンネルは k j s x h o z c t m f g（大文字は強く）と r。打楽器（perc）のチャンネルはさらに y u n b e d w
 const NOTE = { c: 0, d: 2, e: 4, f: 5, g: 7, a: 9, b: 11 };
 
 function expandPatterns(src, pat, depth, where) {
@@ -596,6 +596,8 @@ const noise = (x, n) => {
 //  p 倍音（銅鑼） [[比, 大きさ, 長さ]...] と基音 pf、立ち上がり sw
 export const PERC = {
   k: { t: [[150, 46, 0.045, 0.42, 1]], n: [[0, 1500, 0.7, 0.025, 0.35]] },
+  // w：ばちの当たる音が立つバスドラム（小さいスピーカーでも拍が聞こえる）
+  w: { t: [[170, 50, 0.035, 0.3, 1], [420, 160, 0.012, 0.05, 0.5]], n: [[1, 3000, 0.7, 0.03, 0.95]] },
   s: { t: [[230, 180, 0.02, 0.12, 0.5], [350, 320, 0.02, 0.07, 0.25]], n: [[1, 4200, 0.6, 0.2, 0.85]] },
   x: { n: [[1, 1300, 1.4, 0.16, 0.9, 3, 0.011]] },
   h: { m: [430, 7500, 0.05, 0.55], n: [[2, 9000, 0.7, 0.035, 0.25]] },
@@ -1175,6 +1177,8 @@ class PolyChannel {
     this.loopIdx = k;
   }
   wrap() { this.idx = this.loopIdx; }
+  // 楽譜をやめて、伸びている音を離す
+  quit() { this.idx = this.loopIdx = this.ev.length; for (const v of this.voices) if (!v.done && v.st !== 3) v.release(); }
   seek(tick) {
     const k = this.ev.findIndex((e) => e.t >= tick);
     this.idx = k < 0 ? this.ev.length : k;
@@ -1610,6 +1614,7 @@ class VoxChannel {
   }
   setLoop(l) { for (const u of this.u) u.setLoop(l); }
   wrap() { for (const u of this.u) u.wrap(); }
+  quit() { for (const u of this.u) { u.idx = u.loopIdx = u.ev.length; u.take({ tr: 90, av: 0, ah: 0, af: 0 }); } }
   seek(t) { for (const u of this.u) u.seek(t); }
   render(L, R, RV, off, m, tick0, tps) {
     for (let k = 0; k < this.u.length; k++) {
@@ -1725,6 +1730,11 @@ export class ChipSynth {
     this.fade = 1;
     this.fadeTo = 1;
     this.next = null;
+    // 音を切らずに次の曲へ移る位置（tick。0 なら予定なし）と、移ったあとに消えるまで鳴らす前の曲
+    this.cue = 0;
+    this.tail = null;
+    // 先に組み立てておいた曲
+    this.made = new Map();
     // 曲ごとの、最後に鳴っていた位置（tick）
     this.pos = new Map();
     this.master = 0.7;
@@ -1736,18 +1746,22 @@ export class ChipSynth {
     this.rv = new Float32Array(4096);
     this.reverb = null;
   }
-  // メッセージ：{ song, lib, name, resume, skip } 曲を流す（resume：同じ name の曲を前に止めたところから、skip：前奏を飛ばす）  { tempo } 速さの倍率  { stop } 止める
+  // メッセージ：{ song, lib, name, resume, skip, sync } 曲を流す（resume：同じ name の曲を前に止めたところから、skip：前奏を飛ばす、sync：鳴っている曲の次の小節の頭で、音を切らずに移る）
+  //  { prep, lib, name } 曲を先に組み立てておく（組み立ての間は音が途切れるので、つなぎ目で待たせないように）  { tempo } 速さの倍率  { stop } 止める
   message(m) {
+    if (m.prep && !this.made.has(m.name)) this.made.set(m.name, compileSong(m.prep, m.lib).song);
     if (m.song) {
-      const c = compileSong(m.song, m.lib).song;
+      const c = this.made.get(m.name) || compileSong(m.song, m.lib).song;
       c.name = m.name;
       c.resume = !!m.resume;
       c.skip = !!m.skip;
-      if (this.song && this.fade > 0) { this.next = c; this.fadeTo = 0; }
+      this.cue = 0;
+      if (m.sync && this.song && this.fade > 0 && this.fadeTo > 0) { this.next = c; this.cue = (Math.floor(this.tick / this.song.bar) + 1) * this.song.bar; }
+      else if (this.song && this.fade > 0) { this.next = c; this.fadeTo = 0; }
       else this.start(c);
     }
     if (m.tempo) this.mul = m.tempo;
-    if (m.stop) { this.next = null; this.fadeTo = 0; }
+    if (m.stop) { this.next = null; this.cue = 0; this.fadeTo = 0; }
   }
   start(c) {
     this.leave();
@@ -1763,23 +1777,43 @@ export class ChipSynth {
     });
     this.reverb = c.ch.some((ch) => ch.rev > 0) ? new Reverb(this.sr, c.reverb || {}) : null;
   }
+  // 小節の頭で次の曲へ移る：伸びている音を離し、響きが消えるまで前の曲のまま鳴らす。i はこの区切りの中の位置
+  join(i) {
+    const c = this.next, old = this.song;
+    for (const v of this.voices) v.quit();
+    this.tail = { voices: this.voices, reverb: this.reverb, gain: old.gain / c.gain, left: this.sr * 3, off: i };
+    this.next = null;
+    this.cue = 0;
+    this.start(c);
+    if (this.onJoin) this.onJoin(c.name);
+  }
+  ring(L, R, n) {
+    const t = this.tail, B = this.tb || (this.tb = [0, 1, 2].map(() => new Float32Array(4096))), [l, r, rv] = B, m = n - t.off;
+    for (const b of B) b.fill(0, 0, n);
+    for (const v of t.voices) if (!(v instanceof Voice)) v.render(l, r, rv, t.off, m, 0, 1e-9);
+    if (t.reverb) t.reverb.process(rv, l, r, n);
+    for (let s = t.off; s < n; s++) { const g = t.gain * Math.min(1, t.left / this.sr); L[s] += l[s] * g; R[s] += r[s] * g; if (t.left > 0) t.left--; }
+    t.off = 0;
+    if (t.left <= 0) this.tail = null;
+  }
   // 鳴っていた曲の位置を覚える
   leave() { if (this.song && this.song.name) this.pos.set(this.song.name, this.tick); }
   render(L, R, n) {
     L.fill(0);
     R.fill(0);
-    const song = this.song;
+    let song = this.song;
     if (!song) return;
     const RV = this.rv;
     RV.fill(0, 0, n);
     let i = 0;
     while (i < n) {
+      if (this.cue && this.tick >= this.cue) { this.join(i); song = this.song; }
       if (this.tick >= song.T) {
         this.tick -= song.T - song.loop;
         for (const v of this.voices) v.wrap();
       }
       const tps = ((song.bpm / 60) * TPQ * this.mul) / this.sr;
-      const m = Math.min(n - i, Math.max(1, Math.ceil((song.T - this.tick) / tps)));
+      const m = Math.min(n - i, Math.max(1, Math.ceil(((this.cue || song.T) - this.tick) / tps)));
       for (const v of this.voices) {
         if (v instanceof PolyChannel || v instanceof VoxChannel) v.render(L, R, RV, i, m, this.tick, tps);
         else v.render(L, R, i, m, this.tick, tps, this.frameLen, this.sm);
@@ -1788,6 +1822,7 @@ export class ChipSynth {
       i += m;
     }
     if (this.reverb) this.reverb.process(RV, L, R, n);
+    if (this.tail) this.ring(L, R, n);
     // 仕上げ：低音の偏りを除き、高音を少し丸め、大きすぎる音を抑える。曲の切り替えは短くフェード
     const f = this.f, lpA = this.lpA, hpR = this.hpR, to = this.fadeTo;
     const fs = 1 / (0.04 * this.sr);
@@ -1831,7 +1866,7 @@ if (typeof registerProcessor === 'function') {
   registerProcessor('chip', class extends AudioWorkletProcessor {
     constructor() {
       super();
-      this.syn = new ChipSynth(sampleRate);
+      this.syn = this.make();
       // 最後に受け取った曲と速さ（音源を作り直したときに戻す）
       this.keep = {};
       // 効果音：録音した波形を受け取っておき、鳴らす合図が来たらここで混ぜる（2 つ目の出力）。
@@ -1855,6 +1890,8 @@ if (typeof registerProcessor === 'function') {
         try { this.syn.message(m); } catch (err) { this.port.postMessage({ error: String(err && err.message || err) }); }
       };
     }
+    // 音源。小節の頭で次の曲へ移ったら知らせる
+    make() { const s = new ChipSynth(sampleRate); s.onJoin = (name) => this.port.postMessage({ joined: name }); return s; }
     process(inputs, outputs) {
       this.mixSfx(outputs[1] && outputs[1][0]);
       const o = outputs[0];
@@ -1883,7 +1920,7 @@ if (typeof registerProcessor === 'function') {
     }
     reset(why) {
       this.port.postMessage({ error: why });
-      this.syn = new ChipSynth(sampleRate);
+      this.syn = this.make();
       try {
         if (this.keep.tempo) this.syn.message({ tempo: this.keep.tempo });
         if (this.keep.song) this.syn.message(this.keep.song);

@@ -177,6 +177,7 @@ class AudioEngine {
         syn.render(o.getChannelData(0), o.getChannelData(1), o.length);
       };
       sp.connect(this.bgmBus);
+      syn.onJoin = (name) => { this.joined = name; };
       ready({ port: { postMessage: (m) => syn.message(m) } });
     }).catch(() => {});
     if (!c.audioWorklet || !window.AudioWorkletNode) { fallback(); return; }
@@ -188,6 +189,7 @@ class AudioEngine {
       const node = new AudioWorkletNode(c, 'chip', { numberOfInputs: 0, numberOfOutputs: 2, outputChannelCount: [2, 1] });
       // 音源の中の例外・非数（chip.js の reset）。続けて起きても記録があふれないよう、1 分に 1 回まで残す
       node.port.onmessage = (e) => {
+        if (e.data && e.data.joined) this.joined = e.data.joined;
         if (!e.data || !e.data.error) return;
         console.warn('chip:', e.data.error);
         const now = performance.now();
@@ -860,6 +862,16 @@ class AudioEngine {
     if (this.old) this.old.stop();
     this.bgmTrack = { name };
     if (this.chip) this.chip.port.postMessage({ song: SONGS[name], lib: INST, name, resume, skip });
+  }
+  // これから流す曲を、先に音源へ渡して組み立てておく（静かな所で呼ぶ。流し始めとつなぎ目で音が途切れないように）
+  prepBgm(...names) { if (this.chip) for (const name of names) this.chip.port.postMessage({ prep: SONGS[name], lib: INST, name }); }
+  // 鳴っている曲の次の小節の頭で、音を切らずに name へ移る。移ったら this.joined がその曲の名前になる
+  joinBgm(name) {
+    if (!this.ready || !this.chip || !this.bgmTrack || this.bgmTrack.old || this.bgmTrack.name === name) { this.playBgm(name); return; }
+    (save.seen.bgm || (save.seen.bgm = {}))[name] = true;
+    this.joined = null;
+    this.bgmTrack = { name };
+    this.chip.port.postMessage({ song: SONGS[name], lib: INST, name, sync: true });
   }
   // 旧曲（ジュークボックスの「旧曲」）。js/bgm-old.js はこのときに読み込む
   playOldBgm(name) {
