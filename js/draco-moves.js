@@ -173,8 +173,8 @@ const SOLO = [
   // ペルーダ：壁に刺さって、合図で戻ってくる針
   { init(g, e, o) { const [x, y] = mouthOf(e.nd, 1), a = Math.atan2(g.player.y - y, g.player.x - x); for (let i = 0; i < 17; i++) fireStg(g, e, 'rice', 'lime', x, y, a + (i - 8) * 0.13, 390, { stick: o }); e.nd.H[1].on = 0.5; audio.slash(); o.L = []; },
     step(g, e, o) { const A = g.duel.arena, [x, y] = mouthOf(e.nd, 1); for (const b of g.ebullets) if (b.stick === o) { if (!b.back && (b.x < A.x0 + 9 || b.x > A.x1 - 9 || b.y > A.y1 - 9 || b.y < A.y0 + 9)) { b.vx = b.vy = 0; b.x = Math.max(A.x0 + 9, Math.min(A.x1 - 9, b.x)); b.y = Math.max(A.y0 + 9, Math.min(A.y1 - 9, b.y)); } if (o.t > 2 && !b.back) { b.back = true; b.na = Math.atan2(y - b.y, x - b.x); b.vx = Math.cos(b.na) * 330; b.vy = Math.sin(b.na) * 330; } if (b.back && Math.hypot(b.x - x, b.y - y) < 30) b.life = 0; } if (o.t > 2 && !o.snd) { o.snd = true; audio.whoosh(); } return o.t > 4; } },
-  // ファフニールとニーズヘッグ：2 つの首から黄色と青の輪が 3 回ずつ出て、囲いの壁で跳ね返る（どちらかの冠を奪うと 1 色になる。撃つ首は毎回変わる）
-  { init(g, e, o) { const n = e.nd, H = [0, 1, 2, 4, 5, 6].filter((i) => alive(n, i)).map((v) => [rand(), v]).sort((a, b) => a[0] - b[0]).map((q) => q[1]); o.L = [[2, 'gold', '#ffc21e'], [6, 'sky', '#3fb8ff']].filter(([i]) => alive(n, i)).map(([, c, h], k) => ({ i: H[k % H.length], c, h, at: [0, 1, 2].map((j) => BOUNCE.T + (k + j * 2) * BOUNCE.gap), a: rand(TAU) })); audio.warning(); },
+  // ファフニールとニーズヘッグ：2 つの首から黄色と青の輪が 4 回ずつ出て、囲いの左右と上の壁で跳ね返る（どちらかの冠を奪うと 1 色になる。撃つ首は毎回変わる）
+  { init(g, e, o) { const n = e.nd, H = [0, 1, 2, 4, 5, 6].filter((i) => alive(n, i)).map((v) => [rand(), v]).sort((a, b) => a[0] - b[0]).map((q) => q[1]); o.L = [[2, 'gold', '#ffc21e'], [6, 'sky', '#3fb8ff']].filter(([i]) => alive(n, i)).map(([, c, h], k) => ({ i: H[k % H.length], c, h, at: [0, 1, 2, 3].map((j) => BOUNCE.T + (k + j * 2) * BOUNCE.gap), a: rand(TAU) })); audio.warning(); },
     step(g, e, o) {
       const n = e.nd;
       for (const q of o.L) {
@@ -207,7 +207,7 @@ const SOLO = [
     step(g, e, o, dt) { const p = g.player, A = g.duel.arena; for (const q of o.L) { const was = q.t; q.t += dt; if (was < q.T && q.t >= q.T) { audio.slash(); audio.roar(0.6); g.fx.shake(8); } const r = thrust(q); if (r > 0.05 && !q.hit && Math.abs(p.y - q.y) < 40 + p.r * 0.4 && (q.s > 0 ? p.x < A.x0 + r * (A.x1 - A.x0) * 0.94 : p.x > A.x1 - r * (A.x1 - A.x0) * 0.94)) { q.hit = true; hurt(g, e, 0.95); } } return o.t > 2.1; } },
 ];
 // 跳ね返る輪：T 始めの 1 発までの秒数、gap 次の輪まで、n 1 つの輪の弾の数、v 速さ、k 跳ね返る回数
-const BOUNCE = { T: 0.9, gap: 0.5, n: 20, v: 180, k: 3 };
+const BOUNCE = { T: 0.9, gap: 0.42, n: 28, v: 180, k: 3 };
 // 炎の柱：T 予告、D 吐き続ける秒数、fan 2 本の間の角度の半分、sway 首を振る角度の半分、w 太さ
 const JET = { T: 1.2, D: 5.4, fan: 0.235, sway: 0.24, w: 52, len: 1300 };
 const jets = (o) => [-1, 1].map((k) => ({ x: o.x, y: o.y, a: o.a + k * JET.fan, len: JET.len, w: JET.w, t: o.t, T: JET.T, color: '#ff7a4a' }));

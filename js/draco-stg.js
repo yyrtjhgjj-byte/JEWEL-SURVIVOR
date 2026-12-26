@@ -12,7 +12,7 @@ import { thinOf } from './veil.js';
 // 弾の種類ごとの、自機の中心から当たるまでの距離と、絵の半分の大きさ
 const HIT = { dot: 6.5, rice: 6, orb: 10, big: 23, star: 8 }, HALF = { dot: 17, rice: 20, orb: 24, big: 52, star: 24 };
 const COL = { red: ['#ff2a2a', '#5a0008'], fire: ['#ff7a14', '#5a1c00'], gold: ['#ffc21e', '#5a3400'], rose: ['#ff3f9a', '#4e0030'], sky: ['#3fb8ff', '#00264e'], lime: ['#7fe04a', '#143c00'], jade: ['#2fd8b8', '#003a34'], ice: ['#9fe4ff', '#0c3450'], white: ['#ffffff', '#3a3a4a'], violet: ['#a86aff', '#260a52'] };
-// 弾を撃つ。a 向き、v 速さ。o：acc だんだん速く [1 秒に増える分, 上限]、turn 曲がる速さ、fuse 弾けるまでの秒数と burst(b)、bounce 囲いの壁で跳ね返る回数
+// 弾を撃つ。a 向き、v 速さ。o：acc だんだん速く [1 秒に増える分, 上限]、turn 曲がる速さ、fuse 弾けるまでの秒数と burst(b)、bounce 囲いの左右と上の壁で跳ね返る回数
 export function fireStg(g, e, kind, col, x, y, a, v, o) {
   g.ebullets.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: HIT[kind] + 3 - g.player.r, dmg: e.dmg * (kind === 'big' ? 0.5 : 0.38), life: 12, color: COL[col][0], stg: kind, sc: col, na: a, ...o });
 }
@@ -60,12 +60,12 @@ export const SHOTS = {
     tick(c, 'w', 2.1, dt, () => { ring(g, e, 'dot', 'gold', x, y, 22, rand(TAU), 98); audio.danmaku(0); }, 1.4);
     return c.t > LONG.flower;
   },
-  // 星形：星の形のまま広がっていく輪と、自機ねらいの星
+  // 星形：星の形のまま広がっていく輪が、向きをゆっくり変えながら続く（行ったり来たり）。自機ねらいの星が混じる
   stars(g, e, c, dt) {
     const [x, y] = gehMouth(e), V = 196;
-    c.a = c.a ?? -Math.PI / 2;
-    tick(c, 'q', 1.05, dt, (i) => {
-      c.a += TAU / 20;
+    c.a = c.a ?? -Math.PI / 2; c.ph = c.ph ?? pick([0, Math.PI]);
+    c.a += dt * 0.3 * Math.sin(c.t * 0.75 + c.ph + 0.5);
+    tick(c, 'q', 0.62, dt, (i) => {
       for (let k = 0; k < 10; k++) { const r0 = k % 2 ? 0.5 : 1, r1 = k % 2 ? 1 : 0.5, a0 = c.a + (k / 10) * TAU, a1 = c.a + ((k + 1) / 10) * TAU; for (let j = 0; j < 6; j++) { const u = j / 6, vx = Math.cos(a0) * r0 * (1 - u) + Math.cos(a1) * r1 * u, vy = Math.sin(a0) * r0 * (1 - u) + Math.sin(a1) * r1 * u; fireStg(g, e, 'dot', i % 2 ? 'gold' : 'red', x, y, Math.atan2(vy, vx), V * Math.hypot(vx, vy)); } }
       pop(g, x, y, 'gold'); audio.danmaku(2);
     });
@@ -115,12 +115,12 @@ export function stepStg(g, e, dt) {
     if (!b.stg) continue;
     if (b.acc || b.turn) { const v = Math.hypot(b.vx, b.vy), w = b.acc ? Math.min(b.acc[1], v + b.acc[0] * dt) : v; b.na += (b.turn || 0) * dt; b.vx = Math.cos(b.na) * w; b.vy = Math.sin(b.na) * w; }
     if (b.fuse > 0 && (b.fuse -= dt) <= 0) { b.life = 0; more.push(b); continue; }
-    // 囲いの壁で bounce 回だけ跳ね返る
+    // 囲いの左右と上の壁で bounce 回だけ跳ね返る（下へは抜ける）
     if (b.bounce > 0) {
-      const w = 11, l = b.x < A.x0 + w, r = b.x > A.x1 - w, u = b.y < A.y0 + w, d = b.y > A.y1 - w;
-      if ((l && b.vx < 0) || (r && b.vx > 0) || (u && b.vy < 0) || (d && b.vy > 0)) {
+      const w = 11, l = b.x < A.x0 + w, r = b.x > A.x1 - w, u = b.y < A.y0 + w;
+      if ((l && b.vx < 0) || (r && b.vx > 0) || (u && b.vy < 0)) {
         if (l || r) b.vx = Math.abs(b.vx) * (l ? 1 : -1);
-        if (u || d) b.vy = Math.abs(b.vy) * (u ? 1 : -1);
+        if (u) b.vy = Math.abs(b.vy);
         b.na = Math.atan2(b.vy, b.vx); b.bounce--;
         g.fx.ring(b.x, b.y, 4, 26, 0.18, COL[b.sc][0], 3);
       }
