@@ -11,14 +11,17 @@ const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12);
 const PENTA = [0, 2, 4, 7, 9];
 
 // 音量のそろえ方。目安は、携帯ゲームの全体の大きさ −16 LUFS 前後・頂点 −1 dB 以下（tools/test/loud.js で測る）。
-// BUS は設定のつまみが最大（1）のときの倍率：BGM は −23 LUFS ほどで、効果音がその上に乗る。CEIL は出口の頂点を抑えたあとの倍率
-const BUS = { bgm: 0.75, sfx: 1.6 }, CEIL = 0.96;
+// BUS は設定のつまみが最大（1）のときの倍率。BGM がよく聞こえるように、BGM は −21 LUFS ほど、忙しい場面の効果音もそれと同じくらいにする（ユーザーが試聴のつまみで決めた釣り合い）。CEIL は出口の頂点を抑えたあとの倍率
+const BUS = { bgm: 0.975, sfx: 1.52 }, CEIL = 0.96;
 // 効果音ごとの足し引き（dB）。合成の音量の決め方がばらばらなので、役割でそろえる：危険の知らせ（警告・被弾・秒読み）は BGM に埋もれない程度に、
-// 大きな出来事は BGM の少し上、撃つ・当たる・拾うなど鳴り続ける音は BGM の下
+// 大きな出来事は BGM の少し上、撃つ・当たる・拾うなど鳴り続ける音は BGM の下（とくに攻撃が当たる音は小さく）
 const LEVEL = {
-  warning: 6, hurt: 7, countdown: 4, countTick: 4,
-  levelUp: -3, jackpot: 4, milestone: 2, fever: 2, chestOpen: 2, magnet: -1, heal: 1, gameOver: 2, thunder: 1, splash: 6, whoosh: 10, drum: 3, taiko: -2, deep: -3, bladeBreak: -1,
-  shoot: 3, hit: 5, kill: 3, crit: 1, coin: 1, coinDrop: 1, clink: 1, tap: 2, flip: 1, jpFanfare: -4,
+  warning: 5.6, hurt: 6.6, countdown: 3.6, countTick: 3.6, gameOver: 1.6,
+  levelUp: -3, jackpot: 4, milestone: 2, fever: 2, chestOpen: 2, tap: 2, flip: 1, jpFanfare: -4,
+  shoot: 1.1, hit: 1.9, crit: -2.1, kill: 2.6,
+  pickup: -0.9, coin: 0.1, coinDrop: 0.1, clink: 0.1, magnet: -1.9, heal: 0.1,
+  bomb: -2.5, gemBomb: -2.5, thunder: -1.5, roar: -2.5, slash: -2.5, gnaw: -2.5, splash: 3.5, whoosh: 7.5, bladeBreak: -3.5,
+  drum: 0.5, taiko: -4.5, deep: -5.5, choir: -2.5, eagle: -2.5, gulp: -2.5,
 };
 const levelOf = (key) => 10 ** ((LEVEL[key.replace(/[\d._]+$/, '')] || 0) / 20);
 
