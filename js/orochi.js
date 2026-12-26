@@ -16,7 +16,7 @@ import { softSprite, starSprite, bakedArt } from './render.js';
 import { inBeam, warnLine, paintTaru } from './gimmick-kit.js';
 import { vatTip } from './nest-tut.js';
 import { rubble } from './rubble.js';
-import { DRAGON, coinRain, turn, routed, finish } from './duel.js';
+import { DRAGON, coinRain, turn, routed, finish, quick } from './duel.js';
 import { HOME, BODY, pose, even, tube, risen, headAt, flipFor } from './neck.js';
 
 // 大きさの基準（e.r がこの値のとき、体の絵の幅が BODY）。囲いの低い画面では小さくする
@@ -103,10 +103,11 @@ function setup(g, e) {
   // 途中から始まるとき：もう落ちている首（外側から）
   for (const i of PAIRS.flat().slice(0, 8 - left)) n.N[i].cut = true, n.N[i].st = 'dead';
   g.duel.vats = [];
+  n.quick = quick(g);
   gate(e);
 }
-// 段の終わりで体力を止める所。最後の段は、草薙剣が出る所
-const gate = (e) => { e.floor = Math.max(1, Math.round(e.maxHp * (e.nd.lv === 3 ? HALF : EDGE[e.nd.lv]))); e.over = 0; e.cuts = CUTS; };
+// 段の終わりで体力を止める所。最後の段は、草薙剣が出る所（quick：最終ボス連戦では剣を出さず、そのまま倒しきる）
+const gate = (e) => { e.floor = Math.max(1, Math.round(e.maxHp * (e.nd.lv === 3 ? (e.nd.quick ? 0 : HALF) : EDGE[e.nd.lv]))); e.over = 0; e.cuts = CUTS; };
 const sips = (g) => (g.rush ? SAKE.rush : Math.min(SAKE.max, (g.hazards.s && g.hazards.s.opens) || 0));
 // 構える高さ：囲いの上の端から。首の角が、画面の上の表示にかかりすぎない所
 const place = (A) => A.y0 + 172 * Math.max(0.6, Math.min(1, (A.y1 - A.y0) / 960));
@@ -160,6 +161,13 @@ function stepVat(g, v, dt) {
 function stepFin(g, e, dt) {
   const n = e.nd, p = g.player, d = g.duel, F = field(g, e);
   if (!n.fin) {
+    if (n.quick) {
+      // 最終ボス連戦：酒樽を出さず、区切りまで削れたらすぐ首が落ちる
+      if (n.lv === 3 || e.hp > e.floor || e.breakT > 0) return;
+      for (const i of PAIRS[n.lv]) sever(g, e, n.N[i], null);
+      fall(g, e, n.lv + 1);
+      return;
+    }
     if (n.sword || e.hp > e.floor || e.breakT > 0 || n.hold > 0) return;
     if (n.lv === 3) { unsheathe(g, e); return; }
     // 攻撃をやめて、弾を片づける

@@ -198,6 +198,8 @@ const hooks = {
   artifact: (g, done) => UI.artifactChoice(g, done),
   rushWarp: (g, m, done) => UI.rushWarp(g, m, done),
   rushCount: (n) => UI.rushCount(n),
+  // 竜の最終ボス連戦：いまの竜と次の竜の絵だけを持つ（8 体ぶんを一度に持つと、古い iPhone には重い）
+  rushArt: (k) => { const list = Game.warmList(game.stage, k), types = bossTypes(list); dropBossArt(types); readyBossArt(types).then(() => { if (game && game.stage.finale) warmEnemySprites(list); }); },
   checkAchievements: (r, live) => checkAchievements(r, live),
   gameOver: (res, cleared) => (game.free ? leaveFree() : finishRun(res, cleared)),
   freeEnd: () => leaveFree(),

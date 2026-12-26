@@ -37,7 +37,7 @@ import './orochi.js';
 import { drawNid } from './nidhogg.js';
 import { drawStg } from './draco-stg.js';
 import './draco.js';
-import { beginDuel, resumeDuel, stepScene, stepArena, drawDuelFloor, drawDuelWall, drawScene, duelWon, dragonAir, dragonWarn, duelAvoid } from './duel.js';
+import { beginDuel, enterArena, resumeDuel, stepScene, stepArena, drawDuelFloor, drawDuelWall, drawScene, duelWon, dragonAir, dragonWarn, duelAvoid } from './duel.js';
 import { veil, thinOf } from './veil.js';
 import { diagNote, diagQuality } from './diag.js';
 import { save } from './save.js';
@@ -906,6 +906,7 @@ export class Game {
 
   // BOSS モード：ボスがいなくなってから RUSH_GAP 秒後に、次のボスを出す
   rushDirector(dt) {
+    if (this.stage.finale && !this.duel && ENEMIES[this.rushOrder[0].enemy].duel) { enterArena(this, this.rushOrder[this.rushKills % this.rushOrder.length].enemy); this.hooks.rushArt(this.rushKills); }
     // 宝箱などの画面が控えている間は、次のボスまでの時間を進めない
     if (this.modalQueue.length || this.enemies.some((e) => e.alive && e.boss)) return;
     this.rushNextT -= dt;
@@ -936,6 +937,7 @@ export class Game {
     this.boss = e;
     // 一対一のボスの初回は、来る場面（duel.js）が名前・曲・HP バーを出す
     if (duel && this.duel.cine) return;
+    if (duel && this.stage.finale) this.hooks.rushArt(this.rushKills);
     this.hooks.bossBar(e);
     this.hooks.banner(ENEMIES[ev.enemy].name, 'boss', `${lap + 1} 周目${n > 1 ? ` ・ ${(this.rushKills % n) + 1} / ${n}` : ''}`);
     // keepBgm のステージ（アザトース）は、目覚めの曲のまま次の周に入らないよう、ボスが出るたびにステージの曲へ戻す
@@ -2900,7 +2902,7 @@ export class Game {
       // アザトースは目覚めた後から（奏者は眠りの間だけ、作り直す）。攻撃のタイマーも目覚めたときと同じ値にする
       if (b.woke) { e.azWoke = true; e.azInit = true; e.charging = true; e.azT = 2; e.az2 = 3.5; e.azPat = 0; }
       this.boss = e;
-      if (ENEMIES[b.type].duel) resumeDuel(this, e);
+      if (ENEMIES[b.type].duel) { resumeDuel(this, e); if (this.rush && this.stage.finale) this.hooks.rushArt(this.rushKills); }
     }
     if (this.boss) {
       this.hooks.bossBar(this.boss);
@@ -2979,10 +2981,11 @@ export class Game {
     return c.slice(0, n);
   }
   // ステージ st のランで使う敵の絵（render.js の warmEnemySprites で先に描く。出てくる順に、雑魚 → ライトクリスタル → ボスと連れ（ズメイの落ちる首のように、敵ではない絵だけの連れもある） → 大きいエリート）
-  static warmList(st) {
+  // 竜の最終ボス連戦は、絵が 1 体ごとに大きいので、k 体目（0 から）とその次の分だけ（hooks.rushArt で入れ替えていく）
+  static warmList(st, k = 0) {
     const mobs = [...new Set((st.waves || []).flatMap((w) => w[1]))].filter((id) => ENEMIES[id]);
     const mob = (id, k) => { const d = ENEMIES[id], spr = d.sprite || id; return [spr, Math.round(d.r * k), d.tint || (st.tint && !d.ai && !d.prop ? TINT(id, st.tint) : null), 2]; };
-    const bosses = [...new Set(st.events.filter((e) => e.type === 'boss').map((e) => e.enemy))];
+    const all = [...new Set(st.events.filter((e) => e.type === 'boss').map((e) => e.enemy))], bosses = st.finale && ENEMIES[all[0]].duel ? [all[k % all.length], all[(k + 1) % all.length]] : all;
     const elites = [...new Set(st.events.filter((e) => e.type === 'elite').map((e) => e.enemy))].filter((id) => ENEMIES[id]);
     return [...mobs.map((id) => mob(id, 1)), mob('crystal', 1), ...bosses.flatMap((id) => (id === 'ouroboros' ? Array.from({ length: SERPENT_WARM }, (_, i) => () => warmSerpent(i)) : [id, ...(BOSS_MATES[id] || [])].map((m) => { const d = ENEMIES[m] || { r: ENEMIES[id].r }; return [d.sprite || m, d.r, d.tint || null]; }))), ...elites.map((id) => mob(id, 1.5))];
   }

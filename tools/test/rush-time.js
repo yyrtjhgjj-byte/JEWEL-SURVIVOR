@@ -1,5 +1,5 @@
 // BOSS モードのボスを、開始時の宝箱から通しで連戦して倒す秒数を測る（stages.js の RUN の「BOSS モードのボスの HP」を合わせるときに使う）
-// 使い方：NODE_PATH=... node tools/test/rush-time.js [ステージの id,… か all（22 ステージ）か finale（最終ボス連戦 4 つ）] [装備の番号 0〜5 をいくつ使うか（既定 4）] [周（既定 1）]
+// 使い方：NODE_PATH=... node tools/test/rush-time.js [ステージの id,… か all（22 ステージ）か finale（最終ボス連戦 5 つ）] [装備の番号 0〜5 をいくつ使うか（既定 4）] [周（既定 1）]
 //   JSON=ファイル で結果を残す。GROW=0〜2 で育ちを固定（stage-growth.mjs。既定はステージに合わせたふつうの育ち）
 // 装備はウェポン 4 つ（boss-time.js と同じ 6 通り）と、その相方のチャーム・攻撃力・クールダウンを Lv1 から。宝箱は開けた中身をそのまま受け取る。自機は無敵
 const { chromium } = require('playwright');
