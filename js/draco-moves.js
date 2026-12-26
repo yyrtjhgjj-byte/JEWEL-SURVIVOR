@@ -4,7 +4,7 @@
 //   flood 洪水：口から水を川のように吐く。地の裂け目のまわりだけ、水が飲み込まれて助かる（15・16 節）
 //   river 火の川 [横切る飛行・飛びかかり]：空へ上がって 3 回横切り、燃える筋を残して、元の場所へ落ちる
 //   horns 十の角の光：角から 10 本の光が伸びて、ゆっくり回る   crowns 七つの冠：冠が飛んで来て、輪を撃つ
-//   medley 七つの頭の技：第5章で倒した 7 体の竜の技を、頭が 1 つずつ使う
+//   medley 七つの頭の技：第5章で倒した 7 体の竜の技を、頭が使う。2 本の炎の柱（間を動く）と、跳ね返る輪から始まり、ほかの技が重なる
 //   wrath 七つの頭の大合唱：自機がまた小さくなり、七つの頭がそれぞれの色の弾を、縦の STG のように撃つ（いちばん最後の段の技）
 //  冠を奪われた頭（n.lost）は、crowns と medley と wrath で働かない。どの技にも逃げ道があるかは tools/test/draco-escape.js で確かめる
 // =====================================================================
@@ -134,8 +134,8 @@ export const MOVES = {
   },
   medley(g, e, c) {
     const n = e.nd;
-    if (!c.Q) { c.Q = [0, 1, 2, 3, 4, 5, 6].filter((i) => alive(n, i)).map((v) => [rand(), v]).sort((a, b) => a[0] - b[0]).map((q) => q[1]); c.at = 0.2; }
-    if (c.Q.length && c.t >= c.at) { const i = c.Q.shift(); c.at = c.t + 1.4; const o = { i, t: 0 }; (n.solos ||= []).push(o); n.H[i].col = LAND[i].h; SOLO[i].init(g, e, o); }
+    if (!c.Q) { const mix = (l) => l.map((v) => [rand(), v]).sort((a, b) => a[0] - b[0]).map((q) => q[1]); c.Q = [...mix([3, ...(alive(n, 2) || alive(n, 6) ? [2] : [])]), ...mix([0, 1, 4, 5].filter((i) => alive(n, i)))]; c.at = 0.2; }
+    if (c.Q.length && c.t >= c.at) { const i = c.Q.shift(); c.at = c.t + 1.25; const o = { i, t: 0 }; (n.solos ||= []).push(o); if (i !== 2) n.H[i].col = LAND[i].h; SOLO[i].init(g, e, o); }
     // 働く頭がない：ひるんでいる間
     return !c.Q.length && !n.solos.length && c.t > 2.4;
   },
@@ -173,30 +173,46 @@ const SOLO = [
   // ペルーダ：壁に刺さって、合図で戻ってくる針
   { init(g, e, o) { const [x, y] = mouthOf(e.nd, 1), a = Math.atan2(g.player.y - y, g.player.x - x); for (let i = 0; i < 17; i++) fireStg(g, e, 'rice', 'lime', x, y, a + (i - 8) * 0.13, 390, { stick: o }); e.nd.H[1].on = 0.5; audio.slash(); o.L = []; },
     step(g, e, o) { const A = g.duel.arena, [x, y] = mouthOf(e.nd, 1); for (const b of g.ebullets) if (b.stick === o) { if (!b.back && (b.x < A.x0 + 9 || b.x > A.x1 - 9 || b.y > A.y1 - 9 || b.y < A.y0 + 9)) { b.vx = b.vy = 0; b.x = Math.max(A.x0 + 9, Math.min(A.x1 - 9, b.x)); b.y = Math.max(A.y0 + 9, Math.min(A.y1 - 9, b.y)); } if (o.t > 2 && !b.back) { b.back = true; b.na = Math.atan2(y - b.y, x - b.x); b.vx = Math.cos(b.na) * 330; b.vy = Math.sin(b.na) * 330; } if (b.back && Math.hypot(b.x - x, b.y - y) < 30) b.life = 0; } if (o.t > 2 && !o.snd) { o.snd = true; audio.whoosh(); } return o.t > 4; } },
-  // ファフニール：広がって、戻ってくる腕輪
-  { init(g, e) { const [x, y] = mouthOf(e.nd, 2), o = rand(TAU); for (let i = 0; i < 16; i++) fireStg(g, e, 'orb', 'gold', x, y, o + (i / 16) * TAU, 400, { ret: 330 }); e.nd.H[2].on = 0.5; audio.clink(0.9); audio.whoosh(); }, step: (g, e, o) => o.t > 0.6 },
-  // ゲヘナ：火の息
-  { init(g, e, o) { const [x, y] = mouthOf(e.nd, 3); o.a = Math.atan2(g.player.y - y, g.player.x - x); audio.warning(); },
+  // ファフニールとニーズヘッグ：2 つの首から黄色と青の輪が 3 回ずつ出て、囲いの壁で跳ね返る（どちらかの冠を奪うと 1 色になる。撃つ首は毎回変わる）
+  { init(g, e, o) { const n = e.nd, H = [0, 1, 2, 4, 5, 6].filter((i) => alive(n, i)).map((v) => [rand(), v]).sort((a, b) => a[0] - b[0]).map((q) => q[1]); o.L = [[2, 'gold', '#ffc21e'], [6, 'sky', '#3fb8ff']].filter(([i]) => alive(n, i)).map(([, c, h], k) => ({ i: H[k % H.length], c, h, at: [0, 1, 2].map((j) => BOUNCE.T + (k + j * 2) * BOUNCE.gap), a: rand(TAU) })); audio.warning(); },
+    step(g, e, o) {
+      const n = e.nd;
+      for (const q of o.L) {
+        const h = n.H[q.i], [x, y] = mouthOf(n, q.i);
+        if (q.at.length) { h.col = q.h; h.glow = Math.max(h.glow, Math.min(1, 0.3 + o.t / BOUNCE.T)); h.look = [g.player.x, g.player.y]; }
+        while (q.at.length && o.t >= q.at[0]) { q.at.shift(); q.a += TAU / BOUNCE.n / 2; h.on = 0.35; h.kick = 1; for (let i = 0; i < BOUNCE.n; i++) fireStg(g, e, 'orb', q.c, x, y, q.a + (i / BOUNCE.n) * TAU, BOUNCE.v, { bounce: BOUNCE.k }); g.fx.ring(x, y, 8, 110, 0.35, q.h, 7); audio.danmaku(2); if (!q.at.length) h.look = null; }
+      }
+      return o.L.every((q) => !q.at.length);
+    } },
+  // ゲヘナ：2 本の炎の柱。口から扇の両端へ吐き続け、首をゆっくり振って戻す。柱の間を、いっしょに動く
+  { init(g, e, o) { const p = g.player, [x, y] = mouthOf(e.nd, 3); o.a0 = o.a = Math.max(Math.PI / 2 - 0.55, Math.min(Math.PI / 2 + 0.55, Math.atan2(p.y - y, p.x - x))); o.x = x; o.y = y; o.s = Math.abs(o.a0 - Math.PI / 2) > 0.08 ? Math.sign(Math.PI / 2 - o.a0) : chance(0.5) ? 1 : -1; audio.warning(); },
     step(g, e, o, dt) {
-      const p = g.player, [x, y] = mouthOf(e.nd, 3), to = Math.atan2(p.y - y, p.x - x);
-      o.x = x; o.y = y; e.nd.H[3].glow = Math.max(e.nd.H[3].glow, Math.min(1, o.t));
-      if (o.t < 0.85) { o.a += Math.max(-1, Math.min(1, turn(to, o.a))) * dt * 1.2; return false; }
-      e.nd.H[3].on = 0.2; o.a += turn(to, o.a) * dt * 0.5;
-      for (let i = 0; i < 7; i++) { const a = o.a + rand(-CONE.fan, CONE.fan) * 0.9, v = rand(900, 1450); g.fx.add(x, y, Math.cos(a) * v, Math.sin(a) * v, rand(0.42, 0.6), rand(22, 52), pick(['#ff3a1f', '#ff8a3d', '#ffd23d']), 'dot', { drag: 0.985 }); }
-      o.s = (o.s || 0) - dt; if (o.s <= 0) { o.s = 0.22; audio.whoosh(); g.fx.shake(3); }
-      if (Math.hypot(p.x - x, p.y - y) < CONE.len && Math.abs(turn(to, o.a)) < CONE.fan) hurt(g, e, 0.75);
-      return o.t > 2;
+      const p = g.player, h = e.nd.H[3], u = o.t - JET.T;
+      [o.x, o.y] = mouthOf(e.nd, 3);
+      h.glow = Math.max(h.glow, Math.min(1, o.t));
+      if (u < 0) return false;
+      if (!o.on) { o.on = true; h.kick = 1; audio.roar(0.6); g.fx.shake(10); }
+      h.on = 0.2; o.a = o.a0 + o.s * JET.sway * (1 - Math.cos((u / JET.D) * TAU));
+      o.n = (o.n || 0) - dt; if (o.n <= 0) { o.n = 0.3; audio.whoosh(); }
+      for (const L of jets(o)) {
+        if (Math.random() < 0.8) { const d = rand(40, L.len * 0.8), a = L.a + rand(-0.03, 0.03), v = rand(260, 620); g.fx.add(o.x + Math.cos(a) * d, o.y + Math.sin(a) * d, Math.cos(a) * v, Math.sin(a) * v, 0.4, rand(14, 30), pick(['#ff5a1f', '#ff8a3d', '#ffd23d']), 'dot', { drag: 0.985 }); }
+        if (!(o.cool > o.t) && u < JET.D && inBeam(p.x, p.y, L.x, L.y, L.a, reach(o), L.w * 0.8, p.r * 0.3)) { o.cool = o.t + 0.9; hurt(g, e, 1); }
+      }
+      return u > JET.D + 0.2;
     } },
   // ラードーン：回りながら広がる渦
   { init(g, e, o) { o.f = 0; o.a = rand(TAU); audio.roar(0.4); }, step(g, e, o, dt) { const [x, y] = mouthOf(e.nd, 4); o.f -= dt; e.nd.H[4].on = 0.2; while (o.f <= 0) { o.f += 0.075; o.a += 0.2; for (let i = 0; i < 4; i++) fireStg(g, e, 'dot', 'jade', x, y, o.a + (i / 4) * TAU, 168); audio.danmaku(1); } return o.t > 1.5; } },
   // ヤマタノオロチ：囲いの外から、左右の首が突き出す
   { init(g, e, o) { const A = g.duel.arena, F = frame(g), y = Math.max(F.y0 + 50, Math.min(F.y1 - 120, g.player.y)), d = y > (F.y0 + F.y1) / 2 ? -1 : 1; o.L = [{ s: 1, y }, { s: -1, y: y + d * 128 }].map((q, k) => ({ ...q, t: -k * 0.18, T: 0.95, hit: false, x: q.s > 0 ? A.x0 : A.x1 })); audio.warning(); },
     step(g, e, o, dt) { const p = g.player, A = g.duel.arena; for (const q of o.L) { const was = q.t; q.t += dt; if (was < q.T && q.t >= q.T) { audio.slash(); audio.roar(0.6); g.fx.shake(8); } const r = thrust(q); if (r > 0.05 && !q.hit && Math.abs(p.y - q.y) < 40 + p.r * 0.4 && (q.s > 0 ? p.x < A.x0 + r * (A.x1 - A.x0) * 0.94 : p.x > A.x1 - r * (A.x1 - A.x0) * 0.94)) { q.hit = true; hurt(g, e, 0.95); } } return o.t > 2.1; } },
-  // ニーズヘッグ：まわりに残った羽が、いっせいに一点へ飛ぶ
-  { init(g, e, o) { const p = g.player, A = g.duel.arena; o.id = o; for (let i = 0; i < 14; i++) { const a = (i / 14) * TAU + rand(-0.08, 0.08), R = i % 2 ? 158 : 212, x = p.x + Math.cos(a) * R, y = p.y + Math.sin(a) * R; if (x < A.x0 + 8 || x > A.x1 - 8 || y < A.y0 + 8 || y > A.y1 - 8) continue; fireStg(g, e, 'rice', 'ice', x, y, a, 0, { gather: o }); } audio.whoosh(); audio.eagle(); e.nd.H[6].on = 0.5; },
-    step(g, e, o) { const p = g.player; for (const b of g.ebullets) if (b.gather === o && !b.go) { const d = turn(Math.atan2(p.y - b.y, p.x - b.x), b.na); b.na += d * 0.16; if (o.t > 0.95) { b.go = true; b.na = Math.atan2(p.y - b.y, p.x - b.x); b.vx = Math.cos(b.na) * 395; b.vy = Math.sin(b.na) * 395; } } if (o.t > 0.95 && !o.snd) { o.snd = true; audio.whoosh(); } return o.t > 1.2; } },
 ];
-const CONE = { fan: 0.3, len: 760 };
+// 跳ね返る輪：T 始めの 1 発までの秒数、gap 次の輪まで、n 1 つの輪の弾の数、v 速さ、k 跳ね返る回数
+const BOUNCE = { T: 0.9, gap: 0.5, n: 20, v: 180, k: 3 };
+// 炎の柱：T 予告、D 吐き続ける秒数、fan 2 本の間の角度の半分、sway 首を振る角度の半分、w 太さ
+const JET = { T: 1.2, D: 5.4, fan: 0.235, sway: 0.24, w: 52, len: 1300 };
+const jets = (o) => [-1, 1].map((k) => ({ x: o.x, y: o.y, a: o.a + k * JET.fan, len: JET.len, w: JET.w, t: o.t, T: JET.T, color: '#ff7a4a' }));
+// 炎の先が届いている長さ（吐き始めに伸びる）
+const reach = (o) => JET.len * Math.min(1, Math.max(0, o.t - JET.T) / 0.3);
 // 突き出した首の伸び（0〜1）
 const thrust = (q) => { const u = q.t - q.T; return u < 0 ? 0 : u < 0.13 ? smooth(u / 0.13) : u < 0.45 ? 1 : 1 - smooth((u - 0.45) / 0.3); };
 
@@ -285,13 +301,11 @@ export function stepMoves(g, e, dt) {
     if (back >= 1) { for (const o of W.L) n.H[o.i].crown = !n.lost.has(o.i); audio.clink(0.8); n.crowns = null; }
   }
   // 七つの頭の技
-  for (const o of n.solos) { o.t += dt; const h = n.H[o.i]; h.look = [p.x, p.y]; h.glow = Math.max(h.glow, o.t < 0.8 ? 0.7 : 0.2); if (SOLO[o.i].step(g, e, o, dt)) o.done = true; }
+  for (const o of n.solos) { o.t += dt; const h = n.H[o.i]; if (o.i === 3) h.look = [o.x + Math.cos(o.a) * 400, o.y + Math.sin(o.a) * 400]; else if (o.i !== 2) { h.look = [p.x, p.y]; h.glow = Math.max(h.glow, o.t < 0.8 ? 0.7 : 0.2); } if (SOLO[o.i].step(g, e, o, dt)) o.done = true; }
   n.solos = n.solos.filter((o) => { if (o.done) n.H[o.i].look = null; return !o.done; });
-  // 弾：広がって戻る腕輪
-  for (const b of g.ebullets) if (b.ret) { b.rt = (b.rt || 0) + dt; const v = 400 - b.ret * b.rt; b.na += 0.35 * dt; b.vx = Math.cos(b.na) * v; b.vy = Math.sin(b.na) * v; if (b.rt > 2.3) b.life = 0; }
   // 弾の片づけ（囲いの外へ出たもの）
   const A = g.duel.arena;
-  for (const b of g.ebullets) if (b.stg && !b.stick && !b.ret && (b.x < A.x0 - 26 || b.x > A.x1 + 26 || b.y > A.y1 + 26 || b.y < A.y0 - 70)) b.life = 0;
+  for (const b of g.ebullets) if (b.stg && !b.stick && (b.x < A.x0 - 26 || b.x > A.x1 + 26 || b.y > A.y1 + 26 || b.y < A.y0 - 70)) b.life = 0;
 }
 // 点 (x, y) にいたら、いま当たるか（stepMoves の当たりと同じ条件。逃げ道があるかを確かめるテストが使う。弾は別に見る）。
 // 列の境目は、隣どうしが燃えていても細い隙間が当たらないが、見た目では分からないので、ここでは当たる側に数える
@@ -305,7 +319,7 @@ export function dangerAt(g, e, x, y) {
   if (n.crowns && n.crowns.t > 0.9 && n.crowns.end === null) for (const o of n.crowns.L) if (Math.hypot(x - o.x, y - o.y) < 30) return true;
   for (const o of n.solos) {
     if (o.i === 0) for (const L of o.L) if (L.t >= L.T - 1 / 60 && L.t < L.T + 1 / 60 && on(L, L.w, pr * 0.6)) return true;
-    if (o.i === 3 && o.t > 0.85 && o.t < 2 && Math.hypot(x - o.x, y - o.y) < CONE.len && Math.abs(turn(Math.atan2(y - o.y, x - o.x), o.a)) < CONE.fan) return true;
+    if (o.i === 3 && o.t > JET.T && o.t < JET.T + JET.D && jets(o).some((L) => inBeam(x, y, L.x, L.y, L.a, reach(o), L.w * 0.8, pr * 0.3))) return true;
     if (o.i === 5) for (const q of o.L) { const A = g.duel.arena, k = thrust(q); if (k > 0.05 && Math.abs(y - q.y) < 40 + pr * 0.4 && (q.s > 0 ? x < A.x0 + k * F.w * 0.94 : x > A.x1 - k * F.w * 0.94)) return true; }
   }
   return false;
@@ -330,7 +344,7 @@ export function warnMoves(ctx, g, e, w, layer) {
     for (const Q of n.thirds) if (Q.t < Q.T) for (const q of Q.L) { const x0 = F.x0 + (q / 3) * F.w, W = F.w / 3, k = Q.t / Q.T; ctx.fillStyle = GOLD; ctx.globalAlpha = 0.1 + 0.12 * k; ctx.fillRect(x0, A.y0, W, A.y1 - A.y0); ctx.globalAlpha = 0.2; ctx.fillRect(x0, A.y0, W, (A.y1 - A.y0) * k); ctx.globalAlpha = 1; for (const x of [x0 + 2, x0 + W - 2]) { ctx.beginPath(); ctx.moveTo(x, A.y0); ctx.lineTo(x, A.y1); warnLine(ctx, '#ffe09a', 1, w * 0.7); } for (const u of [0.25, 0.75]) chevrons(ctx, x0 + W * u, F.y0, F.y1, Q.t + u, '#fff0c0', 0.9); for (const s of Q.S) if (s.big && s.q === q) { const z = 22 + 5 * Math.sin(T * 12 + s.at * 9); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.5 + 0.5 * k; ctx.drawImage(softSprite(GOLD), s.x - z * 1.5, s.y - z * 1.5, z * 3, z * 3); ctx.drawImage(starSprite('#fff4c8'), s.x - z, s.y - z, z * 2, z * 2); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; } }
     for (const W of n.floods) drawFlood(ctx, g, F, A, W, w);
     for (const L of n.rivers) { if (L.t < L.T) drawBeamWarn(ctx, L, w); else drawBurn(ctx, L, T); }
-    for (const o of n.solos) { if (o.i === 0) for (const L of o.L) if (!L.done) drawBeamWarn(ctx, L, w); if (o.i === 3 && o.t < 0.85 && o.x !== undefined) drawCone(ctx, o, w); if (o.i === 5) for (const q of o.L) if (q.t > -0.2 && q.t < q.T) { const k = Math.max(0, q.t / q.T); ctx.fillStyle = '#ff5a4a'; ctx.globalAlpha = 0.12 + 0.2 * k; ctx.fillRect(A.x0, q.y - 44, F.w, 88); ctx.globalAlpha = 0.25; ctx.fillRect(q.s > 0 ? A.x0 : A.x1 - F.w * k, q.y - 44, F.w * k, 88); ctx.globalAlpha = 1; for (const y of [q.y - 43, q.y + 43]) { ctx.beginPath(); ctx.moveTo(A.x0, y); ctx.lineTo(A.x1, y); warnLine(ctx, '#ff9a8a', 1, w * 0.7); } for (let i = 0; i < 5; i++) { const u = (i + ((q.t * 1.8 + 1) % 1)) / 5, x = q.s > 0 ? A.x0 + u * F.w : A.x1 - u * F.w; ctx.beginPath(); ctx.moveTo(x - 9 * q.s, q.y - 16); ctx.lineTo(x + 9 * q.s, q.y); ctx.lineTo(x - 9 * q.s, q.y + 16); warnLine(ctx, '#ffd0c8', Math.sin(u * Math.PI) ** 0.7, 1); } } }
+    for (const o of n.solos) { if (o.i === 0) for (const L of o.L) if (!L.done) drawBeamWarn(ctx, L, w); if (o.i === 3 && o.t < JET.T) for (const L of jets(o)) drawBeamWarn(ctx, L, w); if (o.i === 5) for (const q of o.L) if (q.t > -0.2 && q.t < q.T) { const k = Math.max(0, q.t / q.T); ctx.fillStyle = '#ff5a4a'; ctx.globalAlpha = 0.12 + 0.2 * k; ctx.fillRect(A.x0, q.y - 44, F.w, 88); ctx.globalAlpha = 0.25; ctx.fillRect(q.s > 0 ? A.x0 : A.x1 - F.w * k, q.y - 44, F.w * k, 88); ctx.globalAlpha = 1; for (const y of [q.y - 43, q.y + 43]) { ctx.beginPath(); ctx.moveTo(A.x0, y); ctx.lineTo(A.x1, y); warnLine(ctx, '#ff9a8a', 1, w * 0.7); } for (let i = 0; i < 5; i++) { const u = (i + ((q.t * 1.8 + 1) % 1)) / 5, x = q.s > 0 ? A.x0 + u * F.w : A.x1 - u * F.w; ctx.beginPath(); ctx.moveTo(x - 9 * q.s, q.y - 16); ctx.lineTo(x + 9 * q.s, q.y); ctx.lineTo(x - 9 * q.s, q.y + 16); warnLine(ctx, '#ffd0c8', Math.sin(u * Math.PI) ** 0.7, 1); } } }
     if (n.rays && n.rays.t < RAYS.T) for (let i = 0; i < 10; i++) { const [x, y, a] = ray(F, n.rays, i); drawBeamWarn(ctx, { x, y, a, len: 1300, w: RAYS.w, t: n.rays.t, T: RAYS.T, color: '#ffb43a' }, w * 0.8); }
     return;
   }
@@ -339,6 +353,8 @@ export function warnMoves(ctx, g, e, w, layer) {
   // 火の柱
   for (const L of n.lanes) if (L.t >= L.T) { const [x0, x1] = lane(F, L.i), m = mouthOf(n, L.i), u = (L.t - L.T) / L.D; flame(ctx, m, x0, x1, F.y0 - 24, F.y1 + 20, T, Math.min(1, u * 9) * (1 - smooth((u - 0.8) / 0.55)), L.i); }
   if (n.rays && n.rays.t >= RAYS.T) drawRays(ctx, g, n, F, T);
+  // 炎の柱
+  for (const o of n.solos) if (o.i === 3 && o.t > JET.T) for (const L of jets(o)) drawBurn(ctx, L, T, reach(o) / JET.len, Math.min(1, Math.max(0, JET.T + JET.D + 0.2 - o.t) / 0.25));
   // 突き出す首
   for (const o of n.solos) if (o.i === 5) for (const q of o.L) { const r = thrust(q); if (r <= 0.02 || !imgs()) continue; const V = view(g), xs = q.s > 0 ? A.x0 - 60 : A.x1 + 60, xe = q.s > 0 ? A.x0 + r * F.w * 0.8 : A.x1 - r * F.w * 0.8, L = spine([xs, q.y + 26], [xs + q.s * 60, q.y - 26], [xe - q.s * 90, q.y + 10], [xe, q.y], 9), I = imgs(), a = q.s > 0 ? 0 : Math.PI; ctx.save(); drawThrust(ctx, I, L, a, F.q, V); ctx.restore(); }
 }
@@ -366,16 +382,11 @@ function flame(ctx, m, x0, x1, y0, y1, T, k, sd) {
   ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
 }
 // 燃える筋
-function drawBurn(ctx, L, T) {
-  const k = Math.min(1, (L.t - L.T) / RIVER.G), al = Math.min(1, (L.T + RIVER.G + RIVER.burn + 0.3 - L.t) / 0.5), len = L.len * k;
+function drawBurn(ctx, L, T, k = Math.min(1, (L.t - L.T) / RIVER.G), al = Math.min(1, (L.T + RIVER.G + RIVER.burn + 0.3 - L.t) / 0.5)) {
+  const len = L.len * k;
   ctx.save(); ctx.translate(L.x, L.y); ctx.rotate(L.a); ctx.globalCompositeOperation = 'lighter';
   for (const [w, c, a] of [[1, '#a81404', 0.6], [0.68, '#ff5a10', 0.6], [0.36, '#ffc84a', 0.7]]) { ctx.globalAlpha = a * al; ctx.fillStyle = c; ctx.beginPath(); const N = 30, f = (s, i) => [(i / N) * len, s * L.w * 0.5 * w * (0.8 + 0.2 * Math.sin(i * 1.9 + T * 13 + s * 2 + w * 9))]; for (let i = 0; i <= N; i++) ctx.lineTo(...f(-1, i)); for (let i = N; i >= 0; i--) ctx.lineTo(...f(1, i)); ctx.closePath(); ctx.fill(); }
   ctx.restore(); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
-}
-// 火の息の扇の予告
-function drawCone(ctx, o, w) {
-  const k = o.t / 0.85, P = (R) => { ctx.beginPath(); ctx.moveTo(o.x, o.y); ctx.arc(o.x, o.y, R, o.a - CONE.fan, o.a + CONE.fan); ctx.closePath(); };
-  ctx.fillStyle = '#ff6a3d'; ctx.globalAlpha = 0.18 + 0.12 * k; P(CONE.len); ctx.fill(); ctx.globalAlpha = 0.3; P(CONE.len * (0.35 + 0.65 * k)); ctx.fill(); ctx.globalAlpha = 1; P(CONE.len); warnLine(ctx, '#ff8a5a', 1, w);
 }
 // 十の角の光
 function drawRays(ctx, g, n, F, T) {
@@ -443,7 +454,7 @@ export function avoidMoves(g, e, side, v) {
   for (const Q of n.thirds) if (Q.t < Q.T + Q.D) { const k = Math.floor(((p.x - F.x0) / F.w) * 3); if (Q.L.includes(k)) { const ok = [0, 1, 2].filter((q) => !Q.L.includes(q)).sort((a, b) => Math.abs(a - k) - Math.abs(b - k))[0]; v[0] += Math.sign(F.x0 + ((ok + 0.5) / 3) * F.w - p.x) * 0.6; } }
   for (const W of n.floods) if (W.t < W.T + FLOOD.D && Math.hypot(p.x - W.x, p.y - W.y) > 36) to(W.x, W.y, 0.7);
   for (const L of n.rivers) side(L.x, L.y, L.a, L.w / 2 + 34);
-  for (const o of n.solos) { if (o.i === 0) for (const L of o.L) if (!L.done) side(L.x, L.y, L.a, L.w / 2 + 34); if (o.i === 3 && o.x !== undefined) side(o.x, o.y, o.a, Math.hypot(p.x - o.x, p.y - o.y) * 0.32 + 30); if (o.i === 5) for (const q of o.L) if (q.t < q.T + 0.5) side(F.x0, q.y, 0, 76); }
+  for (const o of n.solos) { if (o.i === 0) for (const L of o.L) if (!L.done) side(L.x, L.y, L.a, L.w / 2 + 34); if (o.i === 3) { const d = Math.hypot(p.x - o.x, p.y - o.y), k = turn(Math.atan2(p.y - o.y, p.x - o.x), o.a); if (Math.abs(k) < JET.fan + 0.1 && Math.abs(k) > 0.05) v[0] += Math.sign(o.x + Math.cos(o.a) * d - p.x) * Math.min(0.6, Math.abs(k) * 4); else for (const L of jets(o)) side(L.x, L.y, L.a, L.w / 2 + 34); } if (o.i === 5) for (const q of o.L) if (q.t < q.T + 0.5) side(F.x0, q.y, 0, 76); }
   if (n.rays) { let b = null, bd = 1e9; for (let i = 0; i < 10; i++) { const [x, y, a] = ray(F, n.rays, i), d = -(p.x - x) * Math.sin(a) + (p.y - y) * Math.cos(a); if (Math.abs(d) < bd) { bd = Math.abs(d); b = [a, d]; } } if (b && bd < 46) { const s = b[1] < 0 ? -1 : 1; v[0] += -Math.sin(b[0]) * s * 0.4; v[1] += Math.cos(b[0]) * s * 0.4; } }
   if (n.crowns) for (const o of n.crowns.L) { const d = Math.hypot(p.x - o.x, p.y - o.y); if (d < 90) { v[0] += ((p.x - o.x) / (d || 1)) * 0.3; v[1] += ((p.y - o.y) / (d || 1)) * 0.3; } }
 }

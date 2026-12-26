@@ -17,7 +17,7 @@ import { DRAGON, coinRain, descend, turn } from './duel.js';
 import { CURSE } from './fafnir.js';
 import { even, tube, flipFor } from './neck.js';
 import { HEADS, ORDER, neckOf, drawNeck, drawHead, drawWing, drawBody, tailLine, tailWid, spot, MOUTH, TOP } from './draco-body.js';
-import { SHOTS, stepStg, stepShots, drawShots, gehMouth } from './draco-stg.js';
+import { SHOTS, LONG, stepStg, stepShots, drawShots, gehMouth } from './draco-stg.js';
 import { MOVES, stepMoves, warnMoves, overMoves, dropMoves, avoidMoves } from './draco-moves.js';
 import { rise, stepAfter, drawAfter, SPIRIT } from './draco-scene.js';
 import { hurl, goneSky } from './draco-end.js';
@@ -78,14 +78,23 @@ function step(g, e, dt) {
   }
   void p;
 }
-// 第 1 形態：左右へゆっくり往復する
+// 第 1 形態：撃っている間は止まり、技の終わりがけに、撃ちながら次の場所へ動く。MOVE：動く秒数と、技の終わりの何秒前から動くか
+const MOVE = { T: 1.7, lead: 2.1 };
+function go(g, e, x, y, T) { e.nd.mv = { t: 0, T, x0: e.x, y0: e.y, x1: x, y1: y }; }
+// 次の場所：いまの場所から離れた、自機の上あたり
+function nextSpot(g, e) {
+  const n = e.nd, A = g.duel.arena, w = A.x1 - A.x0, cx = (A.x0 + A.x1) / 2, L = Array.from({ length: 8 }, () => cx + rand(-0.26, 0.26) * w).filter((x) => Math.abs(x - e.x) > w * 0.2), x = L.length ? L.sort((a, b) => Math.abs(a - g.player.x) - Math.abs(b - g.player.x))[Math.min(1, L.length - 1)] : cx + (e.x > cx ? -1 : 1) * w * 0.2;
+  go(g, e, x, A.y0 + rand(140, 182) * n.q, MOVE.T);
+}
 function stepOne(g, e, dt, down) {
-  const n = e.nd, A = g.duel.arena, cx = (A.x0 + A.x1) / 2, w = A.x1 - A.x0;
+  const n = e.nd, A = g.duel.arena, cx = (A.x0 + A.x1) / 2;
   shrink(g, dt, 1);
-  if (!down) n.sw += dt * (n.c && n.c.k === 'snake' ? 0.3 : 0.62);
-  const x = cx + Math.sin(n.sw) * w * 0.25, y = A.y0 + (150 + 9 * Math.sin(n.sw * 2.7)) * n.q, k = Math.min(1, dt * 3);
-  e.x += (x - e.x) * k; e.y += (y - e.y) * k;
-  n.vx = x - e.x;
+  if (!n.mv) go(g, e, cx, A.y0 + 150 * n.q, 1);
+  if (n.c && !n.c.mv && n.c.t > LONG[n.c.k] - MOVE.lead) { n.c.mv = true; nextSpot(g, e); }
+  const m = n.mv, was = e.x;
+  if (!down && m.t < m.T) { m.t += dt; const k = smooth(m.t / m.T); e.x = m.x0 + (m.x1 - m.x0) * k; e.y = m.y0 + (m.y1 - m.y0) * k; }
+  // 体の傾き：動く速さに合わせる
+  n.vx = (n.vx || 0) + ((e.x - was) / Math.max(dt, 1e-3) * 0.3 - (n.vx || 0)) * Math.min(1, dt * 8);
   stepStg(g, e, dt);
   stepShots(g, e, dt, { x: e.x, w: e.r * 1.9, y: e.y + e.r * 0.8 });
 }
@@ -179,7 +188,7 @@ export function begin(e, lv) {
   // 変身と決着で出る、七体の竜の絵（戦っている間に読んでおく）
   loadBossArt(SPIRIT, true);
   setRed(lv > 3);
-  Object.assign(e.nd, { lv, i: 0, c: null, hold: 0, heads: e.nd.heads || [], H: null, z: 1, lift: 0 });
+  Object.assign(e.nd, { lv, i: 0, c: null, hold: 0, heads: e.nd.heads || [], H: null, z: 1, lift: 0, mv: null });
   e.air = true; e.holdFace = true; e.faceTo = e.face = 1; e.sprFrame = 0;
   gate(e);
 }
