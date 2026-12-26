@@ -1,7 +1,5 @@
-// =====================================================================
-//  ジュークボックス：ゲームの BGM を聴く画面（記録のハブの JUKEBOX）
-//  ステージの曲はそのステージを解放すると、ボス戦などの曲はゲーム中に一度流れると聴ける
-// =====================================================================
+// ジュークボックス：ゲームの BGM を聴く画面（記録のハブの JUKEBOX）
+// ステージの曲はそのステージを解放すると、ボス戦などの曲はゲーム中に一度流れると聴ける
 import { ENEMIES } from './data.js';
 import { STAGES, CHAPTERS } from './stages.js';
 import { audio, FEVER_TEMPO } from './audio.js';
@@ -30,7 +28,7 @@ const ACT2 = { nidhogg: ['nidhogg2', 'RAGNAROK DAWN', '朝の空'] };
 // はじめは別の竜の曲で戦う竜の、正体を見せたあとの曲：[曲, 英題, 名前に添える言葉]（ステージの id）
 const TRUE_BGM = { patmos: [['draco', 'SEVEN HEADS, TEN HORNS'], ['draco2', 'THE DRAGON WAS WROTH', '怒り']] };
 // 旧曲のない曲（作り直したあとに足した曲）
-export const NEW_ONLY = new Set(['casino', 'boss2', 'final2', 'boss3', 'calcinatio', 'solutio', 'separatio', 'coniunctio', 'fermentatio', 'distillatio', 'coagulatio', 'boss4', 'opus', 'ouroboros', 'dragon', 'zmey', 'peluda', 'fafnir', 'ladon', 'orochi', 'nidhogg', 'nidhogg2', 'draco', 'draco2', 'dracoend']);
+const NEW_ONLY = new Set(['casino', 'boss2', 'final2', 'boss3', 'calcinatio', 'solutio', 'separatio', 'coniunctio', 'fermentatio', 'distillatio', 'coagulatio', 'boss4', 'opus', 'ouroboros', 'dragon', 'zmey', 'peluda', 'fafnir', 'ladon', 'orochi', 'nidhogg', 'nidhogg2', 'draco', 'draco2', 'dracoend']);
 // その章の中ボスに会ったか・ステージをどれかクリアしたか
 const midSeen = (ch) => STAGES.some((s) => s.chapter === ch && s.events.some((e) => e.type === 'boss' && e.enemy !== s.finalBoss && save.seen.enemies && save.seen.enemies[e.enemy]));
 const chCleared = (ch) => STAGES.some((s) => s.chapter === ch && save.stages[s.id] && save.stages[s.id].cleared);

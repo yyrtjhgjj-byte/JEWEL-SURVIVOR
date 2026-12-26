@@ -1,11 +1,9 @@
-// =====================================================================
-//  赤い竜（第5章 STAGE 30。黙示録 12 章）：第 1 形態はゲヘナ・ドラゴンとして現れ、縦の STG のように撃つ（draco-stg.js）。
-//  体力が尽きると、光に包まれて七つの頭の赤い竜に変身し（draco-scene.js の rise）、第 2 形態になる。
-//  第 2 形態：天の縁から身を乗り出し、動かずに七つの頭と尾で攻める（技は draco-moves.js）。
-//  決着：天からの光に打たれて地へ落ち、落とされた星が空へ帰る（draco-end.js の hurl）。
-//  体力は 1 本を FORM で 2 つに分け、体力バーは形態ごとに満ちて見える（e.bar）。段は EDGE（0〜3 第 1 形態、4〜7 第 2 形態）
-//  e.nd.c いましている技、e.nd.lv 段、e.nd.H 頭の動き、e.nd.N 首の骨
-// =====================================================================
+// 赤い竜（第5章 STAGE 30。黙示録 12 章）：第 1 形態はゲヘナ・ドラゴンとして現れ、縦の STG のように撃つ（draco-stg.js）。
+// 体力が尽きると、光に包まれて七つの頭の赤い竜に変身し（draco-scene.js の rise）、第 2 形態になる。
+// 第 2 形態：天の縁から身を乗り出し、動かずに七つの頭と尾で攻める（技は draco-moves.js）。
+// 決着：天からの光に打たれて地へ落ち、落とされた星が空へ帰る（draco-end.js の hurl）。
+// 体力は 1 本を FORM で 2 つに分け、体力バーは形態ごとに満ちて見える（e.bar）。段は EDGE（0〜3 第 1 形態、4〜7 第 2 形態）
+// e.nd.c いましている技、e.nd.lv 段、e.nd.H 頭の動き、e.nd.N 首の骨
 import { TAU, rand, randi, pick } from './util.js';
 import { audio } from './audio.js';
 import { AI } from './enemies.js';
@@ -24,7 +22,7 @@ import { hurl, goneSky } from './draco-end.js';
 
 const R0 = 48;
 // 形態の境目（体力の割合）と、段の境目（第 1 形態は 4 等分。第 2 形態は LEFT：段の終わりに残っている割合。最後の段だけ 1.6 倍長い）
-export const FORM = 0.6814;
+const FORM = 0.6814;
 const LEFT = [3.6, 2.6, 1.6, 0].map((k) => k / 4.6), EDGE = [0.75, 0.5, 0.25, 0].map((k) => FORM + (1 - FORM) * k).concat(LEFT.map((k) => FORM * k));
 // 的（HP を本体と共有する見えない的）：頭 PARTS とその通り方 SOFT。腹と左右の前足 LIMBS（体のまんなかからの場所と半径）は胸と合わせて 1 つの体で、通り方は胸と同じ。上まで寄れば短い射程でも届く
 const PARTS = [0, 3, 6], SOFT = 0.35, AWAY = 5000, LIMBS = [[0, 66, 68], [-74, 124, 50], [74, 124, 50]];
@@ -36,7 +34,7 @@ const PLAN = [
 // 曲（draco）：第 2 形態の前半は聖歌と管弦楽だけ。体力が半分になった段（lv 6）の次の小節から、同じ曲にバンドが重なる（audio.js の layerBgm。はじめから重なっている形が draco2）。
 // 重なった小節で竜が吠えて頭が燃え上がり、その 1 小節のあとに攻撃が始まる。BEAT は 1 拍（秒）
 export const BEAT = 60 / 168;
-export const RED = '#ff3a24', GOLD = '#ffd24a', EMBER = '#ff8a2a', INK = '#0c0306';
+export const RED = '#ff3a24', GOLD = '#ffd24a', EMBER = '#ff8a2a';
 export const now = (g) => g.clock + ((g.duel && g.duel.xt) || 0);
 export const smooth = (k) => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); };
 export const span = (t, a, b) => Math.max(0, Math.min(1, (t - a) / (b - a)));
@@ -264,7 +262,7 @@ export function imgs() {
 // 尾の先：金の穂先
 const tip = (z) => bakedArt('dracotip', 46, z, (x) => { const P = () => { x.beginPath(); x.moveTo(-24, -5); x.lineTo(-18, -17); x.quadraticCurveTo(8, -11, 40, 0); x.quadraticCurveTo(8, 11, -18, 17); x.lineTo(-24, 5); x.closePath(); }; x.lineJoin = 'round'; P(); x.lineWidth = 7; x.strokeStyle = '#0a0206'; x.stroke(); const G = x.createLinearGradient(0, -16, 0, 16); G.addColorStop(0, '#fff6d0'); G.addColorStop(0.35, '#ffc84a'); G.addColorStop(0.7, '#a86a12'); G.addColorStop(1, '#5a3406'); x.fillStyle = G; x.fill(); x.beginPath(); x.moveTo(-18, 0); x.lineTo(36, 0); x.lineWidth = 1.6; x.strokeStyle = '#fffbe6'; x.stroke(); });
 // 尾。line を渡すと、その形で描く（星を引き落とすとき）
-export function drawTail(ctx, g, n, x, y, line) {
+function drawTail(ctx, g, n, x, y, line) {
   const q = n.q, L = even(line || tailLine(x, y, q, now(g), n.tw), 9 * q), m = L.length - 1, e = L[m], c = tip(g.zoom * g.dpr), s = c.half * 1.1 * q;
   if (m < 3) return;
   tube(ctx, L, I.back, tailWid(q), V, { step: 9 * q, flip: flipFor(L[m >> 1][2]) });

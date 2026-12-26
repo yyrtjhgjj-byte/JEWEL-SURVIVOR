@@ -1,25 +1,10 @@
-// =====================================================================
-//  第4章のギミック：炉が噴く（焼成）／満ち潮（溶解）／分かつ光の刃（分離）／近づく日と月（結合）／
-//  腐敗の沼と孔雀の尾（発酵）／蒸気口と雫の雨（蒸留）／金に変わる世界（凝固）
-// =====================================================================
+// 第4章のギミック：炉が噴く（焼成）／満ち潮（溶解）／分かつ光の刃（分離）／近づく日と月（結合）／
+// 腐敗の沼と孔雀の尾（発酵）／蒸気口と雫の雨（蒸留）／金に変わる世界（凝固）
 import { TAU, rand, pick } from './util.js';
 import { softSprite, starSprite } from './render.js';
 import { audio } from './audio.js';
-import { inBeam, drawBeamWarn, drawCircleWarn, minions } from './gimmick-kit.js';
+import { inBeam, drawBeamWarn, drawCircleWarn, minions, awayFrom, beamAway } from './gimmick-kit.js';
 
-const awayFrom = (p, x, y, r, w = 0.4) => {
-  const dx = p.x - x, dy = p.y - y, d = Math.hypot(dx, dy) || 1;
-  return d < r ? [(dx / d) * w, (dy / d) * w] : null;
-};
-function beamAway(p, list, extra = 30) {
-  for (const b of list) {
-    if (b.fired || !inBeam(p.x, p.y, b.x, b.y, b.a, b.len, b.w + extra, p.r)) continue;
-    const nx = -Math.sin(b.a), ny = Math.cos(b.a);
-    const side = (p.x - b.x) * nx + (p.y - b.y) * ny >= 0 ? 1 : -1;
-    return [nx * side * 0.6, ny * side * 0.6];
-  }
-  return null;
-}
 // 自機の近くを通る、画面を横切る線
 function crossLine(g, a, off, w, T) {
   const p = g.player, L = g.viewR * 2 + 260, nx = -Math.sin(a), ny = Math.cos(a), cx = p.x + nx * off, cy = p.y + ny * off;

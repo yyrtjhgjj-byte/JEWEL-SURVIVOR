@@ -1,19 +1,19 @@
-// 中断・再開・精算でコインや撃破数が二重に入らないか（実際の再読み込みで確かめる）
-// 使い方：node tools/test/settle.js   （途中保存・精算のまわりを変えたら回す）
-const { chromium } = require('playwright');
-const BASE = process.env.BASE || 'http://localhost:8123';
+// 中断・再開・精算：実際に読み込み直しても、コインや撃破数が二重に入らないか
+//@ on: js/main.js js/save.js
+//@ sec: 60
+const { here, hear, launch, tally } = require('../lib.js');
+const BASE = here(), T = tally();
 (async () => {
-  const b = await chromium.launch();
+  const b = await launch('fast');
   const p = await b.newPage({ viewport: { width: 390, height: 844 } });
-  const errs = [];
-  p.on('pageerror', (e) => errs.push(e.message));
+  hear(p, (m) => T.ok('エラー', false, m));
   const snap = () => p.evaluate(() => { const s = JSON.parse(localStorage.getItem('jewel-survivor-save-v1')); return { coins: s.coins, runs: s.stats.runs, kills: s.stats.kills, rough: Object.values(s.rough).reduce((a, b) => a + b, 0), pending: s.pendingRun ? { coins: Math.round(s.pendingRun.coins), kills: s.pendingRun.kills, resume: !!s.pendingRun.resume, cleared: !!s.pendingRun.cleared } : null, clears: s.stats.clears, wastes: s.stages.wastes || null }; });
   // 条件が満たされるまで、開いた画面（レベルアップ・宝箱・進化・秘宝）を押して進める
   const until = async (cond, ms) => {
     const t0 = Date.now();
     for (;;) {
       if (await p.evaluate(cond)) return true;
-      if (Date.now() - t0 > ms) { console.log('  (timeout) game=' + await p.evaluate(() => { const g = window.__game; return g ? `${g.state} t=${g.time.toFixed(0)}` : 'none'; })); return false; }
+      if (Date.now() - t0 > ms) { T.ok('時間切れ', false, await p.evaluate(() => { const g = window.__game; return g ? `${g.state} t=${g.time.toFixed(0)}` : 'none'; })); return false; }
       await p.evaluate(() => {
         const top = document.getElementById('screens').lastElementChild;
         if (!top) return;
@@ -54,7 +54,9 @@ const BASE = process.env.BASE || 'http://localhost:8123';
   await p.waitForTimeout(1500);
   const again = await p.$('#rs-go');
   const s4 = await snap(); log('relaunch after settle', { prompt: !!again, ...s4 });
-  console.log('CHECK settle once:', s3.coins - s2.coins === s2.pending.coins ? 'ok' : `MISMATCH +${s3.coins - s2.coins} vs pending ${s2.pending.coins}`, '| kills', s3.kills - s2.kills === s2.pending.kills ? 'ok' : 'MISMATCH', '| no second settle', s4.coins === s3.coins && !again ? 'ok' : 'MISMATCH');
+  T.ok('精算でコインが 1 度だけ入る', s3.coins - s2.coins === s2.pending.coins, `+${s3.coins - s2.coins}（中断中 ${s2.pending.coins}）`);
+  T.ok('精算で撃破数が 1 度だけ入る', s3.kills - s2.kills === s2.pending.kills);
+  T.ok('精算のあとに開き直しても、もう入らない', s4.coins === s3.coins && !again);
   // 4) 再開して最後まで（クリア）→ 再読み込みで二重にならないか
   await p.goto(BASE + '/?auto=ruby&god&speed=8&stage=wastes&build=ruby,opal,diamond,garnet:evo&t=395');
   await until(() => window.__game && window.__game.time > 410, 150000);
@@ -71,7 +73,7 @@ const BASE = process.env.BASE || 'http://localhost:8123';
   await p.waitForTimeout(1500);
   const again2 = await p.$('#rs-go');
   const s7 = await snap(); log('relaunch', { prompt: !!again2, ...s7 });
-  console.log('CHECK no double after finished resume:', s7.coins === s6.coins && !again2 && !s7.pending ? 'ok' : 'MISMATCH');
+  T.ok('再開して終えたランが、開き直しても二重に入らない', s7.coins === s6.coins && !again2 && !s7.pending);
   // 5) 死んでいる途中（dying）で落ちた
   await p.goto(BASE + '/?auto=ruby&speed=4&stage=void&heat=20&t=300');
   await until(() => window.__game && (window.__game.state === 'dying' || window.__game.state === 'over'), 200000);
@@ -80,7 +82,7 @@ const BASE = process.env.BASE || 'http://localhost:8123';
   await p.goto(BASE + '/');
   await p.waitForTimeout(1500);
   const s9 = await snap(); log('relaunch', { prompt: !!(await p.$('#rs-go')), ...s9 });
-  console.log('CHECK dying settle once:', s9.coins - s7.coins === (s8.pending ? s8.pending.coins : NaN) ? 'ok' : `MISMATCH +${s9.coins - s7.coins} vs ${s8.pending && s8.pending.coins}`);
-  console.log(errs.length ? 'ERR ' + [...new Set(errs)].join(' | ') : 'no page errors');
+  T.ok('倒れている途中で落ちても、1 度だけ精算される', !!s8.pending && s9.coins - s7.coins === s8.pending.coins, `+${s9.coins - s7.coins}`);
   await b.close();
+  T.end();
 })();

@@ -4,7 +4,7 @@ import { Rig } from './rig.js';
 import { use, furry, leg, tail } from './cat.js';
 import { dragonHead } from './dragon.js';
 
-const F = ['#0e0408', '#461c22', '#8c4640', '#d08c6c', '#ffe4c0'], WH = ['#1c0c0a', '#684030', '#b88c60', '#f0d4a0', '#fffae4'], MN = ['#060206', '#240a14', '#5c1c20', '#b04a2c', '#f0a058', '#fff0c8'], SC = ['#0a0406', '#44201c', '#a05a34', '#e8ac64', '#fff4cc'], BL = ['#1a0e0c', '#6a4a38', '#bc9a70', '#f4dcac', '#ffffff'], HN = ['#0e0a14', '#4c4658', '#a8a0b0', '#eee8ee', '#ffffff'], RK = ['#0a0808', '#3a302c', '#7a6858', '#c4ae90', '#fff0d8'], RIM = '#ffd89a';
+const F = ['#0e0408', '#461c22', '#8c4640', '#d08c6c', '#ffe4c0'], WH = ['#1c0c0a', '#684030', '#b88c60', '#f0d4a0', '#fffae4'], MN = ['#060206', '#240a14', '#5c1c20', '#b04a2c', '#f0a058', '#fff0c8'], SC = ['#0a0406', '#44201c', '#a05a34', '#e8ac64', '#fff4cc'], BL = ['#1a0e0c', '#6a4a38', '#bc9a70', '#f4dcac', '#ffffff'], HN = ['#0e0a14', '#4c4658', '#a8a0b0', '#eee8ee', '#ffffff'], RK = ['#0a0808', '#3a302c', '#7a6858', '#c4ae90', '#fff0d8'];
 export function atsuyu() {
   use({ F, WH, ST: MN, EY: ['#fff', '#fff', '#fff'] });
   const S = new Scene(), r = rng(5), R = new Rig({ yaw: -50, pitch: 12, k: 70, c: [535, 500], at: [0, 0, 0], eye: 15 }), B = R.sub([0, 0, 0], 0, -18, 0);

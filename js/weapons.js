@@ -1,6 +1,4 @@
-// =====================================================================
-//  ぶきの うごき
-// =====================================================================
+// ウェポンの動きと描き方・性能の計算（weaponStats）
 import { WEAPONS, WEAPON_IDS, MAX_WEAPONS, PHILOS, AREA_CAP, SHOT_VMAX, SHOT_V, CD_MIN, RUBY_EVO_CD, RUBY_EVO_MIN, areaEff } from './data.js';
 import { TAU, rand, randi, chance, ease } from './util.js';
 import { starSprite, dolphinSprite } from './render.js';

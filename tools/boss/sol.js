@@ -1,5 +1,5 @@
 // 太陽の金：両手のあいだで小さな太陽を燃やす王。頭の後ろに光の輪、金の髪とひげは炎のように流れる
-import { D2R, Scene, paint, path, glow, ink, css, tone, rng, lerp, lock, fbm, horn, gem, shade, solid, maskOf } from './kit.js';
+import { D2R, Scene, paint, path, glow, ink, css, tone, rng, lock, horn, gem, shade, solid, maskOf } from './kit.js';
 import { Rig, V, form, seam, cuff, hand } from './rig.js';
 import { head3, scalp, crown } from './human.js';
 import { suit, sigil, gloss, from, both, M } from './planet.js';

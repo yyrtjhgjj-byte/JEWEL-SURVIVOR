@@ -1,6 +1,6 @@
 // マグマ・ワーム：渦を巻く牙の口をこちらへ開く。岩の殻の割れ目から溶岩が光る。胴の節（wormseg）は 1 つずつ別に貼る
 import { D2R, Scene, paint, path, horn, glow, ink, drip, css, tone, lerp, rng, fbm, noise, cells } from './kit.js';
-import { Rig, V, form, seam } from './rig.js';
+import { Rig, V, form } from './rig.js';
 import { eyes } from './parts.js';
 
 const RK = ['#050308', '#24181e', '#574044', '#a07c70', '#ffdcb4'], MT = ['#1a0206', '#7a1410', '#d8421a', '#ff9a3a', '#ffe8a0'], HOT = ['#5a0a02', '#e03a08', '#ff8a14', '#ffd84a', '#fffce0'], HN = ['#120a0c', '#54403c', '#b09a88', '#fff0d8'], RIM = '#ff9a3a';

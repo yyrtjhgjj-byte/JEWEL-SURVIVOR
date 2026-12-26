@@ -1,7 +1,5 @@
-// =====================================================================
-//  照らす説明：ゲームを止めて、いま話しているものだけを照らし、上か下の板で短く説明する。1 つにつき 1 回だけ（save.seen.tips）。
-//  枠と板は spot（第5章のチュートリアル nest-tut.js も使う）。ランの中の説明は RUN の一覧に、条件・照らす所・文をまとめて書く
-// =====================================================================
+// 照らす説明：ゲームを止めて、いま話しているものだけを照らし、上か下の板で短く説明する。1 つにつき 1 回だけ（save.seen.tips）。
+// 枠と板は spot（第5章のチュートリアル nest-tut.js も使う）。ランの中の説明は RUN の一覧に、条件・照らす所・文をまとめて書く
 import { audio } from './audio.js';
 import { save, persist } from './save.js';
 import { WEAPONS, WEAPON_MAX, MAX_WEAPONS, MAX_CHARMS } from './data.js';
@@ -19,7 +17,7 @@ export function toScreen(g, x, y, r) {
   const sx = (x - c.x) * z + g.W / 2, sy = (y - c.y) * z + g.H / 2;
   return { x: sx - r * z, y: sy - r * z, w: r * 2 * z, h: r * 2 * z };
 }
-export const boxOf = (n, px = 0, py = px) => { const b = n.getBoundingClientRect(); return { x: b.left - px, y: b.top - py, w: b.width + px * 2, h: b.height + py * 2 }; };
+const boxOf = (n, px = 0, py = px) => { const b = n.getBoundingClientRect(); return { x: b.left - px, y: b.top - py, w: b.width + px * 2, h: b.height + py * 2 }; };
 
 // 文は文節で折り返す（ひらがなの続きのあとと、句読点のあと。板の p は keep-all）。数字と単位の間では折らない
 const fold = (h) => h.replace(/(\d|LV) (?=\S)/g, '$1\u00a0').replace(/([ぁ-ゖ]+)(?=(?:<\/?b[^>]*>)*[^ぁ-ゖー、。，．」』）)\s・…—<])/g, '$1<wbr>');

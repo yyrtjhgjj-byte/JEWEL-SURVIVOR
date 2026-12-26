@@ -3,14 +3,14 @@
 // 首は 1 本ずつ動かすので、部品に分けて書き出す：draco（全身。図鑑・影）、dracobody（体）、dracowing（左の翼）、draconeck（首の帯。0 背・1 腹）、
 // dracohead（横顔。左向き。0 角 2 本・1 その口を開く・2 角 1 本・3 その口を開く）、dracoface（正面。0 ふだん・1 口を開く）、
 // dracocrown（冠。頭の絵に重ねる。0 角 2 本の横顔・1 正面・2 角 1 本の横顔）
-import { D2R, W, Scene, canvas, paint, path, horn, scales, glow, gem, ink, css, tone, lerp, clamp, rng, curve, GOLD } from './kit.js';
+import { D2R, W, Scene, canvas, paint, path, horn, scales, glow, gem, ink, css, tone, lerp, clamp, rng, GOLD } from './kit.js';
 import { Rig, V, form, seam, cuff } from './rig.js';
 import { scaly, spikes } from './parts.js';
 import { dragonHead, dragonWing, drakeFoot, plates } from './dragon.js';
 import { above, wrap } from './fafnir.js';
 import { lava } from './gehenna.js';
 import { even, tube, flipFor } from '../../js/neck.js';
-import { HEADS, ORDER, neckOf, drawNeck, drawHead, drawWing, drawBody, tailLine, tailWid } from '../../js/draco-body.js';
+import { ORDER, neckOf, drawNeck, drawHead, drawWing, drawBody, tailLine, tailWid } from '../../js/draco-body.js';
 
 const SC = ['#0a0103', '#3a040a', '#8e0f16', '#de2c1e', '#ff9a68'], BL = ['#1c0a04', '#70340a', '#c88428', '#ffd070', '#fff8d8'], WG = ['#08020c', '#2c0618', '#7c0c1e', '#e23a1c', '#ffc878'];
 const HN = ['#140804', '#6a3c16', '#d8a850', '#fff2cc'], RIM = '#ffa066', EYE = ['#fffbe0', '#ffd040', '#ff5a00'];
@@ -62,7 +62,6 @@ export function dracohead(n = 0) {
   return c;
 }
 // 正面の顔：少し上から見下ろす。首は奥（上）へのびる
-export const DF = [500, 392];
 const faceRig = (n) => new Rig({ yaw: 0, pitch: n ? 10 : 24, k: 158, c: [500, 452], at: [0, 0, 0], eye: 15 });
 export function dracoface(n = 0) {
   const S = new Scene(), R = faceRig(n), H = R.sub([0, -0.05, -0.1], 0, n ? 4 : -4, 0, 1.06);
@@ -110,7 +109,7 @@ export function draconeck(n = 0) {
 // ---------------------------------------------------------------- 体（正面）
 export const bodyRig = () => new Rig({ yaw: 0, pitch: 9, k: 54, c: [500, 600], at: [0, 4.6, 0], eye: 22 });
 // 首の付け根 7 か所：[x, y, z, 太さ, 外へ倒れる角度]
-export const NECKS = [[-3.75, 6.35, -0.5, 0.74, -58], [-2.95, 7.25, -0.45, 0.76, -38], [-1.62, 7.85, -0.2, 0.8, -17], [0, 7.75, 0.55, 0.98, 0], [1.62, 7.85, -0.2, 0.8, 17], [2.95, 7.25, -0.45, 0.76, 38], [3.75, 6.35, -0.5, 0.74, 58]];
+const NECKS = [[-3.75, 6.35, -0.5, 0.74, -58], [-2.95, 7.25, -0.45, 0.76, -38], [-1.62, 7.85, -0.2, 0.8, -17], [0, 7.75, 0.55, 0.98, 0], [1.62, 7.85, -0.2, 0.8, 17], [2.95, 7.25, -0.45, 0.76, 38], [3.75, 6.35, -0.5, 0.74, 58]];
 const stub = ([x, y, z, w, a]) => { const d = [Math.sin(a * D2R), Math.cos(a * D2R), 0.05]; return [[x - d[0] * 1.5, y - d[1] * 1.5, z, w * 1.35], [x - d[0] * 0.6, y - d[1] * 0.6, z, w * 1.12], [x, y, z, w], [x + d[0] * 0.5, y + d[1] * 0.5, z, w]]; };
 export function dracobody() {
   const S = new Scene(), R = bodyRig(), VN = [0, -0.35, 0.94];
@@ -157,7 +156,7 @@ export function dracowing() {
 }
 
 // ---------------------------------------------------------------- 尾の先：金の穂先と炎
-export function tailTip(x, px, py, a, k) {
+function tailTip(x, px, py, a, k) {
   x.save(); x.translate(px, py); x.rotate(a);
   const path0 = () => { x.beginPath(); x.moveTo(-6 * k, -5 * k); x.lineTo(-2 * k, -15 * k); x.quadraticCurveTo(16 * k, -9 * k, 44 * k, 0); x.quadraticCurveTo(16 * k, 9 * k, -2 * k, 15 * k); x.lineTo(-6 * k, 5 * k); x.closePath(); };
   path0(); x.lineWidth = 7 * k; x.lineJoin = 'round'; x.strokeStyle = '#05020a'; x.stroke(); const g = x.createLinearGradient(0, -14 * k, 0, 14 * k); [0.95, 0.72, 0.4, 0.2].forEach((t, i) => g.addColorStop(i / 3, css(tone(GOLD, t)))); x.fillStyle = g; x.fill(); x.beginPath(); x.moveTo(0, 0); x.lineTo(40 * k, 0); x.strokeStyle = '#fff6d0'; x.lineWidth = 1.6 * k; x.stroke(); x.restore();

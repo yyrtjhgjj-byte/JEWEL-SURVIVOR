@@ -1,6 +1,6 @@
 // ペリカン：巣の上で首を深く曲げ、くちばしで自分の胸を裂く。落ちる血を三羽の雛が待つ
 import { D2R, Scene, paint, path, glow, ink, css, tone, rng, lerp, mix, clamp, fbm, curve, maskOf, solid, shade } from './kit.js';
-import { Rig, V, form, seam } from './rig.js';
+import { Rig, form, seam } from './rig.js';
 import { plume, plumage, birdHead } from './bird.js';
 import { use, wing } from './cat.js';
 import { eyes } from './parts.js';

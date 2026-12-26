@@ -1,9 +1,9 @@
 // 月の銀：三日月の弓を引きしぼる女王。髪と衣は風で後ろへ流れる
-import { D2R, Scene, paint, path, glow, ink, css, tone, rng, horn, gem, lock, shade, solid, maskOf, fbm } from './kit.js';
+import { D2R, Scene, path, glow, ink, css, tone, rng, gem, lock, fbm } from './kit.js';
 import { Rig, V, form, hand, cuff } from './rig.js';
 import { grip } from './parts.js';
 import { head3, scalp } from './human.js';
-import { suit, sigil, gloss, from } from './planet.js';
+import { suit, gloss, from } from './planet.js';
 
 const SV = ['#0a0e20', '#46527c', '#a8b6d8', '#eef4ff', '#ffffff'], IN = ['#03041a', '#141a52', '#30409a', '#7488e0', '#d0dcff'], HR = ['#0c1030', '#4a5a98', '#a8b8e8', '#eaf2ff', '#ffffff', '#ffffff'];
 export function luna() {

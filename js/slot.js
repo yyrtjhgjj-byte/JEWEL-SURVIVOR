@@ -1,7 +1,5 @@
-// =====================================================================
-//  ジュエル・スロット（コインを賭けて回す。抽選と払い戻しの計算は slot-core.js）
-//  回した時点で結果を決めてセーブに書き、絵はあとから見せる（途中でアプリを閉じても結果は変わらない）
-// =====================================================================
+// ジュエル・スロットの画面
+// 回した時点で結果を決めてセーブに書き、絵はあとから見せる（途中でアプリを閉じても結果は変わらない）
 import { SLOT_BETS, SLOT_SYMS, SLOT_LINES, SLOT_JP, SLOT_FEVER, DUST_VALUE, ROUGH_VALUE, SLOT_RIG, SYM, rollGrid, judge, jpOdds, jpPrize, rigFee } from './slot-core.js';
 import { save, persist, pastLife } from './save.js';
 import { gemIcon, roughIcon, coinIcon } from './render.js';

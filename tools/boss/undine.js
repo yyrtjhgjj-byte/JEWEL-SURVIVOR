@@ -1,10 +1,10 @@
 // 水の精ウンディーネ：泉の渦から伸び上がる人魚。両手で水の帯をあやつり、尾びれを高く返す
-import { D2R, Scene, paint, path, glow, ink, css, tone, rng, lerp, gem, curve, fbm } from './kit.js';
+import { D2R, Scene, glow, css, rng, lerp, gem, curve, fbm } from './kit.js';
 import { Rig, V, form, seam, cuff } from './rig.js';
 import { scaly, fin } from './parts.js';
 import { head3, scalp, crown } from './human.js';
 import { SEA, stream, drop } from './water.js';
-import { suit, from, both, M } from './planet.js';
+import { suit, from } from './planet.js';
 
 const TL = ['#02101e', '#0a3c5e', '#1c86a4', '#6cdcd0', '#f0fff0'], BE = ['#04182a', '#2a6a8c', '#7cc8d0', '#d4fbe8', '#ffffff'], FN = ['#041030', '#1a3a9a', '#3a7ae0', '#8ad0ff', '#f0fcff'], HR = ['#021026', '#0c3a78', '#1e78c0', '#5cc8ea', '#c8fcff', '#ffffff'], PL = ['#2a3a58', '#8a9cbc', '#dce6f4', '#ffffff', '#ffffff'], RIM = '#8af4ff';
 export function undine() {

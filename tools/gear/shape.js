@@ -54,7 +54,7 @@ export function stoneOf(id) {
   return { id, cab, abc, V, L, per, at, ray, planes, z0, z1, spin, rIn: Math.min(...V.map((p, i) => { const q = V[(i + 1) % V.length]; return Math.abs(p[0] * q[1] - q[0] * p[1]) / Math.max(1e-6, Math.hypot(q[0] - p[0], q[1] - p[1])); })), top: Math.max(...ys), bot: Math.min(...ys), w: Math.max(...xs) };
 }
 // 爪の向き（度）。角のある石は角に、しずく形・三角は先にも付ける
-export function clawAngles(id) {
+function clawAngles(id) {
   const c = GEM_LOOK[id].cut;
   if (c === 'step' || c === 'baguette' || c === 'asscher' || c === 'tablet') return 'corner';
   if (c === 'pear') return [90, 205, 335, 20, 160];

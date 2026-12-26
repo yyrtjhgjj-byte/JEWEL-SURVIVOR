@@ -1,11 +1,11 @@
 // 木星の錫：雷雲に立ち、両手で握った大きな稲妻を頭の上から突き下ろす王
-import { D2R, Scene, paint, path, glow, ink, css, tone, rng, lerp, lock, fbm, gem, shade, solid, maskOf } from './kit.js';
+import { D2R, Scene, paint, path, glow, ink, css, rng, lerp, lock, fbm, gem } from './kit.js';
 import { Rig, V, form, seam, cuff } from './rig.js';
 import { grip } from './parts.js';
 import { head3, scalp } from './human.js';
-import { suit, sigil, gloss, from, both, M } from './planet.js';
+import { suit, sigil, gloss, from } from './planet.js';
 
-const SN = ['#0a1018', '#46586a', '#9ab0bc', '#e6f2f2', '#ffffff'], VI = ['#0a0420', '#2e1a72', '#5a3cc0', '#a48af4', '#ece4ff'], GD = ['#1c0c02', '#7a4408', '#d89a2c', '#ffe08a', '#fffbe0'], HR = ['#1a2230', '#5c6c80', '#acbccc', '#eef6fa', '#ffffff', '#ffffff'], EL = ['#7a4a00', '#ffb81a', '#ffec6a', '#fffcd0', '#ffffff'], CL = ['#05060f', '#1a2240', '#3c4a78', '#8494c4', '#dce6ff'];
+const VI = ['#0a0420', '#2e1a72', '#5a3cc0', '#a48af4', '#ece4ff'], GD = ['#1c0c02', '#7a4408', '#d89a2c', '#ffe08a', '#fffbe0'], HR = ['#1a2230', '#5c6c80', '#acbccc', '#eef6fa', '#ffffff', '#ffffff'], EL = ['#7a4a00', '#ffb81a', '#ffec6a', '#fffcd0', '#ffffff'], CL = ['#05060f', '#1a2240', '#3c4a78', '#8494c4', '#dce6ff'];
 export function iuppiter() {
   const C = { robe: VI, dark: ['#060218', '#1c1050', '#3a2490', '#7a64d8', '#d8ccff'], trim: GD, skin: ['#0e141c', '#4c5c6c', '#a0b0b8', '#eaf0ec', '#ffffff'], rim: '#ffe88a', tex: gloss(0.05, 7) };
   const S = new Scene(), r = rng(9), R = new Rig({ yaw: -32, pitch: 8, k: 78, c: [540, 560], at: [0, 3.4, 0], eye: 20 }), { robe, skin, flesh, foot, chestM, waist } = suit(S, R, C);
@@ -22,7 +22,7 @@ export function iuppiter() {
   flesh([[0.45, 3.3, 0.0, 0.5], [0.95, 2.3, 0.1, 0.42], [1.25, 1.7, 0.05, 0.33], [1.5, 1.0, -0.4, 0.32], [1.7, 0.45, -0.7, 0.19]], 0.86, [...seam([[1.0, 2.1, 0.5], [1.25, 1.7, 0.4], [1.3, 1.5, 0.36]], 0.06, -0.14), ...seam([[1.5, 1.35, 0.1], [1.65, 0.9, -0.15]], 0.05, -0.12)]); foot([1.74, 0.24, -0.72], [22, -8, 0], 0.72, 0.84, -1, GD);
   flesh([[-0.4, 3.3, 0.2, 0.52], [-0.85, 2.6, 1.05, 0.44], [-1.0, 2.05, 1.5, 0.34], [-1.1, 1.25, 1.35, 0.33], [-1.15, 0.6, 1.2, 0.195]], 0.98, [...seam([[-0.85, 2.4, 1.5], [-0.98, 2.1, 1.82], [-1.02, 1.8, 1.8]], 0.06, -0.14), ...seam([[-1.3, 1.6, 1.6], [-1.3, 1.1, 1.55]], 0.05, -0.12)]); foot([-1.16, 0.4, 1.2], [-14, -6, 0], 0.76, 0.98, 1, GD);
   // ---- 稲妻と、握る両手の位置
-  const A = [-0.95, 7.55, 1.15], B = [0.5, 7.95, 0.5], dv = V.norm([-0.8, -0.34, 0.56]), nw = V.norm(V.cross(dv, R.view())), sg = R.p(...V.add(A, nw))[1] < R.p(...A)[1] ? 1 : -1, at = (d, w = 0) => V.add(V.add(A, dv, d), nw, w * sg), B2 = at(-1.55);
+  const A = [-0.95, 7.55, 1.15], dv = V.norm([-0.8, -0.34, 0.56]), nw = V.norm(V.cross(dv, R.view())), sg = R.p(...V.add(A, nw))[1] < R.p(...A)[1] ? 1 : -1, at = (d, w = 0) => V.add(V.add(A, dv, d), nw, w * sg), B2 = at(-1.55);
   // 髪は腕より奥
   const H = R.sub(W([-0.06, 2.64, 0.46]), 0, -8, -3, 0.57);
   scalp(S, H, HR, [[106, 22, 2.6, 0.5, 0.36], [90, 20, 2.0, 0.44, 0.5]], { arc: [-50, 230], wind: [0.9, 0.1], up: 0.3, out: 0.5, back: 0.6, curl: 0.55, wave: 1.8, seed: 4, line: '#28344a', lw: 1.8 });

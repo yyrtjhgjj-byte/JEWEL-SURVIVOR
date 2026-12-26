@@ -3,7 +3,7 @@ import { D2R, Scene, paint, horn, glow, ink, css, tone, clamp, rng, fbm, curve, 
 import { Rig, V, form, seam } from './rig.js';
 import { fin, slimy } from './parts.js';
 
-const SH = ['#0a0208', '#3c0c2a', '#94305c', '#ee7c9c', '#fff0f0'], UN = ['#100408', '#5a2438', '#b86a7a', '#f4b8b0', '#fff8f0'], WG = ['#08020c', '#3a1244', '#8a3a7c', '#e08ab8', '#ffe8f4'], HD = ['#0a0414', '#34145a', '#8a3ab0', '#f07ad0', '#fff0ff'], CP = ['#1a0408', '#7a1424', '#d83a34', '#ff9a5a', '#fff0c8'], STM = ['#1c1008', '#6a5038', '#c8a880', '#fff0d0', '#ffffff'], MT = ['#06080c', '#2a3440', '#7a8898', '#d0dce8', '#ffffff'], BR = ['#4a1024', '#b04864', '#f09aa8', '#ffd0cc', '#ffffff'], RIM = '#ffb0e8';
+const SH = ['#0a0208', '#3c0c2a', '#94305c', '#ee7c9c', '#fff0f0'], WG = ['#08020c', '#3a1244', '#8a3a7c', '#e08ab8', '#ffe8f4'], HD = ['#0a0414', '#34145a', '#8a3ab0', '#f07ad0', '#fff0ff'], CP = ['#1a0408', '#7a1424', '#d83a34', '#ff9a5a', '#fff0c8'], STM = ['#1c1008', '#6a5038', '#c8a880', '#fff0d0', '#ffffff'], MT = ['#06080c', '#2a3440', '#7a8898', '#d0dce8', '#ffffff'], BR = ['#4a1024', '#b04864', '#f09aa8', '#ffd0cc', '#ffffff'], RIM = '#ffb0e8';
 export function migoqueen() {
   const S = new Scene(), r = rng(37), R = new Rig({ yaw: -32, pitch: 5, k: 66, c: [535, 470], at: [0, 0.6, 0], eye: 14 });
   const skin = (x, f, C, g = 1) => { paint(x, f, C, { gain: g, rim: RIM, rimA: 0.7, tex: (X, Y) => (fbm(X * 0.05, Y * 0.05) - 0.5) * 0.36 + (fbm(X * 0.18, Y * 0.18) - 0.5) * 0.18 }); wet(x, f, { dir: f.dir, n: 160, min: 0.62, len: 12, w: 2.2, col: '#fff0f4', a: 0.55 }); };

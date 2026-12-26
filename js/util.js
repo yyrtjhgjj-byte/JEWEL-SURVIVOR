@@ -1,4 +1,4 @@
-// 小さな便利関数たち
+// 小さな便利関数：乱数・確率の引き方・画面の書き換え（setHTML）・画像の先読み（imgUrl）
 export const TAU = Math.PI * 2;
 export const rand = (a = 1, b) => (b === undefined ? Math.random() * a : a + Math.random() * (b - a));
 export const randi = (a, b) => Math.floor(rand(a, b + 1));
@@ -35,7 +35,7 @@ export function fmtShort(n) {
 }
 
 // 確率 p の抽選を n 回して、当たった回数。回数が多いときは 1 回ずつ引かず、正規分布で近似する（100 万回でもすぐ返る）
-export function binom(n, p) {
+function binom(n, p) {
   if (n <= 0 || p <= 0) return 0;
   if (p >= 1) return n;
   const v = n * p * (1 - p);
@@ -75,10 +75,6 @@ export const ease = {
     return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
   },
   outCubic: (t) => 1 - Math.pow(1 - t, 3),
-  outElastic: (t) => {
-    if (t === 0 || t === 1) return t;
-    return Math.pow(2, -10 * t) * Math.sin((t * 10 - 0.75) * ((2 * Math.PI) / 3)) + 1;
-  },
 };
 
 // 色ユーティリティ
@@ -128,7 +124,7 @@ function patchAttrs(o, n) {
   for (const at of [...n.attributes]) if (o.getAttribute(at.name) !== at.value) o.setAttribute(at.name, at.value);
 }
 // 描き直し：作り直さず、変わったところだけ書き換える（img を作り直すと iPhone で一瞬消えてチラつく）
-export function patch(dst, src) {
+function patch(dst, src) {
   const a = dst.childNodes, b = src.childNodes;
   let i = 0;
   for (; i < b.length; i++) {

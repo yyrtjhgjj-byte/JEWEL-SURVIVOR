@@ -1,7 +1,5 @@
-// =====================================================================
-//  BGM の楽譜（js/chip.js で鳴らす）
-//  旋律は MML で手で書き、伴奏（アルペジオ・ベース・持続音）は和音の名前から作る
-// =====================================================================
+// BGM の楽譜と楽器の音色（js/chip.js で鳴らす）
+// 旋律は MML で手で書き、伴奏（アルペジオ・ベース・持続音）は和音の名前から作る
 
 // ---------------------------------------------------------------- 音色
 export const INST = {
@@ -215,7 +213,7 @@ export function bass(chords, tpl, { lo = 33, hi = 52, near = true } = {}) {
 
 // 持続音：和音の 3 度か 7 度のうち、前の音にいちばん近いものを lo〜lo+11 から選ぶ（なめらかな内声）
 // len は 1 小節の長さ（4 拍子なら '1'、3 拍子なら '2.'）。1 小節に 2 つの和音なら半分ずつ
-export function pads(chords, { lo = 64, len = '1', start = null } = {}) {
+function pads(chords, { lo = 64, len = '1', start = null } = {}) {
   let prev = start === null ? lo + 6 : start;
   const half = { 1: '2', '2.': '4.' };
   return barsOf(chords).map((cs) => cs.map((c) => {
@@ -261,7 +259,7 @@ export function blocks(chords, { lo = 55, n = 3, rh = ['1'], rh2 = ['2'] } = {})
 }
 
 // ギターの刻み（第5章）。tpl は 1 小節の型：X 開放の和音（根音・5 度・オクターブ）  x 手のひらで消した刻み  r 休み（後ろに長さ）
-export function chug(chords, tpl, { lo = 37 } = {}) {
+function chug(chords, tpl, { lo = 37 } = {}) {
   const toks = tpl.trim().split(/\s+/).map((t) => ({ k: t[0], len: t.slice(1), t: (192 / parseInt(t.slice(1), 10)) * (t.endsWith('.') ? 1.5 : 1) }));
   const total = toks.reduce((a, t) => a + t.t, 0);
   let on = '';
@@ -286,7 +284,7 @@ const WAVE = [2, 3, 4, 5, 6, 5, 4, 3, 2, 3, 4, 5, 6, 7, 6, 5];
 const RISE = [0, 1, 2, 3, 1, 2, 3, 4, 2, 3, 4, 5, 3, 4, 5, 6];
 
 // ---------------------------------------------------------------- 曲
-// chords は小節ごとの和音（旋律の確かめ用。tools/test/chip-check.js）。melody は旋律のチャンネルの id
+// chords は小節ごとの和音（旋律の確かめ用。tools/test/songs.js）。melody は旋律のチャンネルの id
 // 曲は初めて使うとき（SONGS.名前 を読んだとき）に組み立てる。起動のときに全曲を組み立てると、その分だけ起動が遅れる
 export const SONGS = {};
 function song(name, make) {
@@ -5228,7 +5226,7 @@ song('draco', () => {
   const HEAD = 'o5 e8 b8 > e4 d8 < b8 > d8 e8 |';
   const F4 = 'v15 w4 w4 w4 w4 |', K16 = `${rep('v15 w8 v12 w16 w16 ', 4)}|`, K32 = `${rep('v15 w16 v11 w16 w16 w16 ', 4)}|`;
   const S24 = 'r4 v15 s4 r4 s4 |', SK = 'r8 v13 s8 r8 s8 r8 s8 r8 s8 |', SF = 'r4 v14 s4 v12 s16 s16 s16 s16 v13 t16 t16 m16 f16 |', SFF = 'v13 s8 s16 s16 s8 s16 s16 v14 t16 t16 t16 t16 m16 m16 f16 f16 |';
-  const OB = 'v12 h8 o8 h8 o8 h8 o8 h8 o8 |', OBC = 'v14 c8 v12 o8 h8 o8 h8 o8 h8 o8 |', HD = 'v12 h16 h16 v14 o8 v12 h16 h16 v14 o8 v12 h16 h16 v14 o8 v12 h16 h16 v14 o8 |', HDC = 'v14 c8 o8 v12 h16 h16 v14 o8 v12 h16 h16 v14 o8 v12 h16 h16 v14 o8 |';
+  const OBC = 'v14 c8 v12 o8 h8 o8 h8 o8 h8 o8 |', HD = 'v12 h16 h16 v14 o8 v12 h16 h16 v14 o8 v12 h16 h16 v14 o8 v12 h16 h16 v14 o8 |', HDC = 'v14 c8 o8 v12 h16 h16 v14 o8 v12 h16 h16 v14 o8 v12 h16 h16 v14 o8 |';
   const H8 = 'v13 o8 v11 h8 v13 o8 v11 h8 v13 o8 v11 h8 v13 o8 v11 h8 |', HCR = 'v14 c4 v13 o8 v11 h8 v13 o8 v11 h8 v13 o8 v11 h8 |', O4 = 'v14 o4 o4 o4 o4 |', O4C = 'v15 c4 v14 o4 o4 o4 |', CC = 'v14 c4 v13 o4 v14 c4 v13 o4 |';
   SONGS.draco = {
     bpm: 168,

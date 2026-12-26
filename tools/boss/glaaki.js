@@ -1,5 +1,5 @@
 // グラーキ：湖の底の主。金属のとげを逆立てた巨大な蛞蝓が身を起こし、三つの目で見下ろす
-import { D2R, Scene, paint, horn, BONE, glow, ink, path, css, tone, mix, clamp, lerp, rng, fbm, curve, tentacle } from './kit.js';
+import { Scene, paint, horn, BONE, path, mix, clamp, lerp, rng, fbm, curve } from './kit.js';
 import { Rig, V, form, seam } from './rig.js';
 import { slimy, eyes, spikes } from './parts.js';
 

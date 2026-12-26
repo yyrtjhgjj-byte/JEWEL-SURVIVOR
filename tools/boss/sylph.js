@@ -1,5 +1,5 @@
 // 風の精シルフ：蜻蛉の翅で宙に浮き、手のひらから息を吹いてつむじ風を送る
-import { D2R, Scene, paint, path, glow, ink, css, tone, mix, rng, lerp, gem, curve, fbm, noise, horn } from './kit.js';
+import { Scene, paint, path, glow, ink, css, tone, mix, lerp, gem, fbm, noise } from './kit.js';
 import { Rig, V, form, seam, cuff } from './rig.js';
 import { head3, scalp } from './human.js';
 import { stream } from './water.js';
@@ -8,7 +8,7 @@ import { suit, from } from './planet.js';
 const AR = ['#0a2a36', '#3a8a92', '#9ae0d4', '#e4fff4', '#ffffff'], HR = ['#08302c', '#2a8a70', '#7cdcae', '#d0ffe0', '#ffffff', '#ffffff'], GR = ['#04201a', '#1c6a4c', '#54b888', '#b8f4cc', '#ffffff'], SV = ['#1c3040', '#7a98a8', '#d4e8ec', '#ffffff', '#ffffff'], LF = ['#0a2a08', '#2a7a24', '#7ac83a', '#d8f88a', '#fbffe0'], RIM = '#c8fff0';
 export function sylph() {
   const C = { robe: ['#062824', '#2a7a72', '#7accb8', '#d8fff0', '#ffffff'], dark: ['#0a1c34', '#2a4a8a', '#6a98d0', '#c0e4fa', '#ffffff'], trim: SV, skin: ['#0a2a2a', '#3a8074', '#8ac4a8', '#d0f2d2', '#ffffff'], rim: RIM, tex: (X, Y) => (fbm(X * 0.06, Y * 0.06) - 0.5) * 0.06 };
-  const S = new Scene(), r = rng(71), R = new Rig({ yaw: -48, pitch: 6, k: 76, c: [560, 500], at: [0, 2.9, 0], eye: 20 }), { robe, flesh, foot, palm, chestF } = suit(S, R, C);
+  const S = new Scene(), R = new Rig({ yaw: -48, pitch: 6, k: 76, c: [560, 500], at: [0, 2.9, 0], eye: 20 }), { robe, flesh, foot, palm, chestF } = suit(S, R, C);
   glow(S.x, 500, 430, 460, '#8affd8', 0.28);
   // 風の線
   const gust = (l, w, a, g = 1) => stream(S, l.map(([X, Y, q]) => [X, Y, Math.max(1.2, w * q)]), AR, { seed: (l[0][0] + l[0][1]) | 0, gain: g, ol: 2.4, sh: 0.3 });

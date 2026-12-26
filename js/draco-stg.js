@@ -1,12 +1,9 @@
-// =====================================================================
-//  赤い竜の第 1 形態（第5章 STAGE 30）：ゲヘナ・ドラゴンの姿のまま、縦の STG のボスのように撃つ（ユーザーの指定）。
-//  撃っている間は止まり（弾幕がきれいな形で出る）、技の終わりがけに、撃ちながら次の場所へ動く（同じ所に居続けては避けられない。draco.js の stepOne）。技は段ごとに 2 つ（js/draco.js の PLAN）。1 つの技は 9〜11 秒続く。
-//  弾は敵弾（g.ebullets）の stg（絵の種類）。この形態の間は自機が小さくなり（g.duel.mini）、当たり判定もその大きさ（HIT）。絵は drawStg が描く
-// =====================================================================
+// 赤い竜（STAGE 30）の第 1 形態：ゲヘナ・ドラゴンの姿のまま、縦の STG のボスのように撃つ（ユーザーの指定）
+// 撃っている間は止まり（弾幕がきれいな形で出る）、技の終わりがけに、撃ちながら次の場所へ動く（同じ所に居続けては避けられない。draco.js の stepOne）。技は段ごとに 2 つ（js/draco.js の PLAN）。1 つの技は 9〜11 秒続く。
+// 弾は敵弾（g.ebullets）の stg（絵の種類）。この形態の間は自機が小さくなり（g.duel.mini）、当たり判定もその大きさ（HIT）。絵は drawStg が描く
 import { TAU, rand, pick } from './util.js';
 import { audio } from './audio.js';
-import { bakedArt, softSprite } from './render.js';
-import { save } from './save.js';
+import { bakedArt } from './render.js';
 import { thinOf } from './veil.js';
 
 // 弾の種類ごとの、自機の中心から当たるまでの距離と、絵の半分の大きさ
@@ -177,7 +174,7 @@ function shape(kind, z) {
   void z;
   return P;
 }
-export function stgSprite(kind, col, z) {
+function stgSprite(kind, col, z) {
   return bakedArt(`stg${kind}${col}`, HALF[kind], z, (x) => {
     const [c, d] = COL[col], P = shape(kind), big = kind === 'big', R = { dot: 7.4, rice: 9, orb: 12, big: 30, star: 11 }[kind];
     const h = x.createRadialGradient(0, 0, R * 0.7, 0, 0, HALF[kind]); h.addColorStop(0, `${c}aa`); h.addColorStop(0.5, `${c}33`); h.addColorStop(1, `${c}00`); x.fillStyle = h; x.fillRect(-HALF[kind], -HALF[kind], HALF[kind] * 2, HALF[kind] * 2);

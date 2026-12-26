@@ -1,6 +1,4 @@
-// =====================================================================
-//  絵：ぜんぶ コードで かく（宝石のアイコンだけは、js/gem-gl.js の計算で書き出した画像）
-// =====================================================================
+// 絵：敵・自機・アイテム・アイコンの描画と使い回し（宝石のアイコンだけは書き出した画像）
 import { ENEMY_ART, drawEnemyArt, drawHalo } from './enemy-art.js';
 import { clearSerpent } from './serpent.js';
 import { BOSS_ART, bossPic, bossFrame, bossFrames, bossRoom, drawBossPic, loadBossArt } from './boss-art.js';
@@ -207,7 +205,7 @@ export function drawGem(ctx, r, g, cutOverride) {
 
 // ------------------------------------------------------------------ キャッシュ
 const gemCache = new Map();
-export function gemSprite(id, size = 32, cutOverride) {
+function gemSprite(id, size = 32, cutOverride) {
   const idKey = typeof id === 'string' ? id : (id._k || (id._k = JSON.stringify(id)));
   const key = idKey + ':' + size + ':' + (cutOverride || '');
   let c = gemCache.get(key);
@@ -812,7 +810,7 @@ export function setEnemyImg(im, type, r, col, old) {
 }
 // 旧グラ（js/enemy-old.js）は、使うときに読み込む
 let oldArt = null;
-export const loadOldEnemyArt = async () => { oldArt = oldArt || (await import('./enemy-old.js')); };
+const loadOldEnemyArt = async () => { oldArt = oldArt || (await import('./enemy-old.js')); };
 let fillTimer = 0;
 export async function fillEnemyIcons(root) {
   clearTimeout(fillTimer);
@@ -1043,7 +1041,7 @@ export function drawPlayer(ctx, p, time, gemId, z = ctx.getTransform().a, k = 1)
 }
 
 // ------------------------------------------------------------------ アイテム
-export const XP_TIERS = [
+const XP_TIERS = [
   { min: 0, gem: { color: '#4da3ff', light: '#d6ebff', dark: '#1a4fa0', cut: 'round' }, size: 9 },
   { min: 5, gem: { color: '#27d98a', light: '#c9ffe6', dark: '#0a6a3c', cut: 'round' }, size: 11 },
   { min: 20, gem: { color: '#ff3d6e', light: '#ffc6d6', dark: '#8a0028', cut: 'round' }, size: 13 },

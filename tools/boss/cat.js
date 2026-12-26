@@ -1,5 +1,5 @@
 // 猫の仲間（虎・獅子）の体と頭。骨格は立体（rig.js）で、1 単位は頭の幅の半分
-import { W, D2R, Scene, tubes, addBumps, shade, paint, path, flow, fur, bands, overlay, feather, horn, BONE, glow, ink, css, tone, mix, lerp, clamp, sstep, hair, rng, curve, lock } from './kit.js';
+import { W, D2R, tubes, addBumps, shade, paint, path, flow, fur, bands, overlay, feather, horn, BONE, glow, ink, css, tone, mix, lerp, clamp, hair, rng, curve, lock } from './kit.js';
 import { V, crease } from './rig.js';
 
 // F 体、WH 腹や口元の白い毛、ST 縞、WG 羽、EY 目（芯・中・縁）、NS 鼻
@@ -58,7 +58,7 @@ export function tail(S, R, pts, o = {}) {
 
 // 頭。R は首の先の座標系（原点は頭の中心、z が鼻先）。jaw は口の開き（度）
 export function head(S, R, o = {}) {
-  const J = R.sub([0, -0.22, 0.02], 0, -(o.jaw ?? 30)), u = R.u(0, 0, 0.6) / 80, px = (v) => v * u, plain = o.plain, both = (f) => { const s = R.p(-0.5, 0, 0)[3] < R.p(0.5, 0, 0)[3]; f(s ? -1 : 1); f(s ? 1 : -1); };
+  const J = R.sub([0, -0.22, 0.02], 0, -(o.jaw ?? 30)), u = R.u(0, 0, 0.6) / 80, px = (v) => v * u, plain = o.plain;
   const mir = (l, s) => l.map((q) => [q[0] * s, ...q.slice(1)]);
   const gd = (list) => list.flatMap(([a, v]) => [R.d(a, v), R.d(mir([a], -1)[0], mir([v], -1)[0])]);
   // ---- 下あご

@@ -1,53 +1,24 @@
-// 古いセーブの再現：育ったセーブから項目を 1 つずつ欠けさせて読み込み（移行も通す）、全画面を開いて短いランまで通す
-// 使い方：node tools/test/fuzz-save.js   （PART=1/4 のように分けて並べて回せる。セーブに項目を足したら回す。経営の内部の項目は migrateBiz が見るので欠けさせない）
-const { chromium } = require('playwright');
-const BASE = process.env.BASE || 'http://localhost:8123';
+// 欠けたセーブ：育ったセーブから項目を 1 つずつ欠けさせて読み込み（移行も通す）、全画面を開いて短いランまで通す
+//@ manual: 10 分（セーブに項目を足したとき。PART=1/4 のように分けて並べられる）
+// 経営の中の項目は migrateBiz2 が見るので、欠けさせない
+const { here, hear, launch } = require('../lib.js');
+const BASE = here();
 (async () => {
-  const browser = await chromium.launch();
+  const browser = await launch('fast');
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
   const perr = [];
-  page.on('pageerror', (e) => perr.push(e.message + ' @ ' + String(e.stack || '').split('\n').slice(1, 3).join(' | ').replace(/http:\/\/localhost:8123/g, '')));
-  page.on('console', (m) => { if (m.type() === 'error' && !/WebGL|swiftshader|GPU stall|Failed to load resource/i.test(m.text())) perr.push('console.error: ' + m.text().replace(/http:\/\/localhost:8123/g, '').slice(0, 300)); });
+  hear(page, (m) => perr.push(m));
   page.on('dialog', (d) => d.dismiss().catch(() => {}));
   await page.goto(BASE + '/');
   await page.waitForFunction(() => window.__save);
   // 育ったセーブを作る
   const base = await page.evaluate(async () => {
-    const { todayStr } = await import('/js/util.js');
-    const D = await import('/js/data.js');
-    const A = await import('/js/atelier.js');
-    const { STAGES } = await import('/js/stages.js');
-    const { persist } = await import('/js/save.js');
-    const UI = await import('/js/ui.js');
-    const s = window.__save;
-    s.login = { last: todayStr(), days: 9 };
-    s.coins = 5e8; s.totalCoins = 6e8; s.dust = 300000;
-    s.rough = { shard: 200, rough: 200, large: 100, mystic: 60 };
-    for (const st of STAGES) s.stages[st.id] = { cleared: true, heat: 6, best: 420 };
-    s.chaosOpen = true; s.chaosRec = { wastes: { cleared: true, best: 420 } };
-    s.bossRush = { wastes: 7, finale1: 3 };
-    for (const id of D.CHAR_IDS) s.unlocked[id] = true;
-    for (const it of D.SHOP) s.upgrades[it.id] = it.max;
-    s.upgrades2 = {}; for (const it of D.UPPER_SHOP) s.upgrades2[it.id] = it.max;
-    s.upperShop = true;
-    s.shopPaid = { front: 100000, upper: 5000000 };
-    for (const id of (A.COLLECTION_IDS || Object.keys(D.GEMS))) s.jewels[id] = { n: 40, best: 4, ct: 6.1, have: 40 };
-    s.beasts = { ruby: 2, sapphire: 1 };
-    for (const a of D.ACHIEVEMENTS.slice(0, 40)) s.achievements[a.id] = true;
-    for (const id of D.WEAPON_IDS) { s.seen.weapons[id] = true; s.seen.evos[id] = true; }
-    for (const id of D.PASSIVE_IDS) s.seen.passives[id] = true;
-    for (const id of Object.keys(D.ENEMIES)) { s.seen.enemies[id] = true; s.kills[id] = 50; }
-    s.stats = { runs: 80, kills: 200000, clears: 60, gacha: 300, polished: 500, polishSS: 12, runCoins: 4000000 };
-    s.best = { time: 900, kills: 5000, level: 60, damage: 9e8, coins: 80000 };
-    s.rank = { lv: 20, xp: 100 };
-    s.artSel = 'grail'; s.endless = true; s.hyper = true; s.chaos = true; s.heatSels = { wastes: 3 };
-    s.trainCfg = { target: 'dummy', stage: 3, crowdHp: 1500, low: false, chaos: true, w: [{ id: 'ruby', lv: 8, evo: true, lb: 3 }], p: [{ id: 'topaz', lv: 5, lb: 1 }] };
-    // アクセサリー：各レア度をまぜて持たせ、2 か所に着ける
-    const GC = await import('/js/gear-core.js'), GE = await import('/js/gear.js');
-    GE.addGear(Array.from({ length: 24 }, (_, i) => GC.rollGear(Object.keys(D.GEMS).filter((id) => id !== 'philos'), 3, 6, { rank: 1 + (i % 6) })));
-    for (const k of ['ring', 'ear']) s.gear.on[k] = s.gear.list.find((x) => x.s === k).i;
-    s.gear.six = true;
-    s.rushLoadout = { w: ['ruby', 'opal'], p: ['topaz'] };
+    const { persist } = await import('/js/save.js'), UI = await import('/js/ui.js'), s = window.__save;
+    await (await import('/tools/test/rich.mjs')).rich(s, { upper: true });
+    Object.assign(s, {
+      shopPaid: { front: 100000, upper: 5000000 }, artSel: 'grail', endless: true, hyper: true, chaos: true, heatSels: { wastes: 3 }, rushLoadout: { w: ['ruby', 'opal'], p: ['topaz'] },
+      trainCfg: { target: 'dummy', stage: 3, crowdHp: 1500, low: false, chaos: true, w: [{ id: 'ruby', lv: 8, evo: true, lb: 3 }], p: [{ id: 'topaz', lv: 5, lb: 1 }] },
+    });
     persist();
     // いくつかの画面を一度開いて、その画面が作るデータ（経営・オークション・スロット・伝説）を入れる
     (await import('/js/biz-ui.js')).showBiz();
@@ -94,7 +65,7 @@ const BASE = process.env.BASE || 'http://localhost:8123';
         const M = await import('/js/menu.js');
         const AT = await import('/js/atelier-ui.js');
         const app = UI.getApp();
-        const visit = async (label, f) => { try { await f(); await sleep(8); } catch (e) { errs.push(label + ': ' + String(e && e.stack || e).split('\n').slice(0, 3).join(' | ').replace(/http:\/\/localhost:8123/g, '')); } };
+        const visit = async (label, f) => { try { await f(); await sleep(8); } catch (e) { errs.push(label + ': ' + String(e && e.stack || e).split('\n').slice(0, 3).join(' | ').replace(/http:\/\/localhost:\d+/g, '')); } };
         await visit('import', () => { S.replaceSave(data); app.migrateSave(); });
         const s = window.__save;
         await visit('title', () => UI.showTitle());
@@ -148,7 +119,8 @@ const BASE = process.env.BASE || 'http://localhost:8123';
     for (const e of all) { const key = e.replace(/\d{3,}/g, '#').slice(0, 300); if (!found.has(key)) found.set(key, []); found.get(key).push(name); }
     if (++n % 25 === 0) console.log(`  ${n}/${mine.length} … ${found.size} kinds so far`);
   }
-  for (const [k, names] of found) console.log(`x${names.length} ${k}\n     when: ${names.slice(0, 8).join(', ')}`);
-  console.log(`save fuzz: ${mine.length} mutations, ${found.size} kinds of problems`);
+  for (const [k, names] of found) console.log(`NG ×${names.length} ${k}\n     欠けた項目：${names.slice(0, 8).join('、')}`);
   await browser.close();
+  console.log(found.size ? `NG ${found.size} 種類（${mine.length} 通り中）` : `ok ${mine.length} 通り`);
+  process.exit(found.size ? 1 : 0);
 })();

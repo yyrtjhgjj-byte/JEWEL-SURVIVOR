@@ -1,12 +1,10 @@
-// =====================================================================
-//  ニーズヘッグ（第5章 STAGE 29）：二幕の戦い。原典でだれにも倒されず、世界の終わりのあと、羽に死者を乗せてまた飛んでくる竜（『巫女の予言』66）。
-//  一幕「根の底」：世界樹の根に巻きついて、かじる。かじるリズムがそのまま攻撃になる（段 0 かじる・飛びかかる、段 1 蛇の群れ・毒の奔流）。
-//  幕間：一幕の体力が尽きると根が断たれ、世界が燃えて海に沈み、朝が来る。大鷲が自機をさらって空へ上がる（e.nd.cut）。
-//  二幕「朝の空」：大鷲の背で、昇ってきた竜と戦う（段 2 羽ばたき・死者の列、段 3 急降下・羽の嵐）。道中で捕まえたリスの数だけ、大鷲の羽の矢が増える。
-//  決着：大鷲が竜を貫き、死者が光になって羽を離れ、竜は雲の下の闇へ沈む（nid-scene.js。最後の一行「いまや沈まねばならぬ」）。
-//  体は節 e.nd.Q（頭から尾へ）。根に巻く形・浮かぶ形へは寄せ、飛びかかるときは道（e.nd.P）を頭が進んで、体があとを追う。
-//  e.nd.c いましている技、e.nd.lv 段
-// =====================================================================
+// ニーズヘッグ（第5章 STAGE 29）：二幕の戦い。原典でだれにも倒されず、世界の終わりのあと、羽に死者を乗せてまた飛んでくる竜（『巫女の予言』66）。
+// 一幕「根の底」：世界樹の根に巻きついて、かじる。かじるリズムがそのまま攻撃になる（段 0 かじる・飛びかかる、段 1 蛇の群れ・毒の奔流）。
+// 幕間：一幕の体力が尽きると根が断たれ、世界が燃えて海に沈み、朝が来る。大鷲が自機をさらって空へ上がる（e.nd.cut）。
+// 二幕「朝の空」：大鷲の背で、昇ってきた竜と戦う（段 2 羽ばたき・死者の列、段 3 急降下・羽の嵐）。道中で捕まえたリスの数だけ、大鷲の羽の矢が増える。
+// 決着：大鷲が竜を貫き、死者が光になって羽を離れ、竜は雲の下の闇へ沈む（nid-scene.js。最後の一行「いまや沈まねばならぬ」）。
+// 体は節 e.nd.Q（頭から尾へ）。根に巻く形・浮かぶ形へは寄せ、飛びかかるときは道（e.nd.P）を頭が進んで、体があとを追う。
+// e.nd.c いましている技、e.nd.lv 段
 import { TAU, rand, randi, pick, chance } from './util.js';
 import { audio } from './audio.js';
 import { AI } from './enemies.js';
@@ -51,7 +49,7 @@ const shot = (g, e, x, y, a, v, kind, o) => g.ebullets.push({ x, y, vx: Math.cos
 
 // ---------------------------------------------------------------- 体の形
 // 根：絵の置き場所と、かじる所
-export const rootAt = (A, b) => ({ x: (A.x0 + A.x1) / 2, y: A.y0 - 30 * b, S: 460 * b });
+const rootAt = (A, b) => ({ x: (A.x0 + A.x1) / 2, y: A.y0 - 30 * b, S: 460 * b });
 function coilPath(A, b) {
   const R = rootAt(A, b), gx = R.x + R.S * 0.075, gy = R.y + R.S * 0.47, P = [[gx + 104 * b, gy + 4 * b], [gx + 140 * b, gy + 2 * b], [gx + 170 * b, gy - 26 * b], [gx + 158 * b, gy - 66 * b]], back = [0, 0, 0, 0];
   // 根のまわりを、奥・手前と回りながら上へ
@@ -85,7 +83,7 @@ let open = false;
 export function sky(g) { open = true; const d = g.duel; if (d.decor.length) d.decor0 = d.decor; d.decor = []; }
 
 // 体を進める
-export function moveBody(g, e, dt) {
+function moveBody(g, e, dt) {
   const n = e.nd, b = big(e), T = now(g);
   if (n.pose === 'path') {
     n.u += n.pv * dt;
@@ -405,7 +403,7 @@ function curtain(g, e, rout) {
   window.addEventListener('pointerdown', tap);
 }
 function stepCut(g, e, dt) {
-  const n = e.nd, c = n.cut, p = g.player, A = g.duel.arena, b = big(e), once = (k, at, fn) => { if (c.t >= at && !c.done[k]) { c.done[k] = true; if (!c.tap) fn(); } };
+  const n = e.nd, c = n.cut, p = g.player, A = g.duel.arena, once = (k, at, fn) => { if (c.t >= at && !c.done[k]) { c.done[k] = true; if (!c.tap) fn(); } };
   c.t = c.tap ? CUT.end : c.t + dt;
   const t = c.t;
   e.invulnT = 0.3; e.asleep = true; p.iT = Math.max(p.iT, 0); g.ebullets.length = 0;
@@ -467,7 +465,7 @@ export function wings(ctx, I, x, y, a, k, spread, f, dead = 0, al = 1) {
   ctx.restore();
 }
 // 体を貼る。from〜to の節だけ。帯は尾から頭へ向かう並びなので、逆順にして渡す
-export function drawTube(ctx, g, Q, b, i0, i1, I, back = null) {
+function drawTube(ctx, g, Q, b, i0, i1, I, back = null) {
   const stp = SP * b, L = [];
   for (let i = N - 1; i >= 0; i--) { const q = Q[i], a = Q[Math.max(0, i - 1)], c = Q[Math.min(N - 1, i + 1)]; L.push([q[0], q[1], Math.atan2(a[1] - c[1], a[0] - c[0])]); }
   const w = wid(b), o = { step: stp, flip: false };
@@ -478,11 +476,11 @@ export function drawTube(ctx, g, Q, b, i0, i1, I, back = null) {
   for (let i = i0; i <= i1 + 1; i++) { const on = i <= i1 && back(i); if (on && s < 0) s = Math.max(i0, i - 1); if (!on && s >= 0) { run(s, Math.min(i1, i)); s = -1; } }
   return L;
 }
-export function topHead(ctx, I, Q, b) { const a = Math.atan2(Q[0][1] - Q[2][1], Q[0][0] - Q[2][0]); if (I.head) headAt(ctx, I.head, [Q[0][0], Q[0][1], a], [0.2, 0.5], 0, (HW * b) / 0.14, flipFor(a), V); }
+function topHead(ctx, I, Q, b) { const a = Math.atan2(Q[0][1] - Q[2][1], Q[0][0] - Q[2][0]); if (I.head) headAt(ctx, I.head, [Q[0][0], Q[0][1], a], [0.2, 0.5], 0, (HW * b) / 0.14, flipFor(a), V); }
 function faceAt(ctx, g, I, x, y, b, roar, tilt = 0, al = 1) { const im = I.face[roar > 0.3 ? 1 : 0], S = 440 * b; if (!im) return; ctx.save(); ctx.globalAlpha *= al; ctx.translate(x, y); ctx.rotate(tilt); ctx.drawImage(im, -S * 0.5, -S * 0.3, S, S); ctx.restore(); }
 
 // 根と、巻きついた体（一幕）
-export function drawCoil(ctx, g, e, I, al = 1, drop = 0) {
+function drawCoil(ctx, g, e, I, al = 1, drop = 0) {
   const n = e.nd, b = big(e), A = g.duel.arena, R = rootAt(A, b), fr = n.snap !== undefined ? 2 : n.lv ? 1 : 0, q = n.snap === undefined ? 0 : Math.min(1, (now(g) - n.snap) / 1.1), sh = n.bite * Math.sin(now(g) * 60) * 3 * b, B = (i) => n.C.B[Math.min(i, n.C.B.length - 1)];
   const free = n.pose === 'path', near = (i) => { const c = n.C.Q[Math.min(i, n.C.Q.length - 1)]; return Math.hypot(n.Q[i][0] - c[0], n.Q[i][1] - c[1]) < 60 * b; }, back = (i) => !free && B(i) && near(i), front = (i) => !back(i);
   ctx.globalAlpha = al;
@@ -532,7 +530,7 @@ export function eagleAt(ctx, I, x, y, k, o = {}) {
   ctx.restore(); ctx.globalAlpha = 1;
 }
 // 大鷲と、その背の自機（鷲は自機の下に描く）
-export function drawEagle(ctx, g, I, k = 1, al = 1) {
+function drawEagle(ctx, g, I, k = 1, al = 1) {
   const p = g.player, d = g.duel, T = now(g), dt = Math.min(0.05, Math.max(0, T - (d.eck ?? T))); d.eck = T;
   d.ex = d.ex ?? p.x; const vx = dt > 0 ? (p.x - d.ex) / dt : d.evx || 0; d.ex = p.x; d.evx = (d.evx || 0) + (vx - (d.evx || 0)) * 0.12;
   ctx.globalAlpha = 0.28 * al; ctx.fillStyle = '#041018'; ctx.beginPath(); ctx.ellipse(p.x + 26, p.y + 64, 112 * k, 26 * k, 0, 0, TAU); ctx.fill(); ctx.globalAlpha = 1;
@@ -684,7 +682,7 @@ export function drawSouls(ctx, g, L) {
 }
 // 幕間の竜と鷲
 function drawCut(ctx, g, e, I) {
-  const n = e.nd, t = n.cut.t, A = g.duel.arena, b = big(e);
+  const n = e.nd, t = n.cut.t, A = g.duel.arena;
   if (t < CUT.dark) { drawCoil(ctx, g, e, I, 1 - smooth(span(t, CUT.fire + 0.6, CUT.sea + 0.4))); return; }
   if (t < CUT.dawn) return;
   // 大鷲が下から自機をさらう

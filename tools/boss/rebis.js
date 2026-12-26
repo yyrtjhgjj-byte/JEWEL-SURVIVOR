@@ -1,6 +1,6 @@
 // レビス：太陽の王と月の女王が一つの体で立つ。王は剣を突き出し、女王は杯を掲げる。f は 0 日の頭が起きている・1 月の頭・2 両方
-import { D2R, Scene, paint, path, horn, glow, gem, ink, lock, css, tone, mix, clamp, lerp, rng, fbm, cloth, solid, shade, maskOf, GOLD } from './kit.js';
-import { Rig, V, form, seam, cuff } from './rig.js';
+import { D2R, Scene, paint, path, glow, gem, ink, lock, css, clamp, lerp, fbm, cloth, solid, shade, maskOf } from './kit.js';
+import { Rig, V, form, seam } from './rig.js';
 import { grip } from './parts.js';
 import { head3, scalp, crown } from './human.js';
 import { use, wing } from './cat.js';
@@ -8,7 +8,7 @@ import { use, wing } from './cat.js';
 const AU = ['#1a0802', '#7a3a06', '#d8921e', '#ffdc78', '#fffbe0'], AG = ['#080a1c', '#3a4678', '#94a4d8', '#dfe8ff', '#ffffff'], RD = ['#120208', '#5a0a18', '#b41e24', '#ee6a3c', '#ffd09a'], BL = ['#040418', '#161a58', '#3a42b0', '#8a94f0', '#e4e8ff'];
 const KS = ['#2a0c04', '#8a4414', '#e09a40', '#ffdc9a', '#fff8e0'], QS = ['#10102c', '#525c92', '#a8b4e0', '#e8eeff', '#ffffff'], FIRE = ['#3a0802', '#b83204', '#ff8a14', '#ffd84a', '#fffce0'], HAIR = ['#0c0e2a', '#3c4688', '#98a8e4', '#e4ecff', '#ffffff'];
 export function rebis(f = 0) {
-  const day = f !== 1, night = f !== 0, S = new Scene(), R = new Rig({ yaw: -22, pitch: 9, k: 66, c: [519, 575], at: [0, 3.0, 0], eye: 14 }), r = rng(6), both = (g) => [-1, 1].flatMap(g);
+  const day = f !== 1, night = f !== 0, S = new Scene(), R = new Rig({ yaw: -22, pitch: 9, k: 66, c: [519, 575], at: [0, 3.0, 0], eye: 14 }), both = (g) => [-1, 1].flatMap(g);
   // 体のまんなかの線。左（絵の左）が金、右が銀
   const mid = R.l([[0, 7, 0.4], [0, 5, 0.6], [0, 3.6, 0.7], [0, 2, 0.9], [0.1, 0, 1.4]]), cx = (Y) => { for (let i = 1; i < mid.length; i++) if (Y <= mid[i][1]) return lerp(mid[i - 1][0], mid[i][0], clamp((Y - mid[i - 1][1]) / (mid[i][1] - mid[i - 1][1]))); return mid[mid.length - 1][0]; };
   const duo = (a, b) => (X, Y) => (X < cx(Y) ? a : b);

@@ -1,4 +1,4 @@
-// 戦利品の絵の書き出し（tools/loot-bake.html から使う）。n 枚を重ねて、背景の透けた 1 枚にする
+// 戦利品の絵の書き出し（tools/bake.html から使う）。n 枚を重ねて、背景の透けた 1 枚にする
 import { OBJS, fragOf } from './shader.js';
 import { TEX } from './tex.js';
 const VS = '#version 300 es\nvoid main() { vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2); gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0); }';

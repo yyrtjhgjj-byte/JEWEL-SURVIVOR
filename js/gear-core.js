@@ -1,11 +1,9 @@
-// =====================================================================
-//  アクセサリー（指輪・首飾り・耳飾り）の中身：レア度の抽選・効果・合計・泉。画面は gear.js。
-//  Node の tools/test/gear-sim.js からも動かす（ここでは何も import しない）
-// =====================================================================
+// アクセサリー（指輪・首飾り・耳飾り）の中身：レア度の抽選・効果・合計・泉。画面は gear.js。
+// Node の tools/measure/gear.js からも動かす（ここでは何も import しない）
 export const GEAR_SLOTS = ['ring', 'neck', 'ear'];
 export const GEAR_SLOT_NAME = { ring: '指輪', neck: '首飾り', ear: '耳飾り' };
 // 金属の色。見た目だけの違い（ユーザーの指定）
-export const GEAR_METALS = ['gold', 'silver'];
+const GEAR_METALS = ['gold', 'silver'];
 // 持てる数。超えた分は、レア度の低いものから泉へ落ちる
 export const GEAR_MAX = 300;
 
@@ -29,7 +27,7 @@ export const GEAR_FX = {
 };
 const FX_IDS = Object.keys(GEAR_FX).filter((k) => !GEAR_FX[k].off);
 // レア度 1〜6：w 出やすさ、n 効果の数、k 値の大きさ、lo 値の下限（上限を 1 として）、drop 泉に投げたときに増える恵み
-export const GEAR_RANKS = [
+const GEAR_RANKS = [
   { w: 40, n: 1, k: 0.2, lo: 0.55, drop: 1 },
   { w: 30, n: 2, k: 0.34, lo: 0.55, drop: 3 },
   { w: 19, n: 3, k: 0.5, lo: 0.55, drop: 10 },

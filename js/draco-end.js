@@ -1,9 +1,8 @@
-// =====================================================================
-//  赤い竜の決着（hurl）。筋は、ヨハネの黙示録 12 章 7〜9 節（天の戦いと墜落）と 20 章 1〜3 節（鎖で縛り、底知れぬ所に投げ込み、封印する）。
-//  あがく竜に、自機が天へ光を放つ → 天が開き、六つの翼の剣と、光の軍勢が降りる → 光が頭を 1 つずつ撃ち、頭になっていた竜の幻が離れて昇っていく
-//  → 剣が胸を貫く → 竜が天から投げ落とされ、雲を破って地に激突する → 光の鎖が縛り、開いた淵へ引きずり込む → 闇の中で七対の目が消え、封印が閉じる → 落とされた星が空へ帰り、夜が明ける。
-//  ゲームを止めて流し、2 回目からは「スキップ」を出す（save.seen.dracoEnd。仕組みは nid-scene.js の play）。時刻は曲（dracoend。150 BPM）の小節に合わせる
-// =====================================================================
+// 赤い竜の決着（hurl）
+// 筋は、ヨハネの黙示録 12 章 7〜9 節（天の戦いと墜落）と 20 章 1〜3 節（鎖で縛り、底知れぬ所に投げ込み、封印する）。
+// あがく竜に、自機が天へ光を放つ → 天が開き、六つの翼の剣と、光の軍勢が降りる → 光が頭を 1 つずつ撃ち、頭になっていた竜の幻が離れて昇っていく
+// → 剣が胸を貫く → 竜が天から投げ落とされ、雲を破って地に激突する → 光の鎖が縛り、開いた淵へ引きずり込む → 闇の中で七対の目が消え、封印が閉じる → 落とされた星が空へ帰り、夜が明ける。
+// ゲームを止めて流し、2 回目からは「スキップ」を出す（save.seen.dracoEnd。仕組みは nid-scene.js の play）。時刻は曲（dracoend。150 BPM）の小節に合わせる
 import { TAU, rand, pick } from './util.js';
 import { audio } from './audio.js';
 import { softSprite, starSprite, bakedArt } from './render.js';
@@ -172,7 +171,7 @@ const seal = (line) => bakedArt(`dracoseal${line}`, SEAL_R + 8, 1, (x) => {
   // まんなかに剣
   x.fillStyle = line ? gold : '#241814'; x.beginPath(); x.arc(0, 0, 50, 0, TAU); if (!line) x.fill(); x.fillStyle = gold; x.beginPath(); x.moveTo(-5, -20); x.lineTo(5, -20); x.lineTo(4, 34); x.lineTo(0, 44); x.lineTo(-4, 34); x.closePath(); x.fill(); x.fillRect(-20, -25, 40, 6); x.fillRect(-3, -42, 6, 18); x.beginPath(); x.arc(0, -43, 6, 0, TAU); x.fill(); x.lineWidth = 3; for (const s of [-1, 1]) for (const k of [-0.5, 0, 0.5]) { x.beginPath(); x.moveTo(s * 7, -14); x.quadraticCurveTo(s * 26, -18 + k * 26, s * 42, -8 + k * 44); x.stroke(); }
 });
-export function drawSeal(ctx, x, y, k, rot, glow, T) {
+function drawSeal(ctx, x, y, k, rot, glow, T) {
   const b = seal(0), l = seal(1), h = b.half * k;
   ctx.save(); ctx.translate(x, y); ctx.scale(1, 0.62); ctx.rotate(rot);
   ctx.drawImage(b, -h, -h, h * 2, h * 2); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = Math.min(1, glow); ctx.drawImage(l, -h, -h, h * 2, h * 2); if (glow > 0.5) { ctx.globalAlpha = (glow - 0.5) * 0.8; ctx.drawImage(l, -h * 1.02, -h * 1.02, h * 2.04, h * 2.04); }

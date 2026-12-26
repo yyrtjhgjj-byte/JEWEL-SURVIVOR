@@ -1,7 +1,7 @@
 // ファフニール：黄金の上に寝そべるうちに竜になった男。翼も腕もない大蛇（『ファーヴニルの歌』は飛ばず這う蛇 ormr、「荒野の蛇」lyngormr と書く）。
 // 鱗に金貨と腕輪が食い込んでいる。コマ 0 ふだん、1 恐怖の兜（ægishjálmr）をかぶる、2 黄金と鱗の間が燠のように赤く燃える（glóðrauða fé「燠の如く赤き財」）。
 // 這うときの絵（真上から）は fafnircrawl：0〜2 頭、3・4 まっすぐな胴（端から端まで。走る道に沿って細切りで貼る）
-import { D2R, W, Scene, canvas, paint, path, poly, horn, glow, css, mix, tone, lerp, clamp, rng, ink, curve, scales, gem, shade, maskOf } from './kit.js';
+import { D2R, W, Scene, canvas, paint, path, horn, glow, css, tone, clamp, rng, ink, curve, gem } from './kit.js';
 import { Rig, V, form, seam } from './rig.js';
 import { scaly, spikes } from './parts.js';
 import { dragonHead, plates } from './dragon.js';
@@ -105,8 +105,7 @@ function helm(S, H, G, near) {
 const stud = (S, f, G, n, sd) => { const r = rng(sd), L = []; for (let i = 0; i < 6000 && L.length < n; i++) { const x = 40 + r() * 920, y = 40 + r() * 920, q = (y | 0) * W + (x | 0); if (f.M[q] > 0.5 && f.L[q] > 0.3 && f.M[q - 14] > 0.5 && f.M[q + 14] > 0.5 && !L.some((p) => Math.hypot(p[0] - x, p[1] - y) < 24)) L.push([x, y, r()]); } S.layer((x) => { for (const [a, b, k] of L) coin(x, a, b, 8 + k * 4, 0.5 + k * 0.4, k * 3, 0.5 + 0.25 * k, G); }, { ol: 1.6, sh: 0.5, shB: 4 }); };
 
 export function fafnir(f = 0) {
-  const S = new Scene(), R = rig(), r = rng(7), hot = f === 2, G = hot ? EMB : GOLD, C = hot ? HOT : SC, rim = hot ? '#ff7a30' : RIM;
-  const skin = (x, m, g = 1) => { paint(x, m, C, { gain: g * 0.7, rim }); scales(x, m, { size: 6.4, gap: 6, cols: () => C, dir: m.dir, rim, gain: g }); };
+  const S = new Scene(), R = rig(), hot = f === 2, G = hot ? EMB : GOLD, C = hot ? HOT : SC, rim = hot ? '#ff7a30' : RIM;
   glow(S.x, 520, 560, 470, hot ? '#ff5a1a' : '#c8881c', hot ? 0.5 : 0.36);
   // ---- 山の奥と上
   hoard(S, R, G, 1500, (x, z) => z < 3.2, { seed: 3, lum: hot ? 0.1 : 0 });

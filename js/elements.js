@@ -1,7 +1,5 @@
-// =====================================================================
-//  属性：攻撃が当たったときに抽選して、敵に状態異常を付ける（オマケ程度の効果）
-//  同じ属性の宝石（武器・チャームどちらも 1 と数える）を揃えると、効果量と効果時間が伸びる
-// =====================================================================
+// 属性：命中したときの状態異常と、宝石ごとの属性（オマケ程度の効果）
+// 同じ属性の宝石（武器・チャームどちらも 1 と数える）を揃えると、効果量と効果時間が伸びる
 import { WEAPONS, PASSIVES } from './data.js';
 import { chance } from './util.js';
 
@@ -154,7 +152,7 @@ export function touchMul(g, e) {
 }
 
 // 草の回復（毎秒の上限つき）
-export function grassHeal(g, v) {
+function grassHeal(g, v) {
   const cap = GRASS_HEAL_CAP * g.elemMul.grass;
   g.grassBudget = Math.min(cap, g.grassBudget ?? cap);
   const h = Math.min(v, g.grassBudget);

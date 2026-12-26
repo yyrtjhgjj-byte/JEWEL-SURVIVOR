@@ -1,23 +1,22 @@
-// =====================================================================
-//  秘宝の絵（すべてコードで描く）
-//  drawArtifact(ctx, id, size) … 原点を中心に、一辺 size の正方形に収まるように描く。
-//  内部では -50〜50 の座標で描いて拡大縮小する。
-// =====================================================================
-const TAU = Math.PI * 2;
+// 秘宝の絵（すべてコードで描く）
+// drawArtifact(ctx, id, size) … 原点を中心に、一辺 size の正方形に収まるように描く。
+// 内部では -50〜50 の座標で描いて拡大縮小する。
+// 小道具は、工房のアイコン（shop-art.js）も使う
+export const TAU = Math.PI * 2;
 
-function glow(ctx, color, blur) { ctx.shadowColor = color; ctx.shadowBlur = blur; }
-function noGlow(ctx) { ctx.shadowBlur = 0; }
-function lin(ctx, x0, y0, x1, y1, stops) {
+export function glow(ctx, color, blur) { ctx.shadowColor = color; ctx.shadowBlur = blur; }
+export function noGlow(ctx) { ctx.shadowBlur = 0; }
+export function lin(ctx, x0, y0, x1, y1, stops) {
   const g = ctx.createLinearGradient(x0, y0, x1, y1);
   stops.forEach(([o, c]) => g.addColorStop(o, c));
   return g;
 }
-function rad(ctx, x, y, r0, r1, stops) {
+export function rad(ctx, x, y, r0, r1, stops) {
   const g = ctx.createRadialGradient(x, y, r0, x, y, r1);
   stops.forEach(([o, c]) => g.addColorStop(o, c));
   return g;
 }
-function star(ctx, x, y, s, color = '#fff') {
+export function star(ctx, x, y, s, color = '#fff') {
   ctx.save();
   ctx.fillStyle = color;
   glow(ctx, color, s * 1.5);
@@ -31,7 +30,7 @@ function star(ctx, x, y, s, color = '#fff') {
   ctx.restore();
 }
 // 小さなカット宝石（多角形＋ハイライト）
-function gemlet(ctx, x, y, r, c, light, dark, n = 6) {
+export function gemlet(ctx, x, y, r, c, light, dark, n = 6) {
   ctx.save();
   ctx.translate(x, y);
   glow(ctx, c, r * 1.2);

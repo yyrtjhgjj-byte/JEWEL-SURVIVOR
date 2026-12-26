@@ -1,12 +1,10 @@
-// =====================================================================
-//  ラードーン（第5章 STAGE 27）：黄金の林檎の木に巻きつく、百の頭の大蛇。囲いの真ん中から動かないので、まわりを回って戦う。
-//  首が伸びて噛みつき、しばらく伸びきったまま戻れない。その間の頭が弱点（HP を本体と共有する的 ladonhead）。
-//  声（弾）は 4 種類。「百の頭を持ち、ありとあらゆる声を使った」（アポロドーロス）。中身は、同じ百の頭を持つ父テューポーンの声
-//  （『神統記』829〜835 行：雄牛・獅子・子犬・シューという音）から。
-//  「眠りに負けず、目を閉じない」（ヒュギーヌス）ので、2 段目から光る目が自機を追う。見つかると噛みつかれる。
-//  3 段目は夜になり、星をつなぐ線が走る（女神が星にした「りゅう座」。形は本物の星の位置から）。倒すと、星座になって空へ昇る。
-//  技は e.nd.c（いましている技）と e.nd.s（同時に走らせる技）、伸びている首は e.nd.N、段は e.nd.lv（0〜2）
-// =====================================================================
+// ラードーン（第5章 STAGE 27）：黄金の林檎の木に巻きつく、百の頭の大蛇。囲いの真ん中から動かないので、まわりを回って戦う。
+// 首が伸びて噛みつき、しばらく伸びきったまま戻れない。その間の頭が弱点（HP を本体と共有する的 ladonhead）。
+// 声（弾）は 4 種類。「百の頭を持ち、ありとあらゆる声を使った」（アポロドーロス）。中身は、同じ百の頭を持つ父テューポーンの声
+// （『神統記』829〜835 行：雄牛・獅子・子犬・シューという音）から。
+// 「眠りに負けず、目を閉じない」（ヒュギーヌス）ので、2 段目から光る目が自機を追う。見つかると噛みつかれる。
+// 3 段目は夜になり、星をつなぐ線が走る（女神が星にした「りゅう座」。形は本物の星の位置から）。倒すと、星座になって空へ昇る。
+// 技は e.nd.c（いましている技）と e.nd.s（同時に走らせる技）、伸びている首は e.nd.N、段は e.nd.lv（0〜2）
 import { TAU, rand, pick } from './util.js';
 import { audio } from './audio.js';
 import { AI } from './enemies.js';
@@ -14,7 +12,7 @@ import { BOSS_ART, bossPic } from './boss-art.js';
 import { softSprite, starSprite } from './render.js';
 import { inBeam, warnLine } from './gimmick-kit.js';
 import { rubble } from './rubble.js';
-import { DRAGON, descend, coinRain, turn } from './duel.js';
+import { DRAGON, descend, coinRain, turn, castPlan } from './duel.js';
 
 // 絵の上の位置（画像の幅を 1 とした値。tools/boss/ladon.js の ladonSpots）
 const SPOT = { mouth: [0.435, 0.379] };
@@ -192,15 +190,7 @@ AI.ladon = (g, e, dt, dist, mv) => {
   for (const b of g.ebullets) if (b.orb) { const o = b.orb, a = Math.atan2(b.y - o.y, b.x - o.x), R = Math.max(40, Math.hypot(b.x - o.x, b.y - o.y)), v = 150 * o.w; b.vx = Math.cos(a) * 46 - Math.sin(a) * v; b.vy = Math.sin(a) * 46 + Math.cos(a) * v; if (R > 520) b.life = 0; }
   n.hold = Math.max(0, (n.hold || 0) - dt);
   if (n.hold > 0) return;
-  if (n.s) { n.s.t += dt; if (n.s.t >= 0 && CAST[n.s.k](g, e, n.s, dt)) n.s = null; }
-  if (n.c) { n.c.t += dt; if (CAST[n.c.k](g, e, n.c, dt)) n.c = null; return; }
-  if (n.s) return;
-  n.cd -= dt;
-  if (n.cd > 0) return;
-  const plan = PLAN[n.lv], [cd, k, o] = plan[n.i++ % plan.length];
-  n.cd = cd;
-  n.c = { k, t: 0, i: 0, ...o };
-  if (n.c.also) n.s = { k: n.c.also, t: -0.8, i: 0, ...n.c.ao };
+  castPlan(g, e, CAST, PLAN, dt, 0.8);
 };
 function begin(e, lv) {
   Object.assign(e.nd, { lv, i: 0, c: null, s: null, hold: 0, N: [], heads: e.nd.heads || [] });

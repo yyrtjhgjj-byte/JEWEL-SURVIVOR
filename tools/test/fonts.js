@@ -1,13 +1,13 @@
-// 書体の点検：コードと CSS で名前を出している書体が、全部 index.html で読み込まれているか。
-// 読み込みから外れてもエラーは出ず、端末の標準の書体で出てしまうだけなので、画面を見ても気づきにくい。
-//   node tools/test/fonts.js        （接続先は BASE。悪いところがあれば終了コード 1）
+// 書体：コードと CSS で名前を出している書体・太さが、全部読み込まれているか（外れてもエラーは出ず、端末の書体になるだけなので気づきにくい）
+//@ on: css/*.css index.html js/*.js
+//@ sec: 5
 // 見るもの：
 //  1. 名前を出している書体が、読み込みの一覧（または端末にある書体）に入っているか
 //  2. キャンバスで使う太さが読み込まれているか
 //  3. 読み込みの一覧の書体が本当に届くか（名前の書き間違い・配信元の変更）
 //  4. キャンバスで使う書体が、起動してすぐ使える状態になるか（画面の文字で使わない書体は、先に読み込まないと初めのうち端末の書体になる）
-const { chromium } = require('playwright');
-const BASE = process.env.BASE || 'http://localhost:8123';
+const { here, launch, open, tally } = require('../lib.js');
+const BASE = here();
 // 端末にある書体と、種類だけの指定
 const DEVICE = /^(sans-serif|serif|monospace|system-ui|ui-monospace|-apple-system|inherit|initial|Arial|Hiragino .*|Yu (Gothic|Mincho)|Apple Color Emoji|Noto Color Emoji)$/;
 
@@ -52,9 +52,7 @@ const shorthand = (s) => {
   for (const f in canvas) for (const w in canvas[f]) if (loaded[f] && !loaded[f].includes(w)) bad.push(`「${f}」の太さ ${w} を読み込んでいない：${canvas[f][w]}`);
   for (const f in loaded) if (!used[f]) bad.push(`「${f}」を読み込んでいるが、どこでも使っていない`);
 
-  const b = await chromium.launch();
-  const p = await (await b.newContext({ serviceWorkers: 'block' })).newPage();
-  await p.goto(BASE + '/');
+  const b = await launch(), p = await open(b);
   // 起動しただけの状態で、キャンバスの書体が届くのを待つ（届かなければ 6 秒であきらめる）
   const ready = await p.evaluate(async (want) => {
     const ok = (f) => [...document.fonts].some((x) => x.family.replace(/["']/g, '') === f && x.status === 'loaded');
@@ -75,7 +73,8 @@ const shorthand = (s) => {
 
   console.log(`読み込み：${Object.entries(loaded).map(([f, w]) => `${f}（${w.join('・')}）`).join('、')}`);
   console.log(`キャンバス：${Object.entries(canvas).map(([f, w]) => `${f}（${Object.keys(w).join('・')}）`).join('、')}`);
-  bad.forEach((x) => console.log('NG', x));
-  console.log(bad.length ? `NG ${bad.length} 件` : 'ok 書体は全部読み込まれている');
-  process.exit(bad.length ? 1 : 0);
+  const T = tally();
+  for (const x of bad) T.ok(x, false);
+  T.ok('書体は全部読み込まれている', !bad.length);
+  T.end();
 })();

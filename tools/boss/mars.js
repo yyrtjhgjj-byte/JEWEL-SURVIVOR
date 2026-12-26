@@ -1,5 +1,5 @@
 // 火星の鉄：丸い盾を前に、剣を肩の上へ引いて、盾の縁ごしに切っ先を向ける戦の王
-import { D2R, Scene, paint, path, glow, ink, css, tone, rng, lerp, lock, shade, solid, maskOf, fbm, horn, gem, curve } from './kit.js';
+import { D2R, Scene, paint, path, glow, ink, css, tone, rng, lerp, lock, shade, solid, maskOf, fbm, gem } from './kit.js';
 import { Rig, V, form, seam, cuff } from './rig.js';
 import { grip } from './parts.js';
 import { head3 } from './human.js';
@@ -63,7 +63,7 @@ export function mars() {
   {
     const Q = R.sub([-1.65, 4.15, 2.3], 6, 4, 0, 1), rr = 1.36, dome = (k) => 0.42 * (1 - k * k), ring = (k, n = 40) => Array.from({ length: n }, (_, i) => { const a = i / n * 6.2832; return [Math.cos(a) * rr * k, Math.sin(a) * rr * k, dome(k)]; }), u = Q.u(0, 0, 0.3);
     flesh([[...W([-1.02, 1.7, 0.05]), 0.38], [-1.55, 4.5, 1.0, 0.31], [-1.55, 4.25, 1.9, 0.24]], 0.82, seam([[-1.25, 4.7, 0.75], [-1.35, 4.4, 1.2], [-1.4, 4.2, 1.7]], 0.05, -0.15));
-    const P = Q.l(ring(1)), I = Q.l(ring(0.8)), J = Q.l(ring(0.3)), m = shade(solid(maskOf((x) => { path(x, P); x.fill(); }), 15), { soft: 1.8 }), m2 = shade(solid(maskOf((x) => { path(x, I); x.fill(); }), 60), { soft: 2.4 }), m3 = form(Q, [[[0, 0, 0.24, 0.32], [0, 0, 0.32, 0.29]]], { k: 5 });
+    const P = Q.l(ring(1)), I = Q.l(ring(0.8)), m = shade(solid(maskOf((x) => { path(x, P); x.fill(); }), 15), { soft: 1.8 }), m2 = shade(solid(maskOf((x) => { path(x, I); x.fill(); }), 60), { soft: 2.4 }), m3 = form(Q, [[[0, 0, 0.24, 0.32], [0, 0, 0.32, 0.29]]], { k: 5 });
     S.layer((x) => {
       paint(x, m, FE, { gain: 1.02, rim: C.rim, tex: gloss(0.1) }); path(x, I); x.lineWidth = 8; x.strokeStyle = '#08060a'; x.stroke(); paint(x, m2, RD, { gain: 0.9, rim: C.rim, tex: (X, Y) => (fbm(X * 0.03, Y * 0.03) - 0.5) * 0.3 });
       for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283, p = Q.p(Math.cos(a) * rr * 0.9, Math.sin(a) * rr * 0.9, dome(0.9)); x.beginPath(); x.arc(p[0], p[1], u * 0.062, 0, 7); x.fillStyle = css(GD[1]); x.fill(); x.beginPath(); x.arc(p[0] - 1.4, p[1] - 1.4, u * 0.042, 0, 7); x.fillStyle = css(GD[4]); x.fill(); }

@@ -1,37 +1,26 @@
-// ランの総当たり：ステージ × モードをボット（描画なし）で回し、例外・NaN・途中保存からの再開の食い違いを拾う
-// 使い方：PAR=4 node tools/test/fuzz-run.js ruby:wastes opal:void:chaos,heat20 garnet:finale1:rush …
+// でたらめなラン：ステージ × モードを自動プレイで回し、例外・数でない値・途中保存 → 再開の食い違いを拾う
+//@ manual: 1 時間（ruby:wastes のように 1 つずつなら 20 秒）
+// 使い方：PAR=4 node tools/test/fuzz-run.js ruby:wastes opal:void:chaos,heat20 garnet:finale1:rush …（省くと、全ステージとモードをひととおり）
 //   指定は "ジュエル:ステージ:旗"。旗：chaos・hyper・hurry・endless・heatN・nogod（無敵なし）・notrip（再開しない）・
 //   build（進化済みの武器 4 つ）・tN（開始時刻）・long／xlong（ENDLESS を長く）・rush（BOSS モード）・fromN（CHECKPOINT）
-//   ラン中に何度か「途中保存 → 再開」をはさみ、レベル・装備・コイン・ボスが同じかを比べる
-const { chromium } = require('playwright');
-const BASE = process.env.BASE || 'http://localhost:8123';
+const { here, hear, launch, pool } = require('../lib.js');
+const BASE = here();
 const par = +(process.env.PAR || 4);
-const specs = process.argv.slice(2).map((a) => { const [char, stage, flags = ''] = a.split(':'); return { char, stage, flags: flags.split(',').filter(Boolean), tag: a }; });
+const specOf = (a) => { const [char, stage, flags = ''] = a.split(':'); return { char, stage, flags: flags.split(',').filter(Boolean), tag: a }; };
+// 省いたとき：全ステージを、ジュエルとモードを順に変えながら
+const whole = async () => {
+  const { STAGES, FINALE_STAGES } = await import('../../js/stages.js'), { CHAR_IDS } = await import('../../js/data.js'), F = ['', 'chaos', 'hyper,heat20', 'hurry', 'endless,build', 'nogod', 'chaos,heat20,nogod'];
+  return [...STAGES.map((s, i) => `${CHAR_IDS[i % CHAR_IDS.length]}:${s.id}:${F[i % F.length]}`), ...[...STAGES.filter((s) => s.no % 5 === 0), ...FINALE_STAGES].map((s, i) => `${CHAR_IDS[(i * 3) % CHAR_IDS.length]}:${s.id}:rush`)];
+};
 
 async function runOne(browser, spec) {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 });
   const page = await ctx.newPage();
   const errs = [];
-  page.on('pageerror', (e) => errs.push('pageerror: ' + e.message));
-  page.on('console', (m) => { if (m.type() === 'error' && !/WebGL|swiftshader|GPU stall/i.test(m.text())) errs.push('console.error: ' + m.text().slice(0, 300)); });
+  hear(page, (m) => errs.push(m));
   await page.goto(BASE + '/');
   await page.waitForFunction(() => window.__save);
-  await page.evaluate(async () => {
-    const { todayStr } = await import('/js/util.js');
-    const D = await import('/js/data.js');
-    const { STAGES } = await import('/js/stages.js');
-    const { persist } = await import('/js/save.js');
-    const s = window.__save;
-    s.login = { last: todayStr(), days: 1 };
-    for (const st of STAGES) s.stages[st.id] = { cleared: true, heat: 20, best: 420 };
-    s.chaosOpen = true;
-    for (const it of D.SHOP) s.upgrades[it.id] = it.max;
-    s.upgrades2 = {};
-    for (const it of D.UPPER_SHOP) s.upgrades2[it.id] = it.max;
-    s.upperShop = true;
-    for (const id of D.CHAR_IDS) s.unlocked[id] = true;
-    persist();
-  });
+  await page.evaluate(async () => { await (await import('/tools/test/rich.mjs')).rich(window.__save, { upper: true }); (await import('/js/save.js')).persist(); });
   const f = spec.flags;
   const heat = (f.find((x) => x.startsWith('heat')) || 'heat0').slice(4);
   const t0p = f.find((x) => /^t\d+$/.test(x));
@@ -67,7 +56,7 @@ async function runOne(browser, spec) {
       return bad;
     };
   }, [limit, trips, f.includes('rush'), f.includes('xlong')]);
-  let res = null, guard = 0;
+  let guard = 0;
   for (;;) {
     const st = await page.evaluate(async () => {
       const F = window.__F;
@@ -76,7 +65,7 @@ async function runOne(browser, spec) {
       for (let i = 0; i < 1200; i++) {
         g = window.__game;
         if (!g || g.state === 'over' || window.__lastResult) break;
-        if (g.time > end + 150) break;
+        if (!F.rush && g.time > end + 150) break;
         if (F.rush && (g.rushKills >= g.rushOrder.length * F.laps + 1 || g.time > F.rushT)) break;
         try { g.update(1 / 60); } catch (e) { const s = String(e && e.stack || e).split('\n').slice(0, 4).join(' | '); if (F.errs.length < 8 && !F.errs.includes(s)) F.errs.push(`t=${g.time.toFixed(1)} ${s}`); if (F.errs.length >= 8) break; }
         F.n++;
@@ -110,12 +99,12 @@ async function runOne(browser, spec) {
         }
       }
       g = window.__game;
-      const done = !g || g.state === 'over' || !!window.__lastResult || g.time > end + 150 || F.errs.length >= 8 || (F.rush && (g.rushKills >= g.rushOrder.length * 2 + 1 || g.time > 900));
+      const done = !g || g.state === 'over' || !!window.__lastResult || F.errs.length >= 8 || (F.rush ? g.rushKills >= g.rushOrder.length * F.laps + 1 || g.time > F.rushT : g.time > end + 150);
       return { done, t: g ? g.time : -1, state: g && g.state };
     });
     if (st.done || ++guard > 4000) break;
   }
-  res = await page.evaluate(() => {
+  const res = await page.evaluate(() => {
     const F = window.__F, g = window.__game, r = window.__lastResult;
     return { errs: F.errs, nan: F.nan, trips: F.tripLog, maxEn: F.maxEn, maxPr: F.maxPr, maxPk: F.maxPk, t: g ? Math.round(g.time) : -1, lv: g ? g.level : -1, state: g ? g.state : '', cleared: r ? !!r.cleared : g ? !!g.cleared : null, rk: g ? g.rushKills : 0, lbs: g ? g.weapons.reduce((a, w) => a + (w.lbN || 0), 0) : 0 };
   });
@@ -124,26 +113,18 @@ async function runOne(browser, spec) {
 }
 
 (async () => {
-  const browser = await chromium.launch();
-  const q = specs.slice();
+  const browser = await launch('fast'), specs = (process.argv.length > 2 ? process.argv.slice(2) : await whole()).map(specOf);
   let bad = 0;
-  await Promise.all(Array.from({ length: par }, async () => {
-    for (;;) {
-      const s = q.shift();
-      if (!s) return;
-      let r;
-      try { r = await runOne(browser, s); } catch (e) { r = { fatal: String(e.message).slice(0, 300) }; }
-      const tripBad = (r.trips || []).filter((x) => !/ ok$| no-resume$/.test(x));
-      const problem = r.fatal || (r.errs && r.errs.length) || (r.nan && r.nan.length) || tripBad.length || (r.page && r.page.length);
-      if (problem) bad++;
-      console.log(`${problem ? 'NG' : 'ok'} ${s.tag} t=${r.t} lv=${r.lv} state=${r.state} cleared=${r.cleared} rk=${r.rk} lb=${r.lbs} en=${r.maxEn} pr=${r.maxPr} pk=${r.maxPk} trips=${(r.trips || []).length}`);
-      if (r.fatal) console.log('   FATAL ' + r.fatal);
-      for (const e of r.errs || []) console.log('   ERR ' + e);
-      for (const e of r.nan || []) console.log('   NAN ' + e);
-      for (const e of tripBad) console.log('   TRIP ' + e);
-      for (const e of [...new Set(r.page || [])].slice(0, 5)) console.log('   PAGE ' + e);
-    }
-  }));
-  console.log(`done: ${specs.length} runs, ${bad} with problems`);
+  await pool(specs, par, async (s) => {
+    let r;
+    try { r = await runOne(browser, s); } catch (e) { r = { fatal: String(e.message).slice(0, 300) }; }
+    const tripBad = (r.trips || []).filter((x) => !/ ok$| no-resume$/.test(x));
+    const problem = r.fatal || (r.errs && r.errs.length) || (r.nan && r.nan.length) || tripBad.length || (r.page && r.page.length);
+    if (problem) bad++;
+    console.log(`${problem ? 'NG' : 'ok'} ${s.tag} ${r.t} 秒 Lv${r.lv} ${r.state} クリア ${r.cleared} BOSS ${r.rk} 体 敵 ${r.maxEn} 弾 ${r.maxPr} アイテム ${r.maxPk} 再開 ${(r.trips || []).length} 回`);
+    for (const e of [r.fatal, ...(r.errs || []), ...(r.nan || []), ...tripBad, ...[...new Set(r.page || [])].slice(0, 5)].filter(Boolean)) console.log('   ' + e);
+  });
   await browser.close();
+  console.log(bad ? `NG ${bad} 件（${specs.length} 件中）` : `ok ${specs.length} 件`);
+  process.exit(bad ? 1 : 0);
 })();

@@ -1,5 +1,5 @@
 // 火の精サラマンダー：燃える薪の上でとぐろを巻くようにくねる火蜥蜴。つやのある黒い肌に、熾火のように光る斑。尾の先が燃えている
-import { D2R, Scene, paint, path, glow, ink, css, tone, mix, rng, lerp, lock, fbm, noise, cells, wet, clamp, curve } from './kit.js';
+import { D2R, Scene, paint, path, glow, css, tone, mix, rng, lerp, lock, fbm, noise, cells, wet, clamp, curve } from './kit.js';
 import { Rig, V, form, seam } from './rig.js';
 import { eyes } from './parts.js';
 
@@ -34,8 +34,8 @@ export function salamander() {
   leg([[0.15, 0.78, -0.95, 0.36], [1.3, 1.0, -1.35, 0.25], [2.0, 0.3, -0.9, 0.16]], 66, 0.98, 1.05);
   leg([[0.75, 0.84, 1.6, 0.36], [1.75, 1.1, 1.85, 0.25], [2.1, 0.32, 2.6, 0.16]], 20, 1.06, 1.08);
   // ---- 炎：尾の付け根から立ち、先へ行くほど大きい
-  { const all = [...B.slice(1), ...TL.slice(1)], c = curve(all, 10), n = c.length - 1, L = Array.from({ length: 44 }, (_, i) => { const t = lerp(0.5, 0.985, i / 43), q = c[Math.round(t * n)], k = lerp(0.3, 1.5, (t - 0.5) / 0.48); return [R.p(q[0], q[1] + q[3] * 0.9, q[2]), t, k, i]; }), u = R.u(0, 1, 0);
-    for (const [dl, w, lum, sh] of [[1.0, 0.3, 0.46, 0], [0.62, 0.22, 0.64, 3]]) S.layer((x) => { for (const [p, t, k, i] of L.slice().sort((a, b) => a[0][3] - b[0][3])) flame(x, [p[0] + (r() - 0.5) * 6, p[1] + 3], -80 + Math.sin(i * 2.3) * 18, u * (0.85 + r() * 0.45) * dl * k, u * w * (0.55 + k * 0.6), 0.55 * Math.sin(i * 1.7), lum + r() * 0.08, i + sh); }, { ol: 2, line: '#3a0802', sh: 0.5, shB: 7 }); }
+  { const all = [...B.slice(1), ...TL.slice(1)], c = curve(all, 10), n = c.length - 1, L = Array.from({ length: 44 }, (_, i) => { const t = lerp(0.5, 0.985, i / 43), q = c[Math.round(t * n)], k = lerp(0.3, 1.5, (t - 0.5) / 0.48); return [R.p(q[0], q[1] + q[3] * 0.9, q[2]), k, i]; }), u = R.u(0, 1, 0);
+    for (const [dl, w, lum, sh] of [[1.0, 0.3, 0.46, 0], [0.62, 0.22, 0.64, 3]]) S.layer((x) => { for (const [p, k, i] of L.slice().sort((a, b) => a[0][3] - b[0][3])) flame(x, [p[0] + (r() - 0.5) * 6, p[1] + 3], -80 + Math.sin(i * 2.3) * 18, u * (0.85 + r() * 0.45) * dl * k, u * w * (0.55 + k * 0.6), 0.55 * Math.sin(i * 1.7), lum + r() * 0.08, i + sh); }, { ol: 2, line: '#3a0802', sh: 0.5, shB: 7 }); }
   { const p = R.p(...TL[7].slice(0, 3)); glow(S.x, p[0], p[1], 110, '#ffb03a', 0.55); }
   // ---- 頭：平たく丸い鼻づら。口の奥で火が燃える
   const H = R.sub([-1.4, 1.42, 2.62], -16, 12, 8, 0.96), J = H.sub([0, -0.14, -0.3], 0, -24), u = H.u(0, 0, 0.6);

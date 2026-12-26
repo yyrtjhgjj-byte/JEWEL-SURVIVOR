@@ -1,5 +1,5 @@
 // 黒化の鴉：髑髏をつかんでうずくまり、翼を外套のように垂らして鳴く大鴉。羽は黒の中に紫と青緑が光る。足もとは黒い泥と骨
-import { D2R, Scene, feather, paint, glow, ink, css, tone, rng, lerp, mix, fbm, horn, drip } from './kit.js';
+import { D2R, Scene, feather, paint, glow, ink, css, lerp, mix, fbm, drip } from './kit.js';
 import { Rig, V, form } from './rig.js';
 import { plume, plumage, foot, birdHead } from './bird.js';
 import { use, wing } from './cat.js';
@@ -8,7 +8,7 @@ import { slimy } from './parts.js';
 
 const C = ['#010106', '#0c0e1e', '#22264a', '#5660a4', '#cfd6ff'], VI = ['#04010c', '#1c0c3a', '#4a2488', '#9a6ae0', '#f0dcff'], TE = ['#01060a', '#08222e', '#12586a', '#48b0b8', '#d4fff8'], BK = ['#030408', '#161a26', '#3c4458', '#8c98ae', '#f0f6ff'], BN = ['#120e0c', '#5a4e40', '#ac9c80', '#ece0c0', '#fffcf0'], MUD = ['#010104', '#0a0a16', '#1c1c34', '#464a78', '#b8c0f0'], RIM = '#9a8aff';
 export function corvus() {
-  const S = new Scene(), r = rng(31), R = new Rig({ yaw: -50, pitch: 9, k: 76, c: [455, 500], at: [0, 0, 0], eye: 18 }), B = R.sub([0, 0, 0], 0, -10, 0);
+  const S = new Scene(), R = new Rig({ yaw: -50, pitch: 9, k: 76, c: [455, 500], at: [0, 0, 0], eye: 18 }), B = R.sub([0, 0, 0], 0, -10, 0);
   // 黒に光る色：場所ごとに紫と青緑へ寄る
   const sheen = (X, Y) => { const n = fbm(X * 0.012 + 5, Y * 0.012); return C.map((c, i) => (n > 0.5 ? mix(c, VI[i], Math.min(1, (n - 0.5) * 5)) : mix(c, TE[i], Math.min(1, (0.5 - n) * 5)))); };
   use({ F: C, WH: C, ST: C, WG: C, EY: ['#fff', '#fff', '#fff'], GEM: null, NS: C });

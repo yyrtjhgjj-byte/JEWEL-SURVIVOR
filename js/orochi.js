@@ -1,13 +1,11 @@
-// =====================================================================
-//  ヤマタノオロチ（第5章 STAGE 28）：囲いの奥に、山のような体。八つの首が、囲いの外から回り込んで門を破ってくる（自機が囲まれる）。
-//  首は 1 本ずつ動かして描くので、いつ数えても 8 本。体力は 4 段に区切り、1 段につき技は 2 つ、首は 2 本ずつ落ちる。
-//  段の終わりは『古事記』の筋のとおり：区切りまで削ると体力が止まり、攻撃がやんで、酒樽が 1 つ落ちてくる。左右の首が自機を狙うので、樽の近くへ誘うと、
-//  首は樽で止まって飲み、酔って眠る（弱点）。眠った首には十拳剣が落ちて、斬り落とす。首が落ちるのはこのときだけ。
-//  斬ったときのダメージは、道中で開けた樽の数で増える（hazards5.js の BREW）。
-//  段 0 首の噛みつきと櫛の歯、段 1 ほおずきの灯と首の薙ぎ、段 2 嵐の中の八本の尾と吸い込み、段 3 首と尾の格子・灯の雨。
-//  段 3 は長く、半分まで削ると、尾に当たった十拳剣の刃が欠けて草薙剣が出る。拾えば決着：剣が次々に斬りつけ（e.nd.rush）、最後の大斬りで倒れる。
-//  e.nd.N 八つの首、e.nd.G 床を走る首と尾、e.nd.c いましている技（s は同時に走らせる技）、e.nd.lv 段、e.nd.fin 段の終わりの流れ。酒樽は g.duel.vats
-// =====================================================================
+// ヤマタノオロチ（第5章 STAGE 28）：囲いの奥に、山のような体。八つの首が、囲いの外から回り込んで門を破ってくる（自機が囲まれる）。
+// 首は 1 本ずつ動かして描くので、いつ数えても 8 本。体力は 4 段に区切り、1 段につき技は 2 つ、首は 2 本ずつ落ちる。
+// 段の終わりは『古事記』の筋のとおり：区切りまで削ると体力が止まり、攻撃がやんで、酒樽が 1 つ落ちてくる。左右の首が自機を狙うので、樽の近くへ誘うと、
+// 首は樽で止まって飲み、酔って眠る（弱点）。眠った首には十拳剣が落ちて、斬り落とす。首が落ちるのはこのときだけ。
+// 斬ったときのダメージは、道中で開けた樽の数で増える（hazards5.js の BREW）。
+// 段 0 首の噛みつきと櫛の歯、段 1 ほおずきの灯と首の薙ぎ、段 2 嵐の中の八本の尾と吸い込み、段 3 首と尾の格子・灯の雨。
+// 段 3 は長く、半分まで削ると、尾に当たった十拳剣の刃が欠けて草薙剣が出る。拾えば決着：剣が次々に斬りつけ（e.nd.rush）、最後の大斬りで倒れる。
+// e.nd.N 八つの首、e.nd.G 床を走る首と尾、e.nd.c いましている技（s は同時に走らせる技）、e.nd.lv 段、e.nd.fin 段の終わりの流れ。酒樽は g.duel.vats
 import { TAU, rand, randi, pick } from './util.js';
 import { audio } from './audio.js';
 import { AI } from './enemies.js';
@@ -16,7 +14,7 @@ import { softSprite, starSprite, bakedArt } from './render.js';
 import { inBeam, warnLine, paintTaru } from './gimmick-kit.js';
 import { vatTip } from './nest-tut.js';
 import { rubble } from './rubble.js';
-import { DRAGON, coinRain, turn, routed, finish, quick } from './duel.js';
+import { DRAGON, coinRain, turn, routed, finish, quick, castPlan } from './duel.js';
 import { HOME, BODY, pose, even, tube, risen, headAt, flipFor } from './neck.js';
 
 // 大きさの基準（e.r がこの値のとき、体の絵の幅が BODY）。囲いの低い画面では小さくする
@@ -159,7 +157,7 @@ function stepVat(g, v, dt) {
   if (v.gone !== undefined) v.gone += dt;
 }
 function stepFin(g, e, dt) {
-  const n = e.nd, p = g.player, d = g.duel, F = field(g, e);
+  const n = e.nd, d = g.duel, F = field(g, e);
   if (!n.fin) {
     if (n.quick) {
       // 最終ボス連戦：酒樽を出さず、区切りまで削れたらすぐ首が落ちる
@@ -492,15 +490,7 @@ AI.orochi = (g, e, dt, dist, mv) => {
   if (!n.N) return;
   n.hold = Math.max(0, (n.hold || 0) - dt);
   if (n.hold > 0 || n.fin) return;
-  if (n.s) { n.s.t += dt; if (n.s.t >= 0 && CAST[n.s.k](g, e, n.s, dt)) n.s = null; }
-  if (n.c) { n.c.t += dt; if (CAST[n.c.k](g, e, n.c, dt)) n.c = null; return; }
-  if (n.s) return;
-  n.cd -= dt;
-  if (n.cd > 0) return;
-  const plan = PLAN[n.lv], [cd, k, o] = plan[n.i++ % plan.length];
-  n.cd = cd;
-  n.c = { k, t: 0, i: 0, ...o };
-  if (n.c.also) n.s = { k: n.c.also, t: -0.7, i: 0, ...n.c.ao };
+  castPlan(g, e, CAST, PLAN, dt, 0.7);
 };
 function begin(e, lv) {
   Object.assign(e.nd, { lv, i: 0, c: null, s: null, hold: 0, heads: e.nd.heads || [], N: null, z: 1 });
@@ -517,7 +507,7 @@ function stop(e) {
 }
 // 段が進む：1 灯、2 雲が湧いて嵐、3 赤く染まる
 function fall(g, e, lv) {
-  const n = e.nd, F = field(g, e), [x, y] = mouth(e);
+  const n = e.nd, [x, y] = mouth(e);
   if (!n.N) return;
   stop(e);
   Object.assign(n, { lv, i: lv === 3 ? 0 : randi(0, 1), hold: 2, cd: 0.2, roar: 1.4, storm: g.clock });
@@ -771,7 +761,7 @@ function river(ctx, x, y, w0, w1, len, t, al) {
 }
 // 自機より上：霧・落ちる頭・寝息・落ちてくる剣・草薙剣
 function over(ctx, g, e) {
-  const n = e.nd, T = g.clock, p = g.player, z = g.zoom * g.dpr;
+  const n = e.nd, T = g.clock, z = g.zoom * g.dpr;
   if (!n.N) return;
   if (n.mode === 'cine' || n.mode === 'air') { const c = g.duel.cine, t = c ? c.t : 1 + (n.t - 0.7) * 1.25; if (t > 2.6) mist(ctx, g, e, Math.min(1, (t - 2.6) / 0.5)); return; }
   mist(ctx, g, e, 1, n.lv === 2);

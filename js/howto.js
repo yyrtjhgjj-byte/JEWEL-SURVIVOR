@@ -1,8 +1,6 @@
-// =====================================================================
-//  遊び方（ホームの HOW TO PLAY と、各画面の ? のヘルプ）。仕様を変えたらここも直す
-//  項目（topic）は見出しごとの小さな塊（part）でできていて、part には文・手順・一覧などを書く
-//  画面の ? は openHelp(項目の id, part の id) で開く（ui.js）
-// =====================================================================
+// 遊び方とヘルプの本文・一覧・つながりの図（仕様を変えたらここも直す）
+// 項目（topic）は見出しごとの小さな塊（part）でできていて、part には文・手順・一覧などを書く
+// 画面の ? は openHelp(項目の id, part の id) で開く（ui.js）
 import { MAX_WEAPONS, MAX_CHARMS, WEAPON_MAX, GACHA_COST, GACHA10_COST, GACHA_BULK, CHARM_LB_MAX, GEMS } from './data.js';
 import { ARTIFACT_MAX, ARTIFACTS } from './artifacts.js';
 import { ELEMENTS, GEM_ELEMENT } from './elements.js';

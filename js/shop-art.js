@@ -1,58 +1,11 @@
-// =====================================================================
-//  工房の強化のアイコン（すべてコードで描く）
-//  drawShopIcon(ctx, id, size) … 原点を中心に、一辺 size の正方形に収まるように描く。
-//  内部では -50〜50 の座標で描いて拡大縮小する（秘宝の絵 artifact-art.js と同じ作り）。
-// =====================================================================
-const TAU = Math.PI * 2;
+// 工房の強化のアイコン（すべてコードで描く）
+// drawShopIcon(ctx, id, size) … 原点を中心に、一辺 size の正方形に収まるように描く。
+// 内部では -50〜50 の座標で描いて拡大縮小する（秘宝の絵 artifact-art.js と同じ作り）。
+import { TAU, glow, noGlow, lin, rad, star, gemlet } from './artifact-art.js';
 
-function glow(ctx, color, blur) { ctx.shadowColor = color; ctx.shadowBlur = blur; }
-function noGlow(ctx) { ctx.shadowBlur = 0; }
-function lin(ctx, x0, y0, x1, y1, stops) {
-  const g = ctx.createLinearGradient(x0, y0, x1, y1);
-  stops.forEach(([o, c]) => g.addColorStop(o, c));
-  return g;
-}
-function rad(ctx, x, y, r0, r1, stops) {
-  const g = ctx.createRadialGradient(x, y, r0, x, y, r1);
-  stops.forEach(([o, c]) => g.addColorStop(o, c));
-  return g;
-}
 function halo(ctx, x, y, r, color) {
   ctx.fillStyle = rad(ctx, x, y, 1, r, [[0, color], [1, 'rgba(0,0,0,0)']]);
   ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill();
-}
-function star(ctx, x, y, s, color = '#fff') {
-  ctx.save();
-  ctx.fillStyle = color;
-  glow(ctx, color, s * 1.5);
-  ctx.beginPath();
-  ctx.moveTo(x, y - s);
-  ctx.quadraticCurveTo(x, y, x + s, y);
-  ctx.quadraticCurveTo(x, y, x, y + s);
-  ctx.quadraticCurveTo(x, y, x - s, y);
-  ctx.quadraticCurveTo(x, y, x, y - s);
-  ctx.fill();
-  ctx.restore();
-}
-// 小さなカット宝石（多角形＋ハイライト）
-function gemlet(ctx, x, y, r, c, light, dark, n = 6) {
-  ctx.save();
-  ctx.translate(x, y);
-  glow(ctx, c, r * 1.2);
-  ctx.fillStyle = lin(ctx, -r, -r, r, r, [[0, light], [0.5, c], [1, dark]]);
-  ctx.beginPath();
-  for (let i = 0; i < n; i++) {
-    const a = -Math.PI / 2 + (i / n) * TAU;
-    ctx[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r);
-  }
-  ctx.closePath();
-  ctx.fill();
-  noGlow(ctx);
-  ctx.fillStyle = 'rgba(255,255,255,0.55)';
-  ctx.beginPath();
-  ctx.moveTo(-r * 0.45, -r * 0.35); ctx.lineTo(0, -r * 0.7); ctx.lineTo(r * 0.1, -r * 0.2); ctx.closePath();
-  ctx.fill();
-  ctx.restore();
 }
 const STEEL = (ctx, x0, x1) => lin(ctx, x0, 0, x1, 0, [[0, '#5b6275'], [0.45, '#e9eefa'], [0.55, '#ffffff'], [1, '#6b7388']]);
 const GOLD = (ctx, x0, x1) => lin(ctx, x0, 0, x1, 0, [[0, '#7a5418'], [0.4, '#f7dd8c'], [0.55, '#fff6cf'], [1, '#8a6020']]);

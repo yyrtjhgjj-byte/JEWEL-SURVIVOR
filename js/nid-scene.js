@@ -1,8 +1,7 @@
-// =====================================================================
-//  ニーズヘッグの決着の演出。流れている間はゲームを止め（game.js の update と render が、g.duel.show に任せる）、自前で描く。
-//  大鷲が光の筋になって竜を貫く → 死者が光になって羽を離れる → 竜が雲をつぎつぎ突き抜けて、雲の下の闇へ沈む → 闇の中で目だけがぼんやり光って、消える
-//  2 回目からは「スキップ」を出す（save.seen.nidEnd）
-// =====================================================================
+// ニーズヘッグの決着の演出
+// 流れている間はゲームを止め（game.js の update と render が、g.duel.show に任せる）、自前で描く。
+// 大鷲が光の筋になって竜を貫く → 死者が光になって羽を離れる → 竜が雲をつぎつぎ突き抜けて、雲の下の闇へ沈む → 闇の中で目だけがぼんやり光って、消える
+// 2 回目からは「スキップ」を出す（save.seen.nidEnd）
 import { TAU, rand, pick } from './util.js';
 import { audio } from './audio.js';
 import { save } from './save.js';
@@ -145,7 +144,7 @@ function finale(M, ctx, F, I, { C, L, low }) {
     const cut = span(t, K.hit, K.hit + 0.5); if (t > K.hit && cut < 1) { ctx.globalCompositeOperation = 'lighter'; for (const [w, c] of [[70, '#ff9a1c'], [30, '#ffd27a'], [11, '#ffffff']]) { ctx.globalAlpha = 1 - cut; ctx.fillStyle = c; const q = w * b * (1 - cut); ctx.beginPath(); ctx.moveTo(n.hx, n.hy - 640); ctx.quadraticCurveTo(n.hx + q, n.hy, n.hx, n.hy + 560); ctx.quadraticCurveTo(n.hx - q, n.hy, n.hx, n.hy - 640); ctx.fill(); if (cut < 0.5) { ctx.beginPath(); ctx.moveTo(n.hx - 330 * b, n.hy + 30); ctx.quadraticCurveTo(n.hx, n.hy + 30 + q * 0.5, n.hx + 330 * b, n.hy + 30); ctx.quadraticCurveTo(n.hx, n.hy + 30 - q * 0.5, n.hx - 330 * b, n.hy + 30); ctx.fill(); } } ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
   }
   // 突き抜けた雲の輪：近い層ほど大きく、早い
-  [0.5, 0.95, 1.4].forEach((d, i) => { const q = span(t, K.fall + d, K.fall + d + 0.85); if (q <= 0 || q >= 1) return; const r0 = [150, 104, 66][i], r = r0 + [300, 190, 110][i] * ease(q), k = smooth(span(t, K.fall + d, K.gulp)), x = mix(n.hx, C.x, smooth(span(t, K.fall, K.fall + d + 0.4))), y = mix(n.hy, C.y, smooth(span(t, K.fall, K.fall + d + 0.4))); for (let j = 0; j < 22; j++) { const a = (j / 22) * TAU + i; puff(ctx, x + Math.cos(a) * r, y + Math.sin(a) * r * 0.8, [86, 72, 60][i] * (1 + 0.36 * Math.sin(j * 5)) * (1 - 0.3 * q), [0.75, 0.55, 0.4][i] * (1 - q)); } });
+  [0.5, 0.95, 1.4].forEach((d, i) => { const q = span(t, K.fall + d, K.fall + d + 0.85); if (q <= 0 || q >= 1) return; const r0 = [150, 104, 66][i], r = r0 + [300, 190, 110][i] * ease(q), x = mix(n.hx, C.x, smooth(span(t, K.fall, K.fall + d + 0.4))), y = mix(n.hy, C.y, smooth(span(t, K.fall, K.fall + d + 0.4))); for (let j = 0; j < 22; j++) { const a = (j / 22) * TAU + i; puff(ctx, x + Math.cos(a) * r, y + Math.sin(a) * r * 0.8, [86, 72, 60][i] * (1 + 0.36 * Math.sin(j * 5)) * (1 - 0.3 * q), [0.75, 0.55, 0.4][i] * (1 - q)); } });
   // 闇の中で光る目
   if (t > K.eyes && t < K.out) glare(ctx, C, span(t, K.eyes, K.out));
   drawSouls(ctx, g, L);

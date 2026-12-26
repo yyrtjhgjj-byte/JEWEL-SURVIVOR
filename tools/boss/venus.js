@@ -1,5 +1,5 @@
 // 金星の銅：大きな貝の玉座に横座りし、手鏡をのぞく女王。緑青の衣が段に垂れ、足もとに薔薇が咲く
-import { D2R, Scene, paint, path, glow, ink, css, tone, rng, lerp, lock, fbm, horn, gem, shade, solid, maskOf, curve, mix, clamp } from './kit.js';
+import { D2R, Scene, paint, path, glow, ink, css, tone, lerp, fbm, gem, curve, mix, clamp } from './kit.js';
 import { Rig, V, form, seam, cuff } from './rig.js';
 import { grip } from './parts.js';
 import { head3, scalp, crown } from './human.js';
@@ -8,7 +8,7 @@ import { suit, sigil, gloss, from } from './planet.js';
 const VD = ['#02100f', '#0c4640', '#2a9080', '#86dcc0', '#eafff4'], GD = ['#1c0c02', '#7a4408', '#d89a2c', '#ffe08a', '#fffbe0'], HR = ['#1a0402', '#5c140a', '#b43c18', '#f08448', '#ffd0a0', '#fff0dc'], RS = ['#24020a', '#8a0c2c', '#e03058', '#ff8aa0', '#ffe4e8'], SH = ['#120503', '#4c1c0e', '#9c4a28', '#dc9260', '#ffe2c0'], PT = ['#04100e', '#164238', '#3a8672', '#92ccb4', '#eafcf0'], LF = ['#041408', '#14481c', '#348a3a', '#8ad07a', '#e4ffd8'];
 export function venus() {
   const C = { robe: VD, dark: ['#020c14', '#0a2c3c', '#1a5c70', '#5cb0bc', '#ccf4f4'], trim: GD, skin: ['#240c06', '#8a4426', '#d88a5c', '#fccba4', '#fff8ec'], rim: '#ffc8a0', tex: gloss(0.04, 7) };
-  const S = new Scene(), r = rng(19), R = new Rig({ yaw: -28, pitch: 9, k: 82, c: [500, 560], at: [0, 3.3, 0], eye: 20 }), { robe, skin, flesh, plate, foot, chestF } = suit(S, R, C);
+  const S = new Scene(), R = new Rig({ yaw: -28, pitch: 9, k: 82, c: [500, 560], at: [0, 3.3, 0], eye: 20 }), { robe, skin, flesh, plate, foot, chestF } = suit(S, R, C);
   glow(S.x, 500, 440, 460, '#ff8a9a', 0.3);
   // 薔薇：外の花びらから内へ、渦に重ねる。p 紙の点・q 大きさ・a 向き
   const rose = (p, q, a0, cols = RS) => S.layer((x) => { for (const [n, k, w, lum] of [[6, 0.62, 0.62, 0.34], [5, 0.44, 0.54, 0.5], [4, 0.27, 0.42, 0.64], [3, 0.12, 0.28, 0.78]]) for (let i = 0; i < n; i++) { const a = a0 + i / n * 6.283 + k * 3, X = p[0] + Math.cos(a) * q * k, Y = p[1] + Math.sin(a) * q * k * 0.82, P = Array.from({ length: 12 }, (_, j) => { const b = j / 12 * 6.283, e = 1 + 0.1 * Math.cos(b * 3 + i); return [X + (Math.cos(b) * Math.cos(a) * 0.74 - Math.sin(b) * Math.sin(a)) * q * w * e, Y + (Math.cos(b) * Math.sin(a) * 0.74 + Math.sin(b) * Math.cos(a)) * q * w * e * 0.86]; }); path(x, P); x.lineWidth = 2.6; x.strokeStyle = css(cols[0]); x.stroke(); const g = x.createRadialGradient(p[0], p[1], 0, X + Math.cos(a) * q * w * 0.5, Y + Math.sin(a) * q * w * 0.5, q * w * 1.2), l = lum - Math.sin(a) * 0.1 - Math.cos(a) * 0.08; g.addColorStop(0, css(tone(cols, l * 0.35))); g.addColorStop(0.6, css(tone(cols, l))); g.addColorStop(1, css(tone(cols, l + 0.24))); x.fillStyle = g; x.fill(); } }, { ol: 2.6, sh: 0.6, shB: 6 });

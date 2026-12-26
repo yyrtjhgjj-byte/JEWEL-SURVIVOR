@@ -3,7 +3,7 @@
 // コマ 0 番人、1 百の首が目を覚ます、2 夜空の色になり、体に星が灯る（りゅう座）。
 // 伸びて噛みつく首（真上から）は ladonneck（首の帯。横は端がつながる）と ladonhead（頭）。0 ふだん・1 星の色
 import { D2R, W, Scene, paint, horn, glow, css, tone, lerp, clamp, rng, curve, fbm } from './kit.js';
-import { Rig, V, form, seam } from './rig.js';
+import { Rig, form, seam } from './rig.js';
 import { scaly, spikes } from './parts.js';
 import { dragonHead, plates } from './dragon.js';
 import { above, wrap } from './fafnir.js';
@@ -15,7 +15,7 @@ const APPLE = ['#3a1c02', '#a86408', '#f2b42a', '#ffe88a', '#fffff0'];
 const rig = () => new Rig({ yaw: 0, pitch: 8, k: 50, c: [500, 640], at: [0, 5, 0], eye: 26 });
 
 // 黄金の林檎
-export function apple(x, px, py, r, lit = 0) {
+function apple(x, px, py, r, lit = 0) {
   x.save(); x.translate(px, py);
   x.beginPath(); x.moveTo(0, -r * 0.72); x.bezierCurveTo(r * 0.5, -r * 1.16, r * 1.16, -r * 0.7, r * 1.02, r * 0.1); x.bezierCurveTo(r * 0.92, r * 0.86, r * 0.36, r * 1.08, 0, r * 0.88); x.bezierCurveTo(-r * 0.36, r * 1.08, -r * 0.92, r * 0.86, -r * 1.02, r * 0.1); x.bezierCurveTo(-r * 1.16, -r * 0.7, -r * 0.5, -r * 1.16, 0, -r * 0.72); x.closePath();
   const g = x.createRadialGradient(-r * 0.36, -r * 0.34, r * 0.06, 0, 0, r * 1.25); g.addColorStop(0, APPLE[4]); g.addColorStop(0.28, APPLE[3]); g.addColorStop(0.62, APPLE[2]); g.addColorStop(1, APPLE[1]);

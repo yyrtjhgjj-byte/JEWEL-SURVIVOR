@@ -1,8 +1,6 @@
-// =====================================================================
-//  赤い竜の体の組み立て：体・翼・首の帯・頭・冠の絵を、1 頭の竜にして描く。首は 1 本ずつ動く。
-//  neck.js だけを使う（ラン中の js/draco.js と、全身の絵の書き出し tools/boss/draco.js の両方が使う）
-//  場所は、体の絵のまんなかを (0, 0)、体の絵の幅を BODY とした長さで書く
-// =====================================================================
+// 赤い竜の体の組み立て：体・翼・首の帯・頭・冠の絵を、1 頭の竜にして描く。首は 1 本ずつ動く。
+// neck.js だけを使う（ラン中の js/draco.js と、全身の絵の書き出し tools/boss/draco.js の両方が使う）
+// 場所は、体の絵のまんなかを (0, 0)、体の絵の幅を BODY とした長さで書く
 import { spine, tube, risen, headAt, flipFor } from './neck.js';
 
 export const BODY = 430;
@@ -29,7 +27,7 @@ export function neckOf(i, x, y, q, o = {}) {
   return spine(B, [B[0] + s * 4 * q, B[1] - H.up * q * ease], [P[0] - Math.cos(a) * d, P[1] - Math.sin(a) * d - 34 * q * ease], P, 9 * q);
 }
 const widOf = (i, q) => { const [a, b] = HEADS[i].w; return (u) => (a + (b - a) * u) * q; };
-export const headSize = (i, q) => (HEADS[i].face ? 262 : 208) * q;
+const headSize = (i, q) => (HEADS[i].face ? 262 : 208) * q;
 // 首の絵
 export function drawNeck(ctx, I, i, L, q, V, al = 1) {
   if (L.length < 3) return;

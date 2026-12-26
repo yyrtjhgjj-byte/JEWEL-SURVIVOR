@@ -1,7 +1,5 @@
-// =====================================================================
-//  追加の敵とボスの行動
-//  mv = { mx, my, spd } を書き換えると移動が変わる
-// =====================================================================
+// 敵とボスの行動・敵の壁
+// mv = { mx, my, spd } を書き換えると移動が変わる
 import { ENEMIES } from './data.js';
 import { TAU, rand, chance } from './util.js';
 import { audio } from './audio.js';
@@ -579,7 +577,7 @@ export const AI = {
         const o = g.spawnEnemy('piper', e.x, e.y);
         o.azOwner = e;
         o.orbI = i;
-        if (i) { o.shareTo = e.pipers[0]; o.hp = o.maxHp = 1e12; }
+        if (i) { o.shareTo = e.pipers[0]; o.hp = o.maxHp = e.pipers[0].maxHp; }
         e.pipers.push(o);
       }
       e.pipers[0].pipeN = n;
@@ -1068,7 +1066,8 @@ export const AI = {
       const o = g.spawnEnemy('aquila', e.x, e.y - e.r);
       o.shareTo = e;
       o.shareMul = 0.5;
-      o.hp = o.maxHp = 1e12;
+      // 大蟇と同じ値にする（桁違いの仮の値だと、仕掛けの割合ダメージが鷲に当たったとき、大蟇が一瞬で倒れる）
+      o.hp = o.maxHp = e.maxHp;
       o.dmg = e.dmg * 0.8;
       e.eagle = o;
       g.fx.burst(e.x, e.y - e.r, '#f4f8ff', 30, 260, 0.7, 12);

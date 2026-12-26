@@ -1,11 +1,9 @@
-// =====================================================================
-//  ラスボスの絵を描く道具（書き出し用。アプリからは読まない）
-//  1. 骨格（太さを持った曲線）や輪郭から、厚みの地図（H）と形（M）を作る：tubes・solid
-//  2. 厚みから面の向きを出し、左上の光で明るさの地図（Lum）を作る：shade
-//  3. 明るさに沿って、毛・羽・鱗・布の筋を 1 本ずつ描く：fur・feather・scales・cloth
-//  4. 部品ごとに 1 枚の層にし、下の層へ影を落とし、黒い輪郭を付けて重ねる：Scene.layer
-//  座標は 0〜1000（500, 500 が敵の中心。敵の半径は 244）
-// =====================================================================
+// ラスボスの絵を描く道具（書き出し用。アプリからは読まない）
+// 1. 骨格（太さを持った曲線）や輪郭から、厚みの地図（H）と形（M）を作る：tubes・solid
+// 2. 厚みから面の向きを出し、左上の光で明るさの地図（Lum）を作る：shade
+// 3. 明るさに沿って、毛・羽・鱗・布の筋を 1 本ずつ描く：fur・feather・scales・cloth
+// 4. 部品ごとに 1 枚の層にし、下の層へ影を落とし、黒い輪郭を付けて重ねる：Scene.layer
+// 座標は 0〜1000（500, 500 が敵の中心。敵の半径は 244）
 export const W = 1000, TAU = Math.PI * 2, D2R = Math.PI / 180;
 export const canvas = (w = W, h = W) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
 export const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
@@ -53,7 +51,7 @@ export function path(x, pts, close = true) {
 export const poly = (x, pts) => { x.beginPath(); for (const q of pts) x.lineTo(q[0], q[1]); x.closePath(); };
 // 位置・大きさ・向き・左右の反転をまとめて変える
 export const place = (pts, x, y, k = 1, a = 0, fx = 1) => { const c = Math.cos(a) * k, s = Math.sin(a) * k; return pts.map((q) => { const u = q[0] * fx, v = q[1], r = q.slice(); r[0] = x + u * c - v * s; r[1] = y + u * s + v * c; return r; }); };
-export const alphaOf = (c) => { const d = c.getContext('2d').getImageData(0, 0, W, W).data, m = new Float32Array(W * W); for (let i = 0; i < m.length; i++) m[i] = d[i * 4 + 3] / 255; return m; };
+const alphaOf = (c) => { const d = c.getContext('2d').getImageData(0, 0, W, W).data, m = new Float32Array(W * W); for (let i = 0; i < m.length; i++) m[i] = d[i * 4 + 3] / 255; return m; };
 export const maskOf = (draw) => { const c = canvas(), x = c.getContext('2d', { willReadFrequently: true }); x.fillStyle = '#fff'; draw(x); return alphaOf(c); };
 export function blur(a, r) {
   // 箱ぼかしを 3 回（ガウスに近い）
@@ -181,7 +179,7 @@ export function bands(list, wk = 1.35) {
 }
 // 毛を植えたあとで、模様をもう一度うすく重ねてはっきりさせる
 export function overlay(x, m, col, a = 0.5) { const im = x.createImageData(W, W), c = hex(col); for (let q = 0; q < m.length; q++) if (m[q]) { im.data[q * 4] = c[0]; im.data[q * 4 + 1] = c[1]; im.data[q * 4 + 2] = c[2]; im.data[q * 4 + 3] = m[q] * 255 * a; } const t = canvas(); t.getContext('2d').putImageData(im, 0, 0); x.save(); x.globalCompositeOperation = 'source-atop'; x.filter = 'blur(1.6px)'; x.drawImage(t, 0, 0); x.restore(); }
-export function ribbonPts(pts, wf, n = 10) {
+function ribbonPts(pts, wf, n = 10) {
   const c = curve(pts, n), A = [], B = [];
   c.forEach((p, i) => { const a = c[Math.max(0, i - 1)], b = c[Math.min(c.length - 1, i + 1)], dx = b[0] - a[0], dy = b[1] - a[1], d = Math.hypot(dx, dy) || 1, w = wf(i / (c.length - 1)); A.push([p[0] - (dy / d) * w, p[1] + (dx / d) * w]); B.push([p[0] + (dy / d) * w, p[1] - (dx / d) * w]); });
   return [...A, ...B.reverse()];
@@ -385,14 +383,6 @@ export function tentacle(S, pts, cols, o = {}) {
       x.beginPath(); x.ellipse(px, py, R * 0.8, R * 1.12, an, 0, TAU); x.fillStyle = css(mix(tone(under, t * 0.3), '#02030a', 0.6)); x.fill(); x.beginPath(); x.ellipse(px, py, R * 0.62, R * 0.92, an, 0, TAU); x.fillStyle = css(tone(under, clamp(t * 0.8 + 0.3))); x.fill(); x.beginPath(); x.ellipse(px + 0.4, py + 0.6, R * 0.3, R * 0.5, an, 0, TAU); x.fillStyle = css(tone(under, t * 0.35)); x.fill(); } }
   }, { ol: o.ol ?? 4, sh: o.sh });
 }
-// 手。(x, y) は手首の先、a は指の向き（度）、k は大きさ、fx は親指の側（1 / -1）。spread は指の開き
-export function handBones(x, y, a, k, fx = 1, o = {}) {
-  const T = [], sp = o.spread || 17, cl = o.curl ?? 26, F = [];
-  for (let i = 0; i < 4; i++) { const b = (a + (i - 1.5) * sp * fx) * D2R, L = [44, 52, 50, 40][i] * k * (o.len || 1), s = [x + Math.cos((a + (i - 1.5) * 38 * fx) * D2R) * 20 * k, y + Math.sin((a + (i - 1.5) * 38 * fx) * D2R) * 20 * k], c = cl * D2R * (o.dir || 1), m = [s[0] + Math.cos(b) * L * 0.52, s[1] + Math.sin(b) * L * 0.52], e = [m[0] + Math.cos(b + c) * L * 0.5, m[1] + Math.sin(b + c) * L * 0.5]; T.push([[...s, 12 * k, 6], [...m, 10.5 * k, 8], [...e, 8 * k, 6]]); F.push([e, b + c]); }
-  { const b = (a - 66 * fx) * D2R, s = [x + Math.cos(b) * 12 * k, y + Math.sin(b) * 12 * k], m = [s[0] + Math.cos(b) * 26 * k, s[1] + Math.sin(b) * 26 * k], c = b + 0.7 * fx, e = [m[0] + Math.cos(c) * 22 * k, m[1] + Math.sin(c) * 22 * k]; T.push([[...s, 13 * k, 4], [...m, 11 * k, 6], [...e, 8 * k, 4]]); F.push([e, c]); }
-  return { T, F };
-}
-export const claws = (S, F, k, cols = BONE, l = 30, bend = 0.5) => S.layer((x) => { for (const [e, b] of F) horn(x, [[e[0] + Math.cos(b) * 2 * k, e[1] + Math.sin(b) * 2 * k], [e[0] + Math.cos(b + bend * 0.3) * l * 0.6 * k, e[1] + Math.sin(b + bend * 0.3) * l * 0.6 * k], [e[0] + Math.cos(b + bend) * l * k, e[1] + Math.sin(b + bend) * l * k]], 7.4 * k, cols, { lw: 3.2 }); }, { ol: 0, sh: 0 });
 // 皮膜の翼。s 肩・w 手首・tips 指先の並び・end 皮膜の下の付け根
 export function batWing(S, s, w, tips, end, cols, bone, o = {}) {
   const lum = o.lum ?? 0.5, edge = [...tips, end];

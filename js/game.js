@@ -1,6 +1,4 @@
-// =====================================================================
-//  ゲーム本体
-// =====================================================================
+// ゲーム本体：出現・当たり判定・ダメージ・ボスの戦い・フィーバー・経験値・アイテム・BOSS モード・トレーニング・描画・途中保存（snapshot / restore）
 import {
   GEMS, WEAPONS, WEAPON_IDS, WEAPON_MAX, PHILOS, AREA_CAP, SHOT_VMAX, shotFull, cdFull, areaEff, PASSIVES, PASSIVE_IDS, MAX_WEAPONS, MAX_CHARMS, BASE_STATS, CHARACTERS, ENEMIES, SHOP, UPPER_SHOP, LIMIT_BREAK,
   charmLbMax, charmLbPer,
@@ -504,7 +502,7 @@ export class Game {
     return this.run ? of(this.run.boss) * this.adapt() * (this.chaos ? CHAOS_BOSS : 1) : of(st.run.rush) * (this.rush ? RUSH_WARM[this.rushKills * this.rushUnit] || 1 : 1);
   }
 
-  // 自機の火力の目安（武器 1 つの群れへの DPS の目安：Lv1 約 300、Lv4 約 700、Lv8 約 6500、進化後 約 20000。wbench.js の計測とほぼ同じ桁）
+  // 自機の火力の目安（武器 1 つの群れへの DPS の目安：Lv1 約 300、Lv4 約 700、Lv8 約 6500、進化後 約 20000。tools/measure/weapons.js の計測とほぼ同じ桁）
   estPower() {
     const EST = [300, 420, 560, 700, 1100, 1800, 3200, 6500];
     let sum = 0;
@@ -2592,7 +2590,7 @@ export class Game {
     const p = this.player;
     for (const e of this.enemies) {
       if (!e.alive || e.prop) continue;
-      // HP を共有する奏者は代表の 1 体だけに当てる（代表以外は最大 HP が仮の値なので、割合ダメージが代表に全部渡ってしまう）
+      // HP を共有する敵（奏者・白鷲・竜の頭など）は、持ち主の 1 体だけに当てる（当たった数だけ、割合ダメージが持ち主に重なってしまう）
       if (e.shareTo) continue;
       if (Math.abs(e.x - p.x) > this.viewW / 2 + 40 || Math.abs(e.y - p.y) > this.viewH / 2 + 40) continue;
       // fixed：ばらつきや画面外の半減を掛けない（掛けると、雑魚が HP 数 % で残る）

@@ -1,11 +1,11 @@
 // アクセサリーの入口の画面の背景（img/gear/hall.webp）を光線追跡で描く計算（書き出し用）。暗い広間に、泉と 3 つの四角い台座。
 // 泉から台座へ細い水路が延び、磨いた黒い床に計器の目盛りのような金の象嵌が入る。
-// 台座の上と前の面の、画面での位置は SPOTS（js/gear.js の置き場所と同じ値にする。tools/gear-bake.html の window.spots で確かめる）
+// 台座の上と前の面の、画面での位置は SPOTS（js/gear.js の置き場所と同じ値にする。tools/bake.html の window.spots で確かめる）
 import { COMMON, TENTS } from '../loot/shader.js';
 import { WELL_GEO, WELL_TOOLS } from './well.js';
 export const HALL = { cam: [0, 7.9, 10.6], tgt: [0, 0.1, 0.0], fov: 0.262, spp: 160, w: 0.66 };
 // 台座：[x, z, 高さ]。首飾りは泉の奥、指輪は左前、耳飾りは右前
-export const PEDS = { neck: [0, -2.2, 0.92], ring: [-1.12, 1.92, 0.62], ear: [1.12, 1.92, 0.62] };
+const PEDS = { neck: [0, -2.2, 0.92], ring: [-1.12, 1.92, 0.62], ear: [1.12, 1.92, 0.62] };
 const PW = 0.44;
 // 台座の上の台：首飾りは布張りの胸像、耳飾りは立てかけた板、指輪は切れ目の入った丸いクッション。
 // 品物の絵（tools/gear/bake.js の LAYOUT）は、首飾りと耳飾りが真正面、指輪が見下ろし 53 度・横 26 度なので、

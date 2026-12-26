@@ -1,5 +1,5 @@
 // 土星の鉛：腰をかがめ、大鎌で足もとを薙ぎ払う老王。帯に砂時計、足首に切れた鎖
-import { D2R, Scene, paint, path, glow, ink, css, tone, rng, lerp, lock, fbm, horn, shade, solid, maskOf, chain, curve } from './kit.js';
+import { D2R, Scene, paint, path, glow, ink, css, tone, rng, lerp, lock, fbm, chain } from './kit.js';
 import { Rig, V, form, seam, cuff } from './rig.js';
 import { grip } from './parts.js';
 import { head3, scalp, crown } from './human.js';
@@ -8,7 +8,7 @@ import { suit, sigil, gloss, from, both, M } from './planet.js';
 const PB = ['#06070d', '#2a3040', '#646e82', '#b4bece', '#f4f8ff'], AM = ['#1c0e04', '#70420e', '#c8862a', '#ffd070', '#fff6d0'], HR = ['#181c28', '#565e70', '#a0a8b8', '#e4e8f0', '#ffffff', '#ffffff'], WD = ['#0a0608', '#30222a', '#62505a', '#a8949c', '#ecdcdc'];
 export function saturnus() {
   const C = { robe: ['#04050a', '#1c2130', '#434c62', '#8e98ae', '#e0e8f6'], dark: ['#050308', '#1a1220', '#38283e', '#76607c', '#ccb8d0'], trim: AM, skin: ['#0a0c14', '#3e4452', '#828a9a', '#c8d0dc', '#ffffff'], rim: '#9ac0ff', tex: gloss(0.05, 12) };
-  const S = new Scene(), r = rng(13), R = new Rig({ yaw: -30, pitch: 9, k: 84, c: [570, 540], at: [0, 3.0, 0], eye: 20 }), { robe, skin, flesh, plate, foot, belt } = suit(S, R, C);
+  const S = new Scene(), r = rng(13), R = new Rig({ yaw: -30, pitch: 9, k: 84, c: [570, 540], at: [0, 3.0, 0], eye: 20 }), { robe, skin, flesh, plate, foot } = suit(S, R, C);
   const T = R.sub([0.35, 3.1, -0.5], 4, -30, 0, 1), W = from(R, T);
   S.torso = T.u(0, 0.8, 0.2) * 1.65;
   glow(S.x, 500, 460, 450, '#5a7ab0', 0.3);

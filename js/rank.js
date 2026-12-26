@@ -1,10 +1,8 @@
-// =====================================================================
-//  ユーザーランク：ランが終わるたびに経験値が入り、ランクに応じて獲得コインが増える
-// =====================================================================
+// ユーザーランク：ランが終わるたびに経験値が入り、ランクに応じて獲得コインが増える
 import { save } from './save.js';
 
 // 素材：ランクの画面・チップの見た目（1〜19 アクリル、20〜49 グラス、50〜 クリスタル）。節目は実績の rank5・rank20・rank50
-export const RANK_CLASSES = [
+const RANK_CLASSES = [
   { max: 19, en: 'ACRYLIC', color: '#d9dde6' },
   { max: 49, en: 'GLASS', color: '#9fe8ff' },
   { max: Infinity, en: 'CRYSTAL', color: 'prism' },
@@ -21,7 +19,7 @@ export function rankState() {
   if (!save.rank || typeof save.rank !== 'object') save.rank = { lv: 1, xp: 0 };
   return save.rank;
 }
-export const rankLv = () => rankState().lv;
+const rankLv = () => rankState().lv;
 // 必要経験値を下げたとき、貯まっている経験値でランクを上げ直す
 export function settleRank() {
   const r = rankState();

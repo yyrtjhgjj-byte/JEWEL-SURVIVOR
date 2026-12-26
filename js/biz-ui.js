@@ -1,8 +1,6 @@
-// =====================================================================
-//  経営の画面：上の計器（資金・稼ぎ・ランク）、2 段の航路の世界地図（鉱山 → 工場 → 直営店）、
-//  下のデッキ（鉱山／市場・航路／財務・名石／上場）。くわしい操作は下から上がるシート（ui.js の openSheet）
-//  仕組みは biz.js、データは biz-data.js、大陸の形は biz-map.js
-// =====================================================================
+// 経営の画面：計器・世界地図・鉱山と市場と財務の一覧・シート
+// 上に計器（資金・稼ぎ・ランク）と 2 段の航路の世界地図（鉱山 → 工場 → 直営店）、下にデッキ（鉱山／市場・航路／財務・名石／上場）。くわしい操作はシート（ui.js の openSheet）
+// 仕組みは biz.js、データは biz-data.js、大陸の形は biz-map.js
 import { save, persist, avgRunCoins } from './save.js';
 import { audio } from './audio.js';
 import { fmt, todayStr, setHTML } from './util.js';
@@ -465,8 +463,7 @@ function act(b) {
     case 'legends': audio.tap(); persist(); import('./legends.js').then((m) => m.showLegends(() => showBiz())); return;
     case 'find': audio.tap(); findSheet(+d.id, 'find'); return;
     case 'vault': audio.tap(); findSheet(+d.id, 'vault'); return;
-    case 'vip': audio.tap(); vipSheet(); return;
-    default:
+    case 'vip': audio.tap(); vipSheet();
   }
 }
 

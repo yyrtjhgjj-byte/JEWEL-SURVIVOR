@@ -1,9 +1,7 @@
-// =====================================================================
-//  敵の絵の土台。同じ部品（輪郭と、内側の頂点の高さ）を 2 通りの絵柄で描く
-//   A（結晶カット）：体を平らな面に切り分け、面の向きで明暗を付ける。雑魚
-//   B（細密画）    ：黒い体に、光の当たる所ほど太い線を刻む。ボス
-//  座標は敵の半径を 1 とした値（右が +x、下が +y）。ENEMY_ART に絵を足す
-// =====================================================================
+// 敵の絵の土台。同じ部品（輪郭と、内側の頂点の高さ）を 2 通りの絵柄で描く
+//  A（結晶カット）：体を平らな面に切り分け、面の向きで明暗を付ける。雑魚
+//  B（細密画）    ：黒い体に、光の当たる所ほど太い線を刻む。ボス
+// 座標は敵の半径を 1 とした値（右が +x、下が +y）。ENEMY_ART に絵を足す
 const TAU = Math.PI * 2;
 const hex = (h) => (h[0] === '#' ? [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)) : h.match(/[\d.]+/g).slice(0, 3).map(Number));
 const toHex = (c) => '#' + c.map((v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('');
@@ -81,7 +79,7 @@ function subdiv(pts, k) {
   return out;
 }
 
-export class Pen {
+class Pen {
   constructor(ctx, r, mode) {
     this.c = ctx; this.r = r; this.mode = mode; this.s = 1; this.seed = 0;
     this.halo = []; this.ox = 0; this.oy = 0; this.k = 1; this.rot = 0;

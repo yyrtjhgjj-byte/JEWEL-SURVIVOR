@@ -1,5 +1,5 @@
 // 鳥の仲間（鷲・孔雀）の部品：羽におおわれた体、くちばし、足、顔
-import { W, D2R, paint, scales, feather, horn, ink, css, tone, lerp, GOLD, BONE } from './kit.js';
+import { W, D2R, paint, scales, feather, horn, ink, css, lerp, GOLD, BONE } from './kit.js';
 import { V, form } from './rig.js';
 import { glare } from './parts.js';
 import { use, wing } from './cat.js';

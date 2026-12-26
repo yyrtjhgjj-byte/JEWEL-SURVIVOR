@@ -1,15 +1,14 @@
-// アクセサリーの点検：箱を開けた数だけ手に入るか・途中保存と再開・リザルトの鑑定・討伐の成否での増減・解放の演出・ステータスへの掛かり方・転生の合流・マイセット。1 分ほど
-// 使い方：node tools/test/gear.js [画像を残すフォルダ]   （gear*.js・第5章の箱・精算・途中保存を変えたとき）
-const { chromium } = require('playwright');
-const BASE = process.env.BASE || 'http://localhost:8123', DIR = process.argv[2];
-let bad = 0;
-const ok = (name, v, note = '') => { if (!v) bad++; console.log(`${v ? 'ok ' : 'NG '} ${name}${note !== '' ? `　${note}` : ''}`); };
+// アクセサリー：箱を開けた数だけ手に入るか・途中保存と再開・鑑定・討伐の成否での増減・解放の演出・ステータスへの掛かり方・転生の合流・マイセット
+//@ on: js/gear.js js/gear-core.js js/hazards5.js js/main.js
+//@ sec: 45
+// 使い方：node tools/test/gear.js [画像を残すフォルダ]
+const { here, hear, launch, tally } = require('../lib.js');
+const BASE = here(), DIR = process.argv[2], T = tally(), ok = (name, v, note) => T.ok(name, v, note);
 (async () => {
-  const b = await chromium.launch();
+  const b = await launch('fast');
   const open = async (size = { width: 375, height: 667 }) => {
     const p = await (await b.newContext({ viewport: size, deviceScaleFactor: 2, hasTouch: true, isMobile: true })).newPage();
-    p.on('pageerror', (e) => ok('例外', false, e.stack.slice(0, 300)));
-    p.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource|ERR_/.test(m.text())) ok('エラー', false, m.text().slice(0, 300)); });
+    hear(p, (m) => ok('エラー', false, m));
     await p.goto(BASE + '/');
     await p.waitForFunction(() => window.__save);
     // 第5章まで進んだセーブ
@@ -266,6 +265,5 @@ const ok = (name, v, note = '') => { if (!v) bad++; console.log(`${v ? 'ok ' : '
   };
   await Promise.all([run(), calc(), win()]);
   await b.close();
-  console.log(bad ? `NG ${bad} 件` : '全部 ok');
-  process.exit(bad ? 1 : 0);
+  T.end();
 })();

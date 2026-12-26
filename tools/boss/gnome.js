@@ -1,5 +1,5 @@
 // 土の精ノーム：地面を割って這い出る、たくましい老坑夫。片手をつき、つるはしを地面へ打ち込んで体を引き上げる。割れ目から宝石が噴き出す
-import { D2R, Scene, paint, path, glow, ink, css, tone, rng, lerp, lock, gem, fbm, horn, shade, solid, maskOf, curve } from './kit.js';
+import { D2R, Scene, paint, glow, ink, css, rng, lock, gem, fbm, curve } from './kit.js';
 import { Rig, V, form, seam, cuff } from './rig.js';
 import { crystal, cluster } from './crystal.js';
 import { grip } from './parts.js';

@@ -1,4 +1,4 @@
-// 装備品の絵の書き出し（tools/gear-bake.html から使う）。金属（shader.js）と石（js/gem-gl.js）を重ねて、金と銀の 2 枚にする
+// アクセサリーの絵の書き出し（tools/bake.html から使う）。金属（shader.js）と石（js/gem-gl.js）を重ねて、金と銀の 2 枚にする
 import { bakeCanvas, GEM_LOOK } from '../../js/gem-gl.js';
 import { fragOf } from './shader.js';
 import { stoneOf, claws, outlineTex, OX, add, sub, dot, cross, norm } from './shape.js';

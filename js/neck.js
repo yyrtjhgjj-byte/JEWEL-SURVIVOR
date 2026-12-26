@@ -1,7 +1,5 @@
-// =====================================================================
-//  曲がる長い首（ヤマタノオロチ）：まっすぐな帯の絵を細切りにして、曲線に沿って貼る。
-//  何も import しない（ラン中の js/orochi.js と、絵の書き出し tools/boss/orochi.js の両方が使う）
-// =====================================================================
+// 曲がる長い首（ヤマタノオロチ）：まっすぐな帯の絵を細切りにして、曲線に沿って貼る。
+// 何も import しない（ラン中の js/orochi.js と、絵の書き出し tools/boss/orochi.js の両方が使う）
 
 // 付け根 B・控え点 C1・C2・頭 P の曲線を、step ごとの点 [x, y, 向き] にする（間隔がそろっていないと、帯に隙間が空く）
 export function spine(B, C1, C2, P, step = 9) {
@@ -9,8 +7,8 @@ export function spine(B, C1, C2, P, step = 9) {
   for (let i = 0; i <= n; i++) { const t = i / n, u = 1 - t, a = u * u * u, b = 3 * u * u * t, c = 3 * u * t * t, d = t * t * t; Q.push([a * B[0] + b * C1[0] + c * C2[0] + d * P[0], a * B[1] + b * C1[1] + c * C2[1] + d * P[1]]); }
   return even(Q, step);
 }
-// 折れ線を、step ごとの点 [x, y, 向き] にする
-export function even(Q, step = 9) {
+// 折れ線を、step ごとの点 [x, y, 向き] にする。向きは前後 w 個先の点から取る
+export function even(Q, step = 9, w = 1) {
   const out = [Q[0]];
   let left = step;
   for (let i = 1; i < Q.length; i++) {
@@ -24,7 +22,7 @@ export function even(Q, step = 9) {
     }
   }
   const m = out.length;
-  return out.map((q, i) => { const a = out[Math.max(0, i - 1)], b = out[Math.min(m - 1, i + 1)]; return [q[0], q[1], Math.atan2(b[1] - a[1], b[0] - a[0])]; });
+  return out.map((q, i) => { const a = out[Math.max(0, i - w)], b = out[Math.min(m - 1, i + w)]; return [q[0], q[1], Math.atan2(b[1] - a[1], b[0] - a[0])]; });
 }
 // 帯の絵：周期 PER（幅を 1 とした割合）、上下の余白を除いた半分の高さ HALF
 export const PER = 0.8, HALF = 0.162;
