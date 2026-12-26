@@ -54,6 +54,8 @@ function setup(g, e) {
   n.H = HEADS.map((h, i) => ({ ox: 0, oy: 0, oa: 0, k: 1, open: 0, on: 0, look: null, glow: 0, kick: 0, crown: !n.lost.has(i) }));
   n.N = HEADS.map((h, i) => neckOf(i, F.x, F.y, q));
   e.r = Math.round((n.lv < 4 ? R0 : 74) * q);
+  // 登場の場面の大きさ（R0）から、戦いの大きさへ縮んでいく（small 0〜1）
+  n.small = n.lv ? 1 : 0; n.from = R0 / e.r;
   if (n.lv < 4) { n.hx = F.x; n.hy = A.y0 + 150 * q; } else place(g, e);
 }
 // 第 2 形態の居場所（当たり判定の中心は胸）
@@ -88,6 +90,8 @@ function nextSpot(g, e) {
 }
 function stepOne(g, e, dt, down) {
   const n = e.nd, A = g.duel.arena, cx = (A.x0 + A.x1) / 2;
+  // 戦いの始まりに、竜と自機がいっしょに縮む
+  if (n.small < 1) { if (!n.small) { g.fx.ring(e.x, e.y, 4.2 * e.r, 1.6 * e.r, 0.5, '#ffd08a', 6); audio.whoosh(); } n.small = Math.min(1, n.small + dt * SHRINK); }
   shrink(g, dt, 1);
   if (!n.mv) go(g, e, cx, A.y0 + 150 * n.q, 1);
   if (n.c && !n.c.mv && n.c.t > LONG[n.c.k] - MOVE.lead) { n.c.mv = true; nextSpot(g, e); }
@@ -98,12 +102,13 @@ function stepOne(g, e, dt, down) {
   stepStg(g, e, dt);
   stepShots(g, e, dt, { x: e.x, w: e.r * 1.9, y: e.y + e.r * 0.8 });
 }
-// 弾幕の間は、自機が当たり判定の大きさまで縮む。to 1 縮む・0 戻る
+// 弾幕の間は、自機が当たり判定の大きさまで縮む。to 1 縮む・0 戻る。SHRINK：1 秒に進む割合
+const SHRINK = 1.25;
 function shrink(g, dt, to) {
   const D = g.duel, p = g.player, was = D.mini || 0;
   if (to === was) return;
-  if (was === 1 - to) { g.fx.ring(p.x, p.y, to ? 44 : 8, to ? 8 : 44, 0.3, '#ffffff', 4); audio.clink(1); }
-  D.mini = to ? Math.min(1, was + dt * 3.4) : Math.max(0, was - dt * 3.4);
+  if (was === 1 - to) { g.fx.ring(p.x, p.y, to ? 56 : 8, to ? 8 : 56, 0.6, '#ffffff', 4); audio.clink(1); }
+  D.mini = to ? Math.min(1, was + dt * SHRINK) : Math.max(0, was - dt * SHRINK);
 }
 // 第 2 形態：首がゆらぎ、狙う所があればそちらを向く
 export function sway(g, e, dt) {
@@ -305,7 +310,7 @@ function warnDraw(ctx, e, w, g) {
 export function drawGehenna(ctx, g, e, o = {}) {
   const n = e.nd, spr = enemySprite('gehenna', e.r, 0), b = spr.box, T = now(g), y = e.y - (o.up || 0);
   ctx.fillStyle = `rgba(0,0,0,${0.4 * (o.al ?? 1)})`; ctx.beginPath(); ctx.ellipse(e.x, y + e.r * 1.62, e.r * 1.75, e.r * 0.4, 0, 0, TAU); ctx.fill();
-  ctx.save(); ctx.globalAlpha = o.al ?? 1; ctx.translate(e.x, y + Math.sin(T * 2.2) * 2.4); ctx.rotate(Math.max(-0.07, Math.min(0.07, (n.vx || 0) * 0.0016)) + (o.tilt || 0)); ctx.scale((e.faceTo || 1) * (o.sc || 1), o.sc || 1); ctx.drawImage(spr, b[0], b[1], b[2], b[3]); ctx.restore(); ctx.globalAlpha = 1;
+  ctx.save(); ctx.globalAlpha = o.al ?? 1; ctx.translate(e.x, y + Math.sin(T * 2.2) * 2.4); ctx.rotate(Math.max(-0.07, Math.min(0.07, (n.vx || 0) * 0.0016)) + (o.tilt || 0)); const sc = (o.sc || 1) * (n.small < 1 ? 1 + (n.from - 1) * (1 - smooth(n.small)) : 1); ctx.scale((e.faceTo || 1) * sc, sc); ctx.drawImage(spr, b[0], b[1], b[2], b[3]); ctx.restore(); ctx.globalAlpha = 1;
   if (o.still) return;
   const c = n.c, k = c && c.t < 0 ? 1 + c.t / 0.6 : 0;
   if (k > 0) { const [x, my] = gehMouth(e), R = 18 + 52 * k; ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.35 + 0.65 * k; ctx.drawImage(softSprite(EMBER), x - R, my - R, R * 2, R * 2); const s = R * 0.7; ctx.drawImage(starSprite('#ffffff'), x - s, my - s, s * 2, s * 2); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
