@@ -106,8 +106,8 @@ function setup(g, e) {
   n.quick = quick(g);
   gate(e);
 }
-// 段の終わりで体力を止める所。最後の段は、草薙剣が出る所（quick：最終ボス連戦では剣を出さず、そのまま倒しきる）
-const gate = (e) => { e.floor = Math.max(1, Math.round(e.maxHp * (e.nd.lv === 3 ? (e.nd.quick ? 0 : HALF) : EDGE[e.nd.lv]))); e.over = 0; e.cuts = CUTS; };
+// 段の終わりで体力を止める所。最後の段は、草薙剣が出る所（quick：最終ボス連戦では剣を出さず、止めずにそのまま倒しきる。0 にしないと、HP 1 で止まって倒れない）
+const gate = (e) => { const { lv, quick: q } = e.nd; e.floor = lv === 3 && q ? 0 : Math.max(1, Math.round(e.maxHp * (lv === 3 ? HALF : EDGE[lv]))); e.over = 0; e.cuts = CUTS; };
 const sips = (g) => (g.rush ? SAKE.rush : Math.min(SAKE.max, (g.hazards.s && g.hazards.s.opens) || 0));
 // 構える高さ：囲いの上の端から。首の角が、画面の上の表示にかかりすぎない所
 const place = (A) => A.y0 + 172 * Math.max(0.6, Math.min(1, (A.y1 - A.y0) / 960));
