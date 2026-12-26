@@ -22,8 +22,9 @@ const STRIKE = [[0, at(3)], [6, at(3, 1)], [1, at(3, 2)], [5, at(3, 3)], [2, at(
 export function hurl(g, e) {
   const n = e.nd, A = g.duel.arena, p = g.player, F = frame(g), q = F.q, C = { x: F.x, y: A.y1 - Math.min(262, F.h * 0.42) }, from = { x: p.x, y: p.y }, low = { x: F.x, y: A.y1 - 70 }, r = hashRng(30, 20, 3);
   n.c = null; dropMoves(e); coinRain(g); n.lift = 0; n.gift = null;
+  g.duel.shots = null;
   n.roar = 1.6; audio.stopBgm(); audio.roar(1); g.hooks.haptic();
-  const D = { F, C, low, hov: { x: F.x, y: F.y - 372 * q }, fly: HEADS.map(() => null), souls: [], up: [], hit: [], lances: [],
+  const D = { F, C, low, mini: g.duel.mini || 0, hov: { x: F.x, y: F.y - 372 * q }, fly: HEADS.map(() => null), souls: [], up: [], hit: [], lances: [],
     // 光の軍勢：剣を囲む三重の輪
     host: Array.from({ length: 42 }, (_, j) => { const ring = j % 3, m = Math.floor(j / 3); return { R: [150, 200, 250][ring], a: -Math.PI / 2 + ((m + (ring % 2) * 0.5) / 13.5 - 0.5) * 4.2, t: K.open + 0.25 + j * 0.022, w: ring % 2 ? 0.05 : -0.05, squad: Math.floor(j / 7), ph: r() * TAU }; }),
     rocks: Array.from({ length: 30 }, (_, i) => { const a = (i / 30) * TAU + r() * 0.14; return { a, d: 1 + r() * 0.16, s: 13 + r() * 21, v: Array.from({ length: 6 }, () => 0.7 + r() * 0.5) }; }),
@@ -31,6 +32,7 @@ export function hurl(g, e) {
     drop: Array.from({ length: 12 }, () => ({ x: r(), y: r(), v: 0.5 + r() * 0.9, s: 0.5 + r() })), puff: Array.from({ length: 46 }, () => ({ x: r(), y: r(), z: 0.35 + r() })) };
   const done = (M) => {
     freeTmp();
+    g.duel.mini = 0;
     p.x = low.x; p.y = low.y;
     for (const s of n.stars) { s.on = 1; s.off = 0; }
     g.duel.heaven = n; g.duel.seal = C; g.duel.hymn = !M.skip;
@@ -234,7 +236,7 @@ function sky(M, ctx, S, D) {
   }
   for (const o of D.hit) if (o.t > 0) { const u = o.t / o.T; wave(ctx, o.x, o.y, 14 + (o.r - 14) * out(u), 15 * (1 - u) + 1.5, o.c, 1 - u); }
   bits(M, ctx);
-  gem(ctx, g, p.x, p.y, 1);
+  gem(ctx, g, p.x, p.y, 1 - 0.5 * D.mini * (1 - smooth(span(t, 0, 0.5))));
 }
 // 十字の光
 function flare(ctx, x, y, L, a) { if (a <= 0 || L <= 0) return; ctx.globalCompositeOperation = 'lighter'; for (const [w, c, k] of [[34, '#ffb84a', 0.6], [15, '#ffe9b8', 0.85], [5, '#ffffff', 1]]) for (const v of [0, 1]) { const l = L * (v ? 1 : 0.72), z = w * a; ctx.globalAlpha = k * a; ctx.fillStyle = c; ctx.beginPath(); if (v) { ctx.moveTo(x, y - l); ctx.lineTo(x + z, y); ctx.lineTo(x, y + l); ctx.lineTo(x - z, y); } else { ctx.moveTo(x - l, y); ctx.lineTo(x, y - z); ctx.lineTo(x + l, y); ctx.lineTo(x, y + z); } ctx.fill(); } ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }

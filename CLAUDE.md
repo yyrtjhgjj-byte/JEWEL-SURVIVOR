@@ -175,6 +175,7 @@ node tools/test/wbench.js                          # 武器の潜在火力（進
 node tools/test/sim.js out.jsonl 4 ruby:void:0:none:1:3:view   # ランのシミュレーション（キャラ:ステージ:ヒート:工房 none/half/max:無敵:回数:view）
 node tools/test/stage-curve.js 1-11 3 mid          # ステージの難しさの並び（番号、回数、腕前 nov/mid/pro、ヒート、育ち）。倒れた回数・ボス戦の秒数・コイン。REAL=1 でクリア率、CHAOS=1 で CHAOS のラン（育ちは 2）
 node tools/test/dragon-slope.js                    # 第5章の竜の強さの傾斜（同じ育ち・同じ装備で、受けるダメージが番号順に増えるか。竜の攻撃力・体力を変えたとき、竜を足したとき。25 秒ほど）
+node tools/test/draco-escape.js [organ,tail]       # 赤い竜の第 2 形態の技に逃げ道があるか（自機の行ける所を升目で広げて、当たる所を消していく。予告の秒数・列の並び・弾を変えたとき。10 秒ほど）
 node tools/test/boss-time.js wastes,void           # ボスを倒すのにかかる秒数（ステージの id、all で全部。ふつうの装備 6 通り）。敵の強さは docs/battle.md「バランスの考え方」
 node tools/test/rush-time.js void,finale4 3 3         # BOSS モードを宝箱で育ちながら連戦して倒す秒数（ステージの id・all・finale、装備の数、周）
 node tools/test/clear.js [wastes void …]           # 最終ボス撃破〜リザルト（省くと全ステージ。3 つに分けて並べると速い）

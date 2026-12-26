@@ -25,13 +25,13 @@ import { hurl, goneSky } from './draco-end.js';
 const R0 = 48;
 // 形態の境目と、段の境目（体力の割合）、段ごとの最低の秒数（[ふつう, BOSS モード]。火力が高くても、技をひととおり見せる）
 export const FORM = 0.6;
-const EDGE = [0.9, 0.8, 0.7, FORM, 0.45, 0.33, 0.17, 0], MIN = [[15, 16, 16, 17, 16, 16, 16, 18], [4, 4, 4, 5, 5, 5, 5, 6]];
+const EDGE = [0.9, 0.8, 0.7, FORM, 0.45, 0.33, 0.17, 0], MIN = [[15, 16, 16, 17, 16, 16, 16, 20], [4, 4, 4, 5, 5, 5, 5, 6]];
 // 的になる頭（HP を本体と共有する見えない的）と、その通り方
 const PARTS = [0, 3, 6], SOFT = 0.35, AWAY = 5000;
 // 技の順番（段ごとに 2 つ）：[次の技までの秒数, 技]
 const PLAN = [
   [[1, 'rings'], [1, 'spray']], [[1, 'cross'], [1, 'flower']], [[1, 'snake'], [1, 'stars']], [[1, 'works'], [1, 'frenzy']],
-  [[0.9, 'organ'], [0.9, 'tail']], [[0.9, 'flood'], [0.9, 'river']], [[0.9, 'horns'], [0.9, 'crowns']], [[0.8, 'medley'], [0.8, 'wrath']],
+  [[0.9, 'organ'], [0.9, 'tail']], [[0.9, 'flood'], [0.9, 'river']], [[0.9, 'horns'], [0.9, 'crowns']], [[0.8, 'wrath'], [0.8, 'medley']],
 ];
 export const RED = '#ff3a24', GOLD = '#ffd24a', EMBER = '#ff8a2a', INK = '#0c0306';
 export const now = (g) => g.clock + ((g.duel && g.duel.xt) || 0);
@@ -55,7 +55,6 @@ function setup(g, e) {
   n.N = HEADS.map((h, i) => neckOf(i, F.x, F.y, q));
   e.r = Math.round((n.lv < 4 ? R0 : 74) * q);
   if (n.lv < 4) { n.hx = F.x; n.hy = A.y0 + 150 * q; } else place(g, e);
-  if (n.lv > 3) g.duel.mini = 0;
 }
 // 第 2 形態の居場所（当たり判定の中心は胸）
 export function place(g, e) { const F = frame(g); e.x = F.x; e.y = F.y - 4 * F.q - (e.nd.lift || 0); }
@@ -82,15 +81,20 @@ function step(g, e, dt) {
 // 第 1 形態：左右へゆっくり往復する
 function stepOne(g, e, dt, down) {
   const n = e.nd, A = g.duel.arena, cx = (A.x0 + A.x1) / 2, w = A.x1 - A.x0;
-  // 自機が、当たり判定の大きさまで縮む
-  if (!g.duel.mini) { const p = g.player; g.fx.ring(p.x, p.y, 44, 8, 0.3, '#ffffff', 4); audio.clink(1); }
-  g.duel.mini = Math.min(1, (g.duel.mini || 0) + dt * 3.4);
+  shrink(g, dt, 1);
   if (!down) n.sw += dt * (n.c && n.c.k === 'snake' ? 0.3 : 0.62);
   const x = cx + Math.sin(n.sw) * w * 0.25, y = A.y0 + (150 + 9 * Math.sin(n.sw * 2.7)) * n.q, k = Math.min(1, dt * 3);
   e.x += (x - e.x) * k; e.y += (y - e.y) * k;
   n.vx = x - e.x;
   stepStg(g, e, dt);
-  stepShots(g, e, dt);
+  stepShots(g, e, dt, { x: e.x, w: e.r * 1.9, y: e.y + e.r * 0.8 });
+}
+// 弾幕の間は、自機が当たり判定の大きさまで縮む。to 1 縮む・0 戻る
+function shrink(g, dt, to) {
+  const D = g.duel, p = g.player, was = D.mini || 0;
+  if (to === was) return;
+  if (was === 1 - to) { g.fx.ring(p.x, p.y, to ? 44 : 8, to ? 8 : 44, 0.3, '#ffffff', 4); audio.clink(1); }
+  D.mini = to ? Math.min(1, was + dt * 3.4) : Math.max(0, was - dt * 3.4);
 }
 // 第 2 形態：首がゆらぎ、狙う所があればそちらを向く
 export function sway(g, e, dt) {
@@ -123,6 +127,10 @@ function stepTwo(g, e, dt, down) {
   if (p.y < F.y0 - 24) p.y = F.y0 - 24;
   stepMoves(g, e, dt);
   stepAfter(g, e, dt);
+  // 最後の弾幕：自機が縮んで、上へ撃ち返す
+  const stg = !!n.c && n.c.k === 'wrath';
+  shrink(g, dt, stg ? 1 : 0);
+  stepShots(g, e, dt, { x: F.x, w: 128 * F.q, y: F.y + 150 * F.q }, stg && n.c.t > 0.6);
   // 的：頭。技で空へ上がっている間は当たらない
   while (n.heads.length < PARTS.length) { const t = g.spawnEnemy('dracopart', e.x, e.y); Object.assign(t, { shareTo: e, shareMul: SOFT, hp: 1e12, maxHp: 1e12, dmg: 0, air: true, asleep: true }); n.heads.push(t); }
   e.asleep = n.lift > 160;
@@ -271,6 +279,7 @@ function warnDraw(ctx, e, w, g) {
   view(g);
   if (n.lv < 4) { drawShots(ctx, g); drawGehenna(ctx, g, e); return; }
   warnMoves(ctx, g, e, w, 0);
+  drawShots(ctx, g);
   drawDraco(ctx, g, e);
   drawClouds(ctx, g, 1, true);
   warnMoves(ctx, g, e, w, 1);

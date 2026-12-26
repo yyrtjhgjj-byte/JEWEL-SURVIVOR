@@ -17,7 +17,7 @@ export function fireStg(g, e, kind, col, x, y, a, v, o) {
   g.ebullets.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: HIT[kind] + 3 - g.player.r, dmg: e.dmg * (kind === 'big' ? 0.5 : 0.38), life: 12, color: COL[col][0], stg: kind, sc: col, na: a, ...o });
 }
 // 決まった間隔で fn(何回目) を呼ぶ。at は初めの 1 回までの秒数
-const tick = (c, k, gap, dt, fn, at = 0) => { c[k] = (c[k] ?? at) - dt; while (c[k] <= 0) { c[k] += gap; c[k + 'n'] = (c[k + 'n'] ?? -1) + 1; fn(c[k + 'n']); } };
+export const tick = (c, k, gap, dt, fn, at = 0) => { c[k] = (c[k] ?? at) - dt; while (c[k] <= 0) { c[k] += gap; c[k + 'n'] = (c[k + 'n'] ?? -1) + 1; fn(c[k + 'n']); } };
 const ring = (g, e, kind, col, x, y, n, a0, v, o) => { for (let i = 0; i < n; i++) fireStg(g, e, kind, col, x, y, a0 + (i / n) * TAU, v, o); };
 const aim = (g, x, y) => Math.atan2(g.player.y - y, g.player.x - x);
 const pop = (g, x, y, col) => g.fx.ring(x, y, 6, 46, 0.2, COL[col][0], 4);
@@ -126,16 +126,17 @@ export function stepStg(g, e, dt) {
   }
 }
 
-// 自機のショット：この形態の間だけ、真上へ撃ち続ける（近くにしか届かないウェポンばかりでも戦えるように。竜の真下にいるほど削れる）。
+// 自機のショット：弾幕の間（第 1 形態と、第 2 形態の wrath）だけ、真上へ撃ち続ける（近くにしか届かないウェポンばかりでも戦えるように。竜の真下にいるほど削れる）。
 // 当たった分は、竜の最大 HP の割合で、まとめて当てる。dps は真下に居続けたときの 1 秒ぶん
 const SHOT = { gap: 0.085, v: 1350, dx: 7, dps: 0.0046, every: 0.3 };
-export function stepShots(g, e, dt) {
+// box：当たる範囲 { x, w 半分の幅, y 下の端 }。fire：撃つか（撃ち終わったあとも、飛んでいる弾は進める）
+export function stepShots(g, e, dt, box, fire = true) {
   const D = g.duel, n = e.nd, L = (D.shots ||= []), p = g.player, top = D.arena.y0 - 8;
   n.gun = (n.gun || 0) - dt;
-  if (n.gun <= 0) { n.gun = Math.max(n.gun + SHOT.gap, 0); for (const s of [-1, 1]) L.push({ x: p.x + s * SHOT.dx, y: p.y - 14, on: true }); }
+  if (fire && n.gun <= 0) { n.gun = Math.max(n.gun + SHOT.gap, 0); for (const s of [-1, 1]) L.push({ x: p.x + s * SHOT.dx, y: p.y - 14, on: true }); }
   for (const b of L) {
     b.y -= SHOT.v * dt;
-    if (Math.abs(b.x - e.x) < e.r * 1.9 && b.y < e.y + e.r * 0.8) { b.on = false; n.dent = (n.dent || 0) + 1; if (Math.random() < 0.4) g.fx.add(b.x, b.y, rand(-120, 120), rand(20, 190), 0.25, rand(6, 12), '#d8f4ff', 'dot'); }
+    if (Math.abs(b.x - box.x) < box.w && b.y < box.y) { b.on = false; n.dent = (n.dent || 0) + 1; if (Math.random() < 0.4) g.fx.add(b.x, b.y, rand(-120, 120), rand(20, 190), 0.25, rand(6, 12), '#d8f4ff', 'dot'); }
     else if (b.y < top) b.on = false;
   }
   D.shots = L.filter((b) => b.on);
