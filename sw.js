@@ -1,5 +1,5 @@
 // オフラインでも あそべるように キャッシュする
-const CACHE = 'jewel-survivor-v433';
+const CACHE = 'jewel-survivor-v434';
 const ASSETS = [
   './', './index.html', './css/style.css', './manifest.webmanifest',
   './js/main.js', './js/game.js', './js/weapons.js', './js/philos.js', './js/red.js', './js/data.js', './js/render.js', './js/enemy-art.js', './js/enemy-art1.js', './js/enemy-art2.js', './js/enemy-art3.js', './js/enemy-art4.js', './js/enemy-old.js', './js/boss-art.js', './js/fx.js', './js/veil.js', './js/shot-art.js',
@@ -11,7 +11,7 @@ const ASSETS = [
   // 百獣の絵（tools/beast-art.js で書き出した画像）
   ...['ruby', 'sapphire', 'garnet', 'labradorite', 'angelite', 'peridot', 'diamond', 'pectolite', 'rhodochrosite', 'coral', 'obsidian'].map((id) => `./img/beasts/${id}.webp`),
   // 戦利品の絵（tools/loot/ で書き出した画像）
-  ...['crown', 'bubble', 'sack', 'gold'].map((id) => `./img/loot/${id}.webp`),
+  ...['crown', 'bubble', 'sack', 'gold', 'scale'].map((id) => `./img/loot/${id}.webp`),
 ];
 
 // ボスの絵（tools/boss/ の計算で書き出した画像）。数が多く重いので別の入れ物に置き、版を上げても取り直さない。

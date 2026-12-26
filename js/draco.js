@@ -222,7 +222,7 @@ AI.draco = (g, e, dt, dist, mv) => {
 };
 export function begin(e, lv) {
   // 変身と決着で出る、七体の竜の絵（戦っている間に読んでおく）
-  loadBossArt(SPIRIT, true);
+  if (!e.quick) loadBossArt(SPIRIT, true);
   setRed(lv > 3);
   Object.assign(e.nd, { lv, i: 0, c: null, hold: 0, heads: e.nd.heads || [], H: null, z: 1, lift: 0, mv: null });
   e.air = true; e.holdFace = true; e.faceTo = e.face = 1; e.sprFrame = 0;

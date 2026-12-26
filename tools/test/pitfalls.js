@@ -772,8 +772,10 @@ const freeze = () => {
   const refund = async () => {
     const p = await page('');
     const put = (over) => p.evaluate(async (over) => {
-      const { UPPER_SHOP } = await import('/js/data.js'), s = window.__save;
+      const { UPPER_SHOP, ACHIEVEMENTS } = await import('/js/data.js'), s = window.__save;
       s.coins = 1000;
+      // 全部上げたときの実績の報酬が、測っている間に入らないように
+      for (const a of ACHIEVEMENTS) s.achievements[a.id] = true;
       for (const it of UPPER_SHOP) s.upgrades2[it.id] = over && it.id === 'mine100' ? 1 : it.max;
       s.shopPaid = { front: 0, upper: UPPER_SHOP.reduce((a, it) => a + it.cost.slice(0, s.upgrades2[it.id]).reduce((x, y) => x + y, 0), 0) + over };
       (await import('/js/save.js')).persist();

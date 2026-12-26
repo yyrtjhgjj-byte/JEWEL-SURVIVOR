@@ -224,5 +224,41 @@ vec2 map(vec3 p) {
   return vec2(d * 0.85, 1.0);
 }
 M mat(vec3 p, float id, vec3 n, vec3 rd) { float w = fbm(p * 7.0), s = p.y > 0.2 ? stamp(p.xz) : 0.0; return M(${GOLD} * (0.93 + 0.1 * w) * (1.0 - 0.62 * s), 1.0, 0.15 + 0.14 * w + 0.12 * s, vec3(0.0), 0.0); }` },
+  // 第5章 赤い竜：喉に一枚だけ逆さに生えた鱗（『韓非子』説難「其喉下有逆鱗徑尺」）。先が上を向く。年輪のような段と、まんなかの稜。むしり取った根もとは黒く、割れ目にまだ燠が残る
+  scale: { spp: 160, cam: [0.35, 0.75, 6.5], tgt: [0.0, 0.06, 0], fov: 0.205, step: 0.4, map: `
+// 輪郭：1 が縁。先（上）はとがり、根もと（下）は丸い
+float rim(vec2 q) { float up = q.y + 0.18, s = smoothstep(-0.55, 0.45, up); return pow(max(up, 0.0) / 1.42, 1.28) + pow(max(-up, 0.0) / 0.9, 2.2) + pow(abs(q.x), mix(2.2, 1.55, s)); }
+// 段の並び：根もとに寄った中心から、外へ広がる
+float ring(vec2 q) { float g = clamp(rim(q), 0.0, 1.0); return clamp(rim(q + vec2(0.0, 0.46 * (1.0 - g))), 0.0, 1.2); }
+vec3 pose(vec3 p) { p.xy *= rot(0.2); p.xz *= rot(-0.42); p.yz *= rot(0.16); return p; }
+float torn(vec2 q) { return smoothstep(-0.32, -0.98, q.y + 0.42 * (noise(vec3(q * 2.7, 6.0)) - 0.5) + 0.16 * (noise(vec3(q * 9.0, 3.0)) - 0.5)); }
+vec2 map(vec3 p) {
+  p = pose(p); vec2 q = p.xy;
+  float t = torn(q), g = rim(q) + t * (0.16 * (noise(vec3(q * 4.0, 1.0)) - 0.35) + 0.09 * (noise(vec3(q * 11.0, 5.0)) - 0.5)), r = ring(q);
+  // 反り：両脇が後ろへ深く丸まり、先は前へ反る。まんなかに鋭い稜
+  float z = 0.36 - 0.62 * q.x * q.x - 0.26 * q.y * q.y + 0.17 * pow(max(0.0, q.y), 3.0) + 0.15 * exp(-abs(q.x) / 0.13) * smoothstep(1.15, 0.5, g) * (1.0 - 0.8 * t);
+  // 段：外側だけ切り立つ。縁へ行くほど幅が広い
+  float k = pow(r, 1.25) * 7.0 + 0.12 * noise(vec3(q * 2.2, 8.0)), f = fract(k);
+  z += 0.03 * (f < 0.88 ? f / 0.88 : (1.0 - f) / 0.12) * smoothstep(0.03, 0.25, r) * (1.0 - 0.5 * t) + 0.02 * (noise(vec3(q * 2.6, 4.0)) - 0.5) + t * 0.05 * (fbm(vec3(q * 6.0, 2.0)) - 0.5);
+  float th = mix(0.12, 0.03, smoothstep(0.3, 1.0, g));
+  return vec2(smax(abs(p.z - z) - th, (g - 1.0) * 0.4, 0.05), 1.0);
+}
+M mat(vec3 p, float id, vec3 n, vec3 rd) {
+  p = pose(p); vec2 q = p.xy; float g = rim(q), r = ring(q), t = torn(q), m = fbm(vec3(q * 2.6, 2.0)), f = fract(pow(r, 1.25) * 7.0 + 0.12 * noise(vec3(q * 2.2, 8.0)));
+  float edge = smoothstep(0.78, 1.0, g) * (1.0 - t), root = smoothstep(0.25, 0.95, t + 0.4 * (m - 0.5));
+  // 深い紅。根もとほど黒く、段の谷は沈む
+  vec3 c = mix(vec3(0.2, 0.0, 0.006), vec3(0.5, 0.004, 0.006), smoothstep(0.1, 0.95, r)); c *= 0.55 + 0.45 * smoothstep(0.0, 0.35, f) + 0.5 * (m - 0.5);
+  c = mix(c, vec3(0.022, 0.008, 0.01), root);
+  // 薄い縁だけ、光が透ける
+  vec3 e = vec3(0.95, 0.11, 0.015) * edge * edge * 0.5;
+  // 根もとの割れ目に残る燠
+  vec2 v = voro(vec3(q * 5.2, 3.0) + 0.5 * fbm(vec3(q * 6.0, 0.0))); float cr = smoothstep(0.045, 0.0, v.y - v.x) * root * smoothstep(0.35, 0.6, fbm(vec3(q * 2.4, 9.0)) + 0.25 * t);
+  e += vec3(1.0, 0.2, 0.02) * cr * 2.6 + vec3(0.5, 0.03, 0.0) * smoothstep(0.22, 0.0, v.y - v.x) * root * 0.12;
+  // 漆のような上塗りの下に、赤い金属の照り
+  float F = 0.028 + 0.9 * pow(1.0 - max(0.0, -dot(n, rd)), 5.0), dull = max(root, 0.0);
+  if (rnd() < F * (1.0 - 0.75 * dull)) return M(vec3(1.0), 1.0, 0.04, e, 0.0);
+  if (rnd() < 0.8 * (1.0 - dull)) return M(c, 1.0, 0.16 + 0.1 * m, e, 0.0);
+  return M(c, 0.0, 0.5, e, 0.0);
+}` },
 };
 export const fragOf = (o) => COMMON.replace('vec3 env(vec3 d) {', `#define TENT(d) (${TENTS[o.tent || 'none']})\nvec3 env(vec3 d) {`) + `#define STEP ${o.step.toFixed(2)}\n` + o.map + (o.trace || TRACE) + MAIN;

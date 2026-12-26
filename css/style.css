@@ -1181,7 +1181,7 @@ button { font-family: inherit; cursor: pointer; color: inherit; }
 .rkp-num.d5 { font-size: 34px; }
 .rkp-num.d6 { font-size: 28px; }
 /* 戦利品の棚 */
-.rkp-loot { width: 100%; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-top: 6px; }
+.rkp-loot { width: 100%; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin-top: 6px; }
 .rkp-lt { grid-column: 1 / -1; text-align: left; font: 500 12px var(--font-jp); color: rgba(255,255,255,0.7); }
 .loot-slot { aspect-ratio: 1; padding: 3px; border: 1px solid rgba(255,255,255,0.16); background: rgba(0,0,0,0.34); display: grid; place-items: center; }
 .loot-slot:active { transform: scale(0.94); background: rgba(255,255,255,0.1); }

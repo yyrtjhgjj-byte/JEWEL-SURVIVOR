@@ -907,6 +907,9 @@ export const ACHIEVEMENTS = [
   { id: 'finale4_3', m: 2, meta: true, name: 'アルケミカル・ガントレット', t: '第4章 最終ボス連戦 3 周クリア', check: (r, s) => rushLaps(s, 'finale4') >= 3 },
   { id: 'finale4_6', m: 2, meta: true, name: 'アルケミカル・オンスロート', t: '第4章 最終ボス連戦 5 周クリア', check: (r, s) => rushLaps(s, 'finale4') >= 5 },
   { id: 'finale4_10', m: 3, meta: true, name: 'アルケミカル・アポセオシス', t: '第4章 最終ボス連戦 7 周クリア', coins: 100000, check: (r, s) => rushLaps(s, 'finale4') >= 7 },
+  { id: 'finale5_3', m: 2, meta: true, name: 'ドラコニック・ガントレット', t: '第5章 最終ボス連戦 3 周クリア', check: (r, s) => rushLaps(s, 'finale5') >= 3 },
+  { id: 'finale5_6', m: 2, meta: true, name: 'ドラコニック・オンスロート', t: '第5章 最終ボス連戦 5 周クリア', check: (r, s) => rushLaps(s, 'finale5') >= 5 },
+  { id: 'finale5_10', m: 3, meta: true, name: 'ドラコニック・アポセオシス', t: '第5章 最終ボス連戦 7 周クリア', coins: 120000, check: (r, s) => rushLaps(s, 'finale5') >= 7 },
   // 装備・進化
   { id: 'full', m: 0, name: 'フルセット', t: 'ウェポンを4種類そろえる', check: (r) => r.weaponCount >= 4 },
   { id: 'evo', m: 0, name: 'エヴォリューション', t: 'ウェポンを進化させる', check: (r) => r.evolved >= 1 },

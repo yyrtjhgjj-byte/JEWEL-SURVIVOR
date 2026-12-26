@@ -123,8 +123,10 @@ export function coinRain(g) {
 // BOSS モードで力の差が大きいとき：段の区切りで止めた分のダメージが最大 HP の半分を超えたら、仕掛けも演出も待たずに決着にする（周回のテンポを止めない）
 export const routed = (g, e) => !!g.rush && e.floor > 0 && e.hp <= e.floor && (e.over || 0) > e.maxHp * 0.5;
 export function finish(g, e) { e.floor = 0; e.invulnT = 0; e.breakT = 0; e.asleep = false; g.ebullets.length = 0; coinRain(g); g.damage(e, e.hp * 2 + 9, { wid: null, fixed: true }); }
-// BOSS モードの 2 周目から：毎周流すと長いので、幕間と決着の演出を飛ばす
-export const again = (g) => !!g.rush && g.rushKills > 0;
+// 最終ボス連戦（stages.js の FINALE_STAGES）：来る場面・幕間・変身・段の締めの仕掛け・決着の演出を、1 周目から全部飛ばす（ユーザーの指定）
+export const quick = (g) => !!g.rush && !!g.stage.finale;
+// 幕間と決着の演出を飛ばすか。ふつうの BOSS モードは 2 周目から（毎周流すと長い）
+export const again = (g) => !!g.rush && (g.rushKills > 0 || quick(g));
 export function duelWon(g, e) { const K = DRAGON[e.type]; if (K && K.die) K.die(g, e); }
 // ボスを置く所：囲いの奥の真ん中
 const perch = (A, type) => { const at = DRAGON[type].at ?? 0.3; return { x: (A.x0 + A.x1) / 2, y: typeof at === 'function' ? at(A) : A.y0 + (A.y1 - A.y0) * at }; };
@@ -136,10 +138,31 @@ function tidyChests(g) {
   const a = g.duel.arena;
   g.pickups.filter((k) => k.kind === 'chest' || k.kind === 'bigchest').forEach((k, i) => { k.x = i % 2 ? a.x1 - 44 - 46 * (i >> 1) : a.x0 + 44 + 46 * (i >> 1); k.y = a.y1 - 44; k.vx = k.vy = 0; });
 }
+// 最終ボス連戦：始めから囲いの中にいる（game.js の rushDirector）。type は次に来る竜
+export function enterArena(g, type) {
+  const d = (g.duel = layout(g));
+  g.cam = { ...d.to };
+  setCam(g, DUEL.cam);
+  d.wall = 1; d.type = type;
+  tidyChests(g);
+  g.hooks.duel('fight');
+}
+// 前の竜が残したものを片づける（続けて別の竜が来る最終ボス連戦）
+function sweepArena(g, type) {
+  const d = g.duel;
+  if (d.type === type) return;
+  if (!d.decor.length && d.decor0) d.decor = d.decor0;
+  d.type = type;
+  d.sky = d.pits = d.last = d.heaven = d.seal = d.shots = null;
+  d.hush = d.cut = false;
+  d.thin = d.mini = 0;
+}
 // ボスが来る：雑魚を消し、場面を始める。囲いの中で次のボスが来るとき（BOSS モード）は、場面なしで空から降りてくる。spawn はボスを作る関数
 export function beginDuel(g, spawn) {
   if (g.duel) {
     const e = spawn(0, 0), at = perch(g.duel.arena, e.type);
+    sweepArena(g, e.type);
+    e.quick = quick(g);
     e.x = at.x; e.y = at.y;
     e.glow = DRAGON[e.type].glow;
     e.faceTo = e.face = 1;
@@ -191,6 +214,7 @@ export function resumeDuel(g, e) {
   d.gift = left < 1 / 3 ? 2 : left < 2 / 3 ? 1 : 0;
   tidyChests(g);
   d.type = e.type;
+  e.quick = quick(g);
   e.x = at.x; e.y = at.y;
   e.glow = DRAGON[e.type].glow;
   e.faceTo = e.face = 1;

@@ -10,6 +10,7 @@ const LOOT = {
   2: { id: 'bubble', name: '潰れた泡宇宙', text: 'アザトースが見ていた夢のひとつ。起きたので潰れた。', color: '#c78bff' },
   3: { id: 'sack', name: '七つ穴の皮袋', text: '渾沌の抜け殻。七日で開いた穴。', color: '#e08a3a' },
   4: { id: 'gold', name: '金塊', text: 'ウロボロスから採れた純金。もとは鉛。', color: '#f0c252' },
+  5: { id: 'scale', name: '逆鱗', text: '赤い竜の喉に一枚だけ、逆さに生えた鱗。もう触っても怒られない。', color: '#ff5a46' },
 };
 // 章ごとの戦利品。stage はその章の最後のステージ
 export function lootList() {
