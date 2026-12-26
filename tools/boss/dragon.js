@@ -39,9 +39,9 @@ export function dragonHead(S, R, o) {
   scaly(S, f, o.cols, { rim, size: sz, ol: 3, over: (x) => { for (const s of [-1, 1].filter(seen)) { const c = R.p(0.135 * s, 0.02, 2.17), d = R.d([0.135 * s, 0.02, 2.17], [0, 0.4, -1]); x.beginPath(); x.ellipse(c[0], c[1], u * 0.06, u * 0.03, d[2] * D2R, 0, 7); x.fillStyle = '#040108'; x.fill(); } } });
   fangs(near);
   // ---- 目
-  for (const s of [-near, near].filter(seen)) glare(S, R, s, { dark: '#06020c', sock: [[0.14, 0.17, 1.02, 1], [0.25, 0.32, 0.78], [0.36, 0.36, 0.5], [0.4, 0.33, 0.3, 1], [0.38, 0.17, 0.5], [0.28, 0.12, 0.8]], lid: [[0.19, 0.18, 0.93, 1], [0.28, 0.28, 0.72], [0.38, 0.31, 0.42, 1], [0.35, 0.18, 0.58], [0.27, 0.15, 0.78]], c: [0.31, 0.22, 0.68], r: 0.12, cols: o.eye, slit: 1, glow: 1 });
+  for (const s of [-near, near].filter(seen)) glare(S, R, s, { dark: '#06020c', sock: [[0.14, 0.17, 1.02, 1], [0.25, 0.32, 0.78], [0.36, 0.36, 0.5], [0.4, 0.33, 0.3, 1], [0.38, 0.17, 0.5], [0.28, 0.12, 0.8]], lid: [[0.19, 0.18, 0.93, 1], [0.28, 0.28, 0.72], [0.38, 0.31, 0.42, 1], [0.35, 0.18, 0.58], [0.27, 0.15, 0.78]], c: [0.31, 0.22, 0.68], r: 0.12, cols: o.eye, slit: 1, glow: o.eyeGlow ?? 1 });
   // 小さく映しても目が残るよう、手前の目に光を足す
-  { const e = R.p(0.31 * near, 0.22, 0.68); glow(S.x, e[0], e[1], u * 0.62, o.eye[1], 0.5); }
+  { const e = R.p(0.31 * near, 0.22, 0.68); glow(S.x, e[0], e[1], u * 0.62 * (o.eyeGlow ?? 1), o.eye[1], 0.5 * (o.eyeGlow ?? 1)); }
   const c = R.p(0, -0.3, 0.9); glow(S.x, c[0], c[1], u * 1.5, (o.breath || ['', '#d04aff'])[1], o.glow ?? 0.5);
   return { J, u };
 }

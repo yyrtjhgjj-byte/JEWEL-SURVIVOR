@@ -5,6 +5,7 @@
 // =====================================================================
 import { save } from './save.js';
 import { spot, toScreen, AUTO } from './tips.js';
+import { ratStops } from './hazards5.js';
 
 const Q = (s) => document.querySelector(s);
 // tut：0 残り時間と瓦礫 → 1 掘る → 2 開ける → 99 終わり
@@ -14,6 +15,7 @@ export function tutStart(h) {
   if (h.g.stage.pair) { h.s.tut = 99; h.s.pairTip = !save.seen.pairTip; return; }
   if (h.g.stage.curse) { h.s.tut = 99; h.s.curseTip = !save.seen.curseTip; return; }
   if (h.g.stage.steal) { h.s.tut = 99; h.s.stealTip = !save.seen.stealTip; return; }
+  if (h.g.stage.rata) { h.s.tut = 99; h.s.rataTip = !save.seen.rataTip; return; }
   if (h.g.stage.brew) { h.s.tut = 99; h.s.sakeTip = !save.seen.sakeTip; return; }
   h.s.tut = save.seen.nestTut && !h.g.stage.tut ? 99 : 0;
 }
@@ -80,6 +82,16 @@ export function tutStep(h, dt) {
     // 箱と、上の 2 行がちょうど入る枠
     const q = toScreen(g, b.x, b.y, 0), z = g.zoom;
     tip(g, { x: q.x - 52 * z, y: q.y - 74 * z, w: 104 * z, h: 108 * z }, '呪いの宝箱', '<p>中身は、同じものを <b>2 倍</b>もらえる。</p><p>代わりに、開けるたびに<b>竜が強くなる</b>（HP +10%、攻撃力 +3%）。</p>', '開ける');
+    return;
+  }
+  if (s.rataTip) {
+    if (g.bot || g.noRender) { s.rataTip = false; return; }
+    const b = s.boxes.find(ratStops);
+    if (!b) return;
+    s.rataTip = false;
+    save.seen.rataTip = true;
+    const q = toScreen(g, b.rat.x, b.rat.y - 14, 0), z = g.zoom;
+    tip(g, { x: q.x - 82 * z, y: q.y - 48 * z, w: 164 * z, h: 106 * z }, 'ラタトスク', '<p>宝箱をくわえて走り回るリス。<b>追いかけて触れる</b>と捕まえられて、箱が開く。</p><p>捕まえた数だけ、竜との戦いで<b>大鷲</b>が加勢する。</p>', '追いかける');
     return;
   }
   if (s.sakeTip) {

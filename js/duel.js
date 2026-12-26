@@ -15,7 +15,7 @@ const DUEL = { cam: 0.64, top: 84, bottom: 40, side: 9 };
 // 竜ごと：glow 体の光、floor 床の光（中・外）、wall 囲いの炎（外・芯・線）、mouth(e) 咆哮の口、decor 囲いの縁に積む絵、
 // begin(e, 段) 戦い始め・再開、fall(g, e, 段) 体力が 2/3・1/3 を切ったとき、stop(e) ブレイクで技をやめる、die(g, e) 倒したとき、
 // under・warn・over・after 描く（床・敵の下・囲いの上・倒したあと）、avoid 自動プレイ、at 構える高さ（囲いの上からの割合か、囲いを受け取って高さを返す関数。省くと奥）、
-// rise 空からではなく地面から生えてくる、own 場面でも戦いでも自分で描く（ふつうの絵・影・落ちてくる動きを使わない）、cine 場面の間・step 戦いの間の毎コマ（ブレイク中も）、
+// rise 空からではなく地面から生えてくる、own 場面でも戦いでも自分で描く（ふつうの絵・影・落ちてくる動きを使わない）、cine 場面の間・step 戦いの間の毎コマ（ブレイク中も）、dark 囲いの外の暗さ、fire 囲いの炎の強さ、gone 倒したあとの床、
 // stage(残りの体力の割合) 段を自分で決める（省くと 2/3・1/3 で fall を呼ぶ。決める竜は、切り替えも自分でする）
 export const DRAGON = {};
 const kind = (g) => DRAGON[(g.duel.cine ? g.duel.cine.e : g.boss || {}).type] || DRAGON[g.duel.type] || DRAGON.gehenna;
@@ -123,7 +123,7 @@ const perch = (A, type) => { const at = DRAGON[type].at ?? 0.3; return { x: (A.x
 // 戦っている間の姿勢（着地した所から）
 const stance = (e, cd, lv = 0) => { e.air = e.asleep = e.holdFace = false; e.invulnT = 0; e.nd = { mode: 'roam', t: 0, z: 0, cd, i: 0, fan: 1, x: e.x, y: e.y }; if (DRAGON[e.type].begin) DRAGON[e.type].begin(e, lv); };
 
-// 落ちている宝箱を、囲いの下の隅に並べる（登場の場面の間は game.js の render が描かない。竜に重ねない）
+// 落ちている宝箱を、囲いの下の隅に並べる（場面と幕間の間は game.js の render が描かない。竜の登場に重ねない）
 function tidyChests(g) {
   const a = g.duel.arena;
   g.pickups.filter((k) => k.kind === 'chest' || k.kind === 'bigchest').forEach((k, i) => { k.x = i % 2 ? a.x1 - 44 - 46 * (i >> 1) : a.x0 + 44 + 46 * (i >> 1); k.y = a.y1 - 44; k.vx = k.vy = 0; });
@@ -314,6 +314,7 @@ export function drawDuelFloor(g, ctx) {
     ctx.drawImage(spr, o.x - L, o.y - L - (q < 1 ? Math.sin(q * Math.PI) * 60 : 0), L * 2, L * 2);
   }
   if (K.under && g.boss && g.boss.nd && !c) K.under(ctx, g, g.boss);
+  else if (K.gone && !c && !(g.boss && g.boss.alive)) K.gone(ctx, g);
   if (c && c.fly > 0 && c.fly < 1) drawShadow(ctx, c.e.type, C.x + 30, C.y + (0.5 - c.fly) * (g.viewH + 1100), 860, -Math.PI / 2, 0.8);
   const e = g.boss;
   if (c && K.rise) { if (t > 1.1 && t < T.hit) crack(ctx, c.land.x, c.land.y + 74, span(t, 1.1, T.hit)); } else if (c && !K.own && t > T.fall[0] - 0.35 && t < T.hit) drawShadow(ctx, c.e.type, c.land.x, c.land.y + 16, (6.2 - 1.9 * span(t, ...T.fall)) * e.r, Math.PI, 0.35 + 0.45 * span(t, T.fall[0] - 0.35, T.hit));
@@ -330,7 +331,7 @@ export function drawDuelWall(g, ctx) {
   const d = g.duel, a = d.arena, k = d.wall, T0 = g.hazards.t, w = a.x1 - a.x0, hh = a.y1 - a.y0, C = g.cam;
   if (k <= 0) return;
   // 囲いの外は暗くする
-  ctx.fillStyle = `rgba(4,2,2,${0.62 * k})`;
+  ctx.fillStyle = `rgba(4,2,2,${(kind(g).dark ?? 0.62) * k})`;
   const L = C.x - g.viewW / 2 - 30, Tp = C.y - g.viewH / 2 - 30, W = g.viewW + 60, H = g.viewH + 60;
   ctx.fillRect(L, Tp, W, a.y0 - Tp);
   ctx.fillRect(L, a.y1, W, Tp + H - a.y1);
@@ -338,14 +339,14 @@ export function drawDuelWall(g, ctx) {
   ctx.fillRect(a.x1, a.y0, L + W - a.x1, hh);
   const half = w + hh, mid = w / 2, n = Math.floor(half / (g.ultraMode ? 64 : 34));
   ctx.globalCompositeOperation = 'lighter';
-  const K = kind(g), hot = softSprite(K.wall[0]), core = softSprite(K.wall[1]);
+  const K = kind(g), hot = softSprite(K.wall[0]), core = softSprite(K.wall[1]), fire = K.fire ?? 1;
   for (const sgn of [-1, 1]) for (let i = 0; i <= n; i++) {
     const u = i / n;
     if (u > k) break;
     const q = edge(a, mid + sgn * u * half), f = 0.7 + 0.3 * Math.sin(T0 * 9 + i * 2.3 + sgn), y = q[1] - 9 * f;
-    ctx.globalAlpha = 0.55 * f;
+    ctx.globalAlpha = 0.55 * f * fire;
     ctx.drawImage(hot, q[0] - 34, y - 38, 68, 68);
-    if (g.ultraMode) continue;
+    if (g.ultraMode || fire < 0.5) continue;
     ctx.globalAlpha = 0.75 * f;
     ctx.drawImage(core, q[0] - 13, y - 15, 26, 26);
   }

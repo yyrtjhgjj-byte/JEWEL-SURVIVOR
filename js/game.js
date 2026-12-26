@@ -34,6 +34,7 @@ import { drawNeedles } from './peluda.js';
 import { drawBaugar } from './fafnir.js';
 import './ladon.js';
 import './orochi.js';
+import { drawNid } from './nidhogg.js';
 import { beginDuel, resumeDuel, stepScene, stepArena, drawDuelFloor, drawDuelWall, drawScene, duelWon, dragonAir, dragonWarn, duelAvoid } from './duel.js';
 import { veil, THIN } from './veil.js';
 import { diagNote, diagQuality } from './diag.js';
@@ -686,6 +687,8 @@ export class Game {
   update(dt) {
     // 一対一のボスが来る場面の間は、ゲームを止めて場面だけ進める
     if (this.duel && this.duel.cine && this.state === 'play') { stepScene(this, dt); return; }
+    // 戦いの途中の演出（nid-scene.js）も同じ
+    if (this.duel && this.duel.show && this.state === 'play') { this.duel.show.step(dt); return; }
     // 最終ボスを倒したら画面の時計を止める（倒した時刻が生存時間になる）
     if (!this.won()) this.time += dt * (this.hurry ? 2 : 1) + this.hazards.skip(dt);
     this.clock += dt;
@@ -756,7 +759,7 @@ export class Game {
     // ---- ぶき
     // 秘宝「研磨ホイール」・ギミックの攻撃速度アップ（モノリスの進化など）
     const wdt = (this.artSet.has('wheel') && p.moving ? dt * 1.5 : dt) * this.hazards.fireMul();
-    if (this.stone) stoneUpdate(this, this.stone, dt, wdt);
+    if (this.duel && this.duel.hush); else if (this.stone) stoneUpdate(this, this.stone, dt, wdt);
     else for (const w of this.weapons) LOGIC[w.id].update(this, w, w.s, wdt);
     this.weaponWatch(dt);
     this.updateArtifacts(dt);
@@ -1421,7 +1424,7 @@ export class Game {
   bossAI(e, dt, dist, mv) {
     const p = this.player;
     // 奏者はアザトースの周りを回るだけ、竜の頭（的）は本体が置く。一対一の竜は囲いの中で決まった動きをするので、追いかけてのワープはしない（囲いの奥に構える竜は、離れているのがふつう）
-    if (e.ai === 'piper' || e.ai === 'ladonhead' || e.ai === 'orochihead' || e.nd) { AI[e.ai](this, e, dt, dist, mv); return; }
+    if (e.ai === 'piper' || e.ai === 'ladonhead' || e.ai === 'orochihead' || e.ai === 'nidpart' || e.nd) { AI[e.ai](this, e, dt, dist, mv); return; }
     // にげても ワープで おいかけてくる
     if (dist > this.viewR * 0.95 && !(e.dash > 0)) {
       e.warpT = (e.warpT || 0) + dt;
@@ -3068,6 +3071,7 @@ export class Game {
   // ---------------------------------------------------------------- えがく
   render() {
     const ctx = this.ctx;
+    if (this.duel && this.duel.show) { this.duel.show.draw(ctx); return; }
     const p = this.player;
     const z = this.zoom * this.dpr * (this.camK || 1), cam = this.cam || p;
     const camX = cam.x + this.fx.shakeX, camY = cam.y + this.fx.shakeY;
@@ -3122,9 +3126,9 @@ export class Game {
       }
       ctx.drawImage(spr, pk.x - L2 / 2, pk.y - L2 / 2 + bob, L2, L2);
     };
-    // 竜の登場の場面の間は、落ちている物を描かない（経験値とコインは、場面の始めに自機へ集まる間だけ見せる）
-    const scene = this.duel && this.duel.cine;
-    if (!scene || scene.t < 2.2) for (const pk of this.pickups) if (pk.kind !== 'chest' && pk.kind !== 'bigchest' && this.inView(pk, 30)) drawPickup(pk);
+    // 竜の登場の場面と、幕間の間は、落ちている物を描かない（経験値とコインは、場面の始めに自機へ集まる間だけ見せる）
+    const scene = this.duel && (this.duel.cine || this.duel.cut);
+    if (!scene || (this.duel.cine && this.duel.cine.t < 2.2)) for (const pk of this.pickups) if (pk.kind !== 'chest' && pk.kind !== 'bigchest' && this.inView(pk, 30)) drawPickup(pk);
 
     this.fx.drawBelow(ctx);
     this.hazards.drawObjects(ctx);
@@ -3364,10 +3368,11 @@ export class Game {
 
     // てきの たま
     ctx.globalCompositeOperation = 'lighter';
-    let needles = 0, baugar = 0;
+    let needles = 0, baugar = 0, nids = 0;
     for (const b of this.ebullets) {
       if (b.needle !== undefined) { needles++; continue; }
       if (b.baug) { baugar++; continue; }
+      if (b.nid !== undefined) { nids++; continue; }
       if (!this.inView(b, 20)) continue;
       if (b.stop > 0) { const q = b.r * 0.9; ctx.globalAlpha = 0.5; ctx.drawImage(dotSprite(b.color), b.x - q, b.y - q, q * 2, q * 2); ctx.globalAlpha = 1; continue; }
       const s = b.r * 2.2;
@@ -3377,7 +3382,7 @@ export class Game {
     // 敵弾は 黒の外縁 → 白の縁 → 色の芯 の順に重ねる（どんな背景・エフェクトの上でも見えるように）
     const vis = this._eb || (this._eb = []);
     vis.length = 0;
-    for (const b of this.ebullets) if (b.needle === undefined && !b.baug && this.inView(b, 20) && !(b.stop > 0)) vis.push(b);
+    for (const b of this.ebullets) if (b.needle === undefined && !b.baug && b.nid === undefined && this.inView(b, 20) && !(b.stop > 0)) vis.push(b);
     for (const b of this.ebullets) {
       // 置く所の印（破線の輪）と、飛び出す直前に縮む輪
       const near = b.stop > 0 ? 0 : b.wait > 0 && b.wait < 0.4 ? b.wait / 0.4 : -1;
@@ -3390,6 +3395,7 @@ export class Game {
     }
     if (needles) drawNeedles(ctx, this);
     if (baugar) drawBaugar(ctx, this);
+    if (nids) drawNid(ctx, this);
     const disc = (grow, color) => {
       ctx.fillStyle = color;
       ctx.beginPath();
@@ -3419,8 +3425,8 @@ export class Game {
     if (this.hazards.gm && this.hazards.gm.top) this.hazards.gm.top(this.hazards, ctx);
     if (this.stoneFx) this.drawStoneFx(ctx);
 
-    // HP バー
-    if (this.state !== 'dying') {
+    // HP バー（ニーズヘッグの幕間で、海に沈んでいる間は出さない）
+    if (this.state !== 'dying' && !(this.duel && this.duel.hush)) {
       const w = 34;
       ctx.fillStyle = 'rgba(255,255,255,0.12)';
       ctx.fillRect(p.x - w / 2 - 1, p.y + 21, w + 2, 6);
@@ -3498,11 +3504,13 @@ export class Game {
   }
 
   drawIndicators(ctx, camX, camY) {
-    if (this.duel && this.duel.cine) return;
+    if (this.duel && (this.duel.cine || this.duel.cut)) return;
     const items = [];
     if (this.boss && this.boss.alive) items.push({ x: this.boss.x, y: this.boss.y, color: '#ff3ddc', label: 'BOSS' });
     for (const pk of this.pickups) if (pk.kind === 'chest' || pk.kind === 'bigchest') items.push({ x: pk.x, y: pk.y, color: '#ffc21a', label: 'CHEST' });
     for (const e of this.enemies) if (e.alive && e.ai === 'thief') items.push({ x: e.x, y: e.y, color: '#ffd24a', label: 'THIEF', left: e.life / THIEF_LIFE, top: e.r + 26 });
+    // 箱をくわえて逃げているリス（hazards5.js）
+    if (this.stage.rata && !this.duel) for (const b of this.hazards.s.boxes) if (b.rat) items.push({ x: b.rat.x, y: b.rat.y, color: '#ffb070', label: 'RATATOSK' });
     const hw = this.viewW / 2 - 18, hh = this.viewH / 2 - 60;
     for (const it of items) {
       const dx = it.x - camX, dy = it.y - camY;

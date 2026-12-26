@@ -468,6 +468,23 @@ STAGES.push({
     { t: 105, type: 'elite', enemy: 'golem' }, { t: 130, type: 'swarm', enemy: 'bat', n: 70 }, { t: 150, type: 'elite', enemy: 'knight' }, { t: 180, type: 'boss', enemy: 'orochi' },
   ],
   finalBoss: 'orochi',
+}, {
+  // 名前は、『巫女の予言』の最後の一行「Nú mun hon sökkvask」（66 節。暗い竜ニーズヘッグが、羽に死者を乗せて飛んでくる節の結び）。
+  // rata：箱を、世界樹を走るリスのラタトスクがくわえて逃げる。捕まえた数だけ、竜との戦いで大鷲が加勢する（hazards5.js の RATA）
+  id: 'hvergelmir', no: 29, chapter: 5, name: 'いまや沈まねばならぬ', en: 'Nú mun hon sökkvask', count: true, time: 180,
+  desc: '世界樹の根の底。リスが宝箱をくわえて走り回る。捕まえるほど、大鷲が味方する。',
+  hazard: 'nest', rubble: 'hvergelmir', rata: true, hazardText: '瓦礫・ラタトスク', hp: 6, dmg: 3.6, reward: 58000, bgm: 'dragon', finalBgm: 'nidhogg',
+  pal: { bg: '#060d14', grid: '120,190,230', mark: '170,226,250', dust: '214,240,255', glow: 'rgba(50,130,180,0.2)', accent: '#8fdcff' },
+  tint: '#34587a',
+  waves: [
+    [0, ['bat', 'moryo'], 70, 9], [20, ['bat', 'moryo', 'ghost'], 105, 13], [45, ['ghost', 'toge', 'bat', 'moryo'], 140, 16],
+    [80, ['golem', 'toge', 'ghost', 'bat', 'chimi'], 175, 19], [125, ['knight', 'golem', 'chimi', 'bat', 'ghost'], 210, 22],
+  ],
+  events: [
+    { t: 18, type: 'elite', enemy: 'ghost' }, { t: 40, type: 'swarm', enemy: 'bat', n: 40 }, { t: 60, type: 'elite', enemy: 'chimi' }, { t: 85, type: 'ring', enemy: 'ghost', n: 40 },
+    { t: 105, type: 'elite', enemy: 'golem' }, { t: 130, type: 'swarm', enemy: 'bat', n: 70 }, { t: 150, type: 'elite', enemy: 'knight' }, { t: 180, type: 'boss', enemy: 'nidhogg' },
+  ],
+  finalBoss: 'nidhogg',
 });
 
 // 12分ステージの 540秒前後はボス戦なので軽めに
@@ -531,6 +548,7 @@ const RUN = {
   gnita: [5.2, 2.7, [4600], [5600]],
   hesperis: [5.4, 2.8, [5400], [6700]],
   izumo: [5.6, 2.9, [11300], [5400]],
+  hvergelmir: [5.8, 3, [11025], [6300]],
 };
 for (const st of STAGES) {
   const [hp, dmg, boss, rush] = RUN[st.id];
