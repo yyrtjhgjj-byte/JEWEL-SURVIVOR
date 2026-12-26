@@ -5232,7 +5232,7 @@ song('draco', () => {
   const H8 = 'v13 o8 v11 h8 v13 o8 v11 h8 v13 o8 v11 h8 v13 o8 v11 h8 |', HCR = 'v14 c4 v13 o8 v11 h8 v13 o8 v11 h8 v13 o8 v11 h8 |', O4 = 'v14 o4 o4 o4 o4 |', O4C = 'v15 c4 v14 o4 o4 o4 |', CC = 'v14 c4 v13 o4 v14 c4 v13 o4 |';
   SONGS.draco = {
     bpm: 168,
-    melody: ['vn', 'hn', 'tp', 'hc', 'mt', 'ld', 'l2'],
+    melody: ['vn', 'hn', 'tp', 'mt', 'ld', 'l2'],
     // 全音上の大サビ（audio.js の bgmKey）
     keys: [[48, 2], [63, 0]],
     chords: `${PRE} ${MID} ${AC} ${CH} ${SO} ${C2}`,
@@ -5322,13 +5322,7 @@ song('draco', () => {
         @horn v13 ${inst(H)}
         v10 {o3b o4e g}1 | {o3a o4c e}1 | {o3a o4d f+}1 | {o3b o4d g}1 | v11 {o3g o4c e}1 | {o3a o4c e}1 | v12 {o3b o4d+ f+}1 | @brs q6 v14 r4 {o3a o4c+ e}4 {o3a o4c+ e}4 {o4c+ e a}4 |
         @horn q8 v14 ${lift(inst(H), 2, '@brs {o4d+ f+ b}2. r4')}` },
-      // 旋律をなぞる楽器（合唱だけだと音の輪郭がぼやける）：チェンバロ。サビはトランペットも。バンドが入ったら 2 本目のギターに替わる
-      { id: 'hc', type: 'inst', layer: 0, pan: -0.06, rev: 0.12, poly: 6, gain: 4.2, mml: `
-        @harpsi q8 ${R(8)} L ${R(8)}
-        v14 ${A2}
-        v12 ${inst(T)}
-        ${R(8)}
-        v12 ${lift(inst(T), 2, 'o5 f+2. r4')}` },
+      // 旋律をなぞる楽器（合唱だけだと音の輪郭がぼやける）：サビのトランペット。バンドが入ったら 2 本目のギターに替わる
       { id: 'mt', type: 'inst', layer: 0, pan: 0.06, rev: 0.14, poly: 2, gain: 2.3, mml: `
         @tpt q7 ${R(8)} L ${R(8)}
         ${R(8)}

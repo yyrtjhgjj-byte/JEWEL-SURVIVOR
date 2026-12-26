@@ -31,7 +31,7 @@ const LV = { rings: 0, spray: 0, cross: 1, flower: 1, snake: 2, stars: 2, works:
         R[Math.max(0, Math.min(H - 1, Math.round((p.y - Y(0)) / D))) * W + Math.max(0, Math.min(W - 1, Math.round((p.x - X(0)) / D)))] = 1;
         e.nd.c = { k, t: 0, i: 0 };
         for (let f = 0; f < 60 * 30; f++) {
-          e.hp = e.maxHp * HP; e.nd.clk = 0; e.nd.cd = 99;
+          e.hp = e.maxHp * HP; e.nd.cd = 99;
           step();
           run += V / 60;
           // 1 升ぶん進むごとに、行ける所を広げる（4 方向と 8 方向を交互にして、ほぼ円にする）
