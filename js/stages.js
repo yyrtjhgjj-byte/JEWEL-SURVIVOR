@@ -678,22 +678,25 @@ export const rushStep = (st) => (st && st.finale ? 3 : 2);
 // 攻撃力は HP よりゆるく伸ばす（同じ倍率だと、数周で必ず一撃になる）。HP が 2 倍の周で 1.2 倍、3 倍の周で約 1.3 倍
 export const RUSH_DMG = Math.log2(1.2);
 // 飛び級：ボスを楽に倒せるうちは先へ飛ぶ（育ちきっていると、ちょうどよい強さまで瞬殺が続くため）。
-// 秒数は攻撃が通る間だけ数える（game.js の openT）
-const jumpRow = (list, t) => (typeof t === 'number' ? list.find((r) => t <= r[0]) : null);
-// HEAT：[最終ボスを倒すまでの秒数, 選べる上限の伸び]。敵の HP は HEAT 1 段階ごとに同じ量だけ増えるので、高い HEAT ほど 1 段階が軽い。
-// なので HEAT 100 より上では、今の HEAT に比例して伸ばす（表の数が、そのまま今の HEAT の何 % か）
+// t はどちらも、そのボスが何秒ぶんの相手だったか（game.js の paceOf。余ったダメージも数えるので、瞬殺なら 1 秒よりずっと短くなる）
+// HEAT：[最終ボスの秒数, 選べる上限の伸び（最低でもこれだけ）]。敵の HP は HEAT 1 段階ごとに同じ量だけ増えるので、HEAT 100 より上では、今の HEAT に比例して伸ばす（表の数が、そのまま今の HEAT の何 % か）
 export const HEAT_JUMP = [[1, 100], [2, 70], [5, 50], [10, 35], [20, 20], [30, 10], [45, 5]];
-export function heatJump(t, heat = 0) {
-  const r = jumpRow(HEAT_JUMP, t);
-  return r ? Math.round(r[1] * Math.max(1, heat / 100)) : 1;
+// 楽に倒せたときは、いまの火力で最終ボスに HEAT_GOAL 秒かかる HEAT まで開く。HEAT が高いと雑魚も硬くてレベルが上がりにくく、火力が落ちるので、HP の伸びは HEAT_EASE 乗にとどめる
+const HEAT_GOAL = 40, HEAT_EASE = 0.7;
+export function heatJump(t, heat, st) {
+  if (typeof t !== 'number') return 1;
+  const r = HEAT_JUMP.find((q) => t <= q[0]), hp = (h) => runPower(st, h).boss[st.finalBoss] * heatMods(h).hp;
+  const top = hp(heat) * Math.max(1, HEAT_GOAL / Math.max(t, 1e-9)) ** HEAT_EASE;
+  let a = heat, b = HEAT_MAX;
+  while (a < b) { const m = Math.ceil((a + b) / 2); if (hp(m) <= top) a = m; else b = m - 1; }
+  return Math.max(1, a - heat, r ? Math.round(r[1] * Math.max(1, heat / 100)) : 0);
 }
-// BOSS モード：[その周でいちばんかかったボスの秒数, 飛ばす周]
-export const RUSH_JUMP = [[2, 4], [5, 3], [10, 2], [20, 1]];
-// 飛ばす周は 2 倍の周で決めてあるので、1 周の強化がもっと大きい最終ボス連戦では、強さの伸びが同じくらいになる周の数にする
-export function rushJump(t, st) {
-  const r = jumpRow(RUSH_JUMP, t);
-  return r ? Math.max(1, Math.round((r[1] + 1) / Math.log2(rushStep(st)))) - 1 : 0;
-}
+// BOSS モード：いちばん重いボスが RUSH_GOAL 秒ぶんの相手になるのは、何周先か。2 倍の周で数え、1 周の強化がもっと大きい最終ボス連戦では、強さの伸びが同じくらいになる周の数にする
+const RUSH_GOAL = 80;
+const rushSteps = (t) => Math.floor(Math.log2(RUSH_GOAL / Math.max(t, 1e-9)));
+export const rushJump = (t, st) => Math.max(0, Math.round(rushSteps(t) / Math.log2(rushStep(st))));
+// ヘルプに出す表：[秒数, 飛ばす周]（次の周へは、飛ばなくても進む）
+export const RUSH_JUMP = [2, 5, 10, 20].map((t) => [t, rushSteps(t) - 1]);
 // 選べる HEAT の上限：クリアした HEAT の次まで。飛び級で開いた分があればそこまで（heatOpen）
 export const heatTop = (rec) => (rec && rec.cleared ? Math.min(HEAT_MAX, Math.max((rec.heat ?? 0) + 1, rec.heatOpen || 0)) : 0);
 // 敵が最初に登場する章（ステージの出現表・イベントから。ボスが呼ぶ眷属などはステージの kin。どこにも書いていない敵は第1章）

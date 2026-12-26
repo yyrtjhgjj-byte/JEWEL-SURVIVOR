@@ -14,7 +14,7 @@ import { bossPic } from './boss-art.js';
 import { softSprite, bakedArt } from './render.js';
 import { warnLine, routeArrow, hashRng } from './gimmick-kit.js';
 import { rubble } from './rubble.js';
-import { DRAGON, coinRain, routed, finish, again } from './duel.js';
+import { DRAGON, coinRain, routed, finish, again, showForm, stepShow } from './duel.js';
 import { even, tube, headAt, flipFor } from './neck.js';
 import { sinking } from './nid-scene.js';
 
@@ -119,7 +119,9 @@ function step(g, e, dt) {
   const n = e.nd, p = g.player, A = g.duel.arena;
   if (n.mode !== 'roam') return;
   if (!n.Q) setup(g, e);
-  if (!n.cut && routed(g, e)) { clearFight(g, e); finish(g, e); return; }
+  if (!n.cut) stepShow(e, dt);
+  // BOSS モードで力の差が大きいときは、残りの段を飛ばす（前半の幕なら、必ず後半の幕が出る）
+  if (!n.cut && routed(g, e)) { if (n.lv < 2) curtain(g, e, true); else { clearFight(g, e); finish(g, e); return; } }
   if (A.W !== n.aw || A.H !== n.ah) { const b = Math.max(0.62, Math.min(1, (A.y1 - A.y0) / 960)); e.r = Math.round(R0 * b); n.C = coilPath(A, b); n.aw = A.W; n.ah = A.H; }
   e.air = true; n.z = 1; e.asleep = false; e.vx = e.vy = 0;
   if (n.lv > 1 && !n.song) { n.song = true; audio.playBgm('nidhogg2'); }
@@ -391,10 +393,10 @@ function clearFight(g, e) {
   coinRain(g);
 }
 let seen = false;
-function curtain(g, e) {
+function curtain(g, e, rout) {
   const n = e.nd;
   clearFight(g, e);
-  n.cut = { t: 0, done: {}, tap: again(g) };
+  n.cut = { t: 0, done: {}, tap: again(g), rout };
   g.duel.cut = true;
   n.over = e.over || 0;
   audio.stopBgm();
@@ -436,6 +438,7 @@ function stepCut(g, e, dt) {
   for (let i = 0; i < N; i++) n.Q[i] = hoverAt(e, i, now(g));
   gate(e);
   if (over > 0) g.damage(e, over, { wid: null, fixed: true, silent: true });
+  if (c.rout && again(g)) showForm(e);
   g.dropPickup('heart', p.x, p.y - 60);
 }
 

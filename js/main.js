@@ -361,7 +361,7 @@ function settleRun(res, cleared) {
     }
     rec.heat = Math.max(rec.heat ?? 0, res.heat || 0);
     // 飛び級：最終ボスを早く倒すほど、選べる HEAT の上限が先まで開く
-    const top = heatTop(rec), to = Math.min(HEAT_MAX, (res.heat || 0) + heatJump(res.finalT, res.heat || 0));
+    const top = heatTop(rec), to = Math.min(HEAT_MAX, (res.heat || 0) + heatJump(res.finalPace, res.heat || 0, stage));
     if (!res.chaos && to > top) { rec.heatOpen = to; heatOpen = to; }
   }
   const hadFast = !!rec.fast, fastBest = noteBest(rec, stage, res, cleared) && hadFast;

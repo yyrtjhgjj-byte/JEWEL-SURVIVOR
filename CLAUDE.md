@@ -140,7 +140,7 @@
 ## 6. リリース手順
 
 1. 作業ブランチはセッションで指定されたもの。main に取り込むときに origin/main から作り直すので、先に `git status` で未コミットの新規ファイルを確認する。
-2. sw.js の `CACHE` の版数を 1 つ上げる（現在 `jewel-survivor-v434`）。新しいファイルは `ASSETS`（ボスの絵は `BOSS_PICS`）にも足す。**そのあと毎回** `PRELOAD=1 node tools/test/files.js` を実行する（index.html の JS の URL に、同じ版の番号 `?v=` が付く。番号が変わらないと、iPhone はアプリを終了するまでメモリにある古い JS を使い続ける）。
+2. sw.js の `CACHE` の版数を 1 つ上げる（現在 `jewel-survivor-v435`）。新しいファイルは `ASSETS`（ボスの絵は `BOSS_PICS`）にも足す。**そのあと毎回** `PRELOAD=1 node tools/test/files.js` を実行する（index.html の JS の URL に、同じ版の番号 `?v=` が付く。番号が変わらないと、iPhone はアプリを終了するまでメモリにある古い JS を使い続ける）。
 3. `node --check` と、変えた箇所だけのテスト。`files.js`・`fonts.js`・`quality.js`（§7。合わせて 15 秒ほど）は毎回回す。
 4. 取り込み：
    ```sh
@@ -179,6 +179,7 @@ node tools/test/dragon-slope.js                    # 第5章の竜の強さの�
 node tools/test/draco-escape.js [organ,tail]       # 赤い竜の技（第 1 形態の弾幕と、第 2 形態）に逃げ道があるか（自機の行ける所を升目で広げて、当たる所を消していく。予告の秒数・列の並び・弾を変えたとき。10 秒ほど）
 node tools/test/boss-time.js wastes,void           # ボスを倒すのにかかる秒数（ステージの id、all で全部。ふつうの装備 6 通り）。敵の強さは docs/battle.md「バランスの考え方」
 node tools/test/rush-time.js void,finale4 3 3         # BOSS モードを宝箱で育ちながら連戦して倒す秒数（ステージの id・all・finale、装備の数、周）
+node tools/test/leap.js [coagulatio,finale5]       # BOSS モードの飛び級が、手応えのある周に着くか（飛び級の式・宝箱での育ちを変えたとき。1 分ほど）
 node tools/test/clear.js [wastes void …]           # 最終ボス撃破〜リザルト（省くと全ステージ。3 つに分けて並べると速い）
 SIZES=375x667 node tools/test/wrap.js              # 折り返しとボタンの見切れ
 node tools/test/gem-bake.js [ruby,opal]            # 宝石のアイコンと百獣の絵を書き出す（img/gems・img/beasts。省くと全部）

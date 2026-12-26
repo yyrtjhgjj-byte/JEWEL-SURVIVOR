@@ -600,6 +600,7 @@ export const AI = {
         // 倒すまでの秒数は、奏者との戦いから続けて数える
         e.hitOn = true;
         e.openT = e.pipers[0].openT || 0;
+        e.raw = e.pipers[0].raw || 0;
         for (const o of e.pipers) o.alive = false;
         g.boss = e;
         g.hooks.bossBar(e);
