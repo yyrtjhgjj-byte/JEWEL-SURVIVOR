@@ -82,6 +82,8 @@ export function mergeLives(P, N) {
   R.stages = recMap(P.stages, N.stages);
   R.chaosRec = recMap(P.chaosRec, N.chaosRec);
   R.bossRush = maxMap(P.bossRush, N.bossRush);
+  // 連敗は、今の人生の分だけを続ける
+  R.lose = clone(N.lose || { all: 0, st: {} });
   R.achievements = orMap(P.achievements, N.achievements);
   R.unlocked = orMap(P.unlocked, N.unlocked);
   // 賢者の石：両方の人生で精製していたら、今の人生で払った分は戻す

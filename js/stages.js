@@ -600,7 +600,7 @@ export function runPower(st, heat) {
 // 画面・モード・上位工房の一部を少しずつ開く：何番のステージをクリアすると開くか（表の順に、遊び方とリザルトにも出る）。
 // ステージのクリアでないものは { t: 条件の文, ok: 開いているか }
 // hide：開くまで、画面のどこにも名前や置き場所を出さない（hidden で見る）。beasts2（あとから足した百獣）は全ステージをクリアしたあとのお楽しみ（ユーザーの指定）
-const allCleared = (s) => STAGES.every((st) => clearedNo(s, st.no));
+export const allCleared = (s) => STAGES.every((st) => clearedNo(s, st.no));
 export const GATES = { mining: 1, exchange: 1, train: 1, boss: 2, auction: 3, biz: 4, masterworks: 5, beasts: { t: '研磨を沢山行う', ok: (s) => canBeast(s, allCleared(s)) }, beasts2: { t: '全ステージをクリアする', ok: (s) => allCleared(s) && canBeast(s, true), hide: true }, slot: 8, blackAuction: 10, hurry: 11, hyper: 11, endless: 11, legends: 12, mine100: 14 };
 export const GATE_NAME = {
   mining: '採掘', exchange: '交換所', train: 'トレーニング', boss: 'BOSS モード', auction: 'オークション', hurry: 'HURRY', biz: '経営', masterworks: '上位工房', beasts: '百獣', beasts2: '新しい百獣',

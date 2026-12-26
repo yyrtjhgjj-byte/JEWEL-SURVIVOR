@@ -3019,6 +3019,16 @@ function firstGains(stageId, extra) {
   const l = lootOf(stageId);
   return [`初クリア報酬 ${fmt(STAGE_BY_ID[stageId].reward)} コイン`, l && `戦利品「${l.name}」`, extra.opened && `${extra.opened} 解放`, extra.unlocked && `${GEMS[extra.unlocked].jp} 解放`, extra.nextStage && `${extra.nextStage} 解放`].filter(Boolean);
 }
+// 攻略のヒント：負けが続いたときに、リザルトの表の上に出す（出す条件は main.js の noteLoss）。まだ開いていないものは書かない
+const HINTS = [
+  [() => true, '『工房』で強化をする'],
+  [() => gateOpen(save, 'mining'), '原石を『採掘』して『研磨』する'],
+  [() => gateOpen(save, 'beasts'), '『百獣』を召喚・強化する'],
+  [gearOpen, '強い『アクセサリー』を第5章で入手して装備する'],
+  // 秘宝は、解放してあるのに持ち込む枠が空いているときだけ
+  [() => { const n = unlockedArtifacts().length; return n > 0 && (!save.artSel || (upperLv('art2') > 0 && n > 1 && !save.artSel2)); }, '出撃前に『秘宝』を選んで持ち込む'],
+];
+const hintCard = () => el(`<div class="panel hint-card"><div class="hint-h">攻略のヒント</div><ul>${HINTS.filter(([on]) => on()).map(([, t]) => `<li>${t.replace(/『[^』]+』/g, '<b>$&</b>')}</li>`).join('')}</ul></div>`);
 export function results(res, cleared, extra) {
   audio.playBgm('result');
   const node = el(`
@@ -3043,6 +3053,7 @@ export function results(res, cleared, extra) {
         <button class="btn" id="home">TITLE</button>
       </div>
     </div>`);
+  if (extra.hint) $('#rows', node).before(hintCard());
   if (extra.gear) $('#rows', node).before(gearStrip(extra.gear.items));
   show(node);
   // 鑑定は必ず先に見せる（ユーザーの指定）：リザルトの上に開き、終わるまで先へ進めない

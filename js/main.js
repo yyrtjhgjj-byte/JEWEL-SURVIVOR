@@ -15,7 +15,7 @@ import { addGear, revealGear } from './gear.js';
 import { loseHalf } from './gear-core.js';
 import { tipsKnown, stageTipsKnown, pagesKnown } from './tips.js';
 import { refreshNav } from './menu.js';
-import { STAGES, STAGE_BY_ID, stageTag, GATES, GATE_NAME, gateOpen, noteOpened, openedBefore, showable, HEAT_MAX, heatTop, heatJump } from './stages.js';
+import { STAGES, STAGE_BY_ID, stageTag, GATES, GATE_NAME, gateOpen, allCleared, noteOpened, openedBefore, showable, HEAT_MAX, heatTop, heatJump } from './stages.js';
 import { starSprite, clearEnemySprites, warmEnemySprites, readyBossArt, playerArt } from './render.js';
 import { dropBossArt } from './boss-art.js';
 import { near30, preloadImages } from './util.js';
@@ -314,6 +314,16 @@ function noteBest(rec, stage, res, cleared) {
   rec.best = Math.max(rec.best || 0, res.time);
   return up;
 }
+// 連敗を数え、リザルトに「攻略のヒント」を出すかを返す（全ステージをクリアしたあとは出さない）。
+// どのステージでも LOSS_HINT 回続けて負けたとき、または同じステージで LOSS_HINT 回負けたとき（間に別のステージをクリアしていてもよい。そのステージをクリアすると 0 に戻る）
+const LOSS_HINT = 3;
+function noteLoss(id, cleared) {
+  const L = save.lose, st = L.st || (L.st = {});
+  if (cleared) { L.all = 0; delete st[id]; return false; }
+  L.all = (L.all || 0) + 1;
+  st[id] = (st[id] || 0) + 1;
+  return (L.all >= LOSS_HINT || st[id] >= LOSS_HINT) && !allCleared(save);
+}
 // ランの成績をセーブに反映する（コイン・原石・記録・ステージのクリアなど）
 function settleRun(res, cleared) {
   delete save.pendingRun;
@@ -334,6 +344,7 @@ function settleRun(res, cleared) {
     chaosBest = noteBest(c, stage, res, cleared);
     if (cleared) c.cleared = true;
   }
+  const hint = !res.rush && noteLoss(stage.id, cleared);
   const rec = res.rush || res.chaos ? { cleared: true } : save.stages[stage.id] || (save.stages[stage.id] = {});
   const firstClear = cleared && !rec.cleared;
   let unlocked = null, nextStage = null, heatOpen = 0;
@@ -382,7 +393,7 @@ function settleRun(res, cleared) {
   const rankUp = DEBUG.bot ? null : addRankExp(runExp(res, cleared)); // ユーザーランクの経験値
   const newAch = checkAchievements(res, false);
   persist();
-  return { coinsEarned, gear, newBest, newAch, firstClear, unlocked, opened, nextStage, rankUp, rushBest, chaosBest, heatOpen };
+  return { hint, coinsEarned, gear, newBest, newAch, firstClear, unlocked, opened, nextStage, rankUp, rushBest, chaosBest, heatOpen };
 }
 
 // 途中保存：ラン中の成績と状態を数秒ごとにセーブへ書いておく。アプリが落ちたり終了させられたりしても、
