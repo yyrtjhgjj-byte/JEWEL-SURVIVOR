@@ -139,7 +139,7 @@
 ## 6. リリース手順
 
 1. 作業ブランチはセッションで指定されたもの。main に取り込むときに origin/main から作り直すので、先に `git status` で未コミットの新規ファイルを確認する。
-2. sw.js の `CACHE` の版数を 1 つ上げる（現在 `jewel-survivor-v423`）。新しいファイルは `ASSETS`（ボスの絵は `BOSS_PICS`）にも足す。**そのあと毎回** `PRELOAD=1 node tools/test/files.js` を実行する（index.html の JS の URL に、同じ版の番号 `?v=` が付く。番号が変わらないと、iPhone はアプリを終了するまでメモリにある古い JS を使い続ける）。
+2. sw.js の `CACHE` の版数を 1 つ上げる（現在 `jewel-survivor-v424`）。新しいファイルは `ASSETS`（ボスの絵は `BOSS_PICS`）にも足す。**そのあと毎回** `PRELOAD=1 node tools/test/files.js` を実行する（index.html の JS の URL に、同じ版の番号 `?v=` が付く。番号が変わらないと、iPhone はアプリを終了するまでメモリにある古い JS を使い続ける）。
 3. `node --check` と、変えた箇所だけのテスト。`files.js`・`fonts.js`・`quality.js`（§7。合わせて 15 秒ほど）は毎回回す。
 4. 取り込み：
    ```sh
@@ -204,6 +204,7 @@ node tools/test/scrollback.js [legends,library …]  # 途中までスクロー�
 node tools/test/chip-same.js <前の版のフォルダ> [title] # BGM の音源を直したとき、前の版と 1 標本も違わないかと合成の時間。ブラウザ不要
 node tools/test/same.js "A=stage=void&t=500&chaos"   # 戦闘の計算・描画を軽くしたとき、前の版と動き・画素・音の順番が同じか（前の版の用意は docs/test.md。省くと一式）
 node tools/test/chip-check.js [title,boss]         # BGM の楽譜（小節の長さ・ループ・旋律と和音のぶつかり、曲の長さ）。ブラウザ不要
+node tools/test/loud.js [秒数]                      # ラン中の音量（BGM・効果音・出口の LUFS と頂点。音量・効果音・出口を変えたとき。1 分ほど）
 MP3=1 node tools/test/chip-render.js title <フォルダ>  # BGM を WAV・MP3 に書き出して試聴（前奏＋ループ 1 回。SPEC=1 でスペクトログラム、TEMPO=1.18）
 ```
 

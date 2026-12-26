@@ -492,6 +492,12 @@ function migrateSave() {
   if (save.biz && !isBiz2(save.biz)) { save.biz = fromOld(save.biz, Date.now()); persist(); }
   // ジュエル・アトリエ（自分で作る宝石）を外したので、作った宝石の記録を消す
   if ('myGems' in save || 'myHome' in save) { delete save.myGems; delete save.myHome; persist(); }
+  // 音量の出口を作り直した（audio.js の BUS）：前の初期値のままなら、新しい初期値にする
+  if (!save.migrated.mix) {
+    save.migrated.mix = true;
+    if (save.settings.bgm === 0.55 && save.settings.sfx === 0.8) save.settings.bgm = 0.8;
+    persist();
+  }
   // 経営の配当の上限に使う「ランで得たコインの累計」：記録を始める前のセーブは、累計のコインで代える
   if (!save.migrated.runCoins) {
     save.migrated.runCoins = true;
