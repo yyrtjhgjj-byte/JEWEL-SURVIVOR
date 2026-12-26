@@ -1,6 +1,6 @@
 // ラン中の音量：BGM・効果音・出口を別々に録って、大きさ（LUFS。ITU-R BS.1770 のゲート付き）と頂点を出す。数字は設定の BGM・効果音とも最大のとき
 // 使い方：node tools/test/loud.js [秒数（既定 20）] ["名前|URL の続き" …]   （SET=0.8,0.8 で設定のつまみを変える。1 分ほど）
-// 目安（js/audio.js の BUS・LEVEL）：出口の平均 −16〜−20、忙しい場面で効果音が BGM より 3〜5 大きい、頂点は −1 dB 以下
+// 目安（js/audio.js の BUS・LEVEL）：出口の平均 −15〜−20、忙しい場面でも効果音は BGM と同じくらいまで、頂点は −1 dB 以下
 const { chromium } = require('playwright');
 const BASE = process.env.BASE || 'http://localhost:8123', SET = (process.env.SET || '1,1').split(',').map(Number);
 const B = 'ruby:evo,sapphire:evo,emerald:evo,garnet:evo';
