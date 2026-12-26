@@ -3,7 +3,7 @@
 //  ゲヘナ・ドラゴンが倒れて「BOSS DEFEATED」が出る → その文字が砕け、大地が割れて天に星が灯る → 合唱だけの聖歌に合わせて、これまでに戦った竜の幻が 1 体ずつ現れる
 //  → 歌詞の「habens capita septem（七つの頭）」で、翼が開き、幻が光に飛び込んで 1 つずつ頭になる → 「septem」の終わりで光が砕けて姿を見せ、七つの冠が降りる
 //  → 尾が天を払い、星の三分の一が地に落ちる（黙示録 12 章 4 節）→ 咆哮と名前。
-//  流れている間はゲームを止め、2 回目からは「スキップ」を出す（save.seen.dracoRise。仕組みは nid-scene.js の play）
+//  流れている間はゲームを止め、2 回目からは「スキップ」を出す（save.seen.dracoRise。仕組みは nid-scene.js の play）。BOSS モードの 2 周目からは流さない
 // =====================================================================
 import { TAU, rand, pick } from './util.js';
 import { audio } from './audio.js';
@@ -114,6 +114,9 @@ export function falling(ctx, x0, y0, x, y, k, w = 9) {
   lum(ctx, GOLD, px, py, w * 3.4, 0.9); ctx.globalCompositeOperation = 'lighter'; ctx.drawImage(starSprite('#ffffff'), px - w * 1.7, py - w * 1.7, w * 3.4, w * 3.4); ctx.globalCompositeOperation = 'source-over';
 }
 
+// BOSS モードの 2 周目から：毎周流すと長いので、演出を飛ばす
+export const again = (g) => !!g.rush && g.rushKills > 0;
+
 // ---------------------------------------------------------------- 変身
 // 曲（draco）の前奏は 168 BPM の 8 小節：「et-ce・dra-co・ma-gnus・ru-fus・ha-bens・ca-pi-ta・sep・tem」。at(小節, 拍) がその時刻。9 小節目から楽隊が入る
 const BAR = 240 / 168, S0 = 2.3, at = (bar, beat = 0) => S0 + (bar - 1 + beat / 4) * BAR;
@@ -129,10 +132,20 @@ export function rise(g, e) {
     cracks: Array.from({ length: 17 }, (_, i) => { let a = (i / 17) * TAU + r() * 0.3, x = 0, y = 0; const L = [[0, 0]]; for (let j = 0; j < 9; j++) { a += (r() - 0.5) * 0.7; const d = 34 + r() * 34; x += Math.cos(a) * d; y += Math.sin(a) * d * 0.8; L.push([x, y]); } return L; }) };
   // 囲いのまわりの財宝：金貨の流れになって、光に吸い込まれる
   for (const o of g.duel.decor) if (!o.o) for (let i = 0; i < 4; i++) D.coins.push({ x: o.x + rand(-16, 16), y: o.y + rand(-10, 10), t0: S0 + rand(0, 3.4), T: rand(0.9, 1.5), s: rand(4, 7), w: rand(-90, 90), a: rand(TAU) });
-  M0(g, e, D, n, F, A, p, lost);
-}
-function M0(g, e, D, n, F, A, p, lost) {
   const O = { x: F.x, y: F.y + 34 * F.q };
+  // 戦い始め
+  const done = (M) => {
+    freeTmp();
+    save.seen.enemies.draco = true;
+    begin(e, 4); setRed(true);
+    e.asleep = false; e.invulnT = 0; e.title = '';
+    g.duel.mini = 0; g.duel.hush = g.duel.cut = false;
+    g.hooks.bossBar(e);
+    if (M.skip) audio.playBgm('draco', false, true);
+    Object.assign(e.nd, { stars: n.stars, hold: 0.5, cd: 0.2, clk: 0, gift: lost.map((i, k) => ({ i, t: -0.7 - k * 0.24 })) });
+    g.dropPickup('heart', p.x, p.y - 70);
+  };
+  if (again(g)) { for (let i = 0; i < 3; i++) g.fx.ring(F.x, F.y, 20, 420 + i * 170, 0.7 + i * 0.15, ['#ffffff', '#ffd27a', '#ff5a3a'][i], 14); g.fx.shake(30); done({ skip: true }); return; }
   play(g, e, 'dracoRise', R.end, {
     step(M, dt) {
       const t = M.t, on = M.once;
@@ -185,17 +198,7 @@ function M0(g, e, D, n, F, A, p, lost) {
       D.hit = D.hit.filter((o) => o.t < o.T);
     },
     draw(M, ctx, S) { drawRise(M, ctx, S, D, O); },
-    done(M) {
-      freeTmp();
-      save.seen.enemies.draco = true;
-      begin(e, 4); setRed(true);
-      e.asleep = false; e.invulnT = 0; e.title = '';
-      g.duel.mini = 0; g.duel.hush = g.duel.cut = false;
-      g.hooks.bossBar(e);
-      if (M.skip) audio.playBgm('draco', false, true);
-      Object.assign(e.nd, { stars: n.stars, hold: 0.5, cd: 0.2, clk: 0, gift: lost.map((i, k) => ({ i, t: -0.7 - k * 0.24 })) });
-      g.dropPickup('heart', p.x, p.y - 70);
-    },
+    done,
   });
 }
 // 幻の浮かぶ所

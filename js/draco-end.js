@@ -14,7 +14,7 @@ import { play, gem } from './nid-scene.js';
 import { HEADS, neckOf } from './draco-body.js';
 import { frame, place, sway, drawDraco, drawHeaven, drawClouds, now, smooth, span, topOf, mouthOf, GOLD } from './draco.js';
 import { LAND, dropMoves, drawCrown } from './draco-moves.js';
-import { mix, out, lum, cam, wave, fan, bits, burst, tmp, snap, freeTmp, spirit, falling } from './draco-scene.js';
+import { mix, out, lum, cam, wave, fan, bits, burst, tmp, snap, freeTmp, spirit, again } from './draco-scene.js';
 
 const T0 = 2, at = (bar, beat = 0) => T0 + ((bar - 1) * 4 + beat) * 0.4;
 const K = { charge: 0.6, beam: 1.35, open: at(1), sword: at(1, 1.5), wings: at(2), last: at(4, 2), dive: at(5) - 0.28, hit: at(5), go: at(5) + 0.3, cast: at(5) + 0.8, cloud: at(6, 2.2), land: at(7), pit: at(8, 2), eyes: at(9, 1), shut: at(10) - 0.45, seal: at(10), dawn: at(10, 2.5), end: at(13, 1) };
@@ -29,17 +29,19 @@ export function hurl(g, e) {
     rocks: Array.from({ length: 30 }, (_, i) => { const a = (i / 30) * TAU + r() * 0.14; return { a, d: 1 + r() * 0.16, s: 13 + r() * 21, v: Array.from({ length: 6 }, () => 0.7 + r() * 0.5) }; }),
     cracks: Array.from({ length: 20 }, (_, i) => { let a = (i / 20) * TAU + r() * 0.2, d = 0; const L = []; for (let j = 0; j < 6; j++) { L.push([a, d]); a += (r() - 0.5) * 0.26; d += 26 + r() * 40; } return L; }),
     drop: Array.from({ length: 12 }, () => ({ x: r(), y: r(), v: 0.5 + r() * 0.9, s: 0.5 + r() })), puff: Array.from({ length: 46 }, () => ({ x: r(), y: r(), z: 0.35 + r() })) };
+  const done = (M) => {
+    freeTmp();
+    p.x = low.x; p.y = low.y;
+    for (const s of n.stars) { s.on = 1; s.off = 0; }
+    g.duel.heaven = n; g.duel.seal = C; g.duel.hymn = !M.skip;
+    e.floor = 0; e.invulnT = 0; e.asleep = false; e.x = C.x; e.y = C.y;
+    g.damage(e, e.hp * 2 + 9, { wid: null, fixed: true });
+  };
+  if (again(g)) { p.x = from.x; p.y = from.y; low.x = from.x; low.y = from.y; done({ skip: true }); return; }
   play(g, e, 'dracoEnd', K.end, {
     step(M, dt) { step(M, dt, D, { g, e, n, F, C, A, p, from, low }); },
     draw(M, ctx, S) { draw(M, ctx, S, D); },
-    done(M) {
-      freeTmp();
-      p.x = low.x; p.y = low.y;
-      for (const s of n.stars) { s.on = 1; s.off = 0; }
-      g.duel.heaven = n; g.duel.seal = C; g.duel.hymn = !M.skip;
-      e.floor = 0; e.invulnT = 0; e.asleep = false; e.x = C.x; e.y = C.y;
-      g.damage(e, e.hp * 2 + 9, { wid: null, fixed: true });
-    },
+    done,
   });
 }
 // 頭と首を、力なく振り回される形・垂れた形にする
@@ -303,7 +305,6 @@ function ground(M, ctx, S, D) {
   // 空へ帰る星
   { const w = g.viewW + 80, hh = g.viewH + 80; for (const o of D.up) { if (o.t >= o.T) continue; const k = smooth(o.t / o.T), x1 = H.x - w / 2 + o.s.u * w, y1 = H.y - hh / 2 + o.s.v * hh * 0.62, x = mix(o.x, x1, k) + Math.sin(k * Math.PI) * o.v, y = mix(o.y, y1, k ** 1.4), r = 15 - 5 * k; lum(ctx, GOLD, x, y, r * 1.7, 0.9); ctx.globalCompositeOperation = 'lighter'; ctx.drawImage(starSprite('#ffffff'), x - r, y - r, r * 2, r * 2); ctx.globalCompositeOperation = 'source-over'; } }
   gem(ctx, g, p.x, p.y, 1);
-  void falling;
 }
 // 晴れていく空：赤い雲が引いて、地平に朝の光がさす
 function morning(ctx, g, n, H, calm, T) {
