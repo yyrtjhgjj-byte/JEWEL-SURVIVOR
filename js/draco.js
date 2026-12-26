@@ -23,11 +23,11 @@ import { rise, stepAfter, drawAfter, SPIRIT } from './draco-scene.js';
 import { hurl, goneSky } from './draco-end.js';
 
 const R0 = 48;
-// 形態の境目と、段の境目（体力の割合）、段ごとの最低の秒数（[ふつう, BOSS モード]。火力が高くても、技をひととおり見せる）
-export const FORM = 0.6;
-const EDGE = [0.9, 0.8, 0.7, FORM, 0.45, 0.33, 0.17, 0], MIN = [[15, 16, 16, 17, 16, 16, 16, 20], [4, 4, 4, 5, 5, 5, 5, 6]];
-// 的になる頭（HP を本体と共有する見えない的）と、その通り方
-const PARTS = [0, 3, 6], SOFT = 0.35, AWAY = 5000;
+// 形態の境目（体力の割合）と、段の境目（どちらの形態も 4 等分。第 2 形態の体力が半分になると第 3 段で、曲にバンドが合流する）、段ごとの最低の秒数（[ふつう, BOSS モード]。火力が高くても、技をひととおり見せる）
+export const FORM = 0.65;
+const EDGE = [0.75, 0.5, 0.25, 0].map((k) => FORM + (1 - FORM) * k).concat([0.75, 0.5, 0.25, 0].map((k) => FORM * k)), MIN = [[15, 16, 16, 17, 16, 16, 16, 20], [4, 4, 4, 5, 5, 5, 5, 6]];
+// 的（HP を本体と共有する見えない的）：頭 PARTS とその通り方 SOFT。腹と左右の前足 LIMBS（体のまんなかからの場所と半径）は胸と合わせて 1 つの体で、通り方は胸と同じ。上まで寄れば短い射程でも届く
+const PARTS = [0, 3, 6], SOFT = 0.35, AWAY = 5000, LIMBS = [[0, 66, 68], [-74, 124, 50], [74, 124, 50]];
 // 技の順番（段ごとに 2 つ）：[次の技までの秒数, 技]
 const PLAN = [
   [[1, 'rings'], [1, 'spray']], [[1, 'cross'], [1, 'flower']], [[1, 'snake'], [1, 'stars']], [[1, 'works'], [1, 'frenzy']],
@@ -49,7 +49,7 @@ function setup(g, e) {
   n.lv = n.lv ?? 0;
   // 呪いの箱を開けた数だけ、攻撃力も上がる（HP は出したときに掛けてある）
   if (e.curse === undefined) { const s = g.hazards.s; e.curse = (!g.rush && s && s.curse) || 0; e.dmg *= 1 + CURSE.dmg * e.curse; }
-  Object.assign(n, { q, aw: A.W, ah: A.H, c: null, clk: 0, sw: 0, hurtT: 0, heads: n.heads || [], flap: 0, tw: 0, roar: 0, lift: 0, fx: [], stars: n.stars || heaven() });
+  Object.assign(n, { q, aw: A.W, ah: A.H, c: null, clk: 0, sw: 0, hurtT: 0, heads: n.heads || [], limbs: n.limbs || [], flap: 0, tw: 0, roar: 0, lift: 0, fx: [], stars: n.stars || heaven() });
   n.lost = lost(g);
   n.H = HEADS.map((h, i) => ({ ox: 0, oy: 0, oa: 0, k: 1, open: 0, on: 0, look: null, glow: 0, kick: 0, crown: !n.lost.has(i) }));
   n.N = HEADS.map((h, i) => neckOf(i, F.x, F.y, q));
@@ -131,10 +131,14 @@ function stepTwo(g, e, dt, down) {
   const stg = !!n.c && n.c.k === 'wrath';
   shrink(g, dt, stg ? 1 : 0);
   stepShots(g, e, dt, { x: F.x, w: 128 * F.q, y: F.y + 150 * F.q }, stg && n.c.t > 0.6);
-  // 的：頭。技で空へ上がっている間は当たらない
+  // 的：腹と前足、頭。技で空へ上がっている間は当たらない
+  while (n.limbs.length < LIMBS.length) { const t = g.spawnEnemy('dracopart', e.x, e.y); Object.assign(t, { shareTo: e, limb: e, hp: 2e12, maxHp: 2e12, dmg: 0, air: true, asleep: true }); n.limbs.push(t); }
+  e.limb = e;
   while (n.heads.length < PARTS.length) { const t = g.spawnEnemy('dracopart', e.x, e.y); Object.assign(t, { shareTo: e, shareMul: SOFT, hp: 1e12, maxHp: 1e12, dmg: 0, air: true, asleep: true }); n.heads.push(t); }
   e.asleep = n.lift > 160;
-  n.heads.forEach((h, i) => { const on = !e.asleep, [x, y] = headAt(n, PARTS[i]); h.asleep = !on; h.x = on ? x : e.x; h.y = on ? y : e.y - AWAY; });
+  const on = !e.asleep;
+  n.heads.forEach((h, i) => { const [x, y] = headAt(n, PARTS[i]); h.asleep = !on; h.x = on ? x : e.x; h.y = on ? y : e.y - AWAY; });
+  n.limbs.forEach((h, i) => { const [x, y, r] = LIMBS[i]; h.asleep = !on; h.r = Math.round(r * F.q); h.x = F.x + x * F.q; h.y = on ? F.y - n.lift + y * F.q : e.y - AWAY; });
   void down;
 }
 AI.dracopart = (g, e, dt, dist, mv) => { mv.spd = 0; e.vx = e.vy = 0; if (!e.shareTo || !e.shareTo.alive) e.alive = false; };
@@ -229,6 +233,8 @@ export function drawDraco(ctx, g, e, o = {}) {
   for (const i of ORDER) { neck(i); head(i); }
   neck(3);
   drawBody(ctx, I, x, y + dy * 0.4, q);
+  // 胴に当たった瞬間、少し明るくなる
+  { const f = Math.max(0, ...(n.limbs || []).map((h) => h.flash || 0)); if (f > 0) { ctx.globalCompositeOperation = 'lighter'; drawBody(ctx, I, x, y + dy * 0.4, q, 0.4 * Math.min(1, f / 0.14)); ctx.globalCompositeOperation = 'source-over'; } }
   head(3);
 }
 // 口にたまる光

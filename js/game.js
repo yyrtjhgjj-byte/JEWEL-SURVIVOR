@@ -21,7 +21,7 @@ import { FX } from './fx.js';
 import { rankCoinMul } from './rank.js';
 const CAM_SCALE = +new URLSearchParams(location.search).get('cam') || 1; // 試し用：?cam=0.8
 import { ELEMENTS, recalcElements, procElement, elementVs, tickElements, elementMove, blindDt, touchMul, onElementHit, onElementKill, updateElements, earthGuard, earthBreak } from './elements.js';
-import { LOGIC, weaponStats, stoneMul, drawArea, bodyOf } from './weapons.js';
+import { LOGIC, weaponStats, stoneMul, drawArea, bodyOf, oneLimb } from './weapons.js';
 import { stoneInit, stoneBag, stoneUpdate } from './philos.js';
 import { K, setRed } from './red.js';
 import { drawShot, shotHit, drawFlamePetal, gemBlast } from './shot-art.js';
@@ -38,7 +38,7 @@ import { drawNid } from './nidhogg.js';
 import { drawStg } from './draco-stg.js';
 import './draco.js';
 import { beginDuel, resumeDuel, stepScene, stepArena, drawDuelFloor, drawDuelWall, drawScene, duelWon, dragonAir, dragonWarn, duelAvoid } from './duel.js';
-import { veil, THIN } from './veil.js';
+import { veil, thinOf } from './veil.js';
 import { diagNote, diagQuality } from './diag.js';
 import { save } from './save.js';
 
@@ -1734,7 +1734,7 @@ export class Game {
       if (a.tt <= 0) {
         a.tt += a.tick;
         this.grid.query(a.x, a.y, a.r + 30, Q);
-        for (const e of Q) {
+        for (const e of oneLimb(this, Q, a.x, a.y)) {
           if (!e.alive) continue;
           if ((e.x - a.x) ** 2 + (e.y - a.y) ** 2 > (a.r + e.r) ** 2) continue;
           const wasAlive = e.alive;
@@ -1761,7 +1761,7 @@ export class Game {
     this.grid.query(x, y, R + 40, Q);
     const ex = o.exclude ? bodyOf(o.exclude) : null;
     let hit = 0;
-    for (const e of Q) {
+    for (const e of oneLimb(this, Q, x, y)) {
       if (!e.alive || bodyOf(e) === ex) continue;
       const dx = e.x - x, dy = e.y - y;
       if (dx * dx + dy * dy > (R + e.r) ** 2) continue;
@@ -3100,8 +3100,8 @@ export class Game {
     // じめん
     this.hazards.drawGround(ctx);
     if (this.duel) drawDuelFloor(this, ctx);
-    const thin = save.settings.clear;
-    if (thin) veil(ctx, THIN);
+    const TH = thinOf(this), thin = TH < 1;
+    if (thin) veil(ctx, TH);
     for (const a of this.areas) if (this.inView(a, a.r)) drawArea(ctx, a, this.clock, this.fx.lite || this.fx.ultra);
     for (const w of this.drawn) if (w.id === 'angelite') LOGIC.angelite.draw(this, w, w.s, ctx);
     if (thin) veil(ctx);
@@ -3141,7 +3141,7 @@ export class Game {
     this.hazards.drawObjects(ctx);
 
     // ぶき（うしろ）
-    if (thin) veil(ctx, THIN);
+    if (thin) veil(ctx, TH);
     for (const w of this.drawn) if (w.id === 'aquamarine') LOGIC.aquamarine.draw(this, w, w.s, ctx);
 
     for (const w of this.drawn) {
@@ -3310,7 +3310,7 @@ export class Game {
       }
     }
     // アメジストが敵に育てた結晶（敵の絵に隠れないよう、敵の上に描く）
-    { const w = this.formOf('amethyst'); if (w) { if (thin) veil(ctx, THIN); LOGIC.amethyst.drawMarks(this, w, w.s, ctx); if (thin) veil(ctx); } }
+    { const w = this.formOf('amethyst'); if (w) { if (thin) veil(ctx, TH); LOGIC.amethyst.drawMarks(this, w, w.s, ctx); if (thin) veil(ctx); } }
 
     // プレイヤー（いちばん うえ）
     if (this.state !== 'dying' && this.state !== 'over') {

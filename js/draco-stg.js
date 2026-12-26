@@ -7,7 +7,7 @@ import { TAU, rand, pick } from './util.js';
 import { audio } from './audio.js';
 import { bakedArt, softSprite } from './render.js';
 import { save } from './save.js';
-import { THIN } from './veil.js';
+import { thinOf } from './veil.js';
 
 // 弾の種類ごとの、自機の中心から当たるまでの距離と、絵の半分の大きさ
 const HIT = { dot: 6.5, rice: 6, orb: 10, big: 23, star: 8 }, HALF = { dot: 17, rice: 20, orb: 24, big: 52, star: 24 };
@@ -128,7 +128,7 @@ export function stepStg(g, e, dt) {
 
 // 自機のショット：弾幕の間（第 1 形態と、第 2 形態の wrath）だけ、真上へ撃ち続ける（近くにしか届かないウェポンばかりでも戦えるように。竜の真下にいるほど削れる）。
 // 当たった分は、竜の最大 HP の割合で、まとめて当てる。dps は真下に居続けたときの 1 秒ぶん
-const SHOT = { gap: 0.085, v: 1350, dx: 7, dps: 0.0046, every: 0.3 };
+const SHOT = { gap: 0.085, v: 1350, dx: 7, dps: 0.004, every: 0.3 };
 // box：当たる範囲 { x, w 半分の幅, y 下の端 }。fire：撃つか（撃ち終わったあとも、飛んでいる弾は進める）
 export function stepShots(g, e, dt, box, fire = true) {
   const D = g.duel, n = e.nd, L = (D.shots ||= []), p = g.player, top = D.arena.y0 - 8;
@@ -146,7 +146,7 @@ export function stepShots(g, e, dt, box, fire = true) {
 export function drawShots(ctx, g) {
   const L = g.duel.shots;
   if (!L || !L.length) return;
-  const k = save.settings.clear ? THIN : 1;
+  const k = thinOf(g);
   ctx.globalCompositeOperation = 'lighter';
   for (const [w, h, c, a] of [[7, 40, '#3f9ad8', 0.4], [2.6, 32, '#e8faff', 0.75]]) { ctx.globalAlpha = a * k; ctx.fillStyle = c; ctx.beginPath(); for (const b of L) { ctx.moveTo(b.x, b.y - h * 0.6); ctx.lineTo(b.x + w / 2, b.y); ctx.lineTo(b.x, b.y + h * 0.4); ctx.lineTo(b.x - w / 2, b.y); ctx.closePath(); } ctx.fill(); }
   ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';

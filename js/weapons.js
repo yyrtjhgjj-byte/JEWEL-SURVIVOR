@@ -85,8 +85,20 @@ const Q = []; // 使いまわしの クエリ配列
 // 同じ敵に続けて当たる間隔を、石や光線 1 つごとに数えるときの名前（毎回つくると重いので先に並べておく）
 const KEYS = {};
 const hitKey = (id, k) => (KEYS[id] || (KEYS[id] = Array.from({ length: 64 }, (_, i) => id + i)))[k & 63];
-// 「もう当てた敵か」を覚えるときの体：胴の長いボス（ワーム・ウロボロス）は、どの節に当てても頭 1 つとして数える
-export const bodyOf = (e) => (e.segment && e.parent) || e;
+// 「もう当てた敵か」を覚えるときの体：胴の長いボス（ワーム・ウロボロス）は、どの節に当てても頭 1 つとして数える。胸・腹・前足に的が分かれた竜（赤い竜。limb は胸）も 1 つ
+export const bodyOf = (e) => (e.segment && e.parent) || e.limb || e;
+// ひとかたまりの攻撃（爆発・波・畑）は、的が分かれた竜の、いちばん近い所 1 つにだけ当てる（広いほど何重にも当たるのを防ぐ）。Q は grid.query が返した敵
+export function oneLimb(g, Q, x, y) {
+  if (!g.boss || !g.boss.limb) return Q;
+  let k = -1, bd = 0, n = 0;
+  for (const e of Q) {
+    if (!e.limb) { Q[n++] = e; continue; }
+    const d = Math.hypot(e.x - x, e.y - y) - e.r;
+    if (k < 0) { k = n; Q[n++] = e; bd = d; } else if (d < bd) { Q[k] = e; bd = d; }
+  }
+  Q.length = n;
+  return Q;
+}
 // 当たってよければ次の時刻を入れて true。コマの端数は次に持ち越す（間隔が短いとき、コマの切り上げで手数が減らないように）
 function hitReady(g, e, key, iv) {
   e = bodyOf(e);
@@ -414,7 +426,7 @@ export const LOGIC = {
       // 進化後は、増えた弾数 1 つごとに威力が上がる
       const dmg = s.dmg * (evo ? 1 + ANGEL_AMT * s.extra : 1);
       g.grid.query(p.x, p.y, R + 30, Q);
-      for (const e of Q) {
+      for (const e of oneLimb(g, Q, p.x, p.y)) {
         if (!e.alive) continue;
         const d = Math.hypot(e.x - p.x, e.y - p.y);
         if (d > R + e.r) continue;
@@ -797,7 +809,7 @@ LOGIC.obsidian = {
       (w.slashes || (w.slashes = [])).push({ a, t: 0, R, full: evo, dir: i % 2 ? -1 : 1 });
       const rifts = [];
       g.grid.query(p.x, p.y, R + 40, Q);
-      for (const e of Q) {
+      for (const e of oneLimb(g, Q, p.x, p.y)) {
         if (!e.alive) continue;
         const dx = e.x - p.x, dy = e.y - p.y;
         const d = Math.hypot(dx, dy) || 1;
