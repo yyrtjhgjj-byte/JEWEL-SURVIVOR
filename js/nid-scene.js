@@ -16,9 +16,10 @@ const ease = (k) => 1 - (1 - k) ** 3;
 
 // ---------------------------------------------------------------- 流す仕組み
 // key 見たことにする印、end 秒数、step(M, dt) 進める、draw(M, ctx, F) 描く（F：画面の大きさ W, H と、文字や絵の単位 u）、done(M) 終わったとき
-export function play(g, e, key, end, { step, draw, done }) {
+// from：途中の時刻から始める（それより前の合図は出さない）
+export function play(g, e, key, end, { step, draw, done, from = 0 }) {
   const d = g.duel, p = g.player, home = { ...g.cam }, seen = !!save.seen[key], did = new Set();
-  const M = { g, e, t: 0, sh: 0, P: [], home, once: (k, at, fn) => { if (M.t >= at && !did.has(k)) { did.add(k); if (!M.skip) fn(); } }, shake: (v) => { M.sh = Math.max(M.sh, v); } };
+  const M = { g, e, t: from, sh: 0, P: [], home, once: (k, at, fn) => { if (M.t >= at && !did.has(k)) { did.add(k); if (!M.skip && at >= from) fn(); } }, shake: (v) => { M.sh = Math.max(M.sh, v); } };
   g.projs.length = g.areas.length = g.ebullets.length = g.lasers.length = g.warns.length = 0;
   p.moving = false; p.hurtT = 0;
   g.hooks.duel('cine');
@@ -46,12 +47,12 @@ export function play(g, e, key, end, { step, draw, done }) {
       ctx.fillStyle = '#03070c'; ctx.fillRect(0, 0, W, H);
       draw(M, ctx, F);
       ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
-      const bar = H * 0.075 * smooth(span(M.t, 0, 0.4)) * (1 - smooth(span(M.t, end - 0.4, end)));
+      const bar = H * 0.075 * smooth(span(M.t, from, from + 0.4)) * (1 - smooth(span(M.t, end - 0.4, end)));
       ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, bar); ctx.fillRect(0, H - bar, W, bar);
-      if (seen && M.t > 0.4 && M.t < end - 0.5) { ctx.font = `700 ${Math.round(14 * F.u)}px "IBM Plex Sans JP", sans-serif`; ctx.textAlign = 'right'; ctx.textBaseline = 'middle'; ctx.fillStyle = 'rgba(255,255,255,0.75)'; ctx.fillText('スキップ', W - 20 * F.u, H - Math.max(bar, 30 * F.u) / 2 - 2 * F.u); ctx.textBaseline = 'alphabetic'; }
+      if (seen && M.t > from + 0.4 && M.t < end - 0.5) { ctx.font = `700 ${Math.round(14 * F.u)}px "IBM Plex Sans JP", sans-serif`; ctx.textAlign = 'right'; ctx.textBaseline = 'middle'; ctx.fillStyle = 'rgba(255,255,255,0.75)'; ctx.fillText('スキップ', W - 20 * F.u, H - Math.max(bar, 30 * F.u) / 2 - 2 * F.u); ctx.textBaseline = 'alphabetic'; }
     },
   };
-  const tap = (ev) => { if (g.state === 'over' || d.show !== show) off(); else if (seen && g.state === 'play' && M.t > 0.4 && ev.clientX > innerWidth - 150 && ev.clientY > innerHeight * 0.86) M.skip = true; };
+  const tap = (ev) => { if (g.state === 'over' || d.show !== show) off(); else if (seen && g.state === 'play' && M.t > from + 0.4 && ev.clientX > innerWidth - 150 && ev.clientY > innerHeight * 0.86) M.skip = true; };
   const off = () => window.removeEventListener('pointerdown', tap);
   window.addEventListener('pointerdown', tap);
   d.show = show;

@@ -694,6 +694,8 @@ export class Game {
     if (this.duel && this.duel.cine && this.state === 'play') { stepScene(this, dt); return; }
     // 戦いの途中の演出（nid-scene.js）も同じ
     if (this.duel && this.duel.show && this.state === 'play') { this.duel.show.step(dt); return; }
+    // 赤い竜の偽の撃破（draco-feint.js）：実時間で進める
+    if (this.feint) { this.feint.step(dt / (this.slowT > 0 ? Math.max(0.05, this.timeScale) : 1)); if (this.duel.show) return; }
     // 最終ボスを倒したら画面の時計を止める（倒した時刻が生存時間になる）
     if (!this.won()) this.time += dt * (this.hurry ? 2 : 1) + this.hazards.skip(dt);
     this.clock += dt;
@@ -2028,6 +2030,28 @@ export class Game {
     else this.dropPickup(r, e.x, e.y);
   }
 
+  // ボスを倒した瞬間の見た目と音・こぼれる経験値とコイン・敵弾を消すところ（赤い竜の偽の撃破 draco-feint.js も使う）
+  bossBlast(e) {
+    this.fx.shake(20);
+    this.fx.screenFlash(0.9);
+    this.fx.confetti(e.x, e.y, 80, 500);
+    this.fx.burst(e.x, e.y, 'rainbow', 60, 500, 1.2, 20);
+    this.timeScale = 0.25;
+    this.slowT = 1.2;
+    audio.bossDie();
+    setTimeout(() => audio.bigWin(), 400);
+  }
+  bossShower(e) {
+    for (let i = 0; i < 30; i++) this.dropXp(e.x + rand(-60, 60), e.y + rand(-60, 60), Math.ceil(e.xp / 30));
+    for (let i = 0; i < 25; i++) this.dropPickup('coin', e.x, e.y, randi(3, 8));
+  }
+  dropShots() {
+    for (let i = 0; i < this.ebullets.length; i++) {
+      const b = this.ebullets[i];
+      if (i < 120) this.fx.burst(b.x, b.y, '#ffd6f5', 3, 90, 0.35, 6);
+    }
+    this.ebullets.length = 0;
+  }
   bossDefeated(e) {
     this.bosses++;
     // 最終ボス：ここでクリアが決まる（ENDLESS でもクリアは記録する。ランはそのまま続く）
@@ -2042,14 +2066,7 @@ export class Game {
       this.hooks.bossBar(other);
     }
     if (this.duel) duelWon(this, e);
-    this.fx.shake(20);
-    this.fx.screenFlash(0.9);
-    this.fx.confetti(e.x, e.y, 80, 500);
-    this.fx.burst(e.x, e.y, 'rainbow', 60, 500, 1.2, 20);
-    this.timeScale = 0.25;
-    this.slowT = 1.2;
-    audio.bossDie();
-    setTimeout(() => audio.bigWin(), 400);
+    this.bossBlast(e);
     // ウロボロス：蛇の輪が中心へ縮んで、賢者の石が結晶する（描画は render の stoneFx。時間は実時間）
     if (e.ai === 'ouroboros') {
       const r = e.ring;
@@ -2071,9 +2088,7 @@ export class Game {
     } else this.dropPickup('bigchest', e.x, e.y);
     if (e.artChest && this.arts.length < this.artMax && this.artifactChoices().length) this.modalQueue.push({ type: 'artifact' });
     if (!this.rush) this.dropPickup('rough', e.x, e.y, upgradeTier(bossDrop(e.type === this.stage.finalBoss, this.heat), this.stage.no, this.heat, this.stats.roughUp));
-    // けいけんちの シャワー
-    for (let i = 0; i < 30; i++) this.dropXp(e.x + rand(-60, 60), e.y + rand(-60, 60), Math.ceil(e.xp / 30));
-    for (let i = 0; i < 25; i++) this.dropPickup('coin', e.x, e.y, randi(3, 8));
+    this.bossShower(e);
     // hymn：決着の演出の曲を、終わりの和音まで鳴らす（赤い竜）
     if (this.state !== 'over' && !other && !this.rush && !(this.duel && this.duel.hymn)) audio.playBgm(this.stage.bgm, true);
     // BOSS モード：撃破数を数えて、RUSH_GAP 秒後に次のボス（クリアにはしない）
@@ -2090,12 +2105,7 @@ export class Game {
       }
     }
     this.lasers.length = 0;
-    // 盤面の敵弾をすべて消す
-    for (let i = 0; i < this.ebullets.length; i++) {
-      const b = this.ebullets[i];
-      if (i < 120) this.fx.burst(b.x, b.y, '#ffd6f5', 3, 90, 0.35, 6);
-    }
-    this.ebullets.length = 0;
+    this.dropShots();
     if (last) {
       if (this.endless) {
         this.hooks.banner('ENDLESS 突入', 'victory');
@@ -2269,7 +2279,8 @@ export class Game {
   }
 
   // 最終ボスを倒して、ランが終わるところか（ENDLESS は続くので当てはまらない）
-  won() { return this.cleared && !this.endless; }
+  // feint：赤い竜の偽の撃破の間も、倒したことにする
+  won() { return (this.cleared && !this.endless) || !!this.feint; }
   // ボスと戦っている間か
   fighting() {
     return this.enemies.some((e) => e.alive && e.boss);
@@ -2481,7 +2492,7 @@ export class Game {
         break;
       case 'rough': {
         const R = ROUGH[pk.value];
-        this.roughGot[pk.value]++;
+        if (!pk.fake) this.roughGot[pk.value]++;
         audio.chestOpen();
         this.fx.burst(p.x, p.y, R.color, 14, 160, 0.6, 10);
         this.fx.text(p.x, p.y - 30, R.name + ' 入手', { size: 15, color: R.color, stroke: 'rgba(0,0,0,0.7)', life: 1.1 });
@@ -2497,7 +2508,7 @@ export class Game {
         break;
       case 'chest':
       case 'bigchest':
-        if (this.won()) { const big = pk.kind === 'bigchest'; this.clearCoins += this.chestCoins(big, this.chestCount(big)); break; }
+        if (this.won() && !this.feint) { const big = pk.kind === 'bigchest'; this.clearCoins += this.chestCoins(big, this.chestCount(big)); break; }
         this.modalQueue.push({ type: 'chest', big: pk.kind === 'bigchest' });
         audio.chestOpen();
         break;
@@ -2510,6 +2521,7 @@ export class Game {
     return this._rookie && this.time < ROOKIE_T ? ROOKIE_XP : 1;
   }
   gainXp(v) {
+    if (this.feint) return;
     this.xp += v;
     while (this.xp >= this.xpNext) {
       this.xp -= this.xpNext;

@@ -166,7 +166,7 @@ const headAt = (n, i) => { const [a, b] = mouthOf(n, i), [c, d] = topOf(n, i); r
 AI.draco = (g, e, dt, dist, mv) => {
   const n = e.nd, A = g.duel && g.duel.arena;
   mv.spd = 0;
-  if (!n || !A || n.mode === 'cine') return;
+  if (!n || !A || n.mode === 'cine' || n.mode === 'feint') return;
   // BOSS モードで次に来るとき：ゲヘナ・ドラゴンとして空から降りてくる
   if (n.mode === 'air') { if (descend(g, e, dt, '#ffb84a')) begin(e, 0); return; }
   if (!n.H) return;

@@ -1,6 +1,6 @@
 // =====================================================================
 //  赤い竜の変身（rise）と、奪った冠の光。決着は draco-end.js。
-//  ゲヘナ・ドラゴンが倒れて「BOSS DEFEATED」が出る → その文字が砕け、大地が割れて天に星が灯る → 合唱だけの聖歌に合わせて、これまでに戦った竜の幻が 1 体ずつ現れる
+//  倒したと思わせる偽の撃破（draco-feint.js。初めてのときはリザルト画面まで出して、画面ごと砕ける。2 回目からは「BOSS DEFEATED」の文字が砕ける）→ 大地が割れて天に星が灯る → 合唱だけの聖歌に合わせて、これまでに戦った竜の幻が 1 体ずつ現れる
 //  → 歌詞の「habens capita septem（七つの頭）」で、翼が開き、幻が光に飛び込んで 1 つずつ頭になる → 「septem」の終わりで光が砕けて姿を見せ、七つの冠が降りる
 //  → 尾が天を払い、星の三分の一が地に落ちる（黙示録 12 章 4 節）→ 咆哮と名前。
 //  流れている間はゲームを止め、2 回目からは「スキップ」を出す（save.seen.dracoRise。仕組みは nid-scene.js の play）。BOSS モードの 2 周目からは流さない
@@ -14,6 +14,7 @@ import { coinRain, drawDuelFloor, drawDuelWall } from './duel.js';
 import { hashRng } from './gimmick-kit.js';
 import { spine } from './neck.js';
 import { play, gem } from './nid-scene.js';
+import { feint } from './draco-feint.js';
 import { frame, place, sway, drawDraco, drawGehenna, drawHeaven, drawClouds, view, now, smooth, span, setRed, setDim, topOf, mouthOf, begin, FORM, GOLD } from './draco.js';
 import { LAND, dropMoves, drawCrown } from './draco-moves.js';
 
@@ -123,12 +124,20 @@ const BAR = 240 / 168, S0 = 2.3, at = (bar, beat = 0) => S0 + (bar - 1 + beat / 
 const R = { sign: 0.8, crack: 1.72, song: S0, wings: at(5), legs: at(5, 2), h1: at(6), h2: at(6, 1.5), h3: at(6, 2), h4: at(7), show: at(8), crown: at(8, 1.2), tail: at(9), roar: at(11), end: at(12) };
 // 幻の現れる時刻・光に飛び込む時刻・浮かぶ向き（3 番のゲヘナは、まん中の光そのもの）
 const COME = [at(1, 2), at(2, 2), at(3, 2), at(4, 2), at(4), at(3), at(2)], JOIN = [R.h1, R.h2, R.h3, R.h4, R.h3, R.h2, R.h1], SIDE = [2.36, Math.PI, -2.36, 0, -0.78, 0, 0.78];
+// 短い版（「BOSS DEFEATED」の文字が砕ける）の始まり
+const FROM = R.sign + 0.36;
 export function rise(g, e) {
-  const n = e.nd, F = frame(g), A = g.duel.arena, p = g.player, r = hashRng(30, 6, 1), lost = [...n.lost];
+  const n = e.nd;
+  if (!again(g)) { feint(g, e, (full, sign) => scene(g, e, full, sign)); return; }
   n.c = null; dropMoves(e); coinRain(g); g.duel.shots = null;
-  setDim(true);
   audio.stopBgm(); audio.bomb(true); audio.roar(1); g.hooks.haptic();
-  const D = { F, x0: e.x, y0: e.y, mini: g.duel.mini || 0, stones: [], coins: [], falls: [], hit: [],
+  scene(g, e, false);
+}
+// full：リザルト画面が砕けたところから。短い版は、出ている「BOSS DEFEATED」の文字が砕けるところから
+function scene(g, e, full, at = null) {
+  const n = e.nd, F = frame(g), A = g.duel.arena, p = g.player, r = hashRng(30, 6, 1), lost = [...n.lost];
+  setDim(true);
+  const D = { F, full, at, x0: e.x, y0: e.y, mini: g.duel.mini || 0, stones: [], coins: [], falls: [], hit: [],
     cracks: Array.from({ length: 17 }, (_, i) => { let a = (i / 17) * TAU + r() * 0.3, x = 0, y = 0; const L = [[0, 0]]; for (let j = 0; j < 9; j++) { a += (r() - 0.5) * 0.7; const d = 34 + r() * 34; x += Math.cos(a) * d; y += Math.sin(a) * d * 0.8; L.push([x, y]); } return L; }) };
   // 囲いのまわりの財宝：金貨の流れになって、光に吸い込まれる
   for (const o of g.duel.decor) if (!o.o) for (let i = 0; i < 4; i++) D.coins.push({ x: o.x + rand(-16, 16), y: o.y + rand(-10, 10), t0: S0 + rand(0, 3.4), T: rand(0.9, 1.5), s: rand(4, 7), w: rand(-90, 90), a: rand(TAU) });
@@ -147,14 +156,11 @@ export function rise(g, e) {
   };
   if (again(g)) { for (let i = 0; i < 3; i++) g.fx.ring(F.x, F.y, 20, 420 + i * 170, 0.7 + i * 0.15, ['#ffffff', '#ffd27a', '#ff5a3a'][i], 14); g.fx.shake(30); done({ skip: true }); return; }
   play(g, e, 'dracoRise', R.end, {
+    from: full ? R.crack - 0.02 : FROM,
     step(M, dt) {
       const t = M.t, on = M.once;
-      // 倒れる。まだ崩れながら、あちこちで弾ける
-      for (let i = 0; i < 7; i++) on(`pop${i}`, 0.05 + i * 0.08, () => { const x = e.x + rand(-80, 80), y = e.y + rand(-50, 50); burst(M, x, y, 10, 420, 22, ['#ffd27a', '#ff8a3d', '#fff6d8']); M.shake(8); if (i % 2) audio.danmaku(4); });
-      on('thud', 0.55, () => { audio.bomb(true); audio.taiko(1); M.shake(20); burst(M, D.x0, D.y0 + 70, 26, 380, 26, ['#6a5648', '#a4968a'], { sy: 0.4 }); });
-      on('sign', R.sign, () => audio.bossDie());
       on('rumble', R.crack - 0.45, () => { audio.gnaw(); M.shake(8); });
-      on('crack', R.crack, () => { audio.bladeBreak(); audio.thunder(); g.hooks.haptic(); M.shake(24); sign(M, g, D); });
+      on('crack', R.crack, () => { audio.bladeBreak(); audio.thunder(); g.hooks.haptic(); M.shake(24); if (!full) sign(M, g, D); audio.roar(0.7); });
       if (t > R.crack - 0.45 && t < R.song + 1) M.sh = Math.max(M.sh, 5);
       on('song', R.song, () => audio.playBgm('draco'));
       // 光に包まれて浮かぶ
@@ -212,7 +218,7 @@ function tailLine(F, w) {
 const SIGN = 'BOSS DEFEATED';
 function sign(M, g, D) { D.sign = []; for (let i = 0; i < SIGN.length; i++) for (let j = 0; j < 3; j++) D.sign.push({ i, j, t: -rand(0, 0.16), x: 0, y: 0, a: 0, vx: rand(-150, 150) + (i - 6) * 20, vy: rand(-230, 20), w: rand(-6, 6) }); void g; void M; }
 function drawSign(M, ctx, S, D) {
-  const t = M.t, u = S.W / 390, k = out(span(t, R.sign, R.sign + 0.3)), fs = Math.min(27.3 * u, 30 * S.u), y0 = S.H * 0.47;
+  const t = M.t, u = S.W / 390, k = D.at ? 1 : out(span(t, R.sign, R.sign + 0.3)), fs = D.at ? D.at.s * S.W : Math.min(27.3 * u, 30 * S.u), y0 = S.H * (D.at ? D.at.y : 0.36);
   if (t < R.sign || t > R.crack + 1.4) return;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.font = `700 ${fs}px "Space Grotesk", sans-serif`; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
@@ -242,7 +248,7 @@ function drawSign(M, ctx, S, D) {
 }
 function drawRise(M, ctx, S, D, O) {
   const { g, e, t } = M, n = e.nd, F = D.F, q = F.q, T = now(g), H = M.home, A = g.duel.arena, p = g.player;
-  const near = smooth(span(t, 0, 1)) * (1 - smooth(span(t, R.song, R.song + 1.3))), form = smooth(span(t, R.wings - 0.7, R.wings + 0.3)), show = smooth(span(t, R.show, R.show + 0.22)), rest = smooth(span(t, R.tail + 0.6, R.end - 0.25));
+  const near = smooth(D.full ? 1 : span(t, FROM, R.crack)) * (1 - smooth(span(t, R.song, R.song + 1.3))), form = smooth(span(t, R.wings - 0.7, R.wings + 0.3)), show = smooth(span(t, R.show, R.show + 0.22)), rest = smooth(span(t, R.tail + 0.6, R.end - 0.25));
   let k = 1 + 0.26 * near + 0.17 * form * (1 - show) - 0.05 * show * (1 - rest);
   for (const h of [R.wings, R.h1, R.h2, R.h3, R.h4]) { const u = t - h; if (u > 0 && u < 0.4) k += 0.05 * (1 - u / 0.4) ** 2; }
   const fx = mix(H.x, D.x0, near * 0.6), fy = mix(mix(mix(H.y, D.y0 + 130, near), F.y + 110 * q, form), H.y, rest), sky = smooth(span(t, R.song + 0.1, R.song + 1.9));
@@ -268,9 +274,9 @@ function drawRise(M, ctx, S, D, O) {
     const u = t - COME[i], a = out(u / 0.55), P = spot(O, F, A, i, t), dx = P[0] - O.x, dy = P[1] - O.y, l = Math.hypot(dx, dy) || 1, d = span(t, JOIN[i] - 0.42, JOIN[i]) ** 2.2, far = (1 - a) * 300, size = 178 * Math.max(0.78, q) * (0.62 + 0.38 * a) * (1 - 0.7 * d);
     for (const [back, al] of d > 0 ? [[0.16, 0.25], [0.08, 0.45], [0, 1]] : [[0, 1]]) { const z = Math.max(0, d - back); spirit(ctx, i, mix(P[0] + (dx / l) * far, e.x, z), mix(P[1] + (dy / l) * far, e.y, z), size, Math.min(1, u * 5) * al, i < 3 ? -1 : 1, T); }
   }
-  // 倒れたゲヘナ・ドラゴン → 光の形 → 赤い竜
+  // 倒した場所に火が灯り、消えたはずのゲヘナ・ドラゴンが戻ってくる → 光の形 → 赤い竜
   if (t < R.wings + 0.2) {
-    const al = 1 - smooth(span(t, R.wings - 0.5, R.wings + 0.15)), up = smooth(span(t, R.song + 0.2, R.wings - 0.5)), sh = t < 0.5 ? Math.sin(T * 60) * 4 : t > R.crack - 0.45 && t < R.song ? Math.sin(T * 52) * 2.2 : 0;
+    const al = (1 - smooth(span(t, R.wings - 0.5, R.wings + 0.15))) * smooth(span(t, R.crack + 0.1, R.song + 0.9)), up = smooth(span(t, R.song + 0.2, R.wings - 0.5)), sh = t < 0.5 ? Math.sin(T * 60) * 4 : t > R.crack - 0.45 && t < R.song ? Math.sin(T * 52) * 2.2 : 0;
     e.x += sh; if (al > 0) drawGehenna(ctx, g, e, { still: true, al, tilt: 0.2 * smooth(span(t, 0.1, 0.55)) * (1 - up), sc: 1 + 0.2 * up }); e.x -= sh;
     const core = smooth(span(t, R.song, R.wings)), fus = 1 + 0.5 * Math.max(0, 1 - Math.abs(t - COME[3] - 0.1) / 0.3); lum(ctx, '#fff2d0', e.x, e.y - 6, (60 + 110 * core) * q * fus, core); lum(ctx, '#ffffff', e.x, e.y - 6, 76 * q * core * fus, core);
   }
@@ -299,7 +305,7 @@ function drawRise(M, ctx, S, D, O) {
   const grow = 1 - 0.5 * D.mini * (1 - smooth(span(t, R.song, R.song + 0.8)));
   gem(ctx, g, p.x, p.y, grow);
   nameBand(ctx, g, fx, F.y0 + F.h * 0.5, smooth(span(t, R.roar + 0.1, R.roar + 0.4)) * (1 - span(t, R.end - 0.3, R.end)), '赤い竜');
-  drawSign(M, ctx, S, D);
+  if (!D.full) drawSign(M, ctx, S, D);
 }
 // 暗くした上に、もう一度だけ光の形を重ねる（まわりが息をひそめて、竜だけが光る）
 function put2(ctx, g, F, z, a) { const w = 820 * z, h = 720 * z; ctx.globalAlpha = a; ctx.drawImage(cv, F.x - w / 2, F.y - h * 0.55, w, h); ctx.globalAlpha = 1; }

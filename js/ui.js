@@ -317,6 +317,8 @@ function countUp(elm, target, dur, fmtFn, tick = true) {
   const t0 = performance.now();
   return new Promise((resolve) => {
     const step = () => {
+      // 赤い竜の偽のリザルト（draco-feint.js）：数えている途中で止まる
+      if (elm.closest('[data-stop]')) { resolve(); return; }
       const t = Math.min(1, (performance.now() - t0) / dur);
       elm.textContent = fmtFn(target * (1 - Math.pow(1 - t, 3)));
       if (tick) audio.countTick();
@@ -3091,6 +3093,7 @@ export function results(res, cleared, extra) {
     }
     await wait(250);
     await countUp($('#rc', node), extra.coinsEarned, Math.min(2000, 500 + extra.coinsEarned * 2), (v) => '+' + fmt(v));
+    if (node.dataset.stop) return;
     audio.bigWin();
     haptic();
     if (extra.rankUp) await rankAnim($('#rrank', node), extra.rankUp);
@@ -3101,6 +3104,7 @@ export function results(res, cleared, extra) {
         extra.newAch.map((a) => `<div>◆ ${a.name} <span class="muted">${achGain(a).map((x) => `<span class="nw">${x}</span>`).join(' ／ ')}</span></div>`).join('');
     }
   })();
+  return node;
 }
 
 export { clearScreens, show, el, $, topbar, gemColor, wordTag, phrase, refreshCoinPill, guard, wait, countUp };
