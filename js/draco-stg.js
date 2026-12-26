@@ -30,11 +30,12 @@ const side = (e, s) => [e.x + s * 2.25 * e.r, e.y - 0.55 * e.r];
 export const LONG = { rings: 9, spray: 9, cross: 10, flower: 9.5, stars: 9.5, snake: 10, works: 10, frenzy: 11 };
 // 技。c は { k, t 経った秒数, … }。終わったら true を返す
 export const SHOTS = {
-  // 円：二重の輪。ときどき、大きな輪と自機ねらい
+  // 円：二重の輪が、向きをゆっくり変えながら続く（行ったり来たり）。ときどき、自機ねらいの大きな輪
   rings(g, e, c, dt) {
     const [x, y] = gehMouth(e);
-    c.a = c.a ?? rand(TAU);
-    tick(c, 'q', 0.58, dt, (i) => { c.a += 0.071; ring(g, e, 'dot', i % 2 ? 'fire' : 'red', x, y, 46, c.a + (i % 2) * TAU / 92, 152); if (i % 2) ring(g, e, 'dot', 'gold', x, y, 40, c.a, 106); pop(g, x, y, 'fire'); audio.danmaku(0); });
+    c.a = c.a ?? rand(TAU); c.ph = c.ph ?? pick([0, Math.PI]);
+    c.a += dt * 0.2 * Math.sin(c.t * 0.8 + c.ph + 0.5);
+    tick(c, 'q', 0.4, dt, (i) => { ring(g, e, 'dot', i % 2 ? 'fire' : 'red', x, y, 46, c.a + (i % 2) * TAU / 92, 152); if (i % 2) ring(g, e, 'dot', 'gold', x, y, 40, c.a, 106); pop(g, x, y, 'fire'); audio.danmaku(0); });
     tick(c, 'w', 2.5, dt, (i) => { ring(g, e, 'orb', 'rose', x, y, 14, aim(g, x, y) + (i % 2) * TAU / 28, 92); audio.danmaku(2); }, 1.3);
     return c.t > LONG.rings;
   },
