@@ -5,14 +5,14 @@ import { scaly, spikes } from './parts.js';
 import { dragonHead, dragonWing, drakeFoot, plates } from './dragon.js';
 
 const SC = ['#030103', '#13060a', '#46080e', '#b22214', '#ff7a42'], LV = ['#7a1402', '#e8480a', '#ff9420', '#ffd050', '#fff6c0'], BL = ['#1c0a04', '#70340a', '#c88428', '#ffd070', '#fff8d8'], WG = ['#0a0103', '#3c0508', '#a01e0a', '#ff7a14', '#fff09a'], HN = ['#050306', '#1e1418', '#5c4034', '#e0a648', '#fff0b8'], FIRE = ['#4a0802', '#c8300a', '#ff7a10', '#ffb428', '#ffe878'], RIM = '#ff9a4a';
+// 溶岩の割れ目：鱗の上から、板の境に沿って光らせる。濃い所と途切れる所がある。s は割れ目の大きさ
+export const lava = (x, f, k = 1, s = 1) => {
+  const c = canvas(), y = c.getContext('2d'), im = y.createImageData(W, W), d = im.data;
+  for (let q = 0; q < W * W; q++) { if (f.M[q] < 0.5) continue; const X = (q % W) / s, Y = ((q / W) | 0) / s, m = clamp((fbm(X * 0.008 + 4, Y * 0.008 + 1) - 0.43) / 0.16) * k; if (m <= 0.02) continue; const e = cells(X * 0.0155 + fbm(X * 0.03, Y * 0.03) * 0.5, Y * 0.0155 + fbm(X * 0.03 + 9, Y * 0.03) * 0.5)[0] / (0.1 * m); if (e >= 1) continue; const t = 1 - e, v = tone(LV, 0.12 + t * 0.88); d[q * 4] = v[0]; d[q * 4 + 1] = v[1]; d[q * 4 + 2] = v[2]; d[q * 4 + 3] = 255 * clamp(t * 1.9); }
+  y.putImageData(im, 0, 0); x.save(); x.globalCompositeOperation = 'source-atop'; x.drawImage(c, 0, 0); x.globalCompositeOperation = 'lighter'; x.filter = 'blur(6px)'; x.globalAlpha = 0.85; const g = canvas(), z = g.getContext('2d'); z.filter = 'blur(6px)'; z.drawImage(c, 0, 0); z.filter = 'none'; z.globalCompositeOperation = 'destination-in'; const mk = canvas(), mz = mk.getContext('2d'), mi = mz.createImageData(W, W); for (let q = 0; q < W * W; q++) mi.data[q * 4 + 3] = f.M[q] > 0.5 ? 255 : 0; mz.putImageData(mi, 0, 0); z.drawImage(mk, 0, 0); x.filter = 'none'; x.drawImage(g, 0, 0); x.restore();
+};
 export function gehenna() {
   const S = new Scene(), r = rng(41), R = new Rig({ yaw: -50, pitch: 11, k: 54, c: [560, 640], at: [0, 3.9, 0], eye: 19 }), VN = [0, -0.6, 0.8], DR = [0, 0.8, -0.6];
-  // 溶岩の割れ目：鱗の上から、板の境に沿って光らせる。濃い所と途切れる所がある
-  const lava = (x, f, k = 1) => {
-    const c = canvas(), y = c.getContext('2d'), im = y.createImageData(W, W), d = im.data;
-    for (let q = 0; q < W * W; q++) { if (f.M[q] < 0.5) continue; const X = q % W, Y = (q / W) | 0, m = clamp((fbm(X * 0.008 + 4, Y * 0.008 + 1) - 0.43) / 0.16) * k; if (m <= 0.02) continue; const e = cells(X * 0.0155 + fbm(X * 0.03, Y * 0.03) * 0.5, Y * 0.0155 + fbm(X * 0.03 + 9, Y * 0.03) * 0.5)[0] / (0.1 * m); if (e >= 1) continue; const t = 1 - e, v = tone(LV, 0.12 + t * 0.88); d[q * 4] = v[0]; d[q * 4 + 1] = v[1]; d[q * 4 + 2] = v[2]; d[q * 4 + 3] = 255 * clamp(t * 1.9); }
-    y.putImageData(im, 0, 0); x.save(); x.globalCompositeOperation = 'source-atop'; x.drawImage(c, 0, 0); x.globalCompositeOperation = 'lighter'; x.filter = 'blur(6px)'; x.globalAlpha = 0.85; const g = canvas(), z = g.getContext('2d'); z.filter = 'blur(6px)'; z.drawImage(c, 0, 0); z.filter = 'none'; z.globalCompositeOperation = 'destination-in'; const mk = canvas(), mz = mk.getContext('2d'), mi = mz.createImageData(W, W); for (let q = 0; q < W * W; q++) mi.data[q * 4 + 3] = f.M[q] > 0.5 ? 255 : 0; mz.putImageData(mi, 0, 0); z.drawImage(mk, 0, 0); x.filter = 'none'; x.drawImage(g, 0, 0); x.restore();
-  };
   const sc = (b, g = 1, o = {}) => scaly(S, form(R, b, { k: o.k || 9, th: o.th || 9, bumps: o.bumps }), SC, { rim: RIM, size: 9.5, gain: g, ol: 3.8, ...o, over: (x, f) => { if (o.lava !== 0) lava(x, f, o.lava ?? 1); if (o.over) o.over(x, f); } });
   const skin = (x, m, g = 1) => { paint(x, m, SC, { gain: g * 0.7, rim: RIM }); scales(x, m, { size: 7, gap: 6.6, cols: () => SC, dir: m.dir, rim: RIM, gain: g }); };
   const foot = (g, f, yaw, k) => drakeFoot(S, R, [f[0], f[1] - 0.42, f[2] + 0.2], yaw, k, skin, { cols: HN, gain: g });
