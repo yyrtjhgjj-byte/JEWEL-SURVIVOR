@@ -10,6 +10,18 @@ const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12);
 // ペンタトニック（ひろうたびに 音が あがっていく ドパミン音階）
 const PENTA = [0, 2, 4, 7, 9];
 
+// 音量のそろえ方。目安は、携帯ゲームの全体の大きさ −16 LUFS 前後・頂点 −1 dB 以下（tools/test/loud.js で測る）。
+// BUS は設定のつまみが最大（1）のときの倍率：BGM は −23 LUFS ほどで、効果音がその上に乗る。CEIL は出口の頂点を抑えたあとの倍率
+const BUS = { bgm: 0.75, sfx: 1.6 }, CEIL = 0.96;
+// 効果音ごとの足し引き（dB）。合成の音量の決め方がばらばらなので、役割でそろえる：危険の知らせ（警告・被弾・秒読み）は BGM に埋もれない大きさ、
+// 大きな出来事はその少し上、撃つ・当たる・拾うなど鳴り続ける音は BGM の下
+const LEVEL = {
+  warning: 12, hurt: 13, countdown: 9, countTick: 8,
+  levelUp: -3, jackpot: 8, milestone: 4, fever: 4, chestOpen: 4, magnet: -1, heal: 1, gameOver: 4, thunder: 3, splash: 12, whoosh: 17, drum: 6, taiko: -2, bladeBreak: -1,
+  shoot: 5, hit: 7, kill: 4, crit: 3, coin: 1, coinDrop: 2, clink: 2, tap: 5, flip: 3, jpFanfare: -4,
+};
+const levelOf = (key) => 10 ** ((LEVEL[key.replace(/[\d._]+$/, '')] || 0) / 20);
+
 class AudioEngine {
   constructor() {
     this.ctx = null;
@@ -89,10 +101,16 @@ class AudioEngine {
   makeComp() {
     const c = this.ctx;
     this.comp = c.createDynamicsCompressor();
-    this.comp.threshold.value = -14;
-    this.comp.ratio.value = 6;
-    this.master.connect(this.comp).connect(c.destination);
-    this.comp.connect(this.probeOut);
+    // 頂点だけを抑える（ふだんの音はそのまま通す）。ブラウザのコンプレッサーは、しきい値に合わせて全体を持ち上げるので、CEIL で戻す
+    this.comp.threshold.value = -9;
+    this.comp.knee.value = 6;
+    this.comp.ratio.value = 14;
+    this.comp.attack.value = 0.002;
+    this.comp.release.value = 0.16;
+    this.out = c.createGain();
+    this.out.gain.value = CEIL;
+    this.master.connect(this.comp).connect(this.out).connect(c.destination);
+    this.out.connect(this.probeOut);
   }
 
   // 音の見張り（1 秒ごと）：画面に出ているのに音が止まっていたら立て直す。
@@ -113,7 +131,7 @@ class AudioEngine {
     if (bad(this.probeOut) && !bad(this.probeIn)) this.fixComp();
   }
   fixComp() {
-    try { this.master.disconnect(); this.comp.disconnect(); } catch (e) { /* もう外れていてもよい */ }
+    try { this.master.disconnect(); this.comp.disconnect(); this.out.disconnect(); } catch (e) { /* もう外れていてもよい */ }
     this.master.connect(this.probeIn);
     this.makeComp();
     this.note('comp');
@@ -189,8 +207,8 @@ class AudioEngine {
 
   applyVolume() {
     if (!this.ctx) return;
-    this.sfxBus.gain.value = save.settings.sfx * 0.9;
-    this.bgmBus.gain.value = save.settings.bgm * 0.45;
+    this.sfxBus.gain.value = save.settings.sfx * BUS.sfx;
+    this.bgmBus.gain.value = save.settings.bgm * BUS.bgm;
   }
 
   suspend() { this.held = true; if (this.ctx && this.ctx.state === 'running') this.ctx.suspend(); }
@@ -226,7 +244,17 @@ class AudioEngine {
       return;
     }
     if (!pool.has(key)) this.bake(pool, key, dur, synth);
-    synth(this.sfxBus, 0);
+    // 録音ができるまでの 1 回目：音量の足し引きを通して、その場で合成する
+    const bus = this.sfxBus;
+    this.sfxBus = this.levelBus(levelOf(key));
+    try { synth(this.sfxBus, 0); } finally { this.sfxBus = bus; }
+  }
+  levelBus(k) {
+    if (k === 1) return this.sfxBus;
+    if (this.levelCtx !== this.ctx) { this.levelCtx = this.ctx; this.levels = new Map(); }
+    let g = this.levels.get(k);
+    if (!g) { g = this.ctx.createGain(); g.gain.value = k; g.connect(this.sfxBus); this.levels.set(k, g); }
+    return g;
   }
   bake(pool, key, dur, synth) {
     pool.set(key, null);
@@ -250,6 +278,8 @@ class AudioEngine {
       // 数でない値が混ざった録音は使わない（出口のコンプレッサーを壊すため）
       const d = b.getChannelData(0);
       for (let i = 0; i < d.length; i++) if (!Number.isFinite(d[i])) return;
+      const lv = levelOf(key);
+      if (lv !== 1) for (let i = 0; i < d.length; i++) d[i] *= lv;
       pool.set(key, b);
     };
     const p = off.startRendering();

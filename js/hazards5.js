@@ -329,7 +329,9 @@ function drawCases(h, ctx) {
     ctx.fillRect(c.x - w * 0.24, y - 0.6, w * 0.48, 1.2);
   }
 }
-// 金の宝箱：飛び出す・触れると開く・竜が持っていく
+// 金の宝箱：飛び出す・触れると開く・竜が来ると空へ消える（TAKE 秒）。
+// 飛んでいる間は、着地する所が自機から DROP より近くならないように逃がし続ける（落ちる所で待ち構えると、選ぶ間もなく開いてしまうため）
+const TAKE = 0.6, DROP = 100;
 function moveBoxes(h, dt) {
   const g = h.g, s = h.s, p = g.player;
   moveCases(h, dt);
@@ -345,14 +347,15 @@ function moveBoxes(h, dt) {
       continue;
     }
     if (b.take !== undefined) {
+      // 竜が姿を見せる前に、空へ吸い上げられて消える（竜の顔に重ねない）
       b.take += dt;
-      const e = g.boss, k = Math.min(1, b.take / 1.5);
-      if (e && e.alive) { b.x += (e.x - b.x) * k * 0.16; b.y += (e.y - 60 - b.y) * k * 0.16; }
-      if (k >= 1) b.gone = true;
+      if (b.take > 0) { b.y -= (120 + 3200 * b.take) * dt; if (Math.random() < dt * 60) g.fx.add(b.x + rand(-14, 14), b.y + 20, rand(-30, 30), rand(20, 120), 0.5, rand(5, 10), '#ffd24a', 'dot'); }
+      if (b.take > TAKE) b.gone = true;
       continue;
     }
     // 説明を出すまでは、歩いていても自機の下に落ちるように追う（離れると、説明の置き場所がなくなる）
     if (s.tutHold && !b.land && b.ox !== undefined) { b.x1 = p.x + b.ox; b.y1 = p.y + b.oy; }
+    else if (!b.land && !g.duel) { let dx = b.x1 - p.x, dy = b.y1 - p.y, d = Math.hypot(dx, dy); if (d < DROP) { if (d < 8) { dx = b.x1 - b.x0 || 1; dy = b.y1 - b.y0; d = Math.hypot(dx, dy) || 1; } b.x1 = p.x + (dx / d) * DROP; b.y1 = p.y + (dy / d) * DROP; } }
     const k = Math.max(0, Math.min(1, b.t / 0.5));
     b.x = b.x0 + (b.x1 - b.x0) * k;
     b.y = b.y0 + (b.y1 - b.y0) * k;
@@ -380,13 +383,13 @@ const NEST = {
   },
   // 0 になった：リールが回っている間は待ってから、竜の場面に入る
   arrive(h) { h.s.wait = true; },
-  // 竜の場面の間：開けていない箱は竜が持っていく。over：場面の終わり（タップで飛ばしたときは、持っていく途中でもここで片づける。
+  // 竜の場面の間：開けていない箱は、竜が現れる前に空へ消える。over：場面の終わり（タップで飛ばしたときは、途中でもここで片づける。
   // 戦いの間は update が動かないので、残すと固まったまま床に出続ける）
   duelStep(h, dt, landed, over) {
     const s = h.s;
     if (s.fly) { s.fly.t += dt; if (s.fly.t > s.fly.T) s.fly = null; }
     s.guards.length = s.pools.length = 0;
-    if (landed) for (const b of s.boxes) if (b.take === undefined) b.take = 0;
+    s.boxes.forEach((b, i) => { if (b.take === undefined) b.take = -0.05 * (i % 6); });
     moveBoxes(h, dt);
     if (over) { s.boxes.length = s.cases.length = 0; s.fly = null; }
   },
@@ -638,7 +641,7 @@ const NEST = {
     }
     // 金の宝箱（攻撃の光より上）
     for (const b of s.boxes) {
-      const bob = b.land && b.take === undefined ? Math.sin(h.t * 5) * 2 : 0, y = b.y - (b.z || 0) + bob, spr = (g.stage.curse ? cursedBox : g.stage.steal ? goldApple : g.stage.brew ? taru : goldBox)(g.zoom * g.dpr), ry = rays(g.zoom * g.dpr), L = spr.half * 2 * 1.15 * (b.take !== undefined ? 1 - 0.6 * Math.min(1, b.take / 1.5) : 1);
+      const bob = b.land && b.take === undefined ? Math.sin(h.t * 5) * 2 : 0, y = b.y - (b.z || 0) + bob, spr = (g.stage.curse ? cursedBox : g.stage.steal ? goldApple : g.stage.brew ? taru : goldBox)(g.zoom * g.dpr), ry = rays(g.zoom * g.dpr), L = spr.half * 2 * 1.15 * (b.take > 0 ? 1 - 0.5 * Math.min(1, b.take / TAKE) : 1);
       if (b.wash !== undefined) { ctx.globalAlpha = Math.max(0, 1 - b.wash / 1.2); ctx.drawImage(spr, b.x - L / 2, y - L / 2 + b.wash * 10, L, L); ctx.globalAlpha = 1; continue; }
       ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.beginPath(); ctx.ellipse(b.x, b.y + 17, 24, 8, 0, 0, TAU); ctx.fill();
       ctx.save();

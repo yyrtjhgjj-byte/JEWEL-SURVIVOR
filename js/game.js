@@ -3118,7 +3118,9 @@ export class Game {
       }
       ctx.drawImage(spr, pk.x - L2 / 2, pk.y - L2 / 2 + bob, L2, L2);
     };
-    for (const pk of this.pickups) if (pk.kind !== 'chest' && pk.kind !== 'bigchest' && this.inView(pk, 30)) drawPickup(pk);
+    // 竜の登場の場面の間は、落ちている物を描かない（経験値とコインは、場面の始めに自機へ集まる間だけ見せる）
+    const scene = this.duel && this.duel.cine;
+    if (!scene || scene.t < 2.2) for (const pk of this.pickups) if (pk.kind !== 'chest' && pk.kind !== 'bigchest' && this.inView(pk, 30)) drawPickup(pk);
 
     this.fx.drawBelow(ctx);
     this.hazards.drawObjects(ctx);
@@ -3352,7 +3354,7 @@ export class Game {
     }
 
     // 宝箱（自機の攻撃・レーザーより上、敵弾より下）
-    for (const pk of this.pickups) if ((pk.kind === 'chest' || pk.kind === 'bigchest') && this.inView(pk, 30)) drawPickup(pk);
+    if (!scene) for (const pk of this.pickups) if ((pk.kind === 'chest' || pk.kind === 'bigchest') && this.inView(pk, 30)) drawPickup(pk);
 
     // てきの たま
     ctx.globalCompositeOperation = 'lighter';

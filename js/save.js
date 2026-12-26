@@ -18,7 +18,7 @@ export function defaults() {
     achievements: {},
     seen: { weapons: {}, passives: {}, enemies: {}, evos: {}, chars: {}, arts: {} }, // chars・arts：一度押したジュエルと秘宝（解放してから押すまで NEW を付ける）
     kills: {},
-    settings: { bgm: 0.55, sfx: 0.8, haptic: true, dmgNum: true, shake: true, lite: false, ultra: false, raw: {} }, // raw：原石の姿で出す宝石（gem-gl.js の setRaw）、lite：低負荷モード、ultra：超低負荷モード（lite と両方 true）（main.js・game.js・gem-gl.js・CSS の html.lite）
+    settings: { bgm: 0.8, sfx: 0.8, haptic: true, dmgNum: true, shake: true, lite: false, ultra: false, raw: {} }, // raw：原石の姿で出す宝石（gem-gl.js の setRaw）、lite：低負荷モード、ultra：超低負荷モード（lite と両方 true）（main.js・game.js・gem-gl.js・CSS の html.lite）
     endless: false,
     hyper: false, // ハイパーモード（ステージ選択の切り替え）
     hurry: false, // ハリーモード

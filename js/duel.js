@@ -123,6 +123,11 @@ const perch = (A, type) => { const at = DRAGON[type].at ?? 0.3; return { x: (A.x
 // 戦っている間の姿勢（着地した所から）
 const stance = (e, cd, lv = 0) => { e.air = e.asleep = e.holdFace = false; e.invulnT = 0; e.nd = { mode: 'roam', t: 0, z: 0, cd, i: 0, fan: 1, x: e.x, y: e.y }; if (DRAGON[e.type].begin) DRAGON[e.type].begin(e, lv); };
 
+// 落ちている宝箱を、囲いの下の隅に並べる（登場の場面の間は game.js の render が描かない。竜に重ねない）
+function tidyChests(g) {
+  const a = g.duel.arena;
+  g.pickups.filter((k) => k.kind === 'chest' || k.kind === 'bigchest').forEach((k, i) => { k.x = i % 2 ? a.x1 - 44 - 46 * (i >> 1) : a.x0 + 44 + 46 * (i >> 1); k.y = a.y1 - 44; k.vx = k.vy = 0; });
+}
 // ボスが来る：雑魚を消し、場面を始める。囲いの中で次のボスが来るとき（BOSS モード）は、場面なしで空から降りてくる。spawn はボスを作る関数
 export function beginDuel(g, spawn) {
   if (g.duel) {
@@ -140,6 +145,7 @@ export function beginDuel(g, spawn) {
   g.enemies.length = 0;
   g.ebullets.length = g.lasers.length = g.warns.length = g.projs.length = g.areas.length = 0;
   for (const k of g.pickups) if (k.kind === 'xp' || k.kind === 'coin') k.vac = true;
+  tidyChests(g);
   if (g.feverT > 0) { g.feverT = 0; audio.tempoMul = 1; g.hooks.fever(false); }
   // 時間停止・スローモーションが残っていたら終わらせる（場面の間は減らないため）
   g.timeStopT = 0;
@@ -175,6 +181,7 @@ export function resumeDuel(g, e) {
   setCam(g, DUEL.cam);
   d.wall = 1;
   d.gift = left < 1 / 3 ? 2 : left < 2 / 3 ? 1 : 0;
+  tidyChests(g);
   d.type = e.type;
   e.x = at.x; e.y = at.y;
   e.glow = DRAGON[e.type].glow;
