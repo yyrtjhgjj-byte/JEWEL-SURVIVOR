@@ -14,7 +14,7 @@ import { bossPic } from './boss-art.js';
 import { softSprite, bakedArt } from './render.js';
 import { warnLine, routeArrow, hashRng } from './gimmick-kit.js';
 import { rubble } from './rubble.js';
-import { DRAGON, coinRain } from './duel.js';
+import { DRAGON, coinRain, routed, finish, again } from './duel.js';
 import { even, tube, headAt, flipFor } from './neck.js';
 import { sinking } from './nid-scene.js';
 
@@ -119,6 +119,7 @@ function step(g, e, dt) {
   const n = e.nd, p = g.player, A = g.duel.arena;
   if (n.mode !== 'roam') return;
   if (!n.Q) setup(g, e);
+  if (!n.cut && routed(g, e)) { clearFight(g, e); finish(g, e); return; }
   if (A.W !== n.aw || A.H !== n.ah) { const b = Math.max(0.62, Math.min(1, (A.y1 - A.y0) / 960)); e.r = Math.round(R0 * b); n.C = coilPath(A, b); n.aw = A.W; n.ah = A.H; }
   e.air = true; n.z = 1; e.asleep = false; e.vx = e.vy = 0;
   if (n.lv > 1 && !n.song) { n.song = true; audio.playBgm('nidhogg2'); }
@@ -394,7 +395,7 @@ let seen = false;
 function curtain(g, e) {
   const n = e.nd;
   clearFight(g, e);
-  n.cut = { t: 0, done: {}, tap: false };
+  n.cut = { t: 0, done: {}, tap: again(g) };
   g.duel.cut = true;
   n.over = e.over || 0;
   audio.stopBgm();
@@ -442,6 +443,7 @@ function stepCut(g, e, dt) {
 // ---------------------------------------------------------------- 決着：沈む（ゲームを止めて、nid-scene.js の演出を流す）
 function sinkStart(g, e) {
   clearFight(g, e);
+  if (again(g)) { finish(g, e); return; }
   sinking(g, e, (x, y, souls) => {
     e.floor = 0; e.invulnT = 0; e.asleep = false;
     e.x = x; e.y = y;

@@ -1265,8 +1265,8 @@ export class Game {
       // 時間停止はボス（胴体も）には効かない
       const stop = halt && !e.boss && !e.segment;
       e.flash -= dt;
-      // ボスを倒すまでの秒数：最初に当たってから、攻撃が通る間だけ数える
-      if (e.hitOn && !(e.invulnT > 0)) e.openT += dt;
+      // ボスを倒すまでの秒数：最初に当たってから、攻撃が通る間だけ数える（段の区切りで体力が止まっている間と、勝負がついたあとの仕掛け decided の間は数えない）
+      if (e.hitOn && !(e.invulnT > 0) && !(e.floor > 0 && e.hp <= e.floor) && !e.decided) e.openT += dt;
       if (e.breakLock > 0 && !stop && !(e.breakT > 0)) e.breakLock -= dt;
       if (stop && e.invulnT > 0) e.invulnT -= dt; // 時間停止中も無敵時間は進める
       if (e.prop) {

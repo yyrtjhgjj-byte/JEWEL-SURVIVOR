@@ -16,7 +16,7 @@ import { softSprite, starSprite, bakedArt } from './render.js';
 import { inBeam, warnLine, paintTaru } from './gimmick-kit.js';
 import { vatTip } from './nest-tut.js';
 import { rubble } from './rubble.js';
-import { DRAGON, coinRain, turn } from './duel.js';
+import { DRAGON, coinRain, turn, routed, finish } from './duel.js';
 import { HOME, BODY, pose, even, tube, risen, headAt, flipFor } from './neck.js';
 
 // 大きさの基準（e.r がこの値のとき、体の絵の幅が BODY）。囲いの低い画面では小さくする
@@ -114,6 +114,7 @@ function step(g, e, dt) {
   const n = e.nd, p = g.player, d = g.duel;
   if (n.mode !== 'roam') return;
   if (!n.N) setup(g, e);
+  if (routed(g, e)) { stop(e); n.fin = null; finish(g, e); return; }
   e.air = true; n.z = 1; e.asleep = false;
   e.x = n.hx; e.y = n.hy; e.vx = e.vy = 0;
   if (d.arena.W !== n.aw || d.arena.H !== n.ah) { if (n.aw) { e.x = n.hx = (d.arena.x0 + d.arena.x1) / 2; e.y = n.hy = place(d.arena); } n.aw = d.arena.W; n.ah = d.arena.H; }
@@ -523,6 +524,8 @@ function fall(g, e, lv) {
 function unsheathe(g, e) {
   const n = e.nd, F = field(g, e);
   stop(e); coinRain(g);
+  // ここから先は草薙剣で決まる
+  e.decided = true;
   n.hold = 9; n.river = g.clock;
   audio.roar(1);
   const ty = F.y0 + F.h * 0.36, L = { q: null, x: F.x1 + 40, y: ty, a: Math.PI, len: F.w * 0.62 + 40, w: BITE.w * 1.1 * Math.max(0.8, big(e)), t: 0, T: 0.12, out: 0.2, stay: 9, st: 'warn', u: 0, hit: true, s: 0, ck: 9, show: true }, tx = L.x - L.len * 0.72;
