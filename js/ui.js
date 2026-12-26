@@ -2284,7 +2284,7 @@ export function hud(g) {
   } else H.combo.classList.add('hidden');
   lastCombo = g.combo;
   if (g.boss && g.boss.alive) {
-    H.bossFill.style.transform = `scaleX(${Math.max(0, g.boss.ai === 'ouroboros' ? formHp(g.boss) : g.boss.bar ? Math.min(1, ((g.boss.hp / g.boss.maxHp - g.boss.bar[0]) / (g.boss.bar[1] - g.boss.bar[0])) * (g.boss.barK ?? 1)) : g.boss.hp / g.boss.maxHp)})`;
+    H.bossFill.style.transform = `scaleX(${Math.max(0, g.boss.ai === 'ouroboros' ? formHp(g.boss) : g.boss.bar ? Math.min(1, ((Math.max(g.boss.hp / g.boss.maxHp, g.boss.least || 0) - g.boss.bar[0]) / (g.boss.bar[1] - g.boss.bar[0])) * (g.boss.barK ?? 1)) : g.boss.hp / g.boss.maxHp)})`;
     // ブレイクゲージ：ブレイク中は残り時間、それ以外はたまり具合。近くで戦っていると明るくなる
     const b = g.boss;
     H.bossBreak.style.transform = `scaleX(${b.breakT > 0 ? b.breakT / BREAK_TIME : Math.min(1, b.breakG || 0)})`;

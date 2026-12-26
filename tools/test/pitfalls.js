@@ -811,8 +811,8 @@ const freeze = () => {
       step(60);
       return { before, fight: !!g.duel && !g.duel.cine, 箱: s.boxes.length, ケース: s.cases.length, 影: !!s.fly, 首: s.guards.length + s.pools.length };
     }, how);
-    // 番人の竜・八岐の大蛇・ニーズヘッグ・赤い竜は、飛んでこないので影が横切らない
-    say(r.before.join() === (['hesperis', 'izumo', 'hvergelmir', 'patmos'].includes(stage) ? '2,1,false' : '2,1,true') && r.fight && !r.箱 && !r.ケース && !r.影 && !r.首, `竜の場面のあとに残らない（${stage}・${how}）`, r);
+    // 番人の竜・八岐の大蛇・ニーズヘッグは、飛んでこないので影が横切らない
+    say(r.before.join() === (['hesperis', 'izumo', 'hvergelmir'].includes(stage) ? '2,1,false' : '2,1,true') && r.fight && !r.箱 && !r.ケース && !r.影 && !r.首, `竜の場面のあとに残らない（${stage}・${how}）`, r);
     await p.context().close();
   };
 

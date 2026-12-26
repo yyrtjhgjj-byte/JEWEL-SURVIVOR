@@ -470,7 +470,8 @@ export class Game {
   // いま攻撃しているウェポン。石なら変化先
   get acting() { const w = this.stone; return w ? (w.cur ? [w.cur] : []) : this.weapons; }
   // 描くウェポン。石なら変化先と、その前の変化の残り
-  get drawn() { const w = this.stone; return w ? w.live : this.weapons; }
+  // 武器を止めている間（竜の変身など）は、止まった玉などが浮いて残らないように描かない
+  get drawn() { if (this.duel && this.duel.hush) return []; const w = this.stone; return w ? w.live : this.weapons; }
   // ウェポン id の状態。石なら、その id に変化したときのもの
   formOf(id) { const w = this.stone; return w ? w.forms[id] : this.getWeapon(id); }
 

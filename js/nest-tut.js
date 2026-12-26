@@ -116,7 +116,7 @@ export function tutStep(h, dt) {
   // 赤い竜：初めての冠が時計の下に収まったところで
   if (s.crownTip) {
     if (g.bot || g.noRender) { s.crownTip = false; return; }
-    if (!s.crowns.length || s.cr) return;
+    if (!s.crGot) return;
     s.crownTip = false;
     save.seen.crownTip = true;
     const b = Q('#rushlap').getBoundingClientRect();

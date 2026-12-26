@@ -55,7 +55,7 @@ const canEvo = (g) => g.weapons.some((w) => !w.evolved);
 // 地ごとに初めて箱を開けると、竜の冠が 1 つ手に入る（s.crowns に頭の番号）。奪った冠の分だけ、第 2 形態が弱くなる（draco.js の lost）。s.cr は、時計の下まで飛んでいる冠
 const LANDS = [{ rubble: 'river', trio: true }, { rubble: 'ark', pair: true }, { rubble: 'heath', curse: true }, { rubble: 'stone' }, { rubble: 'garden', steal: true }, { rubble: 'izumo', brew: true }, { rubble: 'hvergelmir', rata: true }];
 const landOf = (g, o) => (g.stage.lands ? LANDS[(o && o.home) ?? 3] : g.stage);
-const crownLeft = (h, o) => h.g.stage.lands && !h.s.crowns.includes(o.home);
+const crownLeft = (h, o) => h.g.stage.lands && !!LAND[o.home] && !h.s.crowns.includes(o.home);
 const CROWN = { hop: 0.45, stay: 0.4, fly: 0.5 };
 function takeCrown(h, b) {
   const g = h.g, s = h.s, n = s.crowns.push(b.home), c = LAND[b.home].h;
@@ -577,7 +577,7 @@ const NEST = {
     s.sec = sec;
     if (s.fly) { s.fly.t += dt; if (s.fly.t > s.fly.T) s.fly = null; }
     if (s.wait && !s.reel && !s.reels.length && !(s.skip > 0)) { s.wait = false; s.aim = null; s.guards.length = 0; if (g.stage.tut) g.timeUp(); else g.startDuel(undefined, { mul: 1 + CURSE.hp * s.curse }); return; }
-    if (s.cr) { s.cr.t += dt; if (s.cr.t >= CROWN.hop + CROWN.stay + CROWN.fly) { s.cr = null; audio.clink(0.8); } }
+    if (s.cr) { s.cr.t += dt; if (s.cr.t >= CROWN.hop + CROWN.stay + CROWN.fly) { s.cr = null; s.crGot = true; audio.clink(0.8); } }
     tutStep(h, dt);
 
     // 瓦礫と金貨の山

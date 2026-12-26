@@ -72,6 +72,8 @@ function step(g, e, dt) {
   n.hurtT = Math.max(0, n.hurtT - dt); n.roar = Math.max(0, n.roar - dt * 1.1);
   if (n.cut) { stepRise(g, e, dt); return; }
   if (n.lv < 4) stepOne(g, e, dt, down); else stepTwo(g, e, dt, down);
+  // 体力バーは、最低の秒数より速くは減って見えない（空になったまま待つように見えないように）
+  { const a = n.lv ? EDGE[n.lv - 1] : 1, b = EDGE[n.lv]; e.least = b + (a - b) * Math.max(0, 1 - n.clk / MIN[g.rush ? 1 : 0][n.lv]); }
   // 段の境目：最低の秒数を過ぎてから進む
   if (e.hp <= e.floor && n.clk > MIN[g.rush ? 1 : 0][n.lv] && !down && !n.lift) {
     if (n.lv === 3) rise(g, e); else if (n.lv === 7) hurl(g, e); else fall(g, e, n.lv + 1);
