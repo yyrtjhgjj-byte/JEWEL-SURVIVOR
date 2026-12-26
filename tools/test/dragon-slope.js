@@ -12,7 +12,7 @@ async function run(page, c) {
     const st = S.STAGE_BY_ID[c.stage], B = st.finalBoss;
     if (c.set && c.set[B]) { if (c.set[B].dmg) D.ENEMIES[B].dmg = c.set[B].dmg; if (c.set[B].hp) st.run.boss[B] = c.set[B].hp * 1000; }
     await G.setGrowth(window.__save, c.grow ?? G.growthAt(st.no));
-    for (const k of ['nestTut', 'trioTip', 'pairTip', 'curseTip', 'stealTip', 'sakeTip', 'vatTip', 'rataTip', 'crownTip', 'stgTip']) window.__save.seen[k] = true;
+    for (const k of ['nestTut', 'trioTip', 'pairTip', 'curseTip', 'stealTip', 'sakeTip', 'vatTip', 'rataTip', 'starTip']) window.__save.seen[k] = true;
     U.getApp().startGame(c.gem, { stageId: c.stage });
     const g = window.__game;
     g.noRender = true;
@@ -28,7 +28,6 @@ async function run(page, c) {
     const s = g.hazards.s;
     // 箱は 4 つ開けたことにする
     s.opens = 4; s.tattle = 3; s.curse = g.stage.curse ? 4 : 0;
-    if (s.crowns) s.crowns = [1, 4, 5];
     g.player.hp = g.player.maxHp; g.time = 179; g.revives = 0;
     while (g.stage.events[g.eventIdx] && g.stage.events[g.eventIdx].t < g.time) g.eventIdx++;
     const K = { mid: { re: 10, err: 0.07 }, pro: { re: 4, err: 0 } }[c.skill], steer = g.botInput;

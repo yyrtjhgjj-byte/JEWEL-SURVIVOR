@@ -17,6 +17,7 @@ export function tutStart(h) {
   if (h.g.stage.steal) { h.s.tut = 99; h.s.stealTip = !save.seen.stealTip; return; }
   if (h.g.stage.rata) { h.s.tut = 99; h.s.rataTip = !save.seen.rataTip; return; }
   if (h.g.stage.brew) { h.s.tut = 99; h.s.sakeTip = !save.seen.sakeTip; return; }
+  if (h.g.stage.lands) { h.s.tut = 99; h.s.starTip = !save.seen.starTip; return; }
   h.s.tut = save.seen.nestTut && !h.g.stage.tut ? 99 : 0;
 }
 const timerRect = () => { const b = Q('#timer').getBoundingClientRect(); return { x: b.left - 14, y: b.top - 6, w: b.width + 28, h: b.height + 12 }; };
@@ -103,6 +104,18 @@ export function tutStep(h, dt) {
     save.seen.sakeTip = true;
     const q = toScreen(g, b.x, b.y, 0), z = g.zoom;
     tip(g, { x: q.x - 58 * z, y: q.y - 74 * z, w: 116 * z, h: 108 * z }, '酒樽', '<p>中身のほかに、酒がこぼれる。雑魚が集まって<b>酔いつぶれ</b>、剣でまとめて斬られる。</p><p>開けた数だけ、大蛇の首を斬ったときの<b>ダメージが増える</b>。</p>', '開ける');
+    return;
+  }
+  // 七つの地：初めての星が落ちきったところで、いちばん近い 1 つを照らす
+  if (s.starTip) {
+    if (g.bot || g.noRender) { s.starTip = false; return; }
+    const S = s.stars[0];
+    if (!S || S.L.some((q) => !q.on)) return;
+    s.starTip = false;
+    save.seen.starTip = true;
+    const q = S.L.filter((o) => o.got < 0).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0];
+    if (!q) return;
+    tip(g, toScreen(g, q.x, q.y, 40), '七つの星', '<p>宝箱を開けると落ちてくる。消える前に触れると拾える。</p><p>拾った数だけ<b>強化</b>され、7 つ全部拾うと <b>JACKPOT</b>。</p>', '拾う');
     return;
   }
   // 番人の竜：1 つ目の林檎を取って、番人の首の予告が出たところで話す（話したあと、予告は初めからやり直す）

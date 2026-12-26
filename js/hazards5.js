@@ -12,7 +12,7 @@ import { CURSE } from './fafnir.js';
 import { reach, lane, drawNeck } from './ladon.js';
 import { SAKE, strike } from './orochi.js';
 import { ALLY } from './nidhogg.js';
-import { DRAGON, heap, drawShadow, wing, turn } from './duel.js';
+import { DRAGON, heap, drawShadow, wing, turn, skin } from './duel.js';
 import { rubble, dust, gold } from './rubble.js';
 import { tutStart, tutStep, tutDraw } from './nest-tut.js';
 
@@ -47,6 +47,124 @@ function spin(id) {
   return { t: 0, pos: 0, list, id, done: false };
 }
 const canEvo = (g) => g.weapons.some((w) => !w.evolved);
+
+// 七つの地（stage.lands）：瓦礫が、これまでに戦った 7 体の竜の地のもの（見た目だけ。箱はどれも同じ）。瓦礫 o・箱 b・リール R の home がどの地か（landOf で引く。ほかのステージでは、ステージの定義をそのまま返す）
+const LANDS = ['river', 'ark', 'heath', 'stone', 'garden', 'izumo', 'hvergelmir'].map((rubble) => ({ rubble }));
+const landOf = (g, o) => (g.stage.lands ? LANDS[(o && o.home) ?? 3] : g.stage);
+// 七つの星（stage.lands）：箱を開けると、竜の尾が払い落とした星が 7 つ、北斗七星の形に落ちてくる。消える前に拾った数だけ強化、7 つ全部で JACKPOT。
+// s.stars の 1 組 = { t 秒数, T 拾える秒数, n 拾った数, end 終わってからの秒数（−1 は拾っている間）, L 星 [{ x, y, on 落ちたか, got 拾ってからの秒数（−1 はまだ） }] }
+// P 北斗七星の形（柄の先から、ひしゃくの口まで。中心が原点）、k 大きさの幅、at・gap・fall 落ち始め・1 つごとのずれ・落ちるのにかける秒数、slack 落ちきってから拾える時間（柄の先から口まで走り抜ける時間の何倍か。箱を開けるほど短い）、get 触れたと見なす距離（自機の半径を足す）、
+// hit・elite 落ちた所の雑魚を倒す広さと、エリートへのダメージ（最大 HP の割合）、clear はじめに自機から離す距離
+const STAR = { P: [[-12.2, 6.3], [-8.9, 0.7], [-4.7, -0.4], [0.6, -1.4], [3.6, 1.9], [10.9, -0.8], [10.7, -6.2]], k: [11.5, 16], at: 0.35, gap: 0.09, fall: 0.4, slack: [1.5, 1.35, 1.2, 1.1], get: 26, hit: 78, elite: 0.35, clear: 58 };
+const STAR_ON = STAR.at + STAR.gap * 6 + STAR.fall;
+function starfall(h) {
+  const g = h.g, p = g.player, W = g.viewW * 0.5 - 38, up = g.viewH * 0.3, dn = g.viewH * 0.36;
+  let best = null, bs = -Infinity;
+  // 画面に収まり、自機のすぐそばに 1 つも落ちない置き方を選ぶ
+  for (let i = 0; i < 60 && bs < 0; i++) {
+    const a = rand(TAU), m = i % 2 ? 1 : -1, c = Math.cos(a), s = Math.sin(a), Q = STAR.P.map(([x, y]) => [x * c - y * m * s, x * s + y * m * c]), xs = Q.map((q) => q[0]), ys = Q.map((q) => q[1]);
+    const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), k = Math.max(STAR.k[0], Math.min(STAR.k[1], (W * 2) / (x1 - x0), (up + dn) / (y1 - y0)));
+    const lx = -W - x0 * k, hx = W - x1 * k, ly = -up - y0 * k, hy = dn - y1 * k, ox = lx < hx ? rand(lx, hx) : (lx + hx) / 2, oy = ly < hy ? rand(ly, hy) : (ly + hy) / 2, L = Q.map((q) => [q[0] * k + ox, q[1] * k + oy]);
+    const near = Math.min(...L.map(([x, y]) => Math.hypot(x, y))), out = Math.max(0, ...L.map(([x, y]) => Math.max(Math.abs(x) - W, -up - y, y - dn))), v = Math.min(0, near - STAR.clear) - out;
+    if (v > bs) { bs = v; best = L; }
+  }
+  // 柄の先と口のうち、自機に近い方から落とす
+  if (Math.hypot(...best[6]) < Math.hypot(...best[0])) best.reverse();
+  const way = best.reduce((d, q, i) => d + (i ? Math.hypot(q[0] - best[i - 1][0], q[1] - best[i - 1][1]) : Math.hypot(...q)), 0), T = (way / (150 * g.stats.moveSpeed)) * (STAR.slack[h.s.opens - 1] ?? STAR.slack[3]);
+  h.s.stars.push({ t: 0, T, n: 0, end: -1, L: best.map(([x, y]) => ({ x: p.x + x, y: p.y + y, on: false, got: -1 })) });
+  audio.whoosh();
+}
+function stepStars(h, dt) {
+  const g = h.g, s = h.s, p = g.player;
+  // 途中保存で拾いかけだった分
+  if (s.due) { const n = s.due; s.due = 0; g.hooks.lootLines(g, give(g, `up${n}`)); }
+  for (const S of s.stars) {
+    // 初めての説明を出すまでは、消え始めない
+    S.t = s.starTip ? Math.min(S.t + dt, STAR_ON + 0.05) : S.t + dt;
+    if (S.end >= 0) { S.end += dt; for (const q of S.L) if (q.got >= 0) q.got += dt; continue; }
+    S.L.forEach((q, i) => {
+      if (!q.on && S.t >= STAR.at + i * STAR.gap + STAR.fall) {
+        q.on = true;
+        g.fx.ring(q.x, q.y, 8, STAR.hit * 1.1, 0.32, '#ffd24a', 7);
+        g.fx.burst(q.x, q.y, '#fff0b0', 14, 300, 0.5, 10);
+        g.fx.shake(4);
+        audio.taiko(0.6);
+        const L = [];
+        for (const e of minions(g)) if (e.ai !== 'thief' && !e.wall && !e.segs && !(e.charmT > 0) && (e.x - q.x) ** 2 + (e.y - q.y) ** 2 < (STAR.hit + e.r) ** 2) L.push(e);
+        for (const e of L) if (e.elite) g.damage(e, e.maxHp * STAR.elite, { wid: null, fixed: true }); else g.kill(e, null);
+      }
+      if (q.got >= 0) { q.got += dt; return; }
+      if (!q.on || (p.x - q.x) ** 2 + (p.y - q.y) ** 2 > (p.r + STAR.get) ** 2) return;
+      q.got = 0; S.n++;
+      audio.bell(S.n - 1);
+      g.fx.ring(q.x, q.y, 6, 54 + S.n * 9, 0.35, '#ffe9a0', 5);
+      g.fx.burst(q.x, q.y, '#ffd24a', 10 + S.n * 2, 260, 0.5, 9);
+      g.fx.text(q.x, q.y - 30, `${S.n}`, { size: 26 + S.n * 3, color: '#ffe07a', stroke: 'rgba(60,20,0,0.95)', life: 0.8, vy: -30, crit: true, pri: true });
+    });
+    if (S.n < 7 && S.t < STAR_ON + S.T) continue;
+    S.end = 0;
+    if (!S.n) continue;
+    const all = S.n === 7;
+    g.hooks.lootLines(g, give(g, all ? 'jack' : `up${S.n}`));
+    g.fx.text(p.x, p.y - 60, all ? 'JACKPOT' : `強化 ×${S.n}`, { size: all ? 40 : 26, color: all ? '#ffffff' : '#8fd0ff', stroke: all ? 'rgba(150,60,0,0.95)' : 'rgba(0,20,50,0.95)', life: all ? 1.6 : 1.1, vy: -20, crit: true, pri: true });
+    if (all) { audio.slotJackpot(); g.fx.confetti(p.x, p.y, 90, 520); g.fx.shake(12); g.hooks.haptic(); for (const q of S.L) g.fx.ring(q.x, q.y, 10, 120, 0.5, '#ffd24a', 8); } else audio.slotLine(1);
+  }
+  s.stars = s.stars.filter((S) => S.end < 0.9);
+}
+// 落ちてきた星の絵：金の五角星。面ごとに明るさを変える
+const fallenStar = (z) => bakedArt('neststar', 24, z, (x) => {
+  const V = Array.from({ length: 10 }, (_, i) => { const a = -Math.PI / 2 + (i / 10) * TAU, r = i % 2 ? 8 : 18; return [Math.cos(a) * r, Math.sin(a) * r]; }), path = () => { x.beginPath(); V.forEach(([a, b], i) => (i ? x.lineTo(a, b) : x.moveTo(a, b))); x.closePath(); };
+  x.lineJoin = 'round';
+  for (const [w, c] of [[8, '#1a0a02'], [4.6, '#fff6d8']]) { path(); x.lineWidth = w; x.strokeStyle = c; x.stroke(); }
+  V.forEach(([a, b], i) => { const [c, d] = V[(i + 1) % 10]; x.beginPath(); x.moveTo(0, 0); x.lineTo(a, b); x.lineTo(c, d); x.closePath(); x.fillStyle = i % 2 ? '#f2a81e' : '#ffe07a'; x.fill(); x.lineWidth = 0.6; x.strokeStyle = x.fillStyle; x.stroke(); });
+  x.fillStyle = 'rgba(255,255,255,0.75)'; x.beginPath(); x.ellipse(-3.4, -5.4, 3.2, 1.8, -0.7, 0, TAU); x.fill();
+});
+// 星座の線（床）
+function drawStarLines(h, ctx) {
+  for (const S of h.s.stars) {
+    const al = S.end < 0 ? 1 : Math.max(0, 1 - S.end / 0.9), all = S.n === 7;
+    ctx.lineCap = 'round';
+    for (let i = 0; i < 6; i++) {
+      const a = S.L[i], b = S.L[i + 1], lit = a.got >= 0 && b.got >= 0;
+      if (!b.on || (S.end >= 0 && !lit)) continue;
+      ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y);
+      if (lit) { ctx.globalCompositeOperation = 'lighter'; for (const [w, c, k] of [[all ? 18 : 12, '#ff9a2a', 0.4], [5, '#ffe9a0', 0.95]]) { ctx.lineWidth = w; ctx.strokeStyle = c; ctx.globalAlpha = al * k; ctx.stroke(); } ctx.globalCompositeOperation = 'source-over'; } else { ctx.setLineDash([3, 10]); ctx.lineDashOffset = -h.t * 34; ctx.lineWidth = 3; ctx.strokeStyle = '#ffe9b0'; ctx.globalAlpha = 0.6 * al; ctx.stroke(); ctx.setLineDash([]); }
+    }
+    ctx.globalAlpha = 1; ctx.lineCap = 'butt';
+  }
+}
+function drawStars(h, ctx) {
+  const g = h.g, c = fallenStar(g.zoom * g.dpr);
+  for (const S of h.s.stars) {
+    const left = STAR_ON + S.T - S.t;
+    S.L.forEach((q, i) => {
+      const u = (S.t - STAR.at - i * STAR.gap) / STAR.fall;
+      if (u <= 0) return;
+      if (!q.on) {
+        // 落ちてくる：右上から、尾を引いて
+        const e = Math.min(1, u) ** 1.6, x = q.x + 250 * (1 - e), y = q.y - 520 * (1 - e), G = ctx.createLinearGradient(x, y, x + 82, y - 170);
+        G.addColorStop(0, 'rgba(255,236,170,0.95)'); G.addColorStop(1, 'rgba(255,150,40,0)');
+        ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = G; ctx.beginPath(); ctx.moveTo(x - 11, y - 5); ctx.lineTo(x + 82, y - 170); ctx.lineTo(x + 11, y + 5); ctx.closePath(); ctx.fill(); ctx.drawImage(softSprite('#ffd24a'), x - 44, y - 44, 88, 88); ctx.globalCompositeOperation = 'source-over';
+        ctx.drawImage(c, x - c.half, y - c.half, c.half * 2, c.half * 2);
+        return;
+      }
+      if (q.got >= 0) {
+        // 拾ったあと：小さい光だけ残る
+        const r = 13 * (S.end < 0 ? 1 : Math.max(0, 1 - S.end / 0.9)) + 26 * Math.max(0, 1 - q.got / 0.25);
+        ctx.globalCompositeOperation = 'lighter'; ctx.drawImage(starSprite('#fff0b0'), q.x - r, q.y - r, r * 2, r * 2); ctx.globalCompositeOperation = 'source-over';
+        return;
+      }
+      if (S.end >= 0) { const k = 1 - S.end / 0.35; if (k > 0) { ctx.globalAlpha = k; ctx.drawImage(c, q.x - c.half * k, q.y - c.half * k, c.half * 2 * k, c.half * 2 * k); ctx.globalAlpha = 1; } return; }
+      const a = Math.min(1, S.t - STAR.at - i * STAR.gap - STAR.fall), pop = 1 + 0.5 * Math.max(0, 1 - a / 0.16), L = c.half * 1.15 * pop, off = left < 1.2 && Math.floor(left * 9) % 2;
+      ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.beginPath(); ctx.ellipse(q.x, q.y + 20, 17, 5.5, 0, 0, TAU); ctx.fill();
+      ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.75; ctx.drawImage(softSprite('#ffc23a'), q.x - 46, q.y - 46, 92, 92); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+      // 消えるまでの残り
+      const v = Math.max(0, Math.min(1, left / S.T));
+      ctx.beginPath(); ctx.arc(q.x, q.y, 29, -Math.PI / 2, -Math.PI / 2 + TAU * v); ctx.lineWidth = 6; ctx.strokeStyle = 'rgba(0,0,0,0.7)'; ctx.stroke(); ctx.lineWidth = 3.2; ctx.strokeStyle = left < 1.2 ? '#ff7a5a' : '#ffd24a'; ctx.stroke();
+      ctx.globalAlpha = off ? 0.35 : 1; ctx.save(); ctx.translate(q.x, q.y - 2 + Math.sin(h.t * 5 + i) * 2.5); ctx.rotate(Math.sin(h.t * 2.4 + i * 1.3) * 0.2); ctx.drawImage(c, -L, -L, L * 2, L * 2); ctx.restore(); ctx.globalAlpha = 1;
+    });
+  }
+}
 
 // 針の獣（stage.pair）：瓦礫 1 つから箱が 2 つ出て、中身が先に見える。片方を開けると、もう片方は川に流される（方舟に乗れるのは片方だけ）。
 // 箱の pick が、上で回っている中身（止まるまで開かない）、wash が流されてからの秒数
@@ -94,8 +212,7 @@ function give(g, id) {
     items.unshift(c);
   };
   if (id === 'coin' || id === 'jack') for (let i = 0; i < (id === 'jack' ? 60 : 34); i++) g.dropPickup('coin', p.x + rand(-30, 30), p.y + rand(-30, 30), randi(4, 9));
-  if (id === 'up3') ups(3);
-  if (id === 'up6') ups(6);
+  if (id.startsWith('up')) ups(+id.slice(2));
   if (id === 'lv3') for (let i = 0; i < 3; i++) g.addLevel();
   if (id === 'fever') g.startFever();
   if (id === 'evo') evo(pick(g.weapons.filter((w) => !w.evolved)));
@@ -445,7 +562,7 @@ function moveBoxes(h, dt) {
     b.x = b.x0 + (b.x1 - b.x0) * k;
     b.y = b.y0 + (b.y1 - b.y0) * k;
     b.z = Math.sin(k * Math.PI) * 62;
-    if (k >= 1 && !b.land) { b.land = true; g.fx.ring(b.x, b.y + 10, 6, 46, 0.25, '#ffe9a0', 4); audio.coinDrop(); if (g.stage.rata && !b.freed && !g.duel) snatch(h, b); }
+    if (k >= 1 && !b.land) { b.land = true; g.fx.ring(b.x, b.y + 10, 6, 46, 0.25, '#ffe9a0', 4); audio.coinDrop(); if (landOf(g, b).rata && !b.freed && !g.duel) snatch(h, b); }
     if (b.t > 0.55 && !s.tutHold && !(b.pick && !b.pick.done) && (p.x - b.x) ** 2 + (p.y - b.y) ** 2 < (p.r + 22) ** 2) { b.gone = true; NEST.open(h, b); }
   }
   stepPicks(h, dt);
@@ -456,12 +573,15 @@ const NEST = {
   init(h) {
     // dug：掘り終えた瓦礫（途中保存から戻っても、もう一度掘れないように）
     // skip：これから飛ぶ秒数、opens：開けた数、boxes：盤面の金の宝箱、reel：中身を決めているところ、wait：0 になり、中身が決まるのを待っている
-    h.s = { skip: 0, rate: 0, opens: 0, boxes: [], cases: [], reels: [], reel: null, dig: null, wait: false, fly: null, sec: 999, dug: new Set(), tut: 99, aim: null, sets: new Map(), setNo: 0, curse: 0, tattle: 0, guards: [], pools: [] };
+    h.s = { skip: 0, rate: 0, opens: 0, boxes: [], cases: [], reels: [], reel: null, dig: null, wait: false, fly: null, sec: 999, dug: new Set(), tut: 99, aim: null, sets: new Map(), setNo: 0, curse: 0, tattle: 0, guards: [], pools: [], stars: [], due: 0, lat: null };
+    // 七つの地の並び：[ずらす数, 段ごとのずれ]。どの瓦礫も、まわりの瓦礫とは違う地になる
+    if (h.g.stage.lands) h.s.lat = [randi(0, 6), pick([3, 4])];
     if (!casePic) { casePic = new Image(); casePic.src = imgUrl('img/gear/case_0.webp'); }
     tutStart(h);
   },
   terrain(h, r, ox, oy, c) {
-    if (r() < 0.72) c.push({ kind: 'rub', x: ox + 80 + r() * 200, y: oy + 80 + r() * 200, r: 56, v: Math.floor(r() * 3), dig: 0, done: false });
+    const L = h.s.lat;
+    if (r() < (L ? 0.9 : 0.72)) c.push({ kind: 'rub', x: ox + 80 + r() * 200, y: oy + 80 + r() * 200, r: 56, v: Math.floor(r() * 3), dig: 0, done: false, ...(L ? { home: (((ox / 360 + (oy / 360) * L[1] + L[0]) % 7) + 7) % 7 } : {}) });
     for (const o of c) o.done = h.s.dug.has(rubKey(o));
     const n = r() < 0.5 ? 2 : 1;
     for (let i = 0; i < n; i++) c.push({ kind: 'heap', x: ox + 24 + r() * 312, y: oy + 24 + r() * 312, r: 24, v: Math.floor(r() * 3), done: false });
@@ -477,7 +597,7 @@ const NEST = {
     for (const b of s.boxes) b.rat = null;
     s.boxes.forEach((b, i) => { if (b.take === undefined) b.take = -0.05 * (i % 6); });
     moveBoxes(h, dt);
-    if (over) { s.boxes.length = s.cases.length = 0; s.fly = null; }
+    if (over) { s.boxes.length = s.cases.length = s.stars.length = 0; s.fly = null; }
   },
   // 竜を倒した：体からケースが飛び出す
   spoils(h, e) {
@@ -491,7 +611,7 @@ const NEST = {
   // 途中保存：開けた数・掘った瓦礫・まだ開けていない箱（戻ったら自機のそばに置く。竜が来たあとは、持っていかれたので残さない）・まだ決まっていない中身
   save(h) {
     const s = h.s;
-    return { opens: s.opens, curse: s.curse, tattle: s.tattle, skip: s.skip, wait: s.wait, boxes: h.g.duel ? [] : s.boxes.filter((b) => b.take === undefined && b.wash === undefined).map((b) => (b.pick ? [b.set, b.pick.id] : b.tier ? [0, '', b.tier] : b.set || 0)).concat(s.guards.filter((G) => !G.hit && !G.grown).map((G) => [0, '', G.tier + 1])), reels: [...(s.reel && !s.reel.done ? [s.reel] : []), ...s.reels].map((r) => [r.id, r.set || 0]), sets: [...s.sets].map(([k, S]) => [k, S.got]), dug: [...s.dug] };
+    return { opens: s.opens, curse: s.curse, tattle: s.tattle, ...(s.lat ? { stars: s.stars.reduce((n, S) => n + (S.end < 0 ? S.n : 0), s.due), lat: s.lat } : {}), skip: s.skip, wait: s.wait, boxes: h.g.duel ? [] : s.boxes.filter((b) => b.take === undefined && b.wash === undefined).map((b) => (s.lat ? [b.set || 0, b.pick ? b.pick.id : '', b.tier || 0, b.home] : b.pick ? [b.set, b.pick.id] : b.tier ? [0, '', b.tier] : b.set || 0)).concat(s.guards.filter((G) => !G.hit && !G.grown).map((G) => [0, '', G.tier + 1, 4])), reels: [...(s.reel && !s.reel.done ? [s.reel] : []), ...s.reels].map((r) => (s.lat ? [r.id, r.set || 0, r.home] : [r.id, r.set || 0])), sets: [...s.sets].map(([k, S]) => [k, S.got]), dug: [...s.dug] };
   },
   load(h, v) {
     const s = h.s, p = h.g.player;
@@ -499,6 +619,7 @@ const NEST = {
     s.opens = v.opens || 0;
     s.curse = v.curse || 0;
     s.tattle = v.tattle || 0;
+    if (s.lat && v.lat) { s.lat = v.lat; s.due = v.stars || 0; }
     s.skip = v.skip || 0;
     s.rate = Math.max(9, s.skip / NEST_SET.roll);
     s.wait = !!v.wait;
@@ -508,8 +629,8 @@ const NEST = {
     s.setNo = Math.max(0, ...s.sets.keys());
     // v395 までの保存は、箱が数だけ・中身が id だけ
     const boxes = Array.isArray(v.boxes) ? v.boxes : Array(v.boxes || 0).fill(0);
-    boxes.forEach((q, i) => { const [set, id, tier = 0] = Array.isArray(q) ? q : [q], a = -Math.PI / 2 + i * 0.9, d = 92 + Math.floor(i / 7) * 70, x = p.x + Math.cos(a) * d, y = p.y + Math.sin(a) * d; s.boxes.push({ x, y, x0: x, y0: y, x1: x, y1: y, t: 0, set, tier, src: { x, y }, ...(ID[id] ? { pick: { ...spin(id), t: NEST_SET.reel } } : {}) }); s.setNo = Math.max(s.setNo, set); });
-    for (const q of v.reels || []) { const [id, set] = Array.isArray(q) ? q : [q, 0]; if (ID[id]) s.reels.push({ ...spin(id), set }); }
+    boxes.forEach((q, i) => { const [set, id, tier = 0, home] = Array.isArray(q) ? q : [q], a = -Math.PI / 2 + i * 0.9, d = 92 + Math.floor(i / 7) * 70, x = p.x + Math.cos(a) * d, y = p.y + Math.sin(a) * d; s.boxes.push({ x, y, x0: x, y0: y, x1: x, y1: y, t: 0, set, tier, home, src: { x, y }, ...(ID[id] ? { pick: { ...spin(id), t: NEST_SET.reel } } : {}) }); s.setNo = Math.max(s.setNo, set); });
+    for (const q of v.reels || []) { const [id, set, home] = Array.isArray(q) ? q : [q, 0]; if (ID[id]) s.reels.push({ ...spin(id), set, home }); }
   },
   // 画面の時計に足す分（箱を開けたとき）
   skip(h, dt) {
@@ -532,7 +653,8 @@ const NEST = {
     }
     s.sec = sec;
     if (s.fly) { s.fly.t += dt; if (s.fly.t > s.fly.T) s.fly = null; }
-    if (s.wait && !s.reel && !s.reels.length && !(s.skip > 0)) { s.wait = false; s.aim = null; s.guards.length = 0; if (g.stage.tut) g.timeUp(); else g.startDuel(undefined, { mul: 1 + CURSE.hp * s.curse }); return; }
+    if (s.wait && !s.reel && !s.reels.length && !(s.skip > 0) && !s.due && !s.stars.some((S) => S.end < 0)) { s.wait = false; s.aim = null; s.guards.length = 0; if (g.stage.tut) g.timeUp(); else g.startDuel(undefined, { mul: 1 + CURSE.hp * s.curse }); return; }
+    stepStars(h, dt);
     tutStep(h, dt);
 
     // 瓦礫と金貨の山
@@ -555,21 +677,21 @@ const NEST = {
       const k0 = Math.floor(on.dig * 7);
       on.dig += dt / NEST_SET.dig;
       const k1 = Math.floor(on.dig * 7);
-      if (Math.random() < dt * 26) g.fx.add(on.x + rand(-34, 34), on.y + rand(-14, 14), rand(-70, 70), rand(-190, -80), 0.6, rand(3, 6), pick([...dust(g.stage.rubble, on.v).slice(0, 2), '#ffd24a']), 'conf', { g: 520, drag: 0.97 });
+      if (Math.random() < dt * 26) g.fx.add(on.x + rand(-34, 34), on.y + rand(-14, 14), rand(-70, 70), rand(-190, -80), 0.6, rand(3, 6), pick([...dust(landOf(g, on).rubble, on.v).slice(0, 2), '#ffd24a']), 'conf', { g: 520, drag: 0.97 });
       if (k1 > k0) { audio.clink(on.dig); g.fx.shake(1.6); }
       if (on.dig >= 1) {
         on.done = true;
         s.dug.add(rubKey(on));
         // 箱は、掘った人から離れる向きへ飛び出す（出た瞬間に開いてしまわないように。開けるかどうかは自分で決める）
         // 初めての説明を出すときは、説明が上に収まるように下へ
-        const a = s.trioTip || s.pairTip || s.curseTip || s.stealTip || s.sakeTip || s.tut === 1 ? Math.PI / 2 : p.moving ? Math.atan2(p.dirY, p.dirX) : Math.atan2(on.y - p.y, on.x - p.x) || rand(TAU), trio = g.stage.trio, pair = g.stage.pair, d = trio ? TRIO.d : pair ? PAIR.d : 92, set = trio || pair ? ++s.setNo : 0, n = trio ? TRIO.n : pair ? 2 : 1, ids = [];
+        const a = s.trioTip || s.pairTip || s.curseTip || s.stealTip || s.sakeTip || s.tut === 1 ? Math.PI / 2 : p.moving ? Math.atan2(p.dirY, p.dirX) : Math.atan2(on.y - p.y, on.x - p.x) || rand(TAU), { trio, pair } = landOf(g, on), d = trio ? TRIO.d : pair ? PAIR.d : 92, set = trio || pair ? ++s.setNo : 0, n = trio ? TRIO.n : pair ? 2 : 1, ids = [];
         if (trio) s.sets.set(set, { got: [], t: 0 });
         // 2 つの箱の中身は、必ず違うもの
         while (pair && ids.length < 2) { const id = weightedPick(LOOTS.filter((l) => !ids.includes(l.id) && (l.id !== 'evo' || canEvo(g))), (l) => l.w).id; ids.push(id); }
-        for (let i = 0; i < n; i++) { const q = a + (trio ? (i - 1) * TRIO.fan : pair ? (i - 0.5) * PAIR.fan : 0); s.boxes.push({ x: on.x, y: on.y, x0: on.x, y0: on.y, x1: p.x + Math.cos(q) * d, y1: p.y + Math.sin(q) * d, tier: 0, src: { x: on.x, y: on.y }, ox: Math.cos(q) * d, oy: Math.sin(q) * d, t: -0.09 * i, set, ...(pair ? { pick: spin(ids[i]) } : {}) }); }
+        for (let i = 0; i < n; i++) { const q = a + (trio ? (i - 1) * TRIO.fan : pair ? (i - 0.5) * PAIR.fan : 0); s.boxes.push({ x: on.x, y: on.y, x0: on.x, y0: on.y, x1: p.x + Math.cos(q) * d, y1: p.y + Math.sin(q) * d, tier: 0, home: on.home, src: { x: on.x, y: on.y }, ox: Math.cos(q) * d, oy: Math.sin(q) * d, t: -0.09 * i, set, ...(pair ? { pick: spin(ids[i]) } : {}) }); }
         g.fx.burst(on.x, on.y, '#ffd24a', 26, 320, 0.7, 13);
         g.fx.ring(on.x, on.y, 10, 90, 0.4, '#ffc94a', 6);
-        for (let i = 0; i < 14; i++) g.fx.add(on.x + rand(-20, 20), on.y, rand(-190, 190), rand(-300, -120), 0.8, rand(4, 9), pick(dust(g.stage.rubble, on.v)), 'conf', { g: 700, drag: 0.98 });
+        for (let i = 0; i < 14; i++) g.fx.add(on.x + rand(-20, 20), on.y, rand(-190, 190), rand(-300, -120), 0.8, rand(4, 9), pick(dust(landOf(g, on).rubble, on.v)), 'conf', { g: 700, drag: 0.98 });
         g.fx.shake(6);
         audio.chestOpen();
       }
@@ -595,7 +717,7 @@ const NEST = {
           R.list[R.list.length - 1] = R.id;
           const L = ID[R.id], items = give(g, R.id);
           items.push(...settle(h, R));
-          if (g.stage.curse) items.push(...again(g, R.id));
+          if (landOf(g, R).curse) items.push(...again(g, R.id));
           if (items.length) g.hooks.lootLines(g, items);
           g.fx.burst(p.x, p.y - 60, L.c, 14 + L.k * 14, 240 + L.k * 70, 0.7, 11);
           if (L.k >= 1) g.fx.ring(p.x, p.y, 12, 90 + L.k * 45, 0.45, L.c, 6);
@@ -608,25 +730,26 @@ const NEST = {
     }
   },
   open(h, b) {
-    const g = h.g, s = h.s;
+    const g = h.g, s = h.s, L = landOf(g, b);
     const left = Math.max(0, g.stageTime - g.time - s.skip), cost = Math.min(left, nestCost(s.opens));
     s.skip += cost;
     s.rate = Math.max(9, s.skip / NEST_SET.roll);
     s.opens++;
-    if (g.stage.curse) {
+    if (g.stage.lands) starfall(h);
+    if (L.curse) {
       s.curse++;
       for (let i = 0; i < 26; i++) g.fx.add(b.x + rand(-20, 20), b.y + rand(-10, 14), rand(-60, 60), rand(-210, -60), rand(0.6, 1.1), rand(12, 26), pick(['#8a0a2a', '#4a0a3a', '#ff2a4a']), 'dot');
       g.fx.ring(b.x, b.y, 8, 110, 0.4, '#ff2a4a', 7);
     }
     if (b.pick) {
       // 中身はもう見えているので、すぐ決まる。残った方は流される
-      s.reels.push({ ...b.pick, t: NEST_SET.reel, done: false, set: 0 });
+      s.reels.push({ ...b.pick, t: NEST_SET.reel, done: false, set: 0, home: b.home });
       for (const o of s.boxes) if (o !== b && o.set === b.set && o.pick && o.wash === undefined) { o.wash = 0; audio.whoosh(); }
     } else {
-      s.reels.push({ ...spin(loot(g, g.stage.steal ? STEAL[b.tier || 0].k : 0)), set: b.set || 0 });
+      s.reels.push({ ...spin(loot(g, L.steal ? STEAL[b.tier || 0].k : 0)), set: b.set || 0, home: b.home });
     }
-    if (g.stage.steal) guard(h, b.src || b, b.tier || 0);
-    if (g.stage.brew) pour(h, b);
+    if (L.steal) guard(h, b.src || b, b.tier || 0);
+    if (L.brew) pour(h, b);
     // 箱 1 つにつき、アクセサリーも 1 つ（ユーザーの指定）
     dropCase(h, b);
     g.hooks.skipPop(Math.round(cost));
@@ -648,8 +771,13 @@ const NEST = {
     // 番人の首からは、木のまわりを回って逃げる
     const G = s.guards.find((q) => !q.hit && q.N[0].t < q.N[0].T + GUARD.B.hit);
     if (G && !g.duel) { const to = Math.atan2(p.y - G.y, p.x - G.x), d = turn(to, G.a), k = d < 0 ? -1 : 1; if (Math.abs(d) < (G.N.length / 2) * GUARD.fan + 0.5) return [-Math.sin(to) * k * 0.5, Math.cos(to) * k * 0.5]; }
-    if (g.duel || s.wait || s.opens + s.reels.length >= (window.__nestBot ?? NEST_BOT)) return null;
-    let t = s.boxes.find((b) => b.wash === undefined), bd = Infinity;
+    if (g.duel) return null;
+    // 落ちてきた星は、近いものから拾う
+    let t = null, bd = Infinity;
+    for (const S of s.stars) if (S.end < 0) for (const q of S.L) if (q.got < 0) { const d = (q.x - p.x) ** 2 + (q.y - p.y) ** 2; if (d < bd) { bd = d; t = q; } }
+    if (t) { const d = Math.sqrt(bd) || 1; return [((t.x - p.x) / d) * 0.5, ((t.y - p.y) / d) * 0.5]; }
+    if (s.wait || s.opens + s.reels.length >= (window.__nestBot ?? NEST_BOT)) return null;
+    t = s.boxes.find((b) => b.wash === undefined);
     if (!t) for (const o of h.inView(p.x, p.y, h._bv || (h._bv = []))) { if (o.kind !== 'rub' || o.done) continue; const d = (o.x - p.x) ** 2 + (o.y - p.y) ** 2 - o.dig * 1e6; if (d < bd) { bd = d; t = o; } }
     if (!t) return null;
     const x = t.x1 !== undefined ? t.x1 : t.x, y = t.y1 !== undefined ? t.y1 : t.y, d = Math.hypot(x - p.x, y - p.y) || 1;
@@ -660,12 +788,12 @@ const NEST = {
     const g = h.g, p = g.player, s = h.s;
     if (s.fly) {
       const f = s.fly, k = f.t / f.T, L = g.viewW + 620, d = (k - 0.5) * L;
-      drawShadow(ctx, g.stage.finalBoss, p.x + Math.cos(f.a) * d - Math.sin(f.a) * f.off, p.y + Math.sin(f.a) * d + Math.cos(f.a) * f.off, 430, f.a, 0.72);
+      drawShadow(ctx, skin(g.stage.finalBoss), p.x + Math.cos(f.a) * d - Math.sin(f.a) * f.off, p.y + Math.sin(f.a) * d + Math.cos(f.a) * f.off, 430, f.a, 0.72);
     }
   },
   // 瓦礫と金貨の山は、自機の攻撃に埋もれないよう、攻撃の上・敵の下に描く
   warn(h, ctx) {
-    const g = h.g, p = g.player, s = h.s, z = g.zoom * g.dpr, kind = g.stage.rubble;
+    const g = h.g, p = g.player, s = h.s, z = g.zoom * g.dpr;
     if (g.duel) return;
     drawPools(h, ctx);
     for (const o of h.inView(p.x, p.y, h._v || (h._v = []))) {
@@ -685,7 +813,7 @@ const NEST = {
         ctx.beginPath(); ctx.arc(o.x, o.y, o.r, 0, TAU); ctx.stroke();
         ctx.setLineDash([]);
       }
-      const st = o.done ? 2 : o.dig > 0.66 ? 2 : o.dig > 0.33 ? 1 : 0, c = rubble(kind, z, o.v, st);
+      const st = o.done ? 2 : o.dig > 0.66 ? 2 : o.dig > 0.33 ? 1 : 0, c = rubble(landOf(g, o).rubble, z, o.v, st);
       const sh = s.dig === o ? Math.sin(h.t * 46) * 1.3 : 0;
       ctx.globalAlpha = live ? 1 : 0.5;
       ctx.drawImage(c, o.x - c.half + sh, o.y - c.half, c.half * 2, c.half * 2);
@@ -701,6 +829,7 @@ const NEST = {
         ctx.strokeStyle = '#ffd24a'; ctx.lineWidth = 5; ctx.stroke();
       }
     }
+    drawStarLines(h, ctx);
     // 番人の首：予告と、噛みつき（瓦礫の上）
     for (const G of s.guards) {
       for (const q of G.N) if (q.t < q.T) lane(ctx, G.x, G.y, q, '#ffb04a', 1);
@@ -726,10 +855,11 @@ const NEST = {
         strike(ctx, g, { x: P.x, y: P.y, t: P.t - BREW.T + 0.26, T: 0.26, hang: true, big: true, a: P.a - Math.PI / 2, l: BREW.r * 2.4 });
       }
     }
+    if (!g.duel) drawStars(h, ctx);
     // 金の宝箱（攻撃の光より上）
     for (const b of s.boxes) {
       if (b.rat) { drawRat(ctx, g, b); const c = goldBox(g.zoom * g.dpr), L = c.half * 1.24, k = b.rat.look || 1; ctx.save(); ctx.translate(b.x + k * 56, b.y + 4 - b.rat.z); ctx.rotate(Math.sin(b.rat.life * 13) * 0.14); ctx.drawImage(c, -L / 2, -L / 2, L, L); ctx.restore(); label(ctx, `−${Math.round(Math.min(Math.max(0, g.stageTime - g.time - s.skip), nestCost(s.opens)))} 秒`, b.x + k * 8, b.y + 52, 16, '#ff8a7a'); continue; }
-      const bob = b.land && b.take === undefined ? Math.sin(h.t * 5) * 2 : 0, y = b.y - (b.z || 0) + bob, spr = (g.stage.curse ? cursedBox : g.stage.steal ? goldApple : g.stage.brew ? taru : goldBox)(g.zoom * g.dpr), ry = rays(g.zoom * g.dpr), L = spr.half * 2 * 1.15 * (b.take > 0 ? 1 - 0.5 * Math.min(1, b.take / TAKE) : 1);
+      const M = landOf(g, b), bob = b.land && b.take === undefined ? Math.sin(h.t * 5) * 2 : 0, y = b.y - (b.z || 0) + bob, spr = (M.curse ? cursedBox : M.steal ? goldApple : M.brew ? taru : goldBox)(g.zoom * g.dpr), ry = rays(g.zoom * g.dpr), L = spr.half * 2 * 1.15 * (b.take > 0 ? 1 - 0.5 * Math.min(1, b.take / TAKE) : 1);
       if (b.wash !== undefined) { ctx.globalAlpha = Math.max(0, 1 - b.wash / 1.2); ctx.drawImage(spr, b.x - L / 2, y - L / 2 + b.wash * 10, L, L); ctx.globalAlpha = 1; continue; }
       ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.beginPath(); ctx.ellipse(b.x, b.y + 17, 24, 8, 0, 0, TAU); ctx.fill();
       ctx.save();
@@ -740,25 +870,25 @@ const NEST = {
       ctx.restore();
       ctx.globalCompositeOperation = 'lighter';
       ctx.globalAlpha = 0.6;
-      ctx.drawImage(softSprite(g.stage.curse ? '#ff2a4a' : g.stage.steal ? APPLE_AURA[b.tier || 0] : '#ffb33a'), b.x - 58, y - 58, 116, 116);
+      ctx.drawImage(softSprite(M.curse ? '#ff2a4a' : M.steal ? APPLE_AURA[b.tier || 0] : '#ffb33a'), b.x - 58, y - 58, 116, 116);
       ctx.globalAlpha = 1;
       ctx.globalCompositeOperation = 'source-over';
       ctx.drawImage(spr, b.x - L / 2, y - L / 2, L, L);
       if (b.pick && b.land && b.take === undefined && b.wash === undefined) { ctx.save(); ctx.translate(b.x, y - 66); ctx.scale(0.74, 0.74); drawReel(ctx, b.pick, 0, 0, h.t); ctx.restore(); }
       if (b.take === undefined && b.wash === undefined && b.land) label(ctx, `−${Math.round(Math.min(Math.max(0, g.stageTime - g.time - s.skip), nestCost(s.opens)))} 秒`, b.x, y - 38, 17, '#ff8a7a');
       if (b.tier && b.take === undefined && b.land) label(ctx, STEAL[b.tier].t, b.x, y - 57, 19, b.tier === 3 ? `hsl(${(h.t * 300) % 360},100%,72%)` : STEAL[b.tier].c);
-      if (g.stage.curse && b.take === undefined && b.land) label(ctx, `竜 +${Math.round(CURSE.hp * 100)}%`, b.x, y - 57, 17, '#ff5a78');
+      if (M.curse && b.take === undefined && b.land) label(ctx, `竜 +${Math.round(CURSE.hp * 100)}%`, b.x, y - 57, 17, '#ff5a78');
       if (g.stage.brew && b.take === undefined && b.land && vatsFor(s.opens) < SAKE.max) label(ctx, '大蛇の酒 +1', b.x, y - 57, 17, '#ffe6b0');
     }
   },
   // 中身のリール（自機の頭の上。数字に隠れないように、いちばん上に描く）
   top(h, ctx) {
     drawCases(h, ctx);
-    const p = h.g.player, R = h.s.reel;
-    if (h.g.stage.trio) drawTrio(h, ctx);
+    const p = h.g.player, R = h.s.reel, L = landOf(h.g, R);
+    if (L.trio) drawTrio(h, ctx);
     else if (R) {
       drawReel(ctx, R, p.x, p.y - 84, h.t);
-      if (h.g.stage.curse) label(ctx, '×2', p.x + 92, p.y - 84, 22, '#ffd24a');
+      if (L.curse) label(ctx, '×2', p.x + 92, p.y - 84, 22, '#ffd24a');
     }
     tutDraw(h, ctx);
   },
