@@ -284,7 +284,7 @@ function startGame(charId, opt = {}) {
     if (!game.rushFrom) UI.banner('BOSS RUSH', 'start', `${stage.finale ? `第${stage.finale}章の最終ボス` : `STAGE ${stage.no} のボス`} ${game.rushOrder.length} 体`);
     save.stats.runs++;
   } else {
-    UI.banner(stage.en, 'start', `${game.chaos ? 'CHAOS ・ ' : ''}${m}:00 — ${ENEMIES[stage.finalBoss].name}を撃破せよ`);
+    UI.banner(stage.en, 'start', `${game.chaos ? 'CHAOS ・ ' : ''}${m}:00 — ${ENEMIES[(!save.seen.enemies[stage.finalBoss] && ENEMIES[stage.finalBoss].veil) || stage.finalBoss].name}を撃破せよ`);
     save.stats.runs++;
   }
   persist();

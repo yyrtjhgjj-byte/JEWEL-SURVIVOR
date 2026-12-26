@@ -3432,6 +3432,13 @@ html.lite .sl-marquee::before, html.lite .sl-marquee::after { animation: none; }
 #timer.hurry { color: #ff5a4a; }
 #hud.curse #rushlap { display: block; color: #ff6a84; }
 #hud.brew #rushlap { color: #ffe0a8; }
+/* 奪った竜の冠（赤い竜のステージ） */
+#hud.crowns #rushlap { display: flex; gap: 5px; top: 38px; left: 50%; transform: translateX(-50%); }
+#rushlap i { width: 19px; height: 15px; background: rgba(255,255,255,0.24); clip-path: polygon(0 22%, 23% 56%, 30% 0, 50% 46%, 70% 0, 77% 56%, 100% 22%, 92% 100%, 8% 100%); }
+#rushlap i.on { background: var(--c); }
+#rushlap i.new { animation: crownget 0.45s ease-out; }
+@keyframes crownget { 0% { transform: scale(2.6); } 100% { transform: none; } }
+#hud.crowns .skippop { top: 60px; }
 #hud.duel #rushlap { display: none; }
 .skippop { position: absolute; left: 50%; top: 44px; transform: translateX(-50%); font: 700 24px var(--font-mono); color: #ff8a7a; text-shadow: 0 2px 8px #000; animation: skippop 1.5s ease-out both; pointer-events: none; }
 @keyframes skippop { 0% { opacity: 0; transform: translate(-50%, -14px) scale(1.5); } 14% { opacity: 1; transform: translate(-50%, 6px) scale(1); } 70% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, 18px); } }

@@ -13,7 +13,9 @@ import { bossPic } from './boss-art.js';
 import { enemySprite, softSprite, starSprite, bakedArt } from './render.js';
 import { hashRng } from './gimmick-kit.js';
 import { rubble } from './rubble.js';
+import { stgTip } from './nest-tut.js';
 import { DRAGON, coinRain, descend, turn } from './duel.js';
+import { CURSE } from './fafnir.js';
 import { even, tube, flipFor } from './neck.js';
 import { HEADS, ORDER, neckOf, drawNeck, drawHead, drawWing, drawBody, tailLine, tailWid, spot, MOUTH, TOP } from './draco-body.js';
 import { SHOTS, stepStg, gehMouth } from './draco-stg.js';
@@ -45,6 +47,8 @@ const lost = (g) => (g.rush ? new Set() : new Set((g.hazards.s && g.hazards.s.cr
 function setup(g, e) {
   const n = e.nd, A = g.duel.arena, q = scaleOf(A), F = frame(g);
   n.lv = n.lv ?? 0;
+  // 呪いの箱を開けた数だけ、攻撃力も上がる（HP は出したときに掛けてある）
+  if (e.curse === undefined) { const s = g.hazards.s; e.curse = (!g.rush && s && s.curse) || 0; e.dmg *= 1 + CURSE.dmg * e.curse; }
   Object.assign(n, { q, aw: A.W, ah: A.H, c: null, clk: 0, sw: 0, hurtT: 0, heads: n.heads || [], flap: 0, tw: 0, roar: 0, lift: 0, cut: n.cut || null, fx: [], stars: n.stars || heaven() });
   n.lost = lost(g);
   n.H = HEADS.map((h, i) => ({ ox: 0, oy: 0, oa: 0, k: 1, open: 0, on: 0, look: null, glow: 0, kick: 0, crown: !n.lost.has(i) }));
@@ -77,6 +81,7 @@ function step(g, e, dt) {
 // 第 1 形態：左右へゆっくり往復する
 function stepOne(g, e, dt, down) {
   const n = e.nd, A = g.duel.arena, cx = (A.x0 + A.x1) / 2, w = A.x1 - A.x0;
+  if (n.lv === 0 && n.clk > 0.5 && !n.told) { n.told = true; stgTip(g); }
   if (!down) n.sw += dt * (n.c && n.c.k === 'snake' ? 0.3 : 0.62);
   const x = cx + Math.sin(n.sw) * w * 0.25, y = A.y0 + (150 + 9 * Math.sin(n.sw * 2.7)) * n.q, k = Math.min(1, dt * 3);
   e.x += (x - e.x) * k; e.y += (y - e.y) * k;

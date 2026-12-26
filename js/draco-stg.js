@@ -115,7 +115,7 @@ export function stepStg(g, e, dt) {
     if (b.x < A.x0 - m || b.x > A.x1 + m || b.y > A.y1 + m || b.y < A.y0 - (b.up || 70)) b.life = 0;
   }
   for (const b of more) {
-    const a = rand(TAU), col = b.sc, two = { fire: 'gold', rose: 'white', gold: 'red' }[col] || 'gold';
+    const a = rand(TAU), col = b.sc, two = { fire: 'gold', rose: 'violet', gold: 'red' }[col] || 'gold';
     ring(g, e, 'dot', col, b.x, b.y, 18, a, 138);
     ring(g, e, 'orb', two, b.x, b.y, 9, a + TAU / 36, 84);
     g.fx.ring(b.x, b.y, 10, 120, 0.35, COL[col][0], 7);

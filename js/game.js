@@ -1249,7 +1249,8 @@ export class Game {
       e.dmg *= k ** RUSH_DMG;
     }
     this.enemies.push(e);
-    if (!d.prop && !d.dummy) save.seen.enemies[type] = true;
+    // veil：別の姿で現れるボス（赤い竜）は、正体を見せたときに印を付ける（draco-scene.js の rise）
+    if (!d.prop && !d.dummy && !d.veil) save.seen.enemies[type] = true;
     return e;
   }
 
@@ -3514,7 +3515,7 @@ export class Game {
     for (const pk of this.pickups) if (pk.kind === 'chest' || pk.kind === 'bigchest') items.push({ x: pk.x, y: pk.y, color: '#ffc21a', label: 'CHEST' });
     for (const e of this.enemies) if (e.alive && e.ai === 'thief') items.push({ x: e.x, y: e.y, color: '#ffd24a', label: 'THIEF', left: e.life / THIEF_LIFE, top: e.r + 26 });
     // 箱をくわえて逃げているリス（hazards5.js）
-    if (this.stage.rata && !this.duel) for (const b of this.hazards.s.boxes) if (b.rat) items.push({ x: b.rat.x, y: b.rat.y, color: '#ffb070', label: 'RATATOSK' });
+    if ((this.stage.rata || this.stage.lands) && !this.duel) for (const b of this.hazards.s.boxes) if (b.rat) items.push({ x: b.rat.x, y: b.rat.y, color: '#ffb070', label: 'RATATOSK' });
     const hw = this.viewW / 2 - 18, hh = this.viewH / 2 - 60;
     for (const it of items) {
       const dx = it.x - camX, dy = it.y - camY;

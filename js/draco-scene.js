@@ -7,6 +7,7 @@
 // =====================================================================
 import { TAU, rand, pick } from './util.js';
 import { audio } from './audio.js';
+import { save } from './save.js';
 import { softSprite, starSprite } from './render.js';
 import { coinRain } from './duel.js';
 import { hashRng } from './gimmick-kit.js';
@@ -22,18 +23,17 @@ const lum = (ctx, c, x, y, r, a) => { if (a <= 0 || r <= 0) return; ctx.globalCo
 const BAR = 240 / 168, S0 = 1.35;
 const CUT = { fall: 0.1, dark: 0.7, song: S0, float: S0 + 0.5 * BAR, wings: S0 + 4 * BAR, h1: S0 + 5 * BAR, h2: S0 + 5.375 * BAR, h3: S0 + 5.5 * BAR, h4: S0 + 6 * BAR, show: S0 + 7 * BAR, roar: S0 + 7 * BAR + 0.42, end: S0 + 8 * BAR };
 const POP = [CUT.h1, CUT.h2, CUT.h3, CUT.h4, CUT.h3 + 0.12, CUT.h2 + 0.12, CUT.h1 + 0.12];
-let seen = false;
 export function rise(g, e) {
   const n = e.nd;
   n.c = null; dropMoves(e); coinRain(g);
   g.projs.length = g.areas.length = g.lasers.length = 0;
-  n.cut = { t: 0, done: {}, tap: false, sky: 0, x0: e.x, y0: e.y };
+  n.cut = { t: 0, done: {}, tap: false, can: !!save.seen.enemies.draco, sky: 0, x0: e.x, y0: e.y };
   g.duel.cut = g.duel.hush = true;
   setDim(true);
   audio.stopBgm();
   audio.roar(1); audio.bomb(true); g.hooks.haptic(); g.fx.shake(26);
   g.fx.ring(e.x, e.y, 16, 520, 0.8, '#ffd08a', 14); g.fx.burst(e.x, e.y, GOLD, 60, 620, 1, 16);
-  const c = n.cut, tap = () => { if (g.state === 'over' || !e.nd || e.nd.cut !== c) c.off(); else if (seen && g.state === 'play' && c.t > 0.6) c.tap = true; };
+  const c = n.cut, tap = () => { if (g.state === 'over' || !e.nd || e.nd.cut !== c) c.off(); else if (c.can && g.state === 'play' && c.t > 0.6) c.tap = true; };
   c.off = () => window.removeEventListener('pointerdown', tap);
   window.addEventListener('pointerdown', tap);
 }
@@ -59,14 +59,14 @@ export function stepRise(g, e, dt) {
   [CUT.h1, CUT.h2, CUT.h3, CUT.h4].forEach((at, i) => once(`h${i}`, at, () => { audio.taiko(0.8); audio.whoosh(); g.fx.shake(9 + (i === 3 ? 6 : 0)); g.fx.ring(F.x, F.y - 90 * F.q, 16, 380 + i * 40, 0.5, '#ffffff', 9); }));
   if (t >= CUT.wings) { const y0 = e.y; sway(g, e, dt); e.y = y0; }
   // 光がはじけて、姿を見せる
-  once('show', CUT.show, () => { setRed(true); n.roar = 0; e.bar = [0, FORM]; e.barK = 0; e.title = ''; g.hooks.bossBar(e); audio.thunder(); audio.bomb(true); g.hooks.haptic(); g.fx.shake(30); for (let k = 0; k < 3; k++) g.fx.ring(F.x, F.y - 40, 20, 420 + k * 170, 0.6 + k * 0.15, ['#ffffff', '#ffd27a', '#ff5a3a'][k], 14); for (let i = 0; i < 70; i++) { const a = rand(TAU), v = rand(200, 900); g.fx.add(F.x, F.y - 40, Math.cos(a) * v, Math.sin(a) * v, rand(0.5, 1.1), rand(8, 22), pick(['#fff6d8', '#ffb03a', '#ff4a24']), 'dot', { drag: 0.95 }); } });
+  once('show', CUT.show, () => { save.seen.enemies.draco = true; setRed(true); n.roar = 0; e.bar = [0, FORM]; e.barK = 0; e.title = ''; g.hooks.bossBar(e); audio.thunder(); audio.bomb(true); g.hooks.haptic(); g.fx.shake(30); for (let k = 0; k < 3; k++) g.fx.ring(F.x, F.y - 40, 20, 420 + k * 170, 0.6 + k * 0.15, ['#ffffff', '#ffd27a', '#ff5a3a'][k], 14); for (let i = 0; i < 70; i++) { const a = rand(TAU), v = rand(200, 900); g.fx.add(F.x, F.y - 40, Math.cos(a) * v, Math.sin(a) * v, rand(0.5, 1.1), rand(8, 22), pick(['#fff6d8', '#ffb03a', '#ff4a24']), 'dot', { drag: 0.95 }); } });
   for (let i = 0; i < 7; i++) if (!n.lost.has(i)) once(`c${i}`, CUT.show + 0.05 + i * 0.055, () => audio.bell(i));
   once('roar', CUT.roar, () => { n.roar = 1.5; n.beat = 1.6; audio.roar(1); audio.roar(0.6); g.hooks.haptic(); g.fx.shake(26); });
   if (t > CUT.roar && t < CUT.end - 0.2) { c.ring = (c.ring || 0) - dt; if (c.ring <= 0) { c.ring = 0.13; const [x, y] = mouthOf(n, 3); g.fx.ring(x, y, 14, 480, 0.55, '#ffb08a', 7); } g.fx.shake(5); }
   if (t > CUT.show) e.barK = smooth(span(t, CUT.show + 0.1, CUT.end - 0.1));
   if (t < CUT.end) return;
   // 戦い始め
-  c.off(); seen = true;
+  c.off(); save.seen.enemies.draco = true;
   const crowns = [...n.lost];
   begin(e, 4);
   setRed(true);

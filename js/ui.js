@@ -25,6 +25,7 @@ import { cardTip, pageTip, tipsAgain } from './tips.js';
 import { GEAR6_COST } from './gear-core.js';
 import { CURSE } from './fafnir.js';
 import { vatsFor, friendsFor } from './hazards5.js';
+import { LAND } from './draco-moves.js';
 import { stageScene, stageSceneCached } from './scene-art.js';
 import { showcaseBack, showcaseFront } from './case-art.js';
 import { openSpec } from './gem-spec.js';
@@ -2125,7 +2126,7 @@ export function hudShow(on) {
     });
     lastSlots = ''; lastCoins = -1; lastKills = -1; lastCombo = 0; lastLv = -1;
     H.boss.classList.add('hidden');
-    H.hud.classList.remove('fever', 'cine', 'duel', 'curse', 'brew');
+    H.hud.classList.remove('fever', 'cine', 'duel', 'curse', 'brew', 'crowns');
     H.timer.classList.remove('skip', 'hurry');
     H.combo.classList.add('hidden');
   }
@@ -2314,12 +2315,21 @@ function countHud(g) {
   if (H.timer.textContent !== t) H.timer.textContent = t;
   cls.toggle('skip', g.hazards.s.skip > 0);
   cls.toggle('hurry', left <= 10);
+  if (g.stage.lands) { crownHud(g); return; }
   if (!g.stage.curse && !g.stage.brew && !g.stage.rata) return;
   // 呪い：開けた分の竜の強さ。酒樽：竜との戦いに並ぶ数
   const n = g.stage.brew ? (g.duel ? 0 : g.hazards.s.opens) : g.stage.rata ? (g.duel ? 0 : g.hazards.s.tattle) : g.hazards.s.curse, c = !n ? '' : g.stage.rata ? `大鷲の加勢 ×${friendsFor(n)}` : g.stage.brew ? `大蛇の酒 ×${vatsFor(g.hazards.s.opens)}` : `竜 +${Math.round(CURSE.hp * 100 * n)}%`;
   H.hud.classList.toggle('curse', !!n);
   H.hud.classList.toggle('brew', !!n && !!(g.stage.brew || g.stage.rata));
   if (H.rushlap.textContent !== c) H.rushlap.textContent = c;
+}
+// 赤い竜：7 つの冠。奪った分だけ、その地の色で灯る（左から、竜の頭の並び）
+function crownHud(g) {
+  const s = g.hazards.s, got = s.cr ? s.crowns.slice(0, -1) : s.crowns, key = `c${got.join()}`;
+  if (H.rushlap.dataset.k === key && H.rushlap.children.length === 7) return;
+  H.rushlap.dataset.k = key;
+  H.hud.classList.add('crowns');
+  H.rushlap.innerHTML = LAND.map((l, i) => `<i${got.includes(i) ? ` class="on${got[got.length - 1] === i ? ' new' : ''}" style="--c:${l.h}"` : ''}></i>`).join('');
 }
 // quiet：知らせの字を出さない（ボスと戦っている間）
 export function feverUI(on, quiet = false) {

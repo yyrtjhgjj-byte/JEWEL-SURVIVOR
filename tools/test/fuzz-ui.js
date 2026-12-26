@@ -8,7 +8,7 @@ const fs = require('fs');
 const BASE = process.env.BASE || 'http://localhost:8123';
 const STEPS = +(process.env.STEPS || 1500), PAGES = +(process.env.PAGES || 2), SEED0 = +(process.env.SEED || 1);
 const MODE = process.env.MODE || 'rich'; // rich：育ったセーブ ／ new：新規 ／ wild：消去や転生も押す
-const STAGE_IDS = ['wastes', 'cavern', 'magma', 'tundra', 'void', 'deep', 'rlyeh', 'lake', 'carcosa', 'space', 'azathoth', 'yushu', 'uzan', 'sanki', 'chuou', 'calcinatio', 'solutio', 'separatio', 'coniunctio', 'fermentatio', 'distillatio', 'coagulatio', 'otoshi', 'puchai', 'huisne', 'gnita', 'hesperis', 'izumo', 'hvergelmir'];
+const STAGE_IDS = ['wastes', 'cavern', 'magma', 'tundra', 'void', 'deep', 'rlyeh', 'lake', 'carcosa', 'space', 'azathoth', 'yushu', 'uzan', 'sanki', 'chuou', 'calcinatio', 'solutio', 'separatio', 'coniunctio', 'fermentatio', 'distillatio', 'coagulatio', 'otoshi', 'puchai', 'huisne', 'gnita', 'hesperis', 'izumo', 'hvergelmir', 'patmos'];
 const CHARS = ['ruby', 'sapphire', 'garnet', 'opal', 'amethyst', 'emerald', 'pectolite', 'obsidian', 'moonstone', 'tourmaline'];
 const BLOCK = MODE === 'wild' ? /^$/ : /データを削除|データ削除|すべて消|転生する|合流する|前世と/;
 

@@ -17,6 +17,8 @@ export function tutStart(h) {
   if (h.g.stage.steal) { h.s.tut = 99; h.s.stealTip = !save.seen.stealTip; return; }
   if (h.g.stage.rata) { h.s.tut = 99; h.s.rataTip = !save.seen.rataTip; return; }
   if (h.g.stage.brew) { h.s.tut = 99; h.s.sakeTip = !save.seen.sakeTip; return; }
+  // 七つの地：箱の仕掛けは、それぞれのステージで話してある。ここでは冠のことだけ
+  if (h.g.stage.lands) { h.s.tut = 99; h.s.crownTip = !save.seen.crownTip; return; }
   h.s.tut = save.seen.nestTut && !h.g.stage.tut ? 99 : 0;
 }
 const timerRect = () => { const b = Q('#timer').getBoundingClientRect(); return { x: b.left - 14, y: b.top - 6, w: b.width + 28, h: b.height + 12 }; };
@@ -40,6 +42,12 @@ export function vatTip(g, v) {
   save.seen.vatTip = true;
   const q = toScreen(g, v.x, v.y - 4, 78);
   tip(g, q, '酒樽', '<p><b>酒樽の近く</b>にいると、大蛇の首が樽に食いつく。</p><p>飲んだ首は眠って弱点になり、最後に剣が落ちて<b>首が落ちる</b>。</p>', '飲ませる');
+}
+// 赤い竜：第 1 形態の、小さい当たり判定。初めの 1 回だけ
+export function stgTip(g) {
+  if (save.seen.stgTip || g.bot || g.noRender || AUTO) return;
+  save.seen.stgTip = true;
+  tip(g, toScreen(g, g.player.x, g.player.y, 46), '弾の当たり判定', '<p>この戦いの弾は、<b>宝石のまん中の白い点</b>に触れたときだけ当たる。</p><p>弾と弾の間を、細かく動いて抜けられる。</p>', '始める');
 }
 function guide(text) {
   let n = Q('#ntguide');
@@ -103,6 +111,16 @@ export function tutStep(h, dt) {
     save.seen.sakeTip = true;
     const q = toScreen(g, b.x, b.y, 0), z = g.zoom;
     tip(g, { x: q.x - 58 * z, y: q.y - 74 * z, w: 116 * z, h: 108 * z }, '酒樽', '<p>中身のほかに、酒がこぼれる。雑魚が集まって<b>酔いつぶれ</b>、剣でまとめて斬られる。</p><p>開けた数だけ、大蛇の首を斬ったときの<b>ダメージが増える</b>。</p>', '開ける');
+    return;
+  }
+  // 赤い竜：初めての冠が時計の下に収まったところで
+  if (s.crownTip) {
+    if (g.bot || g.noRender) { s.crownTip = false; return; }
+    if (!s.crowns.length || s.cr) return;
+    s.crownTip = false;
+    save.seen.crownTip = true;
+    const b = Q('#rushlap').getBoundingClientRect();
+    tip(g, { x: b.left - 14, y: b.top - 10, w: b.width + 28, h: b.height + 20 }, '竜の冠', '<p>冠の印がある瓦礫から出た箱を開けると、<b>1 つ手に入る</b>。冠は 7 つあり、瓦礫の色ごとに 1 つずつ。</p><p>奪った数だけ、<b>竜が弱くなる</b>。</p>', '閉じる');
     return;
   }
   // 番人の竜：1 つ目の林檎を取って、番人の首の予告が出たところで話す（話したあと、予告は初めからやり直す）

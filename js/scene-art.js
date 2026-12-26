@@ -4,6 +4,7 @@
 import { iconBegin } from './render.js';
 import { TAU } from './util.js';
 import { paintGoldBox, paintTaru } from './gimmick-kit.js';
+import { HEADS, ORDER, neckOf, onHead, tailLine, tailWid, EYE } from './draco-body.js';
 
 const W = 360, H = 130, K = 2;
 const cache = new Map();
@@ -982,6 +983,66 @@ const SCENES = {
     ctx.restore();
     // 手前の草
     for (let i = 0; i < 90; i++) { const x = 196 + R() * 170, h = 5 + R() * 11, t = (R() - 0.5) * 7, y = 118 + R() * 14; ctx.strokeStyle = ['#0f3c34', '#1c5a48', '#08221e'][i % 3]; ctx.lineWidth = 1.1; ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(x + t * 0.3, y - h * 0.6, x + t, y - h); ctx.stroke(); }
+  },
+  // 赤い竜：海辺の砂の上に立ち、天に七つの頭をもたげる影。尾が星を引き落とす。左の空に、日を着て月を踏み、十二の星の冠をいただく女（黙示録 12 章）
+  // 頭（D 二本角・S 一本角・F 正面）・冠（CD・CS・CF）・体（B）・翼（G）の輪郭は、ボスの絵からなぞったもの（絵の幅を 1000 とした値）
+  patmos(ctx, R) {
+    const D = [825,200,841,216,769,316,639,420,828,342,955,233,883,355,728,444,711,478,767,445,769,481,797,469,772,716,747,706,575,644,409,706,409,731,316,736,227,664,214,592,298,527,372,519,456,436,562,405,823,202],
+      S = [769,141,772,189,655,375,681,384,628,439,673,461,719,441,712,480,767,445,769,481,797,469,772,716,578,644,542,658,409,706,409,731,316,736,227,664,216,588,553,398,767,142],
+      F = [255,102,272,119,275,259,378,338,375,127,623,127,617,338,727,253,731,105,753,112,769,184,767,284,719,348,609,420,550,700,491,745,452,709,392,422,291,358,231,284,225,206,253,103],
+      CD = [505,295,536,359,561,350,580,398,611,311,644,334,639,384,703,330,689,395,677,473,645,497,500,478,472,448,472,355,497,348,503,297],
+      CS = [461,355,486,350,491,298,523,359,544,345,564,381,600,312,620,317,640,440,659,483,575,514,489,480,461,441],
+      CF = [436,183,477,295,498,223,525,294,561,183,570,266,598,212,617,216,606,280,603,364,567,391,494,402,403,380,380,222,398,211,428,266,434,184],
+      B = [490,331,553,357,621,339,654,383,703,381,733,437,779,473,741,574,737,678,753,786,804,854,786,872,782,928,748,907,731,937,696,910,681,941,649,910,633,937,618,931,592,844,607,796,504,840,393,797,403,878,373,938,349,908,322,940,303,907,268,937,251,907,217,928,213,872,194,864,206,827,248,786,262,672,258,566,223,509,224,462,268,437,283,389,344,381,369,344,419,338,450,358,489,332],
+      G = [373,2,506,95,733,411,908,592,938,648,891,680,822,809,677,723,572,688,442,675,314,695,175,755,200,658,195,575,131,519,16,530,91,422,109,352,84,308,28,278,0,284,0,264,103,212,156,162,164,109,120,69,123,53,322,55,377,25,372,3];
+    ctx.fillStyle = lin(ctx, 0, 0, 0, 96, [[0, '#07030e'], [0.45, '#2a0818'], [0.8, '#6e1420'], [1, '#c8482a']]); ctx.fillRect(0, 0, W, 96);
+    glow(ctx, 262, 58, 150, 'rgba(255,60,36,0.5)'); glow(ctx, 196, 20, 90, 'rgba(120,40,150,0.4)');
+    dots(ctx, R, 110, '#ffe8d8', 1.2, 80);
+    // 遠い島かげ
+    ridge(ctx, R, 96, 9, 15, 6, '#1c0710');
+    // 夜の海と、砂浜
+    ctx.fillStyle = lin(ctx, 0, 92, 0, H, [[0, '#7a2220'], [0.2, '#2c0c1a'], [1, '#0a040c']]); ctx.fillRect(0, 95, W, H - 95);
+    for (let i = 0; i < 90; i++) { const t = R() ** 1.3, y = 96 + 30 * t, x = i % 2 ? 262 + (R() - 0.5) * (70 + 150 * t) : R() * W, l = 3 + 13 * t; ctx.strokeStyle = i % 2 ? 'rgba(255,120,80,0.5)' : 'rgba(200,120,150,0.2)'; ctx.lineWidth = 0.6 + t * 0.7; ctx.beginPath(); ctx.moveTo(x - l, y); ctx.lineTo(x + l, y); ctx.stroke(); }
+    ctx.fillStyle = lin(ctx, 0, 112, 0, H, [[0, '#4a2420'], [1, '#12070a']]); ctx.beginPath(); ctx.moveTo(130, H); ctx.quadraticCurveTo(190, 118, 262, 116); ctx.quadraticCurveTo(330, 114, W, 110); ctx.lineTo(W, H); ctx.closePath(); ctx.fill(); ctx.strokeStyle = 'rgba(255,190,150,0.5)'; ctx.lineWidth = 1; ctx.stroke();
+    // 日を着た女・足もとの月・十二の星
+    { const x = 78, y = 34; glow(ctx, x, y, 52, 'rgba(255,206,110,0.8)'); glow(ctx, x, y, 20, 'rgba(255,250,224,1)');
+      ctx.strokeStyle = 'rgba(255,224,150,0.6)'; ctx.lineWidth = 0.9; for (let i = 0; i < 20; i++) { const a = (i / 20) * TAU, r = i % 2 ? 28 : 35; ctx.beginPath(); ctx.moveTo(x + Math.cos(a) * 18, y + Math.sin(a) * 18); ctx.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); ctx.stroke(); }
+      ctx.fillStyle = '#5a2a16'; ctx.beginPath(); ctx.arc(x, y - 8, 2.7, 0, TAU); ctx.fill(); ctx.beginPath(); ctx.moveTo(x - 2, y - 5.4); ctx.quadraticCurveTo(x - 5.6, y + 2, x - 6.4, y + 14); ctx.lineTo(x + 6.4, y + 14); ctx.quadraticCurveTo(x + 5.6, y + 2, x + 2, y - 5.4); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#fff6dc'; ctx.beginPath(); ctx.arc(x, y + 11, 11, 0.12 * Math.PI, 0.88 * Math.PI); ctx.quadraticCurveTo(x, y + 21, x + Math.cos(0.12 * Math.PI) * 11, y + 11 + Math.sin(0.12 * Math.PI) * 11); ctx.fill();
+      for (let i = 0; i < 12; i++) { const a = Math.PI + (i / 11) * Math.PI; ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(x + Math.cos(a) * 11, y - 7 + Math.sin(a) * 11, 0.95, 0, TAU); ctx.fill(); } }
+    // 引き落とされる星
+    for (let i = 0; i < 17; i++) { const x = i < 9 ? 100 + R() * 74 : 160 + R() * 180, y = 12 + R() * 70, l = 12 + R() * 22; ctx.strokeStyle = lin(ctx, x + l * 0.5, y - l, x, y, [[0, 'rgba(255,200,110,0)'], [1, 'rgba(255,238,190,0.95)']]); ctx.lineWidth = 1.3; ctx.beginPath(); ctx.moveTo(x + l * 0.5, y - l); ctx.lineTo(x, y); ctx.stroke(); ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(x, y, 1.2, 0, TAU); ctx.fill(); }
+    // 竜
+    const cx = 262, cy = 80, q = 0.268, RIM = '#ff7a4a', dark = lin(ctx, 0, 10, 0, 124, [[0, '#4a0c14'], [0.5, '#28060e'], [1, '#0c0308']]);
+    const poly = (P, f, fill, rim = RIM, w = 1.9) => { ctx.beginPath(); for (let i = 0; i < P.length; i += 2) ctx.lineTo(...f(P[i] / 1000, P[i + 1] / 1000)); ctx.closePath(); if (rim) { ctx.lineJoin = 'round'; ctx.lineWidth = w; ctx.strokeStyle = rim; ctx.stroke(); } ctx.fillStyle = fill; ctx.fill(); };
+    const line = (L, wid) => { ctx.lineCap = 'round'; for (const [c, o] of [[RIM, 1.9], ['#3a0a12', 0]]) for (let i = 1; i < L.length; i++) { ctx.strokeStyle = c; ctx.lineWidth = Math.max(0.6, wid(i / (L.length - 1)) * 2 + o); ctx.beginPath(); ctx.moveTo(L[i - 1][0], L[i - 1][1]); ctx.lineTo(L[i][0], L[i][1]); ctx.stroke(); } };
+    for (const s of [-1, 1]) {
+      const a = 0.1, k = 470 * q, wing = (u, v) => { const x = (u - 0.9) * k, y = (v - 0.64) * k; return [cx + s * 74 * q - s * (x * Math.cos(a) - y * Math.sin(a)), cy - 6 * q + x * Math.sin(a) + y * Math.cos(a)]; };
+      poly(G, wing, lin(ctx, 0, 10, 0, 110, [[0, '#7a1420'], [1, '#22060c']]), '#ff9a6a', 1.5);
+      ctx.strokeStyle = 'rgba(255,140,100,0.5)'; ctx.lineWidth = 0.9; for (const [u, v] of [[0.02, 0.53], [0.18, 0.75], [0.57, 0.69]]) { ctx.beginPath(); ctx.moveTo(...wing(0.34, 0.03)); ctx.quadraticCurveTo(...wing((u + 0.34) / 2 + 0.05, v * 0.45), ...wing(u, v)); ctx.stroke(); }
+    }
+    line(tailLine(cx, cy, q, 1.2, 0), tailWid(q));
+    for (const i of [...ORDER, 3]) {
+      const H0 = HEADS[i], L = neckOf(i, cx, cy, q), f = (u, v) => onHead(i, L, q, [u, v]);
+      if (i === 3) {
+        const b = (u, v) => [cx + (u - 0.5) * 430 * q, cy + (v - 0.5) * 430 * q], w = 430 * q;
+        poly(B, b, dark);
+        // 腹の板・腕の線・帯・胸の宝石・腕輪・燠の割れ目
+        ctx.lineCap = 'round';
+        for (let k = 0; k < 7; k++) { const [x, y] = b(0.5, 0.56 + k * 0.038), l = w * (0.052 + 0.012 * Math.sin((k / 6) * Math.PI)); ctx.strokeStyle = '#c88a4a'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x - l, y); ctx.quadraticCurveTo(x, y + 2.6, x + l, y); ctx.stroke(); }
+        for (const m of [-1, 1]) {
+          ctx.strokeStyle = 'rgba(255,122,74,0.8)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(...b(0.5 + m * 0.1, 0.55)); ctx.quadraticCurveTo(...b(0.5 + m * 0.145, 0.68), ...b(0.5 + m * 0.11, 0.79)); ctx.stroke();
+          ctx.strokeStyle = '#ffd06a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(...b(0.5 + m * 0.17, 0.79)); ctx.lineTo(...b(0.5 + m * 0.27, 0.775)); ctx.stroke();
+          ctx.strokeStyle = 'rgba(255,190,80,0.9)'; ctx.lineWidth = 0.8; ctx.beginPath(); for (const [u, v] of [[0.2, 0.6], [0.225, 0.64], [0.205, 0.68], [0.235, 0.73]]) ctx.lineTo(...b(0.5 + m * u, v)); ctx.stroke();
+        }
+        ctx.strokeStyle = '#ffd06a'; ctx.lineWidth = 2.6; ctx.beginPath(); ctx.moveTo(...b(0.262, 0.56)); ctx.quadraticCurveTo(...b(0.5, 0.35), ...b(0.738, 0.56)); ctx.stroke();
+        { const [x, y] = b(0.5, 0.515); glow(ctx, x, y, 9, 'rgba(255,60,70,0.8)'); ctx.fillStyle = '#ff4a5a'; ctx.beginPath(); ctx.moveTo(x, y - 3.4); ctx.lineTo(x + 3, y); ctx.lineTo(x, y + 4); ctx.lineTo(x - 3, y); ctx.closePath(); ctx.fill(); }
+      }
+      line(L, (u) => (H0.w[0] + (H0.w[1] - H0.w[0]) * u) * q);
+      poly(H0.face ? F : H0.horn === 1 ? S : D, f, '#4a0c14', '#ff8a5a', 1.6);
+      poly(H0.face ? CF : H0.horn === 1 ? CS : CD, f, '#ffc84a', '#3a1004', 0.7);
+      for (const e of H0.face ? [[0.43, 0.44], [0.57, 0.44]] : [EYE.side]) { const [x, y] = f(...e); glow(ctx, x, y, 5, 'rgba(255,220,120,0.9)'); ctx.fillStyle = '#fffbe0'; ctx.beginPath(); ctx.arc(x, y, 0.9, 0, TAU); ctx.fill(); }
+    }
   },
   // ニーズヘッグ：世界が沈んだあとの夜明け。海からまた緑の大地が上がり、暗い竜が、羽に死者を乗せて野の上を飛んでくる。手前に、かじり切られた世界樹の根。左の空に大鷲
   hvergelmir(ctx, R) {

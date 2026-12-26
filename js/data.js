@@ -738,7 +738,8 @@ export const ENEMIES = {
   orochihead: { name: 'ヤマタノオロチ（頭）', hp: 1, speed: 0, dmg: 0, r: 34, xp: 0, boss: true, dummy: true, ai: 'orochihead', sprite: 'orochihead', desc: '' },
   nidhogg: { name: 'ニーズヘッグ', hp: 810000, speed: 0, dmg: 29, r: 46, xp: 5000, boss: true, duel: true, ai: 'nidhogg', color: '#3a5c9c', desc: '世界樹の根をかじる、暗い竜。世界の終わりのあとにも、羽に死者を乗せて飛んでくる。' },
   nidpart: { name: 'ニーズヘッグ（体）', hp: 1, speed: 0, dmg: 0, r: 26, xp: 0, boss: true, dummy: true, ai: 'nidpart', sprite: 'nidhead', desc: '' },
-  draco: { name: '赤い竜', hp: 1500000, speed: 0, dmg: 30, r: 48, xp: 5000, boss: true, duel: true, ai: 'draco', color: '#c8281e', desc: '七つの頭と十の角、七つの冠を持つ、大いなる赤い竜。尾は天の星の三分の一を引き落とし、地に投げ落とした。' },
+  // veil：正体を見るまでは、この敵の名前で出す
+  draco: { name: '赤い竜', veil: 'gehenna', hp: 1500000, speed: 0, dmg: 30, r: 48, xp: 5000, boss: true, duel: true, ai: 'draco', color: '#c8281e', desc: '七つの頭と十の角、七つの冠を持つ、大いなる赤い竜。尾は天の星の三分の一を引き落とし、地に投げ落とした。' },
   dracopart: { name: '赤い竜（頭）', hp: 1, speed: 0, dmg: 0, r: 34, xp: 0, boss: true, dummy: true, ai: 'dracopart', sprite: 'dracohead', desc: '' },
 };
 

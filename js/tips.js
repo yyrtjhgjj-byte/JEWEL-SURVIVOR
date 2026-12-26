@@ -353,6 +353,6 @@ export function pagesKnown(s) {
 // 設定の「再表示を有効化」：第5章の説明も含めて、全部をまた 1 回ずつ出す
 export function tipsAgain() {
   save.seen.tips = {};
-  save.seen.nestTut = save.seen.trioTip = save.seen.pairTip = save.seen.curseTip = save.seen.stealTip = save.seen.sakeTip = save.seen.vatTip = save.seen.rataTip = false;
+  save.seen.nestTut = save.seen.trioTip = save.seen.pairTip = save.seen.curseTip = save.seen.stealTip = save.seen.sakeTip = save.seen.vatTip = save.seen.rataTip = save.seen.crownTip = save.seen.stgTip = false;
   persist();
 }

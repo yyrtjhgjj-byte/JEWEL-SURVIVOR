@@ -8,7 +8,7 @@ const SIZES = [[320, 568], [375, 667], [375, 600], [390, 844], [430, 932]], WALK
   const b = await chromium.launch();
   let bad = 0, seen = 0;
   const PART = process.env.PART, part = (k, list) => (!PART || PART === k ? list : []);
-  const jobs = part('nest', SIZES).flatMap(([w, h]) => ['puchai', 'otoshi', 'huisne', 'gnita', 'hesperis', 'izumo', 'hvergelmir'].map((st) => [w, h, st]));
+  const jobs = part('nest', SIZES).flatMap(([w, h]) => ['puchai', 'otoshi', 'huisne', 'gnita', 'hesperis', 'izumo', 'hvergelmir', 'patmos'].map((st) => [w, h, st]));
   await Promise.all([0, 1, 2, 3].map(async () => {
     while (jobs.length) {
       const [w, h, st] = jobs.shift();
@@ -22,7 +22,7 @@ const SIZES = [[320, 568], [375, 667], [375, 600], [390, 844], [430, 932]], WALK
           const s = window.__save, U = await import('/js/ui.js');
           s.login = { last: (await import('/js/util.js')).todayStr(), days: 3 };
           s.settings.bgm = s.settings.sfx = 0;
-          s.seen.nestTut = s.seen.trioTip = window.__save.seen.pairTip = window.__save.seen.curseTip = window.__save.seen.stealTip = window.__save.seen.sakeTip = window.__save.seen.rataTip = false;
+          s.seen.nestTut = s.seen.trioTip = window.__save.seen.pairTip = window.__save.seen.curseTip = window.__save.seen.stealTip = window.__save.seen.sakeTip = window.__save.seen.rataTip = window.__save.seen.crownTip = false;
           U.clearScreens();
           U.getApp().startGame('ruby', { stageId: st });
           const g = window.__game, h = g.hazards, out = [];
@@ -39,7 +39,7 @@ const SIZES = [[320, 568], [375, 667], [375, 600], [390, 844], [430, 932]], WALK
             const tip = document.querySelector('.nt');
             if (tip) {
               look(tip.querySelector('h2').textContent);
-              if (/宝箱|林檎|番人|酒樽|ラタトスク/.test(tip.querySelector('h2').textContent)) return out;
+              if (/宝箱|林檎|番人|酒樽|ラタトスク|冠/.test(tip.querySelector('h2').textContent)) return out;
               tip.querySelector('.btn').onclick();
               continue;
             }
@@ -50,7 +50,7 @@ const SIZES = [[320, 568], [375, 667], [375, 600], [390, 844], [430, 932]], WALK
             if (on && !dug && st === 'otoshi' && h.s.tut === 1) { g.player.x = on.x; g.player.y = on.y + 10; }
             if (on && on.done) dug = true;
             // 番人の竜：1 個目の林檎は取る（取ったあとの、番人の首の予告で説明が出る）
-            { const b = g.stage.steal && h.s.boxes.find((q) => !q.tier && q.land); if (b) { g.player.x = b.x; g.player.y = b.y; } }
+            { const b = (g.stage.steal || (g.stage.lands && !h.s.crowns.length)) && h.s.boxes.find((q) => !q.tier && (q.land || q.rat)); if (b) { g.player.x = b.x; g.player.y = b.y; if (g.stage.lands) h.s.boxes.length = 1; } }
             g.input.x = dug ? walk[0] : 0;
             g.input.y = dug ? walk[1] : 0;
             g.update(1 / 60);
