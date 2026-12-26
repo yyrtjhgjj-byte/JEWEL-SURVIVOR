@@ -57,8 +57,8 @@ export const SHOTS = {
   flower(g, e, c, dt) {
     const [x, y] = gehMouth(e);
     c.a = c.a ?? rand(TAU);
-    tick(c, 'q', 0.145, dt, (i) => { c.a += 0.205; for (let j = 0; j < 5; j++) { fireStg(g, e, 'rice', 'rose', x, y, c.a + (j / 5) * TAU, 200); fireStg(g, e, 'rice', 'fire', x, y, -c.a + (j / 5) * TAU, 200); } if (i % 2 === 0) audio.danmaku(1); });
-    tick(c, 'w', 2.1, dt, () => { ring(g, e, 'dot', 'gold', x, y, 22, rand(TAU), 122); audio.danmaku(0); }, 1.4);
+    tick(c, 'q', 0.125, dt, (i) => { c.a += 0.172; for (let j = 0; j < 6; j++) { fireStg(g, e, 'rice', 'rose', x, y, c.a + (j / 6) * TAU, 225); fireStg(g, e, 'rice', 'fire', x, y, -c.a + (j / 6) * TAU, 225); } if (i % 2 === 0) audio.danmaku(1); });
+    tick(c, 'w', 2.1, dt, () => { ring(g, e, 'dot', 'gold', x, y, 28, rand(TAU), 137); audio.danmaku(0); }, 1.4);
     return c.t > LONG.flower;
   },
   // 星形：星の形のまま広がっていく輪が、向きをゆっくり変えながら続く（行ったり来たり）。自機ねらいの星が混じる

@@ -68,6 +68,8 @@ function step(g, e, dt) {
   if (!n.H) setup(g, e);
   if (A.W !== n.aw || A.H !== n.ah) { n.q = scaleOf(A); n.aw = A.W; n.ah = A.H; e.r = Math.round((n.lv < 4 ? R0 : 74) * n.q); }
   e.air = true; n.z = 1; e.vx = e.vy = 0;
+  // 弾が多いので、この竜と戦っている間は、自機の攻撃をずっと薄く描く（veil.js）
+  g.duel.thin = Math.min(1, (g.duel.thin || 0) + dt * SHRINK);
   const down = e.breakT > 0;
   n.clk += down ? 0 : dt;
   n.hurtT = Math.max(0, n.hurtT - dt); n.roar = Math.max(0, n.roar - dt * 1.1);

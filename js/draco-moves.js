@@ -180,7 +180,7 @@ const SOLO = [
       for (const q of o.L) {
         const h = n.H[q.i], [x, y] = mouthOf(n, q.i);
         if (q.at.length) { h.col = q.h; h.glow = Math.max(h.glow, Math.min(1, 0.3 + o.t / BOUNCE.T)); h.look = [g.player.x, g.player.y]; }
-        while (q.at.length && o.t >= q.at[0]) { q.at.shift(); q.a += TAU / BOUNCE.n / 2; h.on = 0.35; h.kick = 1; for (let i = 0; i < BOUNCE.n; i++) fireStg(g, e, 'orb', q.c, x, y, q.a + (i / BOUNCE.n) * TAU, BOUNCE.v, { bounce: BOUNCE.k }); g.fx.ring(x, y, 8, 110, 0.35, q.h, 7); audio.danmaku(2); if (!q.at.length) h.look = null; }
+        while (q.at.length && o.t >= q.at[0]) { q.at.shift(); q.a += TAU / BOUNCE.n / 2; h.on = 0.35; h.kick = 1; for (let i = 0; i < BOUNCE.n; i++) fireStg(g, e, 'dot', q.c, x, y, q.a + (i / BOUNCE.n) * TAU, BOUNCE.v, { bounce: BOUNCE.k }); g.fx.ring(x, y, 8, 110, 0.35, q.h, 7); audio.danmaku(2); if (!q.at.length) h.look = null; }
       }
       return o.L.every((q) => !q.at.length);
     } },
@@ -207,9 +207,9 @@ const SOLO = [
     step(g, e, o, dt) { const p = g.player, A = g.duel.arena; for (const q of o.L) { const was = q.t; q.t += dt; if (was < q.T && q.t >= q.T) { audio.slash(); audio.roar(0.6); g.fx.shake(8); } const r = thrust(q); if (r > 0.05 && !q.hit && Math.abs(p.y - q.y) < 40 + p.r * 0.4 && (q.s > 0 ? p.x < A.x0 + r * (A.x1 - A.x0) * 0.94 : p.x > A.x1 - r * (A.x1 - A.x0) * 0.94)) { q.hit = true; hurt(g, e, 0.95); } } return o.t > 2.1; } },
 ];
 // 洪水の間の雨：gap 1 発ごとの間隔、v 速さ、lean 傾き
-const RAIN = { gap: 0.058, v: [270, 340], lean: 0.07 };
+const RAIN = { gap: 0.062, v: [195, 250], lean: 0.07 };
 // 跳ね返る輪：T 始めの 1 発までの秒数、gap 次の輪まで、n 1 つの輪の弾の数、v 速さ、k 跳ね返る回数
-const BOUNCE = { T: 0.9, gap: 0.42, n: 24, v: 180, k: 2 };
+const BOUNCE = { T: 0.9, gap: 0.42, n: 28, v: 180, k: 3 };
 // 炎の柱：T 予告、D 吐き続ける秒数、fan 2 本の間の角度の半分、sway 首を振る角度の半分、w 太さ
 const JET = { T: 1.2, D: 5.4, fan: 0.235, sway: 0.24, w: 52, len: 1300 };
 const jets = (o) => [-1, 1].map((k) => ({ x: o.x, y: o.y, a: o.a + k * JET.fan, len: JET.len, w: JET.w, t: o.t, T: JET.T, color: '#ff7a4a' }));
