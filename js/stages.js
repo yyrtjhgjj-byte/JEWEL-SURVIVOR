@@ -485,6 +485,23 @@ STAGES.push({
     { t: 105, type: 'elite', enemy: 'golem' }, { t: 130, type: 'swarm', enemy: 'bat', n: 70 }, { t: 150, type: 'elite', enemy: 'knight' }, { t: 180, type: 'boss', enemy: 'nidhogg' },
   ],
   finalBoss: 'nidhogg',
+}, {
+  // 名前は、ヨハネの黙示録 12 章 12 節（文語訳「惡魔おのが時の暫時なるを知り」）。英語名の欄はその原文（The New Testament in the Original Greek, 1894）。
+  // lands：瓦礫が、これまでに倒した 7 体の竜の地のもの（中身の仕掛けも、その地のもの。hazards5.js の LANDS）。地ごとに初めて開けると冠が 1 つ手に入り、奪った頭は竜との戦いで冠がなく、技を使わない
+  id: 'patmos', no: 30, chapter: 5, name: 'おのが時の短きを知りて', en: 'εἰδὼς ὅτι ὀλίγον καιρὸν ἔχει', lang: 'el', count: true, time: 180,
+  desc: '七つの地の宝箱が埋まる、終わりの島。それぞれの地で冠を奪うほど、竜の頭が力を失う。',
+  hazard: 'nest', rubble: 'stone', lands: true, hazardText: '瓦礫・七つの冠', hp: 6.4, dmg: 3.7, reward: 64000, bgm: 'dragon', bossBgm: 'ouroboros', finalBgm: 'ouroboros',
+  pal: { bg: '#140709', grid: '255,110,90', mark: '255,150,120', dust: '255,214,190', glow: 'rgba(230,40,30,0.2)', accent: '#ff5a46' },
+  tint: '#8a2a24',
+  waves: [
+    [0, ['bat', 'hinoko'], 70, 9], [20, ['bat', 'hinoko', 'ghost'], 105, 13], [45, ['ghost', 'toge', 'bat', 'hinoko'], 140, 16],
+    [80, ['golem', 'toge', 'ghost', 'bat', 'kogane'], 175, 19], [125, ['knight', 'golem', 'kogane', 'bat', 'toge'], 210, 22],
+  ],
+  events: [
+    { t: 18, type: 'elite', enemy: 'hinoko' }, { t: 40, type: 'swarm', enemy: 'bat', n: 40 }, { t: 60, type: 'elite', enemy: 'ghost' }, { t: 85, type: 'ring', enemy: 'hinoko', n: 40 },
+    { t: 105, type: 'elite', enemy: 'golem' }, { t: 130, type: 'swarm', enemy: 'bat', n: 70 }, { t: 150, type: 'elite', enemy: 'knight' }, { t: 180, type: 'boss', enemy: 'draco' },
+  ],
+  finalBoss: 'draco',
 });
 
 // 12分ステージの 540秒前後はボス戦なので軽めに
@@ -549,6 +566,7 @@ const RUN = {
   hesperis: [5.4, 2.8, [6500], [6700]],
   izumo: [5.6, 2.9, [15400], [5400]],
   hvergelmir: [5.8, 3, [11025], [6300]],
+  patmos: [6.1, 3, [19000], [10500]],
 };
 for (const st of STAGES) {
   const [hp, dmg, boss, rush] = RUN[st.id];

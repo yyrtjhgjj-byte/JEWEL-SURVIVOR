@@ -16,8 +16,11 @@ const DUEL = { cam: 0.64, top: 84, bottom: 40, side: 9 };
 // begin(e, 段) 戦い始め・再開、fall(g, e, 段) 体力が 2/3・1/3 を切ったとき、stop(e) ブレイクで技をやめる、die(g, e) 倒したとき、
 // under・warn・over・after 描く（床・敵の下・囲いの上・倒したあと）、avoid 自動プレイ、at 構える高さ（囲いの上からの割合か、囲いを受け取って高さを返す関数。省くと奥）、
 // rise 空からではなく地面から生えてくる、own 場面でも戦いでも自分で描く（ふつうの絵・影・落ちてくる動きを使わない）、cine 場面の間・step 戦いの間の毎コマ（ブレイク中も）、dark 囲いの外の暗さ、fire 囲いの炎の強さ、gone 倒したあとの床、
+// look 登場の場面と影で使う別の竜の絵と、そのときの名前 title、
 // stage(残りの体力の割合) 段を自分で決める（省くと 2/3・1/3 で fall を呼ぶ。決める竜は、切り替えも自分でする）
 export const DRAGON = {};
+// 姿の絵の名前（look：正体を隠して、別の竜の姿で現れる竜。title はそのときの名前）
+export const skin = (type) => (DRAGON[type] && DRAGON[type].look) || type;
 const kind = (g) => DRAGON[(g.duel.cine ? g.duel.cine.e : g.boss || {}).type] || DRAGON[g.duel.type] || DRAGON.gehenna;
 const Q = (s) => document.querySelector(s);
 const smooth = (k) => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); };
@@ -162,7 +165,7 @@ export function beginDuel(g, spawn) {
   e.glow = DRAGON[e.type].glow;
   e.nd = { mode: 'cine', t: 0, z: 1, sc: 1 };
   g.cam = { x: p.x, y: p.y };
-  d.cine = { t: 0, from: { x: p.x, y: p.y }, to: d.to, land, e, done: {}, tap: false, name: ENEMIES[e.type].name };
+  d.cine = { t: 0, from: { x: p.x, y: p.y }, to: d.to, land, e, done: {}, tap: false, name: DRAGON[e.type].title || ENEMIES[e.type].name };
   g.hooks.duel('cine');
   audio.stopBgm();
   audio.bomb(true);
@@ -315,9 +318,9 @@ export function drawDuelFloor(g, ctx) {
   }
   if (K.under && g.boss && g.boss.nd && !c) K.under(ctx, g, g.boss);
   else if (K.gone && !c && !(g.boss && g.boss.alive)) K.gone(ctx, g);
-  if (c && c.fly > 0 && c.fly < 1) drawShadow(ctx, c.e.type, C.x + 30, C.y + (0.5 - c.fly) * (g.viewH + 1100), 860, -Math.PI / 2, 0.8);
+  if (c && c.fly > 0 && c.fly < 1) drawShadow(ctx, skin(c.e.type), C.x + 30, C.y + (0.5 - c.fly) * (g.viewH + 1100), 860, -Math.PI / 2, 0.8);
   const e = g.boss;
-  if (c && K.rise) { if (t > 1.1 && t < T.hit) crack(ctx, c.land.x, c.land.y + 74, span(t, 1.1, T.hit)); } else if (c && !K.own && t > T.fall[0] - 0.35 && t < T.hit) drawShadow(ctx, c.e.type, c.land.x, c.land.y + 16, (6.2 - 1.9 * span(t, ...T.fall)) * e.r, Math.PI, 0.35 + 0.45 * span(t, T.fall[0] - 0.35, T.hit));
+  if (c && K.rise) { if (t > 1.1 && t < T.hit) crack(ctx, c.land.x, c.land.y + 74, span(t, 1.1, T.hit)); } else if (c && !K.own && t > T.fall[0] - 0.35 && t < T.hit) drawShadow(ctx, skin(c.e.type), c.land.x, c.land.y + 16, (6.2 - 1.9 * span(t, ...T.fall)) * e.r, Math.PI, 0.35 + 0.45 * span(t, T.fall[0] - 0.35, T.hit));
   else if (e && e.alive && e.nd) dragonGround(ctx, e);
 }
 // 地面の割れ目（生えてくる竜の足もと）
@@ -579,8 +582,8 @@ AI.gehenna = (g, e, dt, dist, mv) => {
 function dragonGround(ctx, e) {
   const n = e.nd;
   if (!e.air) { ctx.fillStyle = 'rgba(0,0,0,0.42)'; ctx.beginPath(); ctx.ellipse(e.x, e.y + e.r * 1.55, e.r * 1.75, e.r * 0.42, 0, 0, TAU); ctx.fill(); }
-  if (e.air && n.mode === 'air' && !(DRAGON[e.type] || {}).rise && !(DRAGON[e.type] || {}).own) { const z = n.z || 0; drawShadow(ctx, e.type, n.x, n.y + 10, (3.4 + 1.9 * z) * e.r, (e.faceTo || 1) > 0 ? Math.PI : 0, 0.75 - 0.15 * z); }
-  if (e.air && n.mode === 'fly' && n.ang !== undefined) drawShadow(ctx, e.type, e.x + 10, e.y + e.r, 4.4 * e.r, n.ang, 0.6);
+  if (e.air && n.mode === 'air' && !(DRAGON[e.type] || {}).rise && !(DRAGON[e.type] || {}).own) { const z = n.z || 0; drawShadow(ctx, skin(e.type), n.x, n.y + 10, (3.4 + 1.9 * z) * e.r, (e.faceTo || 1) > 0 ? Math.PI : 0, 0.75 - 0.15 * z); }
+  if (e.air && n.mode === 'fly' && n.ang !== undefined) drawShadow(ctx, skin(e.type), e.x + 10, e.y + e.r, 4.4 * e.r, n.ang, 0.6);
 }
 // 竜の予告（攻撃の上・竜の下）。カメラを引いているので、線を太くする
 const WARN_W = 1.4;
@@ -602,7 +605,7 @@ export function dragonWarn(ctx, e, g) {
 export function dragonAir(ctx, e) {
   const n = e.nd, z = n.z || 0;
   if (z >= 0.985) return;
-  const spr = enemySprite(e.type, e.r, 0), b = spr.box, far = n.mode === 'cine' ? 1100 : 560, k = (1 + z * (n.mode === 'cine' ? 1.5 : 0.5)) * (n.sc || 1);
+  const spr = enemySprite(skin(e.type), e.r, 0), b = spr.box, far = n.mode === 'cine' ? 1100 : 560, k = (1 + z * (n.mode === 'cine' ? 1.5 : 0.5)) * (n.sc || 1);
   // 地面から生えてくる：根もとを留めて、下から伸びる
   if ((DRAGON[e.type] || {}).rise) {
     const foot = e.y + b[1] + b[3] * 0.93, s = n.sc || 1;

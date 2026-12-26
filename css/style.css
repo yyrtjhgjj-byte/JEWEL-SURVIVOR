@@ -3443,9 +3443,11 @@ html.lite .sl-marquee::before, html.lite .sl-marquee::after { animation: none; }
 #hud.duel #bossbar { top: calc(var(--safe-t) + 14px); width: min(52%, 240px); }
 #hud.duel #bossbar .btrack { animation: bossfill 0.8s ease-out both; }
 /* 体力を 4 段に区切って戦うボス：段の境目に切れ目を入れる */
-#bossbar.quarter .btrack, #bossbar.half .btrack { position: relative; }
+#bossbar.quarter .btrack, #bossbar.half .btrack, #bossbar.fourth .btrack { position: relative; }
 #bossbar.quarter .btrack::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent 0 calc(59.6% - 1.5px), #0a0506 0 calc(59.6% + 1.5px), transparent 0 calc(74% - 1.5px), #0a0506 0 calc(74% + 1.5px), transparent 0 calc(89% - 1.5px), #0a0506 0 calc(89% + 1.5px), transparent 0); }
 #bossbar.half .btrack::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent 0 calc(55.6% - 1.5px), #0a0506 0 calc(55.6% + 1.5px), transparent 0); }
+/* 赤い竜：形態ごとに 4 段（draco.js の EDGE と同じ所） */
+#bossbar.fourth .btrack::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent 0 calc(26% - 1.5px), #0a0506 0 calc(26% + 1.5px), transparent 0 calc(50% - 1.5px), #0a0506 0 calc(50% + 1.5px), transparent 0 calc(75% - 1.5px), #0a0506 0 calc(75% + 1.5px), transparent 0); }
 @keyframes bossfill { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
 /* チュートリアル：照らす枠と、右下を切った板 */
 .nt { position: absolute; inset: 0; z-index: 40; background: none; overflow: hidden; }

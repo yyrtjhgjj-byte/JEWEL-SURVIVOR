@@ -594,6 +594,28 @@ class AudioEngine {
       this.tone(92, 0.22, { type: 'sine', vol: 0.34, slide: 48 });
     });
   }
+  // 七つの息：七つの管のオルガン（ホ短調の 5 音）に、吹き出す火の音を重ねる
+  organ(i = 0) {
+    const f = [164.8, 196, 220, 246.9, 293.7, 329.6, 392][i];
+    this.sample(`organ${i}_`, 0.9, () => {
+      for (const [k, v] of [[0.5, 0.1], [1, 0.12], [2, 0.07], [3, 0.035], [4, 0.025]]) this.tone(f * k, 0.55, { type: 'triangle', vol: v, slide: f * k * 0.995, attack: 0.012 });
+      this.noise(0.5, { vol: 0.24, freq: 900, q: 0.5, slide: 260 });
+    });
+  }
+  // 冠の鐘
+  bell(i = 0) {
+    const f = [329.6, 392, 440, 493.9, 587.3, 659.3, 784][i] * 2;
+    this.sample(`crown${i}_`, 1, () => { for (const [k, v, d] of [[1, 0.13, 0.8], [2.76, 0.05, 0.4], [5.4, 0.025, 0.2]]) this.tone(f * k, d, { vol: v, slide: f * k }); });
+  }
+  // 敵の弾幕：0 輪、1 細かい連射、2 自機ねらい、3 大玉、4 花火が弾ける
+  danmaku(k = 0) {
+    if (!this.throttle(`danmaku${k}`, [90, 62, 90, 160, 70][k])) return;
+    if (k === 1) { const i = Math.floor(Math.random() * 3); this.sample(`dan1_${i}`, 0.08, () => this.tone(1180 + i * 140, 0.045, { type: 'square', vol: 0.03, slide: 700 })); return; }
+    if (k === 0) { this.sample('dan0', 0.3, () => { this.tone(640, 0.2, { type: 'triangle', vol: 0.12, slide: 300 }); this.tone(1280, 0.12, { vol: 0.05, slide: 620 }); }); return; }
+    if (k === 2) { this.sample('dan2', 0.3, () => { this.tone(1040, 0.2, { type: 'triangle', vol: 0.12, slide: 520 }); this.tone(1560, 0.1, { type: 'square', vol: 0.025, slide: 900 }); }); return; }
+    if (k === 3) { this.sample('dan3', 0.6, () => { this.tone(210, 0.42, { vol: 0.3, slide: 70 }); this.noise(0.16, { vol: 0.12, freq: 700, q: 0.8, slide: 240 }); }); return; }
+    this.sample('dan4', 0.5, () => { this.noise(0.32, { vol: 0.16, freq: 2400, q: 0.6, slide: 700 }); this.tone(420, 0.24, { type: 'triangle', vol: 0.14, slide: 130 }); });
+  }
   // 大鷲の一声：高く伸びて、下がる
   eagle() {
     this.sample('eagle', 1.3, () => {
@@ -828,15 +850,16 @@ class AudioEngine {
 
   // ------------------------------------------------------------------ BGM
   // resume：前に止めたところから流す（ボス戦のあと、ステージの曲に戻るとき）
-  playBgm(name, resume = false) {
+  // skip：前奏を飛ばして、くり返しの頭から（流れている曲でも、頭へ飛ぶ）
+  playBgm(name, resume = false, skip = false) {
     // 一度流れた曲は、ジュークボックスで聴けるようにする
     if (SONGS[name]) (save.seen.bgm || (save.seen.bgm = {}))[name] = true;
     if (!this.ready) { this.pendingTrack = name; return; }
-    if (this.bgmTrack && this.bgmTrack.name === name && !this.bgmTrack.old) return;
+    if (this.bgmTrack && this.bgmTrack.name === name && !this.bgmTrack.old && !skip) return;
     if (!SONGS[name]) { this.stopBgm(); return; }
     if (this.old) this.old.stop();
     this.bgmTrack = { name };
-    if (this.chip) this.chip.port.postMessage({ song: SONGS[name], lib: INST, name, resume });
+    if (this.chip) this.chip.port.postMessage({ song: SONGS[name], lib: INST, name, resume, skip });
   }
   // 旧曲（ジュークボックスの「旧曲」）。js/bgm-old.js はこのときに読み込む
   playOldBgm(name) {

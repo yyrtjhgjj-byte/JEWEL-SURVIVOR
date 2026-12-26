@@ -1,0 +1,171 @@
+// =====================================================================
+//  赤い竜の第 1 形態（第5章 STAGE 30）：ゲヘナ・ドラゴンの姿のまま、縦の STG のボスのように撃つ（ユーザーの指定）。
+//  左右へゆっくり動き、弾の出る所が変わるだけ。技は段ごとに 2 つ（js/draco.js の PLAN）。1 つの技は 9〜11 秒続く。
+//  弾は敵弾（g.ebullets）の stg（絵の種類）。当たり判定は、弾の芯と、自機のまんなかの点だけ（HIT）。絵は drawStg が描く
+// =====================================================================
+import { TAU, rand, pick } from './util.js';
+import { audio } from './audio.js';
+import { bakedArt, softSprite } from './render.js';
+
+// 弾の種類ごとの、自機の中心から当たるまでの距離と、絵の半分の大きさ
+const HIT = { dot: 6.5, rice: 6, orb: 10, big: 23, star: 8 }, HALF = { dot: 17, rice: 20, orb: 24, big: 52, star: 24 };
+const COL = { red: ['#ff2a2a', '#5a0008'], fire: ['#ff7a14', '#5a1c00'], gold: ['#ffc21e', '#5a3400'], rose: ['#ff3f9a', '#4e0030'], sky: ['#3fb8ff', '#00264e'], lime: ['#7fe04a', '#143c00'], jade: ['#2fd8b8', '#003a34'], ice: ['#9fe4ff', '#0c3450'], white: ['#ffffff', '#3a3a4a'], violet: ['#a86aff', '#260a52'] };
+// 弾を撃つ。a 向き、v 速さ。o：acc だんだん速く [1 秒に増える分, 上限]、turn 曲がる速さ、fuse 弾けるまでの秒数と burst(b)
+export function fireStg(g, e, kind, col, x, y, a, v, o) {
+  g.ebullets.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: HIT[kind] + 3 - g.player.r, dmg: e.dmg * (kind === 'big' ? 0.5 : 0.38), life: 12, color: COL[col][0], stg: kind, sc: col, na: a, ...o });
+}
+// 決まった間隔で fn(何回目) を呼ぶ。at は初めの 1 回までの秒数
+const tick = (c, k, gap, dt, fn, at = 0) => { c[k] = (c[k] ?? at) - dt; while (c[k] <= 0) { c[k] += gap; c[k + 'n'] = (c[k + 'n'] ?? -1) + 1; fn(c[k + 'n']); } };
+const ring = (g, e, kind, col, x, y, n, a0, v, o) => { for (let i = 0; i < n; i++) fireStg(g, e, kind, col, x, y, a0 + (i / n) * TAU, v, o); };
+const aim = (g, x, y) => Math.atan2(g.player.y - y, g.player.x - x);
+const pop = (g, x, y, col) => g.fx.ring(x, y, 6, 46, 0.2, COL[col][0], 4);
+
+// 口（絵は左向き。faceTo が -1 なら右を向いている）と、左右の翼のつけね
+export const gehMouth = (e) => [e.x - 1.75 * e.r * (e.faceTo || 1), e.y - 0.95 * e.r];
+const side = (e, s) => [e.x + s * 2.25 * e.r, e.y - 0.55 * e.r];
+
+// 技。c は { k, t 経った秒数, … }。終わったら true を返す
+export const SHOTS = {
+  // 円：二重の輪。ときどき、大きな輪と自機ねらい
+  rings(g, e, c, dt) {
+    const [x, y] = gehMouth(e);
+    c.a = c.a ?? rand(TAU);
+    tick(c, 'q', 0.58, dt, (i) => { c.a += 0.071; ring(g, e, 'dot', i % 2 ? 'fire' : 'red', x, y, 46, c.a + (i % 2) * TAU / 92, 152); if (i % 2) ring(g, e, 'dot', 'gold', x, y, 40, c.a, 106); pop(g, x, y, 'fire'); audio.danmaku(0); });
+    tick(c, 'w', 2.5, dt, (i) => { ring(g, e, 'orb', 'rose', x, y, 14, aim(g, x, y) + (i % 2) * TAU / 28, 92); audio.danmaku(2); }, 1.3);
+    return c.t > 9;
+  },
+  // ばら撒き：広く撒く弾の雨に、自機ねらいの列が混じる
+  spray(g, e, c, dt) {
+    const [x, y] = gehMouth(e);
+    tick(c, 'q', 0.034, dt, (i) => { fireStg(g, e, i % 3 ? 'dot' : 'rice', pick(['red', 'fire', 'gold']), x, y, Math.PI / 2 + rand(-1.4, 1.4), rand(100, 235)); if (i % 4 === 0) audio.danmaku(1); });
+    tick(c, 'w', 1.3, dt, () => { const a = aim(g, x, y); for (const k of [-1, 0, 1]) for (let j = 0; j < 5; j++) fireStg(g, e, 'rice', 'rose', x, y, a + k * 0.21, 218 + j * 24); pop(g, x, y, 'rose'); audio.danmaku(2); }, 0.9);
+    return c.t > 9;
+  },
+  // 交差弾：左右の口から、逆向きに首を振る扇
+  cross(g, e, c, dt) {
+    c.ph = c.ph ?? rand(TAU);
+    tick(c, 'q', 0.13, dt, (i) => { const th = 0.98 * Math.sin(c.t * 0.95 + c.ph); for (const s of [-1, 1]) { const [x, y] = side(e, s); for (let j = 0; j < 5; j++) fireStg(g, e, 'rice', s < 0 ? 'red' : 'gold', x, y, Math.PI / 2 + s * th + (j - 2) * 0.4, 182); } if (i % 2 === 0) audio.danmaku(1); });
+    tick(c, 'w', 2.4, dt, () => { const [x, y] = gehMouth(e); fireStg(g, e, 'big', 'fire', x, y, aim(g, x, y), 128); pop(g, x, y, 'fire'); audio.danmaku(3); }, 1.7);
+    return c.t > 10;
+  },
+  // 花：逆に回る 2 組の渦が重なって、花びらになる
+  flower(g, e, c, dt) {
+    const [x, y] = gehMouth(e);
+    c.a = c.a ?? rand(TAU);
+    tick(c, 'q', 0.145, dt, (i) => { c.a += 0.205; for (let j = 0; j < 5; j++) { fireStg(g, e, 'rice', 'rose', x, y, c.a + (j / 5) * TAU, 160); fireStg(g, e, 'rice', 'fire', x, y, -c.a + (j / 5) * TAU, 160); } if (i % 2 === 0) audio.danmaku(1); });
+    tick(c, 'w', 2.1, dt, () => { ring(g, e, 'dot', 'gold', x, y, 22, rand(TAU), 98); audio.danmaku(0); }, 1.4);
+    return c.t > 9.5;
+  },
+  // 星形：星の形のまま広がっていく輪と、自機ねらいの星
+  stars(g, e, c, dt) {
+    const [x, y] = gehMouth(e), V = 196;
+    c.a = c.a ?? -Math.PI / 2;
+    tick(c, 'q', 1.05, dt, (i) => {
+      c.a += TAU / 20;
+      for (let k = 0; k < 10; k++) { const r0 = k % 2 ? 0.5 : 1, r1 = k % 2 ? 1 : 0.5, a0 = c.a + (k / 10) * TAU, a1 = c.a + ((k + 1) / 10) * TAU; for (let j = 0; j < 6; j++) { const u = j / 6, vx = Math.cos(a0) * r0 * (1 - u) + Math.cos(a1) * r1 * u, vy = Math.sin(a0) * r0 * (1 - u) + Math.sin(a1) * r1 * u; fireStg(g, e, 'dot', i % 2 ? 'gold' : 'red', x, y, Math.atan2(vy, vx), V * Math.hypot(vx, vy)); } }
+      pop(g, x, y, 'gold'); audio.danmaku(2);
+    });
+    tick(c, 'w', 1.05, dt, () => { const a = aim(g, x, y); for (let k = -2; k <= 2; k++) fireStg(g, e, 'star', 'rose', x, y, a + k * 0.3, 214); audio.danmaku(1); }, 0.55);
+    return c.t > 9.5;
+  },
+  // うねる道：上から降りる壁に、左右へくねるすき間が 1 本だけ続く
+  snake(g, e, c, dt) {
+    const A = g.duel.arena, w = A.x1 - A.x0, cx = (A.x0 + A.x1) / 2;
+    if (c.ph === undefined) { c.ph = Math.asin(Math.max(-0.95, Math.min(0.95, (g.player.x - cx) / (w * 0.3)))); if (g.player.x > cx) c.ph = Math.PI - c.ph; audio.warning(); }
+    tick(c, 'q', 0.175, dt, (i) => {
+      const u = Math.max(0, c.t - 0.8), gx = cx + w * 0.3 * Math.sin(u * 0.82 + c.ph), half = c.t < 1.6 ? 78 : 56, n = Math.ceil(w / 31);
+      for (let k = 0; k <= n; k++) { const x = A.x0 + 4 + (k / n) * (w - 8); if (Math.abs(x - gx) > half) fireStg(g, e, 'dot', i % 2 ? 'fire' : 'red', x, A.y0 + 4, Math.PI / 2, 205); }
+      if (i % 3 === 0) audio.danmaku(1);
+    });
+    return c.t > 10;
+  },
+  // 花火：打ち上げた大玉が弾けて、輪になる
+  works(g, e, c, dt) {
+    const [x, y] = gehMouth(e), A = g.duel.arena, w = A.x1 - A.x0, h = A.y1 - A.y0, p = g.player;
+    tick(c, 'q', 1.3, dt, () => {
+      for (let j = 0; j < 3; j++) {
+        let tx = 0, ty = 0;
+        for (let q = 0; q < 12; q++) { tx = A.x0 + w * ((j + rand(0.15, 0.85)) / 3); ty = A.y0 + h * rand(0.32, 0.72); if (Math.hypot(tx - p.x, ty - p.y) > 175) break; }
+        const T = 0.95 + j * 0.12;
+        fireStg(g, e, 'big', ['fire', 'rose', 'gold'][j], x, y, Math.atan2(ty - y, tx - x), Math.hypot(tx - x, ty - y) / T, { fuse: T, burst: j });
+      }
+      pop(g, x, y, 'gold'); audio.danmaku(3);
+    });
+    tick(c, 'w', 0.8, dt, () => { const a = aim(g, x, y); for (const k of [-1, 1]) for (let j = 0; j < 3; j++) fireStg(g, e, 'rice', 'red', x, y, a + k * 0.12, 200 + j * 26); audio.danmaku(1); }, 0.6);
+    return c.t > 10;
+  },
+  // 発狂：輪と交差弾をいっしょに
+  frenzy(g, e, c, dt) {
+    const [x, y] = gehMouth(e);
+    c.a = c.a ?? rand(TAU); c.ph = c.ph ?? rand(TAU);
+    tick(c, 'q', 0.6, dt, (i) => { c.a += 0.13; ring(g, e, 'dot', i % 2 ? 'fire' : 'red', x, y, 30, c.a, 166); pop(g, x, y, 'red'); audio.danmaku(0); });
+    tick(c, 'w', 0.17, dt, (i) => { const th = 1.05 * Math.sin(c.t * 1.15 + c.ph); for (const s of [-1, 1]) { const [sx, sy] = side(e, s); for (let j = 0; j < 3; j++) fireStg(g, e, 'rice', s < 0 ? 'rose' : 'gold', sx, sy, Math.PI / 2 + s * th + (j - 1) * 0.62, 204); } if (i % 2 === 0) audio.danmaku(1); });
+    tick(c, 'r', 2.6, dt, () => { fireStg(g, e, 'big', 'fire', x, y, aim(g, x, y), 136); audio.danmaku(3); }, 1.2);
+    return c.t > 11;
+  },
+};
+// 弾の動き：加速・曲がる・弾ける。囲いの外へ出たら消す
+export function stepStg(g, e, dt) {
+  const A = g.duel.arena, more = [];
+  for (const b of g.ebullets) {
+    if (!b.stg) continue;
+    if (b.acc || b.turn) { const v = Math.hypot(b.vx, b.vy), w = b.acc ? Math.min(b.acc[1], v + b.acc[0] * dt) : v; b.na += (b.turn || 0) * dt; b.vx = Math.cos(b.na) * w; b.vy = Math.sin(b.na) * w; }
+    if (b.fuse > 0 && (b.fuse -= dt) <= 0) { b.life = 0; more.push(b); continue; }
+    const m = b.stg === 'big' ? 56 : 24;
+    if (b.x < A.x0 - m || b.x > A.x1 + m || b.y > A.y1 + m || b.y < A.y0 - (b.up || 70)) b.life = 0;
+  }
+  for (const b of more) {
+    const a = rand(TAU), col = b.sc, two = { fire: 'gold', rose: 'white', gold: 'red' }[col] || 'gold';
+    ring(g, e, 'dot', col, b.x, b.y, 18, a, 138);
+    ring(g, e, 'orb', two, b.x, b.y, 9, a + TAU / 36, 84);
+    g.fx.ring(b.x, b.y, 10, 120, 0.35, COL[col][0], 7);
+    g.fx.burst(b.x, b.y, COL[col][0], 14, 300, 0.45, 9);
+    audio.danmaku(4);
+  }
+}
+
+// ---------------------------------------------------------------- 描く
+// 白い芯・濃い色の縁・黒い外縁。まわりに淡い光
+function shape(kind, z) {
+  const P = (x, k) => {
+    x.beginPath();
+    if (kind === 'rice') { x.ellipse(0, 0, 11.5 * k + (k - 1) * 3, 5.6 * k + (k - 1) * 6, 0, 0, TAU); return; }
+    if (kind === 'star') { for (let i = 0; i < 10; i++) { const a = (i / 10) * TAU - Math.PI / 2, r = (i % 2 ? 5.4 : 12.4) * k; x.lineTo(Math.cos(a) * r, Math.sin(a) * r); } x.closePath(); return; }
+    x.arc(0, 0, { dot: 7.4, orb: 12, big: 30 }[kind] * k, 0, TAU);
+  };
+  void z;
+  return P;
+}
+export function stgSprite(kind, col, z) {
+  return bakedArt(`stg${kind}${col}`, HALF[kind], z, (x) => {
+    const [c, d] = COL[col], P = shape(kind), big = kind === 'big', R = { dot: 7.4, rice: 9, orb: 12, big: 30, star: 11 }[kind];
+    const h = x.createRadialGradient(0, 0, R * 0.7, 0, 0, HALF[kind]); h.addColorStop(0, `${c}aa`); h.addColorStop(0.5, `${c}33`); h.addColorStop(1, `${c}00`); x.fillStyle = h; x.fillRect(-HALF[kind], -HALF[kind], HALF[kind] * 2, HALF[kind] * 2);
+    x.lineJoin = 'round';
+    P(x, 1); x.lineWidth = big ? 5 : 3.4; x.strokeStyle = '#0a0206'; x.stroke();
+    if (big) { const q = x.createRadialGradient(0, 0, 4, 0, 0, R); q.addColorStop(0, '#ffffff'); q.addColorStop(0.42, '#fff4e0'); q.addColorStop(0.62, c); q.addColorStop(1, d); x.fillStyle = q; P(x, 1); x.fill(); P(x, 0.985); x.lineWidth = 2.4; x.strokeStyle = '#ffffff'; x.stroke(); return; }
+    P(x, 1); x.fillStyle = c; x.fill();
+    P(x, 1); x.lineWidth = 1.1; x.strokeStyle = '#ffffff'; x.stroke();
+    P(x, 0.56); x.fillStyle = '#ffffff'; x.fill();
+  });
+}
+export function drawStg(ctx, g) {
+  const z = g.zoom * g.dpr, L = g.ebullets;
+  // 大玉を先に（小さい弾が隠れないように）
+  for (const pass of [0, 1]) for (const b of L) {
+    if (!b.stg || (b.stg === 'big') === !!pass || !g.inView(b, 40)) continue;
+    const s = stgSprite(b.stg, b.sc, z), h = s.half, turn = b.stg === 'rice' || b.stg === 'star';
+    if (!turn) { ctx.drawImage(s, b.x - h, b.y - h, h * 2, h * 2); continue; }
+    ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.stg === 'star' ? g.clock * 5 + b.na : b.na); ctx.drawImage(s, -h, -h, h * 2, h * 2); ctx.restore();
+  }
+  // 自機の当たり判定：まんなかの点
+  const k = g.duel && g.duel.core;
+  if (k > 0) {
+    const p = g.player, r = 4.6 + 0.5 * Math.sin(g.clock * 6);
+    ctx.globalAlpha = k;
+    ctx.globalCompositeOperation = 'lighter'; ctx.drawImage(softSprite('#ff3050'), p.x - 20, p.y - 20, 40, 40); ctx.globalCompositeOperation = 'source-over';
+    ctx.beginPath(); ctx.arc(p.x, p.y, r + 2.2, 0, TAU); ctx.fillStyle = '#0a0206'; ctx.fill();
+    ctx.beginPath(); ctx.arc(p.x, p.y, r + 0.9, 0, TAU); ctx.fillStyle = '#ff2444'; ctx.fill();
+    ctx.beginPath(); ctx.arc(p.x, p.y, r - 1.3, 0, TAU); ctx.fillStyle = '#ffffff'; ctx.fill();
+    ctx.globalAlpha = 1;
+  }
+}

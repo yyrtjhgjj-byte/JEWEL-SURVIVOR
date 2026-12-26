@@ -35,6 +35,8 @@ import { drawBaugar } from './fafnir.js';
 import './ladon.js';
 import './orochi.js';
 import { drawNid } from './nidhogg.js';
+import { drawStg } from './draco-stg.js';
+import './draco.js';
 import { beginDuel, resumeDuel, stepScene, stepArena, drawDuelFloor, drawDuelWall, drawScene, duelWon, dragonAir, dragonWarn, duelAvoid } from './duel.js';
 import { veil, THIN } from './veil.js';
 import { diagNote, diagQuality } from './diag.js';
@@ -1424,7 +1426,7 @@ export class Game {
   bossAI(e, dt, dist, mv) {
     const p = this.player;
     // 奏者はアザトースの周りを回るだけ、竜の頭（的）は本体が置く。一対一の竜は囲いの中で決まった動きをするので、追いかけてのワープはしない（囲いの奥に構える竜は、離れているのがふつう）
-    if (e.ai === 'piper' || e.ai === 'ladonhead' || e.ai === 'orochihead' || e.ai === 'nidpart' || e.nd) { AI[e.ai](this, e, dt, dist, mv); return; }
+    if (e.ai === 'piper' || e.ai === 'ladonhead' || e.ai === 'orochihead' || e.ai === 'nidpart' || e.ai === 'dracopart' || e.nd) { AI[e.ai](this, e, dt, dist, mv); return; }
     // にげても ワープで おいかけてくる
     if (dist > this.viewR * 0.95 && !(e.dash > 0)) {
       e.warpT = (e.warpT || 0) + dt;
@@ -3368,11 +3370,12 @@ export class Game {
 
     // てきの たま
     ctx.globalCompositeOperation = 'lighter';
-    let needles = 0, baugar = 0, nids = 0;
+    let needles = 0, baugar = 0, nids = 0, stgs = 0;
     for (const b of this.ebullets) {
       if (b.needle !== undefined) { needles++; continue; }
       if (b.baug) { baugar++; continue; }
       if (b.nid !== undefined) { nids++; continue; }
+      if (b.stg) { stgs++; continue; }
       if (!this.inView(b, 20)) continue;
       if (b.stop > 0) { const q = b.r * 0.9; ctx.globalAlpha = 0.5; ctx.drawImage(dotSprite(b.color), b.x - q, b.y - q, q * 2, q * 2); ctx.globalAlpha = 1; continue; }
       const s = b.r * 2.2;
@@ -3382,7 +3385,7 @@ export class Game {
     // 敵弾は 黒の外縁 → 白の縁 → 色の芯 の順に重ねる（どんな背景・エフェクトの上でも見えるように）
     const vis = this._eb || (this._eb = []);
     vis.length = 0;
-    for (const b of this.ebullets) if (b.needle === undefined && !b.baug && b.nid === undefined && this.inView(b, 20) && !(b.stop > 0)) vis.push(b);
+    for (const b of this.ebullets) if (b.needle === undefined && !b.baug && b.nid === undefined && !b.stg && this.inView(b, 20) && !(b.stop > 0)) vis.push(b);
     for (const b of this.ebullets) {
       // 置く所の印（破線の輪）と、飛び出す直前に縮む輪
       const near = b.stop > 0 ? 0 : b.wait > 0 && b.wait < 0.4 ? b.wait / 0.4 : -1;
@@ -3396,6 +3399,7 @@ export class Game {
     if (needles) drawNeedles(ctx, this);
     if (baugar) drawBaugar(ctx, this);
     if (nids) drawNid(ctx, this);
+    if (stgs || (this.duel && this.duel.core > 0)) drawStg(ctx, this);
     const disc = (grow, color) => {
       ctx.fillStyle = color;
       ctx.beginPath();
@@ -3506,7 +3510,7 @@ export class Game {
   drawIndicators(ctx, camX, camY) {
     if (this.duel && (this.duel.cine || this.duel.cut)) return;
     const items = [];
-    if (this.boss && this.boss.alive) items.push({ x: this.boss.x, y: this.boss.y, color: '#ff3ddc', label: 'BOSS' });
+    if (this.boss && this.boss.alive && !(this.boss.nd && this.boss.nd.lift > 0)) items.push({ x: this.boss.x, y: this.boss.y, color: '#ff3ddc', label: 'BOSS' });
     for (const pk of this.pickups) if (pk.kind === 'chest' || pk.kind === 'bigchest') items.push({ x: pk.x, y: pk.y, color: '#ffc21a', label: 'CHEST' });
     for (const e of this.enemies) if (e.alive && e.ai === 'thief') items.push({ x: e.x, y: e.y, color: '#ffd24a', label: 'THIEF', left: e.life / THIEF_LIFE, top: e.r + 26 });
     // 箱をくわえて逃げているリス（hazards5.js）

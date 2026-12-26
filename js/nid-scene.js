@@ -16,7 +16,7 @@ const ease = (k) => 1 - (1 - k) ** 3;
 
 // ---------------------------------------------------------------- 流す仕組み
 // key 見たことにする印、end 秒数、step(M, dt) 進める、draw(M, ctx, F) 描く（F：画面の大きさ W, H と、文字や絵の単位 u）、done(M) 終わったとき
-function play(g, e, key, end, { step, draw, done }) {
+export function play(g, e, key, end, { step, draw, done }) {
   const d = g.duel, p = g.player, home = { ...g.cam }, seen = !!save.seen[key], did = new Set();
   const M = { g, e, t: 0, sh: 0, P: [], home, once: (k, at, fn) => { if (M.t >= at && !did.has(k)) { did.add(k); if (!M.skip) fn(); } }, shake: (v) => { M.sh = Math.max(M.sh, v); } };
   g.projs.length = g.areas.length = g.ebullets.length = g.lasers.length = g.warns.length = 0;
@@ -63,7 +63,7 @@ function look(M, ctx, F, x, y, k) {
   g.fx.view = { x, y, w: g.viewW / 2 / k, h: g.viewH / 2 / k, z, ex, ey };
   view(g);
 }
-const gem = (ctx, g, x, y, k, a = 0) => { ctx.save(); ctx.translate(x, y); ctx.rotate(a); ctx.scale(k, k); const p = g.player; drawPlayer(ctx, { x: 0, y: 0, face: p.face, moving: false, hurtT: 0, r: p.r }, now(g), g.charId, k); ctx.restore(); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; };
+export const gem = (ctx, g, x, y, k, a = 0) => { ctx.save(); ctx.translate(x, y); ctx.rotate(a); ctx.scale(k, k); const p = g.player; drawPlayer(ctx, { x: 0, y: 0, face: p.face, moving: false, hurtT: 0, r: p.r }, now(g), g.charId, k); ctx.restore(); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; };
 const lum = (ctx, col, x, y, r, a = 1, sy = 1) => { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = a; ctx.drawImage(softSprite(col), x - r, y - r * sy, r * 2, r * 2 * sy); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; };
 const puff = (ctx, x, y, r, a, col = '#eef6ff') => { ctx.globalAlpha = a; ctx.drawImage(softSprite(col), x - r, y - r * 0.62, r * 2, r * 1.24); ctx.globalAlpha = 1; };
 // 粒：glow 光、plume 羽

@@ -1,0 +1,301 @@
+// =====================================================================
+//  赤い竜（第5章 STAGE 30。黙示録 12 章）：第 1 形態はゲヘナ・ドラゴンとして現れ、縦の STG のように撃つ（draco-stg.js）。
+//  体力が尽きると、光に包まれて七つの頭の赤い竜に変身し（draco-scene.js の rise）、第 2 形態になる。
+//  第 2 形態：天の縁から身を乗り出し、動かずに七つの頭と尾で攻める（技は draco-moves.js）。道中で奪った冠の頭は、冠がなく、技を使わない。
+//  決着：天からの光に打たれて地へ落ち、落とされた星が空へ帰る（draco-scene.js の hurl）。
+//  体力は 1 本を FORM で 2 つに分け、体力バーは形態ごとに満ちて見える（e.bar）。段は EDGE（0〜3 第 1 形態、4〜7 第 2 形態）
+//  e.nd.c いましている技、e.nd.lv 段、e.nd.clk その段の秒数、e.nd.H 頭の動き、e.nd.N 首の骨
+// =====================================================================
+import { TAU, rand, randi, pick } from './util.js';
+import { audio } from './audio.js';
+import { AI } from './enemies.js';
+import { bossPic } from './boss-art.js';
+import { enemySprite, softSprite, starSprite, bakedArt } from './render.js';
+import { hashRng } from './gimmick-kit.js';
+import { rubble } from './rubble.js';
+import { DRAGON, coinRain, descend, turn } from './duel.js';
+import { even, tube, flipFor } from './neck.js';
+import { HEADS, ORDER, neckOf, drawNeck, drawHead, drawWing, drawBody, tailLine, tailWid, spot, MOUTH, TOP } from './draco-body.js';
+import { SHOTS, stepStg, gehMouth } from './draco-stg.js';
+import { MOVES, stepMoves, warnMoves, overMoves, dropMoves, avoidMoves } from './draco-moves.js';
+import { rise, stepRise, drawRise, overRise, hurl, stepAfter, drawAfter, goneSky } from './draco-scene.js';
+
+const R0 = 48;
+// 形態の境目と、段の境目（体力の割合）、段ごとの最低の秒数（[ふつう, BOSS モード]。火力が高くても、技をひととおり見せる）
+export const FORM = 0.6;
+const EDGE = [0.9, 0.8, 0.7, FORM, 0.45, 0.3, 0.16, 0], MIN = [[10, 11, 11, 12, 11, 12, 12, 13], [4, 4, 4, 5, 5, 5, 5, 6]];
+// 的になる頭（HP を本体と共有する見えない的）と、その通り方
+const PARTS = [0, 3, 6], SOFT = 0.8, AWAY = 5000;
+// 技の順番（段ごとに 2 つ）：[次の技までの秒数, 技]
+const PLAN = [
+  [[1, 'rings'], [1, 'spray']], [[1, 'cross'], [1, 'flower']], [[1, 'snake'], [1, 'stars']], [[1, 'works'], [1, 'frenzy']],
+  [[0.9, 'organ'], [0.9, 'tail']], [[0.9, 'flood'], [0.9, 'river']], [[0.9, 'horns'], [0.9, 'crowns']], [[0.8, 'medley'], [0.8, 'wrath']],
+];
+export const RED = '#ff3a24', GOLD = '#ffd24a', EMBER = '#ff8a2a', INK = '#0c0306';
+export const now = (g) => g.clock + ((g.duel && g.duel.xt) || 0);
+export const smooth = (k) => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); };
+export const span = (t, a, b) => Math.max(0, Math.min(1, (t - a) / (b - a)));
+const stage = (left) => Math.max(0, EDGE.findIndex((x) => left >= x - 1e-6));
+const gate = (e) => { const lv = e.nd.lv; e.floor = Math.max(1, Math.round(e.maxHp * EDGE[lv])); e.over = 0; e.bar = lv < 4 ? [FORM, 1] : [0, FORM]; e.title = lv < 4 ? 'ゲヘナ・ドラゴン' : ''; };
+const scaleOf = (A) => Math.max(0.66, Math.min(1, (A.y1 - A.y0) / 980, (A.x1 - A.x0) / 560));
+// 第 2 形態：竜の体のまんなか・大きさ・自機が動く所
+export const frame = (g) => { const A = g.duel.arena, q = scaleOf(A); return { q, x: (A.x0 + A.x1) / 2, y: A.y0 + 262 * q, x0: A.x0, x1: A.x1, y0: A.y0 + 440 * q, y1: A.y1, w: A.x1 - A.x0, h: A.y1 - A.y0 - 440 * q }; };
+const lost = (g) => (g.rush ? new Set() : new Set((g.hazards.s && g.hazards.s.crowns) || []));
+
+function setup(g, e) {
+  const n = e.nd, A = g.duel.arena, q = scaleOf(A), F = frame(g);
+  n.lv = n.lv ?? 0;
+  Object.assign(n, { q, aw: A.W, ah: A.H, c: null, clk: 0, sw: 0, hurtT: 0, heads: n.heads || [], flap: 0, tw: 0, roar: 0, lift: 0, cut: n.cut || null, fx: [], stars: n.stars || heaven() });
+  n.lost = lost(g);
+  n.H = HEADS.map((h, i) => ({ ox: 0, oy: 0, oa: 0, k: 1, open: 0, on: 0, look: null, glow: 0, kick: 0, crown: !n.lost.has(i) }));
+  n.N = HEADS.map((h, i) => neckOf(i, F.x, F.y, q));
+  e.r = Math.round((n.lv < 4 ? R0 : 74) * q);
+  if (n.lv < 4) { n.hx = F.x; n.hy = A.y0 + 150 * q; } else place(g, e);
+  g.duel.core = n.lv < 4 ? 1 : 0;
+}
+// 第 2 形態の居場所（当たり判定の中心は胸）
+export function place(g, e) { const F = frame(g); e.x = F.x; e.y = F.y - 4 * F.q - (e.nd.lift || 0); }
+
+// ---------------------------------------------------------------- 毎コマ
+function step(g, e, dt) {
+  const n = e.nd, p = g.player, A = g.duel.arena;
+  if (n.mode !== 'roam') return;
+  if (!n.H) setup(g, e);
+  if (A.W !== n.aw || A.H !== n.ah) { n.q = scaleOf(A); n.aw = A.W; n.ah = A.H; e.r = Math.round((n.lv < 4 ? R0 : 74) * n.q); }
+  e.air = true; n.z = 1; e.vx = e.vy = 0;
+  const down = e.breakT > 0;
+  n.clk += down || n.cut ? 0 : dt;
+  n.hurtT = Math.max(0, n.hurtT - dt); n.roar = Math.max(0, n.roar - dt * 1.1);
+  if (n.cut) { stepRise(g, e, dt); return; }
+  if (n.lv < 4) stepOne(g, e, dt, down); else stepTwo(g, e, dt, down);
+  // 段の境目：最低の秒数を過ぎてから進む
+  if (e.hp <= e.floor && n.clk > MIN[g.rush ? 1 : 0][n.lv] && !down && !n.lift) {
+    if (n.lv === 3) rise(g, e); else if (n.lv === 7) hurl(g, e); else fall(g, e, n.lv + 1);
+  }
+  void p;
+}
+// 第 1 形態：左右へゆっくり往復する
+function stepOne(g, e, dt, down) {
+  const n = e.nd, A = g.duel.arena, cx = (A.x0 + A.x1) / 2, w = A.x1 - A.x0;
+  if (!down) n.sw += dt * (n.c && n.c.k === 'snake' ? 0.3 : 0.62);
+  const x = cx + Math.sin(n.sw) * w * 0.25, y = A.y0 + (150 + 9 * Math.sin(n.sw * 2.7)) * n.q, k = Math.min(1, dt * 3);
+  e.x += (x - e.x) * k; e.y += (y - e.y) * k;
+  n.vx = x - e.x;
+  stepStg(g, e, dt);
+}
+// 第 2 形態：首がゆらぎ、狙う所があればそちらを向く
+export function sway(g, e, dt) {
+  const n = e.nd, F = frame(g), T = now(g), down = e.breakT > 0, r = 1 - Math.exp(-dt * 7);
+  n.flap = Math.sin(T * 1.5) * 0.55 + (n.beat || 0);
+  n.beat = (n.beat || 0) * Math.exp(-dt * 3);
+  n.tw += ((n.tg || 0) - n.tw) * (1 - Math.exp(-dt * 4));
+  for (let i = 0; i < 7; i++) {
+    const h = n.H[i], S = HEADS[i], sg = S.h[0] < 0 ? -1 : 1;
+    let oa = Math.sin(T * 0.9 + i * 1.3) * 0.05, ox = Math.sin(T * 1.05 + i * 1.7) * 5, oy = Math.cos(T * 0.85 + i * 2.1) * 6;
+    if (h.look && !S.face) { const m = n.N[i][n.N[i].length - 1], to = Math.atan2(h.look[1] - m[1], h.look[0] - m[0]); oa += Math.max(-1.15, Math.min(1.15, turn(to, S.a))); }
+    if (S.face && h.look) ox += Math.max(-1, Math.min(1, (h.look[0] - F.x) / 200)) * 16;
+    if (down) { oy += 46 + 8 * Math.sin(T * 2 + i); oa += sg * 0.4; }
+    // 冠を奪われた頭は、うなだれている
+    if (n.lost.has(i)) { oy += 20; oa += S.face ? 0 : sg * 0.3; }
+    h.ox += (ox * F.q - h.ox) * r; h.oy += (oy * F.q - h.oy) * r; h.oa += (oa - h.oa) * r;
+    h.kick *= Math.exp(-dt * 6);
+    h.open += ((h.on > 0 || n.roar > 0.25 ? 1 : 0) - h.open) * (1 - Math.exp(-dt * 16));
+    h.on = Math.max(0, h.on - dt); h.glow = Math.max(0, h.glow - dt * 1.6);
+    n.N[i] = neckOf(i, F.x, F.y - n.lift, F.q, { ox: h.ox - sg * h.kick * 18, oy: h.oy - h.kick * 26, oa: h.oa, k: h.k });
+  }
+  for (const s of n.stars) { if (s.on < 1 && !s.off) s.on = Math.min(1, s.on + dt * 0.7); if (s.off > 0) s.off = Math.max(0, s.off - dt); }
+}
+function stepTwo(g, e, dt, down) {
+  const n = e.nd, p = g.player, F = frame(g);
+  sway(g, e, dt); place(g, e);
+  // 竜のいる天へは上がれない
+  if (p.y < F.y0 - 24) p.y = F.y0 - 24;
+  stepMoves(g, e, dt);
+  stepAfter(g, e, dt);
+  // 的：頭。技で空へ上がっている間は当たらない
+  while (n.heads.length < PARTS.length) { const t = g.spawnEnemy('dracopart', e.x, e.y); Object.assign(t, { shareTo: e, shareMul: SOFT, hp: 1e12, maxHp: 1e12, dmg: 0, air: true, asleep: true }); n.heads.push(t); }
+  e.asleep = n.lift > 160;
+  n.heads.forEach((h, i) => { const on = !e.asleep, [x, y] = headAt(n, PARTS[i]); h.asleep = !on; h.x = on ? x : e.x; h.y = on ? y : e.y - AWAY; });
+  void down;
+}
+AI.dracopart = (g, e, dt, dist, mv) => { mv.spd = 0; e.vx = e.vy = 0; if (!e.shareTo || !e.shareTo.alive) e.alive = false; };
+// 頭 i の口・冠の場所と、頭のまんなか
+export const mouthOf = (n, i) => spot(i, n.N[i], n.q, MOUTH, { oa: n.H[i].oa });
+export const topOf = (n, i) => spot(i, n.N[i], n.q, TOP, { oa: n.H[i].oa });
+const headAt = (n, i) => { const [a, b] = mouthOf(n, i), [c, d] = topOf(n, i); return [(a + c) / 2, (b + d) / 2]; };
+
+AI.draco = (g, e, dt, dist, mv) => {
+  const n = e.nd, A = g.duel && g.duel.arena;
+  mv.spd = 0;
+  if (!n || !A || n.mode === 'cine') return;
+  // BOSS モードで次に来るとき：ゲヘナ・ドラゴンとして空から降りてくる
+  if (n.mode === 'air') { if (descend(g, e, dt, '#ffb84a')) begin(e, 0); return; }
+  if (!n.H || n.cut) return;
+  n.hold = Math.max(0, (n.hold || 0) - dt);
+  if (n.hold > 0) return;
+  const CAST = n.lv < 4 ? SHOTS : MOVES;
+  if (n.c) {
+    n.c.t += dt;
+    // 区切りまで削れて最低の秒数も過ぎたら、いましている弾幕は切り上げる
+    const cutIt = n.lv < 4 && e.hp <= e.floor && n.clk > MIN[g.rush ? 1 : 0][n.lv];
+    if (n.c.t >= 0 && (cutIt || CAST[n.c.k](g, e, n.c, dt))) n.c = null;
+    return;
+  }
+  n.cd -= dt;
+  if (n.cd > 0) return;
+  if (e.hp <= e.floor && n.clk > MIN[g.rush ? 1 : 0][n.lv]) return;
+  const plan = PLAN[n.lv], [cd, k] = plan[n.i++ % plan.length];
+  n.cd = cd;
+  // 第 1 形態は、撃つ前に口が光る（t が負の間は溜め）
+  n.c = { k, t: n.lv < 4 ? -0.6 : 0, i: 0 };
+  if (n.lv < 4) { const right = g.player.x > e.x + 30; e.faceTo = e.face = right ? -1 : 1; }
+};
+export function begin(e, lv) {
+  setRed(lv > 3);
+  Object.assign(e.nd, { lv, i: 0, c: null, hold: 0, heads: e.nd.heads || [], H: null, z: 1, lift: 0, cut: null });
+  e.air = true; e.holdFace = true; e.faceTo = e.face = 1; e.sprFrame = 0;
+  gate(e);
+}
+// ブレイク：していた技をやめる（空へ上がっている間は、降りてくるまで続ける）
+function stop(e) {
+  const n = e.nd;
+  if (!n.H || n.cut || n.lift > 0) return;
+  n.c = null;
+  dropMoves(e);
+}
+// 同じ形態の中で段が進む。第 2 形態では、冠が 1 つか 2 つ落ちる
+function fall(g, e, lv) {
+  const n = e.nd;
+  n.c = null; dropMoves(e);
+  Object.assign(n, { lv, i: randi(0, 1), hold: lv < 4 ? 1.2 : 1.7, cd: 0.2, roar: 1.4, clk: 0, beat: 1.2 });
+  if (lv === 7) n.i = 0;
+  gate(e); coinRain(g);
+  const x = e.x, y = lv < 4 ? g.duel.arena.y0 + 330 * n.q : frame(g).y0 + 30;
+  g.dropPickup('heart', x, y);
+  g.fx.ring(e.x, e.y, 16, 460, 0.8, EMBER, 12); g.fx.ring(e.x, e.y, 10, 230, 0.45, '#ffffff', 7);
+  g.fx.shake(20); g.hooks.haptic();
+  audio.roar(1);
+}
+
+// ---------------------------------------------------------------- 描く
+const V = { z: 1, ex: 0, ey: 0 };
+export const view = (g) => Object.assign(V, { z: g.fx.view.z, ex: g.fx.view.ex, ey: g.fx.view.ey });
+let I = null;
+export function imgs() {
+  const f = (t, k) => bossPic(t, k), J = { body: f('dracobody'), wing: f('dracowing'), back: f('draconeck', 0), belly: f('draconeck', 1), head: [0, 1, 2, 3].map((k) => f('dracohead', k)), face: [f('dracoface', 0), f('dracoface', 1)], crown: [0, 1, 2].map((k) => f('dracocrown', k)) };
+  I = J.body && J.wing && J.back && J.belly && J.head.every(Boolean) && J.face.every(Boolean) && J.crown.every(Boolean) ? J : null;
+  return I;
+}
+// 尾の先：金の穂先
+const tip = (z) => bakedArt('dracotip', 46, z, (x) => { const P = () => { x.beginPath(); x.moveTo(-24, -5); x.lineTo(-18, -17); x.quadraticCurveTo(8, -11, 40, 0); x.quadraticCurveTo(8, 11, -18, 17); x.lineTo(-24, 5); x.closePath(); }; x.lineJoin = 'round'; P(); x.lineWidth = 7; x.strokeStyle = '#0a0206'; x.stroke(); const G = x.createLinearGradient(0, -16, 0, 16); G.addColorStop(0, '#fff6d0'); G.addColorStop(0.35, '#ffc84a'); G.addColorStop(0.7, '#a86a12'); G.addColorStop(1, '#5a3406'); x.fillStyle = G; x.fill(); x.beginPath(); x.moveTo(-18, 0); x.lineTo(36, 0); x.lineWidth = 1.6; x.strokeStyle = '#fffbe6'; x.stroke(); });
+// 尾。line を渡すと、その形で描く（星を引き落とすとき）
+export function drawTail(ctx, g, n, x, y, line) {
+  const q = n.q, L = even(line || tailLine(x, y, q, now(g), n.tw), 9 * q), m = L.length - 1, e = L[m], c = tip(g.zoom * g.dpr), s = c.half * 1.1 * q;
+  if (m < 3) return;
+  tube(ctx, L, I.back, tailWid(q), V, { step: 9 * q, flip: flipFor(L[m >> 1][2]) });
+  ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.7; ctx.drawImage(softSprite(EMBER), e[0] - 46 * q, e[1] - 46 * q, 92 * q, 92 * q); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+  ctx.save(); ctx.translate(e[0], e[1]); ctx.rotate(e[2]); ctx.drawImage(c, -s + 14 * q, -s, s * 2, s * 2); ctx.restore();
+}
+// 赤い竜の全身。o.wing 翼の開き・o.al 濃さ
+export function drawDraco(ctx, g, e, o = {}) {
+  const n = e.nd, F = frame(g), q = F.q, x = F.x, y = F.y - n.lift;
+  if (!imgs()) return;
+  const wk = o.wing ?? 1, dy = Math.sin(now(g) * 1.5) * 4 * q;
+  if (o.only !== 'body') for (const s of [-1, 1]) drawWing(ctx, I, x, y + dy, q * (o.ws || 1), s, n.flap, wk);
+  if (!o.noTail && o.only !== 'body') drawTail(ctx, g, n, x, y + dy, n.tl);
+  if (o.only === 'wings') return;
+  const neck = (i) => { if (n.H[i].k > 0.04) drawNeck(ctx, I, i, n.N[i], q, V); }, head = (i) => { const h = n.H[i]; if (h.k <= 0.04) return; drawHead(ctx, I, i, n.N[i], q, V, { open: h.open > 0.5, oa: h.oa, crown: h.crown, sc: 0.3 + 0.7 * Math.min(1, h.k * 1.6) }); headGlow(ctx, n, i); };
+  for (const i of ORDER) { neck(i); head(i); }
+  neck(3);
+  drawBody(ctx, I, x, y + dy * 0.4, q);
+  head(3);
+}
+// 口にたまる光
+function headGlow(ctx, n, i) {
+  const h = n.H[i], k = h.glow;
+  if (k <= 0.02) return;
+  const [x, y] = mouthOf(n, i), R = (26 + 44 * k) * n.q;
+  ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = Math.min(1, 0.4 + 0.6 * k);
+  ctx.drawImage(softSprite(h.col || EMBER), x - R, y - R, R * 2, R * 2);
+  const s = R * 0.6; ctx.drawImage(starSprite('#ffffff'), x - s, y - s, s * 2, s * 2);
+  ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+}
+// ---- 天：星空。星は 3 つの列（x の 3 分の 1 ごと）に分かれ、尾で引き落とされると消える
+function heaven() { const r = hashRng(30, 12, 3), L = []; for (let i = 0; i < 150; i++) { const u = r(), v = r() ** 1.15, big = r(); L.push({ u, v, s: big > 0.94 ? 2.6 : big > 0.72 ? 1.7 : 1.05, c: pick(['#ffffff', '#ffe6b0', '#ffb8a0', '#cfe0ff']), ph: r() * TAU, k: Math.min(2, Math.floor(u * 3)), on: 1, off: 0 }); } return L; }
+// k：0 で地上のまま、1 で星空。床の上に重ねる
+export function drawHeaven(ctx, g, n, k = 1) {
+  if (k <= 0) return;
+  const C = g.cam || g.player, A = g.duel.arena, w = g.viewW + 80, h = g.viewH + 80, x0 = C.x - w / 2, y0 = C.y - h / 2, F = frame(g), T = now(g);
+  const G = ctx.createLinearGradient(0, y0, 0, y0 + h); G.addColorStop(0, `rgba(10,4,26,${0.96 * k})`); G.addColorStop(0.34, `rgba(44,6,30,${0.95 * k})`); G.addColorStop(0.56, `rgba(58,10,18,${0.92 * k})`); G.addColorStop(1, `rgba(18,6,8,${0.92 * k})`);
+  ctx.fillStyle = G; ctx.fillRect(x0 - 400, y0 - 500, w + 800, h + 1000);
+  // 赤い星雲
+  ctx.globalCompositeOperation = 'lighter';
+  for (const [u, v, R, c, a] of [[0.5, 0.2, 420, '#c81a14', 0.42], [0.12, 0.3, 260, '#7a1a5a', 0.4], [0.88, 0.26, 280, '#8a1420', 0.4], [0.3, 0.06, 240, '#3a1a7a', 0.45], [0.74, 0.05, 220, '#5a1a6a', 0.4]]) { ctx.globalAlpha = a * k * (0.85 + 0.15 * Math.sin(T * 0.7 + u * 9)); ctx.drawImage(softSprite(c), A.x0 + u * F.w - R, A.y0 + v * (A.y1 - A.y0) - R * 0.62, R * 2, R * 1.24); }
+  // 星
+  for (const s of n.stars) { if (s.on <= 0.02) continue; const x = x0 + s.u * w, y = y0 + s.v * h * 0.46, a = k * s.on * (0.55 + 0.45 * Math.sin(T * 1.7 + s.ph)); ctx.globalAlpha = a; const R = s.s * 3.4; ctx.drawImage(starSprite(s.c), x - R, y - R, R * 2, R * 2); }
+  ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+  // 地：焼けた大地のひび
+  const r = hashRng(7, 30, 5); ctx.lineCap = ctx.lineJoin = 'round';
+  for (let i = 0; i < 11; i++) { let x = A.x0 + r() * F.w, y = F.y0 + 40 + r() * (A.y1 - F.y0 - 40), a = r() * TAU; ctx.beginPath(); ctx.moveTo(x, y); for (let j = 0; j < 5; j++) { a += (r() - 0.5) * 1.5; x += Math.cos(a) * 26; y += Math.sin(a) * 20; ctx.lineTo(x, y); } const f = 0.5 + 0.5 * Math.sin(T * 1.3 + i * 1.9); ctx.strokeStyle = `rgba(255,90,20,${0.13 * k * (0.5 + f)})`; ctx.lineWidth = 8; ctx.stroke(); ctx.strokeStyle = `rgba(0,0,0,${0.5 * k})`; ctx.lineWidth = 3.4; ctx.stroke(); ctx.strokeStyle = `rgba(255,150,60,${0.4 * k * f})`; ctx.lineWidth = 1.2; ctx.stroke(); }
+}
+// 竜の足もとの、赤い雲海
+export function drawClouds(ctx, g, k = 1, front = false) {
+  if (k <= 0) return;
+  const F = frame(g), T = now(g), y = F.y + 158 * F.q;
+  for (let i = 0; i < (front ? 9 : 13); i++) { const u = (i + 0.5) / (front ? 9 : 13), x = F.x0 - 40 + u * (F.w + 80) + Math.sin(T * 0.4 + i * 1.9) * 16, R = (front ? 74 : 92) * (0.8 + 0.4 * Math.sin(i * 2.7) ** 2), yy = y + (front ? 34 : 6) + Math.sin(T * 0.6 + i * 2.3) * 7; ctx.globalAlpha = k * (front ? 0.62 : 0.8); ctx.drawImage(softSprite(i % 3 ? '#4a0c1e' : '#7a1622'), x - R * 1.5, yy - R * 0.5, R * 3, R); }
+  ctx.globalAlpha = 1;
+}
+function under(ctx, g, e) {
+  const n = e.nd;
+  if (!n.H) return;
+  view(g);
+  if (n.cut) { drawHeaven(ctx, g, n, n.cut.sky || 0); return; }
+  if (n.lv > 3) { drawHeaven(ctx, g, n); drawClouds(ctx, g); }
+}
+function warnDraw(ctx, e, w, g) {
+  const n = e.nd;
+  if (g.duel.cine || n.mode !== 'roam') return;
+  if (!n.H) setup(g, e);
+  view(g);
+  if (n.cut) { drawRise(ctx, g, e); return; }
+  if (n.lv < 4) { drawGehenna(ctx, g, e); return; }
+  warnMoves(ctx, g, e, w, 0);
+  drawDraco(ctx, g, e);
+  drawClouds(ctx, g, 1, true);
+  warnMoves(ctx, g, e, w, 1);
+}
+// 第 1 形態の姿：ゲヘナ・ドラゴンの絵。撃つ前は口に光がたまる
+export function drawGehenna(ctx, g, e, o = {}) {
+  const n = e.nd, spr = enemySprite('gehenna', e.r, 0), b = spr.box, T = now(g), y = e.y - (o.up || 0);
+  ctx.fillStyle = `rgba(0,0,0,${0.4 * (o.al ?? 1)})`; ctx.beginPath(); ctx.ellipse(e.x, y + e.r * 1.62, e.r * 1.75, e.r * 0.4, 0, 0, TAU); ctx.fill();
+  ctx.save(); ctx.globalAlpha = o.al ?? 1; ctx.translate(e.x, y + Math.sin(T * 2.2) * 2.4); ctx.rotate(Math.max(-0.07, Math.min(0.07, (n.vx || 0) * 0.0016)) + (o.tilt || 0)); ctx.scale((e.faceTo || 1) * (o.sc || 1), o.sc || 1); ctx.drawImage(spr, b[0], b[1], b[2], b[3]); ctx.restore(); ctx.globalAlpha = 1;
+  if (o.still) return;
+  const c = n.c, k = c && c.t < 0 ? 1 + c.t / 0.6 : 0;
+  if (k > 0) { const [x, my] = gehMouth(e), R = 18 + 52 * k; ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.35 + 0.65 * k; ctx.drawImage(softSprite(EMBER), x - R, my - R, R * 2, R * 2); const s = R * 0.7; ctx.drawImage(starSprite('#ffffff'), x - s, my - s, s * 2, s * 2); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
+}
+// 自機より上
+function over(ctx, g, e) {
+  const n = e.nd;
+  if (!n.H) return;
+  if (n.cut) { overRise(ctx, g, e); return; }
+  if (n.lv > 3) overMoves(ctx, g, e);
+}
+
+DRAGON.draco = {
+  // 第 1 形態は、登場の場面も影も、ゲヘナ・ドラゴンの姿
+  look: 'gehenna', title: 'ゲヘナ・ドラゴン',
+  glow: '#ff8a3d', stage, begin, fall, stop, step, under, over, warn: warnDraw, after: drawAfter,
+  get floor() { return ['196,112,36', '120,44,10']; },
+  get wall() { return red ? ['#d8141e', '#ff8a5a', '#ffd0b0'] : ['#ff5a1f', '#ffc04a', '#ffdf9a']; },
+  get fire() { return dimmed ? 0.18 : red ? 0.8 : 1; },
+  mouth: (e) => (e.nd && e.nd.H && e.nd.lv > 3 ? mouthOf(e.nd, 3) : gehMouth(e)),
+  decor: (z, v) => rubble('stone', z, v, 1), gone: goneSky,
+  die(g, e) { const c = e.nd.cut; if (c && c.off) c.off(); g.duel.hush = g.duel.cut = false; g.duel.core = 0; audio.clink(1); },
+  avoid(g, side, v) { const e = g.boss, n = e.nd; if (n.H && n.lv > 3) avoidMoves(g, e, side, v); else if (n.H) { const A = g.duel.arena, p = g.player; if (p.y < A.y0 + 460 * n.q) v[1] += 0.12; } },
+};
+// 囲いの炎の色：変身してからは赤
+let red = false;
+export const setRed = (v) => { red = v; dimmed = false; };
+// 変身の間は、炎も暗くする
+let dimmed = false;
+export const setDim = (v) => { dimmed = v; };

@@ -92,9 +92,17 @@ export const BOSS_ART = {
   nidwing: { n: 2, c: [0.5, 0.5], k: 1, raw: true },
   nideagle: { n: 2, c: [0.5, 0.5], k: 1, raw: true },
   nidroot: { n: 3, c: [0.5, 0.5], k: 1, raw: true },
+  // 赤い竜：全身（図鑑・影）と、js/draco-body.js が組み立てる部品
+  draco: { n: 1, c: [0.49, 0.6], k: 1.5, raw: true },
+  dracobody: { n: 1, c: [0.5, 0.5], k: 1, raw: true },
+  dracowing: { n: 1, c: [0.5, 0.5], k: 1, raw: true },
+  draconeck: { n: 2, c: [0.5, 0.5], k: 1, raw: true },
+  dracohead: { n: 4, c: [0.5, 0.5], k: 1, raw: true },
+  dracoface: { n: 2, c: [0.5, 0.5], k: 1, raw: true },
+  dracocrown: { n: 3, c: [0.5, 0.5], k: 1, raw: true },
 };
 // ボスが途中で出す仲間のうち、描き込んだ絵を持つもの。ボスと一緒にランの始めに読み込む（書き忘れると、出てきたとき enemy-art の絵のままになる）
-export const BOSS_MATES = { bufo: ['aquila'], worm: ['wormseg'], azathoth: ['piper'], zmey: ['zmeyhead'], peluda: ['peludaball', 'peludatail'], fafnir: ['fafnircrawl'], ladon: ['ladonneck', 'ladonhead'], orochi: ['orochineck', 'orochihead', 'orochiface'], nidhogg: ['nidbody', 'nidhead', 'nidface', 'nidwing', 'nideagle', 'nidroot'] };
+export const BOSS_MATES = { bufo: ['aquila'], worm: ['wormseg'], azathoth: ['piper'], zmey: ['zmeyhead'], peluda: ['peludaball', 'peludatail'], fafnir: ['fafnircrawl'], ladon: ['ladonneck', 'ladonhead'], orochi: ['orochineck', 'orochihead', 'orochiface'], nidhogg: ['nidbody', 'nidhead', 'nidface', 'nidwing', 'nideagle', 'nidroot'], draco: ['gehenna', 'dracobody', 'dracowing', 'draconeck', 'dracohead', 'dracoface', 'dracocrown'] };
 const file = (type, f) => `img/bosses/${type}${BOSS_ART[type].n > 1 ? '_' + f : ''}.webp`;
 export const bossFrames = (type) => (BOSS_ART[type] ? BOSS_ART[type].n : 0);
 export const bossFrame = (type, frame) => Math.max(0, Math.min(frame, BOSS_ART[type].n - 1));

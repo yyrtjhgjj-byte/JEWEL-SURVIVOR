@@ -2283,7 +2283,7 @@ export function hud(g) {
   } else H.combo.classList.add('hidden');
   lastCombo = g.combo;
   if (g.boss && g.boss.alive) {
-    H.bossFill.style.transform = `scaleX(${Math.max(0, g.boss.ai === 'ouroboros' ? formHp(g.boss) : g.boss.hp / g.boss.maxHp)})`;
+    H.bossFill.style.transform = `scaleX(${Math.max(0, g.boss.ai === 'ouroboros' ? formHp(g.boss) : g.boss.bar ? Math.min(1, ((g.boss.hp / g.boss.maxHp - g.boss.bar[0]) / (g.boss.bar[1] - g.boss.bar[0])) * (g.boss.barK ?? 1)) : g.boss.hp / g.boss.maxHp)})`;
     // ブレイクゲージ：ブレイク中は残り時間、それ以外はたまり具合。近くで戦っていると明るくなる
     const b = g.boss;
     H.bossBreak.style.transform = `scaleX(${b.breakT > 0 ? b.breakT / BREAK_TIME : Math.min(1, b.breakG || 0)})`;
@@ -2296,7 +2296,8 @@ export function bossBar(e) {
   H.boss.classList.remove('hidden');
   H.boss.classList.toggle('quarter', e.type === 'orochi');
   H.boss.classList.toggle('half', e.type === 'nidhogg');
-  H.bossName.textContent = ENEMIES[e.type].name;
+  H.boss.classList.toggle('fourth', e.type === 'draco');
+  H.bossName.textContent = e.title || ENEMIES[e.type].name;
 }
 // 一対一（duel.js）：場面の間（cine）は計器をしまい、戦いの間（fight）は要らない数字を出さない
 export function duelHud(k) {

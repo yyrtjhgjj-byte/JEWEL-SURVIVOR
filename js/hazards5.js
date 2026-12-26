@@ -12,7 +12,7 @@ import { CURSE } from './fafnir.js';
 import { reach, lane, drawNeck } from './ladon.js';
 import { SAKE, strike } from './orochi.js';
 import { ALLY } from './nidhogg.js';
-import { DRAGON, heap, drawShadow, wing, turn } from './duel.js';
+import { DRAGON, heap, drawShadow, wing, turn, skin } from './duel.js';
 import { rubble, dust, gold } from './rubble.js';
 import { tutStart, tutStep, tutDraw } from './nest-tut.js';
 
@@ -660,7 +660,7 @@ const NEST = {
     const g = h.g, p = g.player, s = h.s;
     if (s.fly) {
       const f = s.fly, k = f.t / f.T, L = g.viewW + 620, d = (k - 0.5) * L;
-      drawShadow(ctx, g.stage.finalBoss, p.x + Math.cos(f.a) * d - Math.sin(f.a) * f.off, p.y + Math.sin(f.a) * d + Math.cos(f.a) * f.off, 430, f.a, 0.72);
+      drawShadow(ctx, skin(g.stage.finalBoss), p.x + Math.cos(f.a) * d - Math.sin(f.a) * f.off, p.y + Math.sin(f.a) * d + Math.cos(f.a) * f.off, 430, f.a, 0.72);
     }
   },
   // 瓦礫と金貨の山は、自機の攻撃に埋もれないよう、攻撃の上・敵の下に描く
