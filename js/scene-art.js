@@ -3,7 +3,7 @@
 // =====================================================================
 import { iconBegin } from './render.js';
 import { TAU } from './util.js';
-import { paintGoldBox } from './gimmick-kit.js';
+import { paintGoldBox, paintTaru } from './gimmick-kit.js';
 
 const W = 360, H = 130, K = 2;
 const cache = new Map();
@@ -982,6 +982,74 @@ const SCENES = {
     ctx.restore();
     // 手前の草
     for (let i = 0; i < 90; i++) { const x = 196 + R() * 170, h = 5 + R() * 11, t = (R() - 0.5) * 7, y = 118 + R() * 14; ctx.strokeStyle = ['#0f3c34', '#1c5a48', '#08221e'][i % 3]; ctx.lineWidth = 1.1; ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(x + t * 0.3, y - h * 0.6, x + t, y - h); ctx.stroke(); }
+  },
+  // 八岐の大蛇：八重の雲がたなびく出雲の夕暮れ。山のような八つ首の影の下から、赤く染まった河が流れる。手前に鳥居と、待ち受ける酒樽
+  izumo(ctx, R) {
+    ctx.fillStyle = lin(ctx, 0, 0, 0, 96, [[0, '#0a0612'], [0.42, '#3c1020'], [0.78, '#b43a24'], [1, '#ffa45e']]); ctx.fillRect(0, 0, W, 96);
+    dots(ctx, R, 26, '#ffe0d0', 1, 40);
+    glow(ctx, 262, 74, 150, 'rgba(255,120,60,0.6)');
+    // 遠い山
+    ridge(ctx, R, 78, 20, 13, 12, '#4a1620'); ridge(ctx, R, 88, 14, 11, 9, '#260a12');
+    // 八雲：下の縁だけ夕日に光る、横にたなびく雲
+    for (const [x, y, w, h] of [[30, 20, 92, 5], [120, 13, 74, 4], [66, 38, 84, 5.5], [168, 30, 66, 4.5], [14, 56, 64, 5], [126, 52, 70, 5], [334, 22, 60, 4.6], [196, 66, 60, 4.4]]) {
+      ctx.beginPath(); ctx.moveTo(x - w / 2, y); for (let i = 0; i <= 6; i++) { const u = i / 6, r = h * (0.8 + 0.7 * Math.sin(u * Math.PI) + 0.4 * R()); ctx.arc(x - w / 2 + u * w, y - r * 0.4, r, Math.PI, 0); } ctx.lineTo(x + w / 2 + h, y + 1.4); ctx.lineTo(x - w / 2 - h, y + 1.4); ctx.closePath();
+      ctx.fillStyle = lin(ctx, 0, y - h * 2, 0, y + 2, [[0, 'rgba(60,20,40,0.85)'], [0.7, 'rgba(150,50,46,0.85)'], [1, 'rgba(255,176,120,0.95)']]); ctx.fill();
+    }
+    // 岸
+    ctx.fillStyle = lin(ctx, 0, 90, 0, H, [[0, '#2a0c10'], [1, '#0a0305']]); ctx.beginPath(); ctx.moveTo(0, H); ctx.lineTo(0, 98); for (let x = 0; x <= W; x += 8) ctx.lineTo(x, 97 - 4 * Math.sin(x * 0.03) - 2 * R()); ctx.lineTo(W, H); ctx.closePath(); ctx.fill();
+    // 赤い河：影の下から手前へ蛇行する
+    const mid = (t) => 262 - 128 * t ** 1.15 + 20 * Math.sin(t * 5.4), wid = (t) => 13 + 50 * t ** 1.3;
+    ctx.beginPath(); for (let i = 0; i <= 20; i++) { const t = i / 20; ctx.lineTo(mid(t) - wid(t), 98 + 34 * t); } for (let i = 20; i >= 0; i--) { const t = i / 20; ctx.lineTo(mid(t) + wid(t), 98 + 34 * t); } ctx.closePath();
+    ctx.fillStyle = lin(ctx, 0, 98, 0, H, [[0, '#ff8a5a'], [0.35, '#d8301c'], [1, '#5a0a0c']]); ctx.fill(); ctx.save(); ctx.clip();
+    for (let i = 0; i < 46; i++) { const t = R(), q = (R() - 0.5) * 1.8, l = 3 + 10 * t, x = mid(t) + q * wid(t), y = 98 + 34 * t; ctx.strokeStyle = i % 3 ? 'rgba(255,190,150,0.65)' : 'rgba(60,4,6,0.7)'; ctx.lineWidth = 0.8 + t; ctx.beginPath(); ctx.moveTo(x - l, y); ctx.quadraticCurveTo(x - l * 0.4, y + 1.6 + t, x, y); ctx.quadraticCurveTo(x + l * 0.4, y + 1.6 + t, x + l, y); ctx.stroke(); }
+    ctx.restore();
+    // 八つ首の影。奥の 5 本は頭をもたげ、手前の 3 本は酒樽へ頭を下げる
+    const EDGE = 'rgba(214,132,92,0.9)', ink = lin(ctx, 0, 0, 0, 118, [[0, '#2c0d16'], [0.5, '#170709'], [1, '#080203']]);
+    const shape = (w = 1.7) => { ctx.closePath(); ctx.lineJoin = 'round'; ctx.lineWidth = w; ctx.strokeStyle = EDGE; ctx.stroke(); ctx.fillStyle = ink; ctx.fill(); };
+    // 首 1 本：[根もと, 曲がり 2 つ, 頭の付け根]、太さ、頭の大きさ、頭の傾き、向き（1 左・-1 右）
+    const neck = (Q, w0, w1, k, tilt, dir) => {
+      const A = [], B = [], at = (t, q) => { const u = 1 - t; return u * u * u * Q[q] + 3 * u * u * t * Q[q + 2] + 3 * u * t * t * Q[q + 4] + t * t * t * Q[q + 6]; };
+      for (let i = 0; i <= 22; i++) { const t = i / 22, x = at(t, 0), y = at(t, 1), dx = at(Math.min(1, t + 0.02), 0) - at(Math.max(0, t - 0.02), 0), dy = at(Math.min(1, t + 0.02), 1) - at(Math.max(0, t - 0.02), 1), l = Math.hypot(dx, dy) || 1, w = w0 + (w1 - w0) * t; A.push([x - (dy / l) * w, y + (dx / l) * w]); B.unshift([x + (dy / l) * w, y - (dx / l) * w]); }
+      // 縁は両わきだけ（根もとは、とぐろに隠れる）
+      ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.lineWidth = 1.7; ctx.strokeStyle = EDGE; for (const M of [A, B]) { ctx.beginPath(); for (const [x, y] of M) ctx.lineTo(x, y); ctx.stroke(); }
+      ctx.beginPath(); for (const [x, y] of [...A, ...B]) ctx.lineTo(x, y); ctx.closePath(); ctx.fillStyle = ink; ctx.fill();
+      // 背のひれ
+      if (tilt > -0.9) { ctx.fillStyle = EDGE; const M = dir > 0 ? B : A; for (let i = 3; i < 20; i += 2) { const [x, y] = M[i], [u, v] = M[i + 1], t = dir > 0 ? 1 - i / 22 : i / 22, ox = at(t, 0), oy = at(t, 1); ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(u, v); ctx.lineTo((x + u) / 2 + (x - ox) * 0.55, (y + v) / 2 + (y - oy) * 0.55); ctx.fill(); } }
+      // 頭（横顔）
+      ctx.save(); ctx.translate(Q[6], Q[7]); ctx.scale(dir * k, k); ctx.rotate(tilt);
+      ctx.beginPath(); for (const [x, y] of [[0.26, -0.24], [0.36, -0.44], [0.1, -0.38], [0.52, -0.98], [-0.08, -0.46], [0.22, -1.02], [-0.24, -0.42], [-0.44, -0.3], [-0.66, -0.2], [-0.84, -0.28], [-1.02, -0.14], [-1.02, 0.02], [-0.9, 0.05], [-0.86, 0.16], [-0.78, 0.04], [-0.42, 0.08], [-0.34, 0.16], [-0.62, 0.24], [-0.84, 0.3], [-0.7, 0.42], [-0.36, 0.44], [-0.22, 0.66], [-0.1, 0.42], [0.08, 0.6], [0.16, 0.34], [0.3, 0.24]]) ctx.lineTo(x, y);
+      shape(1.7 / k);
+      glow(ctx, -0.34, -0.16, 0.62, 'rgba(255,60,20,1)'); ctx.fillStyle = '#fff0c0'; ctx.beginPath(); ctx.ellipse(-0.34, -0.17, 0.13, 0.08, 0.2, 0, TAU); ctx.fill();
+      // ひげ
+      ctx.lineWidth = 1 / k; ctx.strokeStyle = EDGE; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(-0.92, -0.04); ctx.quadraticCurveTo(-1.36, 0.1, -1.2, 0.52); ctx.stroke();
+      ctx.restore();
+    };
+    // 奥の尾
+    ctx.lineCap = 'round'; for (const [x0, y0, x1, y1, x2, y2] of [[216, 82, 186, 78, 184, 50], [322, 82, 354, 80, 356, 48], [300, 70, 330, 40, 322, 12], [236, 70, 208, 36, 214, 8]]) for (const [w, c] of [[6.6, '#c0744e'], [4.8, '#1a070c']]) { ctx.lineWidth = w; ctx.strokeStyle = c; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.quadraticCurveTo(x1, y1, x2, y2); ctx.stroke(); }
+    // 背の杉
+    const cedar = (x, y, h) => { ctx.beginPath(); ctx.moveTo(x, y - h); for (const d of [1, -1]) for (let i = 0; i < 4; i++) { const u = d > 0 ? (i + 1) / 4 : 1 - i / 4, w = h * 0.24 * u; if (d > 0) { ctx.lineTo(x + w, y - h + h * u); ctx.lineTo(x + w * 0.55, y - h + h * u - 1); } else { ctx.lineTo(x - w * 0.55, y - h + h * u - 1); ctx.lineTo(x - w, y - h + h * u); } } ctx.lineTo(x, y - h); shape(1.4); };
+    neck([254, 74, 250, 34, 262, 14, 240, 20], 7, 5.4, 15, 0.05, 1);
+    neck([286, 74, 288, 38, 276, 16, 300, 18], 7, 5.4, 15, 0.05, -1);
+    for (const [x, h] of [[246, 24], [258, 32], [270, 38], [281, 30], [292, 24]]) cedar(x, 74, h);
+    // とぐろの山
+    ctx.beginPath(); ctx.moveTo(212, 104); ctx.bezierCurveTo(208, 78, 240, 62, 269, 62); ctx.bezierCurveTo(300, 62, 332, 78, 327, 104); shape();
+    for (const [y, r] of [[78, 44], [90, 54]]) { ctx.lineWidth = 1.2; ctx.strokeStyle = 'rgba(255,176,124,0.45)'; ctx.beginPath(); ctx.ellipse(269, y, r, 11, 0, 0.12 * Math.PI, 0.88 * Math.PI); ctx.stroke(); }
+    neck([236, 84, 220, 52, 226, 40, 208, 50], 8, 6, 17, -0.02, 1);
+    neck([304, 84, 320, 48, 308, 34, 328, 46], 8, 6, 17, -0.02, -1);
+    for (const [x, y, h] of [[222, 88, 15], [318, 88, 16]]) cedar(x, y, h);
+    neck([270, 86, 276, 50, 262, 38, 252, 58], 8.4, 6.2, 18, -0.42, 1);
+    ctx.fillStyle = '#12060a'; ctx.beginPath(); ctx.ellipse(270, 107, 60, 6, 0, 0, TAU); ctx.fill();
+    neck([252, 104, 246, 70, 226, 68, 230, 98], 8.6, 6.4, 18, -1.05, 1);
+    neck([290, 104, 290, 74, 274, 66, 275, 98], 8.6, 6.4, 18, -1.05, 1);
+    neck([302, 104, 310, 72, 334, 68, 328, 98], 8.6, 6.4, 18, -1.05, -1);
+    // 手前の鳥居と垣
+    const bar = (x0, y0, x1, y1, w, c) => { ctx.lineCap = 'butt'; ctx.lineWidth = w; ctx.strokeStyle = c; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); };
+    for (let i = 0; i < 11; i++) { const x = 8 + i * 13.4; bar(x, 104 + (i % 2), x, 128, 3.4, '#140507'); }
+    for (const y of [110, 119]) bar(0, y, 152, y + 1, 2.4, '#1c0709');
+    for (const [w, c] of [[8.4, '#1a0405'], [5.4, '#d8341e']]) { bar(158, 78, 157, 130, w, c); bar(196, 78, 197, 130, w, c); bar(151, 90, 203, 90, w * 0.9, c); ctx.lineWidth = w * 1.1; ctx.strokeStyle = c; ctx.beginPath(); ctx.moveTo(143, 74); ctx.quadraticCurveTo(177, 81, 211, 74); ctx.stroke(); }
+    ctx.lineWidth = 1.2; ctx.strokeStyle = 'rgba(255,190,150,0.7)'; ctx.beginPath(); ctx.moveTo(143, 71.6); ctx.quadraticCurveTo(177, 78.6, 211, 71.6); ctx.stroke();
+    // 酒樽
+    for (const [x, y, k, st] of [[228, 119, 0.56, 1], [258, 121, 0.6, 1], [338, 118, 0.56, 1], [308, 122, 0.62, 1]]) { ctx.save(); ctx.translate(x, y); ctx.scale(k, k); paintTaru(ctx, st); ctx.restore(); }
   },
   // 第5章のチュートリアル：同じ場所に竜はいない。右に金の宝箱
   otoshi_tut(ctx, R) {

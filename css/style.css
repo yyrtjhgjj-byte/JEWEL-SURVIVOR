@@ -3431,6 +3431,7 @@ html.lite .sl-marquee::before, html.lite .sl-marquee::after { animation: none; }
 #timer { transition: transform 0.16s ease-out, color 0.2s; }
 #timer.hurry { color: #ff5a4a; }
 #hud.curse #rushlap { display: block; color: #ff6a84; }
+#hud.brew #rushlap { color: #ffe0a8; }
 #hud.duel #rushlap { display: none; }
 .skippop { position: absolute; left: 50%; top: 44px; transform: translateX(-50%); font: 700 24px var(--font-mono); color: #ff8a7a; text-shadow: 0 2px 8px #000; animation: skippop 1.5s ease-out both; pointer-events: none; }
 @keyframes skippop { 0% { opacity: 0; transform: translate(-50%, -14px) scale(1.5); } 14% { opacity: 1; transform: translate(-50%, 6px) scale(1); } 70% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, 18px); } }
@@ -3441,6 +3442,9 @@ html.lite .sl-marquee::before, html.lite .sl-marquee::after { animation: none; }
 #hud.duel #slots { opacity: 0.55; }
 #hud.duel #bossbar { top: calc(var(--safe-t) + 14px); width: min(52%, 240px); }
 #hud.duel #bossbar .btrack { animation: bossfill 0.8s ease-out both; }
+/* 体力を 4 段に区切って戦うボス：段の境目に切れ目を入れる */
+#bossbar.quarter .btrack { position: relative; }
+#bossbar.quarter .btrack::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent 0 calc(59.6% - 1.5px), #0a0506 0 calc(59.6% + 1.5px), transparent 0 calc(74% - 1.5px), #0a0506 0 calc(74% + 1.5px), transparent 0 calc(89% - 1.5px), #0a0506 0 calc(89% + 1.5px), transparent 0); }
 @keyframes bossfill { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
 /* チュートリアル：照らす枠と、右下を切った板 */
 .nt { position: absolute; inset: 0; z-index: 40; background: none; overflow: hidden; }

@@ -33,6 +33,7 @@ import './zmey.js';
 import { drawNeedles } from './peluda.js';
 import { drawBaugar } from './fafnir.js';
 import './ladon.js';
+import './orochi.js';
 import { beginDuel, resumeDuel, stepScene, stepArena, drawDuelFloor, drawDuelWall, drawScene, duelWon, dragonAir, dragonWarn, duelAvoid } from './duel.js';
 import { diagNote, diagQuality } from './diag.js';
 import { save } from './save.js';
@@ -748,7 +749,7 @@ export class Game {
     this.hazards.update(dt);
     if (this.duel) {
       if (this.duel.cine) return;
-      stepArena(this);
+      stepArena(this, dt);
     }
 
     // ---- ぶき
@@ -1418,8 +1419,8 @@ export class Game {
 
   bossAI(e, dt, dist, mv) {
     const p = this.player;
-    // 奏者はアザトースの周りを回るだけ、ラードーンの頭（的）は本体が置く
-    if (e.ai === 'piper' || e.ai === 'ladonhead') { AI[e.ai](this, e, dt, dist, mv); return; }
+    // 奏者はアザトースの周りを回るだけ、竜の頭（的）は本体が置く。一対一の竜は囲いの中で決まった動きをするので、追いかけてのワープはしない（囲いの奥に構える竜は、離れているのがふつう）
+    if (e.ai === 'piper' || e.ai === 'ladonhead' || e.ai === 'orochihead' || e.nd) { AI[e.ai](this, e, dt, dist, mv); return; }
     // にげても ワープで おいかけてくる
     if (dist > this.viewR * 0.95 && !(e.dash > 0)) {
       e.warpT = (e.warpT || 0) + dt;
@@ -1854,6 +1855,14 @@ export class Game {
         e.hp = floor;
         if (e.breakT > 0) e.breakT = 0;
       }
+    }
+    // 段の区切りで体力が止まるボス（ヤマタノオロチ）：止まっている間の分はためておき、首を斬ったときにまとめて入れる
+    if (e.floor > 0 && e.hp < e.floor) {
+      const f = Math.min(hp0, e.floor);
+      e.over = (e.over || 0) + (f - e.hp);
+      dealt = Math.max(0, hp0 - f);
+      e.hp = f;
+      if (e.breakT > 0) e.breakT = 0;
     }
     this.hitGlow(e);
     if (o.kb) {

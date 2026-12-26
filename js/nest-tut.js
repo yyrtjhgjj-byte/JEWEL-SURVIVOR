@@ -4,7 +4,7 @@
 //  残り時間 → 瓦礫 →（掘る）→ 金の宝箱 →（開ける）→ 残り時間の使い方
 // =====================================================================
 import { save } from './save.js';
-import { spot, toScreen } from './tips.js';
+import { spot, toScreen, AUTO } from './tips.js';
 
 const Q = (s) => document.querySelector(s);
 // tut：0 残り時間と瓦礫 → 1 掘る → 2 開ける → 99 終わり
@@ -14,6 +14,7 @@ export function tutStart(h) {
   if (h.g.stage.pair) { h.s.tut = 99; h.s.pairTip = !save.seen.pairTip; return; }
   if (h.g.stage.curse) { h.s.tut = 99; h.s.curseTip = !save.seen.curseTip; return; }
   if (h.g.stage.steal) { h.s.tut = 99; h.s.stealTip = !save.seen.stealTip; return; }
+  if (h.g.stage.brew) { h.s.tut = 99; h.s.sakeTip = !save.seen.sakeTip; return; }
   h.s.tut = save.seen.nestTut && !h.g.stage.tut ? 99 : 0;
 }
 const timerRect = () => { const b = Q('#timer').getBoundingClientRect(); return { x: b.left - 14, y: b.top - 6, w: b.width + 28, h: b.height + 12 }; };
@@ -30,6 +31,13 @@ function tip(g, rect, title, body, btn, next, after) {
     g.state = 'play';
     g.player.iT = Math.max(g.player.iT, 1);
   });
+}
+// 八岐の大蛇：段の終わりに落ちてくる酒樽。初めの 1 回だけ
+export function vatTip(g, v) {
+  if (save.seen.vatTip || g.bot || g.noRender || AUTO) return;
+  save.seen.vatTip = true;
+  const q = toScreen(g, v.x, v.y - 4, 78);
+  tip(g, q, '酒樽', '<p><b>酒樽の近く</b>にいると、大蛇の首が樽に食いつく。</p><p>飲んだ首は眠って弱点になり、最後に剣が落ちて<b>首が落ちる</b>。</p>', '飲ませる');
 }
 function guide(text) {
   let n = Q('#ntguide');
@@ -72,6 +80,17 @@ export function tutStep(h, dt) {
     // 箱と、上の 2 行がちょうど入る枠
     const q = toScreen(g, b.x, b.y, 0), z = g.zoom;
     tip(g, { x: q.x - 52 * z, y: q.y - 74 * z, w: 104 * z, h: 108 * z }, '呪いの宝箱', '<p>中身は、同じものを <b>2 倍</b>もらえる。</p><p>代わりに、開けるたびに<b>竜が強くなる</b>（HP +10%、攻撃力 +3%）。</p>', '開ける');
+    return;
+  }
+  if (s.sakeTip) {
+    s.tutHold = s.boxes.length > 0;
+    if (g.bot || g.noRender) { s.sakeTip = s.tutHold = false; return; }
+    const b = s.boxes[0];
+    if (!b || b.t < 0.6) return;
+    s.sakeTip = s.tutHold = false;
+    save.seen.sakeTip = true;
+    const q = toScreen(g, b.x, b.y, 0), z = g.zoom;
+    tip(g, { x: q.x - 58 * z, y: q.y - 74 * z, w: 116 * z, h: 108 * z }, '酒樽', '<p>中身のほかに、酒がこぼれる。雑魚が集まって<b>酔いつぶれ</b>、剣でまとめて斬られる。</p><p>開けた数だけ、大蛇の首を斬ったときの<b>ダメージが増える</b>。</p>', '開ける');
     return;
   }
   // 番人の竜：1 つ目の林檎を取って、番人の首の予告が出たところで話す（話したあと、予告は初めからやり直す）

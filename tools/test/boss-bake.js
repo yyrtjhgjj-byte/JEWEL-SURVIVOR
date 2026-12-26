@@ -3,6 +3,8 @@
 const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
+// 画面いっぱいに映る絵は、細かく書き出す
+const BIG = { orochi_1: 900, orochi_2: 900 };
 const BASE = process.env.BASE || 'http://localhost:8123', SIZE = 640, DIR = path.join(__dirname, '..', '..', 'img', 'bosses');
 (async () => {
   const b = await chromium.launch(), errs = [];
@@ -13,7 +15,7 @@ const BASE = process.env.BASE || 'http://localhost:8123', SIZE = 640, DIR = path
   await Promise.all([p0, null, null].map(async (p) => {
     p = p || await open();
     while (ids.length) {
-      const id = ids.shift(), r = await p.evaluate(([i, s]) => window.bake(i, s, 'image/webp', 0.84), [id, SIZE]), buf = Buffer.from(r.url.split(',')[1], 'base64');
+      const id = ids.shift(), r = await p.evaluate(([i, s]) => window.bake(i, s, 'image/webp', 0.84), [id, BIG[id] || SIZE]), buf = Buffer.from(r.url.split(',')[1], 'base64');
       fs.writeFileSync(path.join(DIR, `${id}.webp`), buf);
       console.log(id, (buf.length / 1024).toFixed(1) + 'KB', r.ms + 'ms', r.head ? `頭/胴 ${r.head.toFixed(2)}${r.head > 0.8 ? ' ← 頭が大きい（0.8 まで）' : ''}` : '');
     }

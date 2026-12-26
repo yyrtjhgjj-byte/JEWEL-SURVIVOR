@@ -14,7 +14,9 @@ import { hashRng, inBeam, drawBeamWarn, warnLine } from './gimmick-kit.js';
 const DUEL = { cam: 0.64, top: 84, bottom: 40, side: 9 };
 // 竜ごと：glow 体の光、floor 床の光（中・外）、wall 囲いの炎（外・芯・線）、mouth(e) 咆哮の口、decor 囲いの縁に積む絵、
 // begin(e, 段) 戦い始め・再開、fall(g, e, 段) 体力が 2/3・1/3 を切ったとき、stop(e) ブレイクで技をやめる、die(g, e) 倒したとき、
-// under・warn・over・after 描く（床・敵の下・囲いの上・倒したあと）、avoid 自動プレイ、at 構える高さ（囲いの上から。省くと奥）、rise 空からではなく地面から生えてくる
+// under・warn・over・after 描く（床・敵の下・囲いの上・倒したあと）、avoid 自動プレイ、at 構える高さ（囲いの上からの割合か、囲いを受け取って高さを返す関数。省くと奥）、
+// rise 空からではなく地面から生えてくる、own 場面でも戦いでも自分で描く（ふつうの絵・影・落ちてくる動きを使わない）、cine 場面の間・step 戦いの間の毎コマ（ブレイク中も）、
+// stage(残りの体力の割合) 段を自分で決める（省くと 2/3・1/3 で fall を呼ぶ。決める竜は、切り替えも自分でする）
 export const DRAGON = {};
 const kind = (g) => DRAGON[(g.duel.cine ? g.duel.cine.e : g.boss || {}).type] || DRAGON[g.duel.type] || DRAGON.gehenna;
 const Q = (s) => document.querySelector(s);
@@ -117,7 +119,7 @@ export function coinRain(g) {
 // 倒したとき（game.js の bossDefeated）
 export function duelWon(g, e) { const K = DRAGON[e.type]; if (K && K.die) K.die(g, e); }
 // ボスを置く所：囲いの奥の真ん中
-const perch = (A, type) => ({ x: (A.x0 + A.x1) / 2, y: A.y0 + (A.y1 - A.y0) * (DRAGON[type].at ?? 0.3) });
+const perch = (A, type) => { const at = DRAGON[type].at ?? 0.3; return { x: (A.x0 + A.x1) / 2, y: typeof at === 'function' ? at(A) : A.y0 + (A.y1 - A.y0) * at }; };
 // 戦っている間の姿勢（着地した所から）
 const stance = (e, cd, lv = 0) => { e.air = e.asleep = e.holdFace = false; e.invulnT = 0; e.nd = { mode: 'roam', t: 0, z: 0, cd, i: 0, fan: 1, x: e.x, y: e.y }; if (DRAGON[e.type].begin) DRAGON[e.type].begin(e, lv); };
 
@@ -177,7 +179,7 @@ export function resumeDuel(g, e) {
   e.x = at.x; e.y = at.y;
   e.glow = DRAGON[e.type].glow;
   e.faceTo = e.face = 1;
-  stance(e, 2.5, d.gift);
+  stance(e, 2.5, DRAGON[e.type].stage ? DRAGON[e.type].stage(left) : d.gift);
   g.hooks.duel('fight');
 }
 // 縁の上の点（左上から時計まわりに d 進んだ所）と、外向き
@@ -203,14 +205,14 @@ export function stepScene(g, dt) {
   g.cam.y = c.from.y + (c.to.y - c.from.y) * z;
   once('wind', 0.5, () => { audio.whoosh(); });
   // 影が下から上へ横切る
-  const rise = kind(g).rise;
-  c.fly = rise ? 0 : span(t, 0.7, 1.95);
+  const rise = kind(g).rise, own = kind(g).own;
+  c.fly = rise || own ? 0 : span(t, 0.7, 1.95);
   once('wing', 1.2, () => { audio.roar(0.4); g.fx.shake(5); });
   // 地面から生えてくる竜：足もとが割れて、土と葉が噴き出す
   if (rise && t > 1.1 && t < T.hit) { const k = span(t, 1.1, T.hit); if (Math.random() < 0.3 + k) g.fx.shake(2 + 8 * k); for (let i = 0; i < 1 + 4 * k; i++) g.fx.add(c.land.x + rand(-90, 90) * (0.4 + k), c.land.y + 70 + rand(-16, 22), rand(-120, 120), rand(-420, -90) * (0.5 + k), rand(0.5, 1), rand(4, 10), pick(['#6a5a48', '#3a2c20', '#38905a', '#7ed08a', '#ffd24a']), 'conf', { g: 760, drag: 0.98 }); }
   if (t > 0.6 && t < 2 && Math.random() < 0.8) g.fx.add(g.cam.x + rand(-g.viewW / 2, g.viewW / 2), g.cam.y + g.viewH / 2, rand(-30, 30), rand(-900, -500), 0.8, rand(3, 7), pick(['#ffd24a', '#a4968a', '#fff0b0']), 'conf', { g: 0, drag: 0.99 });
   // 落ちてくる
-  n.z = rise ? 1 - smooth(span(t, 1.5, T.hit)) : 1 - span(t, ...T.fall) ** 2;
+  n.z = own ? 1 : rise ? 1 - smooth(span(t, 1.5, T.hit)) : 1 - span(t, ...T.fall) ** 2;
   once('hit', T.hit, () => {
     g.fx.shake(30);
     g.fx.ring(e.x, e.y + 20, 20, 420, 0.6, '#ffd08a', 14);
@@ -230,6 +232,7 @@ export function stepScene(g, dt) {
     if (c.ringT <= 0) { c.ringT = 0.11; const [mx, my] = kind(g).mouth(e); g.fx.ring(mx, my, 14, 460, 0.55, kind(g).wall[2], 7); }
   }
   if (t < 2.2) g.updatePickups(dt);
+  if (kind(g).cine) kind(g).cine(g, e, t, dt);
   if (h.gm && h.gm.duelStep) h.gm.duelStep(h, dt, t >= T.hit, t >= T.end);
   g.fx.update(dt);
   if (t < T.end) return;
@@ -249,7 +252,7 @@ export function stepScene(g, dt) {
 }
 
 // 戦いの間、毎コマ：自機と落とし物を囲いの中に留める。体力 2/3・1/3 で財宝とハートを落とす
-export function stepArena(g) {
+export function stepArena(g, dt) {
   const d = g.duel, p = g.player;
   // 画面の大きさが変わったら、囲いも合わせる
   if (d.arena.W !== g.W || d.arena.H !== g.H) { setCam(g, DUEL.cam); d.arena = makeArena(g, g.cam); }
@@ -257,9 +260,13 @@ export function stepArena(g) {
   for (const k of g.pickups) keep(d.arena, k, 14);
   const e = g.boss;
   if (!e || !e.alive || !e.nd) return;
+  if (kind(g).step) kind(g).step(g, e, dt);
+  if (!e.alive) return;
   // ブレイクしたら、していた技をやめてその場に倒れる
   if (e.breakT > 0 && kind(g).stop) kind(g).stop(e);
   if (e.breakT > 0 && e.nd.mode !== 'roam') { const n = e.nd; n.mode = 'roam'; n.cd = 1.4; n.L = null; n.go = n.again = false; n.goal = null; n.hx = e.x; n.hy = e.y; e.holdFace = false; }
+  // 段の数と切り替えを自分で決める竜（stage）は、ここから先を使わない
+  if (kind(g).stage) return;
   const left = e.hp / e.maxHp, lv = left < 1 / 3 ? 2 : left < 2 / 3 ? 1 : 0;
   while (d.gift < lv) {
     d.gift++;
@@ -302,7 +309,7 @@ export function drawDuelFloor(g, ctx) {
   if (K.under && g.boss && g.boss.nd && !c) K.under(ctx, g, g.boss);
   if (c && c.fly > 0 && c.fly < 1) drawShadow(ctx, c.e.type, C.x + 30, C.y + (0.5 - c.fly) * (g.viewH + 1100), 860, -Math.PI / 2, 0.8);
   const e = g.boss;
-  if (c && K.rise) { if (t > 1.1 && t < T.hit) crack(ctx, c.land.x, c.land.y + 74, span(t, 1.1, T.hit)); } else if (c && t > T.fall[0] - 0.35 && t < T.hit) drawShadow(ctx, c.e.type, c.land.x, c.land.y + 16, (6.2 - 1.9 * span(t, ...T.fall)) * e.r, Math.PI, 0.35 + 0.45 * span(t, T.fall[0] - 0.35, T.hit));
+  if (c && K.rise) { if (t > 1.1 && t < T.hit) crack(ctx, c.land.x, c.land.y + 74, span(t, 1.1, T.hit)); } else if (c && !K.own && t > T.fall[0] - 0.35 && t < T.hit) drawShadow(ctx, c.e.type, c.land.x, c.land.y + 16, (6.2 - 1.9 * span(t, ...T.fall)) * e.r, Math.PI, 0.35 + 0.45 * span(t, T.fall[0] - 0.35, T.hit));
   else if (e && e.alive && e.nd) dragonGround(ctx, e);
 }
 // 地面の割れ目（生えてくる竜の足もと）
@@ -564,7 +571,7 @@ AI.gehenna = (g, e, dt, dist, mv) => {
 function dragonGround(ctx, e) {
   const n = e.nd;
   if (!e.air) { ctx.fillStyle = 'rgba(0,0,0,0.42)'; ctx.beginPath(); ctx.ellipse(e.x, e.y + e.r * 1.55, e.r * 1.75, e.r * 0.42, 0, 0, TAU); ctx.fill(); }
-  if (e.air && n.mode === 'air' && !(DRAGON[e.type] || {}).rise) { const z = n.z || 0; drawShadow(ctx, e.type, n.x, n.y + 10, (3.4 + 1.9 * z) * e.r, (e.faceTo || 1) > 0 ? Math.PI : 0, 0.75 - 0.15 * z); }
+  if (e.air && n.mode === 'air' && !(DRAGON[e.type] || {}).rise && !(DRAGON[e.type] || {}).own) { const z = n.z || 0; drawShadow(ctx, e.type, n.x, n.y + 10, (3.4 + 1.9 * z) * e.r, (e.faceTo || 1) > 0 ? Math.PI : 0, 0.75 - 0.15 * z); }
   if (e.air && n.mode === 'fly' && n.ang !== undefined) drawShadow(ctx, e.type, e.x + 10, e.y + e.r, 4.4 * e.r, n.ang, 0.6);
 }
 // 竜の予告（攻撃の上・竜の下）。カメラを引いているので、線を太くする

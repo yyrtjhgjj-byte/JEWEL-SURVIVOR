@@ -180,3 +180,27 @@ export function paintChest(x, part = 'all') {
   for (const [i, col] of [[3, '#ff8f9e'], [0, '#ff4a62'], [2, '#d3203f'], [1, '#970f2b']]) { poly(G[i], G[(i + 1) % 4], c); x.fillStyle = col; x.fill(); }
   poly([-0.4, -6.6], [-5.4, -1.4], [-1.6, -2.4]); x.fillStyle = 'rgba(255,255,255,0.75)'; x.fill();
 }
+
+// 酒樽（STAGE 28。白い菰を巻き、太い縄で締めた樽。印は八塩折の酒の「八」）。真ん中が原点で、横 44・縦 42 ほど。st：0 ふたのある樽・1 ふたを割って酒が見える・2 からの樽
+export function paintTaru(x, st = 0) {
+  const T = -13, B = 14, W0 = 20.5, W1 = 18.5, line = (w, c) => { x.lineWidth = w; x.strokeStyle = c; x.stroke(); };
+  const side = () => { x.beginPath(); x.moveTo(-W0, T); x.quadraticCurveTo(-W0 - 1.6, 0, -W1, B); x.ellipse(0, B, W1, 5.6, 0, Math.PI, 0, true); x.quadraticCurveTo(W0 + 1.6, 0, W0, T); x.ellipse(0, T, W0, 6.6, 0, 0, Math.PI, true); x.closePath(); };
+  x.lineJoin = x.lineCap = 'round';
+  side(); line(6, '#fff2dc'); side(); line(3.4, '#2a1408');
+  const g = x.createLinearGradient(-21, 0, 21, 0); [[0, '#c8a468'], [0.22, '#fff8e4'], [0.55, '#ecd29c'], [1, '#8a6432']].forEach(([o, c]) => g.addColorStop(o, c)); side(); x.fillStyle = g; x.fill();
+  // 藁の筋
+  x.save(); side(); x.clip(); x.strokeStyle = 'rgba(120,80,30,0.4)'; x.lineWidth = 0.6; for (let i = -19; i <= 19; i += 2.2) { x.beginPath(); x.moveTo(i, T); x.quadraticCurveTo(i * 1.05, 0, i * 0.92, B + 6); x.stroke(); }
+  // 縄：横に 2 本、縦に 2 本。よった筋を付ける
+  const rope = (P, w) => { x.beginPath(); P(x); x.lineWidth = w + 1.6; x.strokeStyle = '#4a2c0e'; x.stroke(); x.lineWidth = w; x.strokeStyle = '#e0b05a'; x.stroke(); x.setLineDash([1.1, 2]); x.lineWidth = w * 0.92; x.strokeStyle = 'rgba(120,72,18,0.75)'; x.stroke(); x.setLineDash([]); };
+  for (const s of [-1, 1]) rope((c) => { c.moveTo(s * 13, T + 4); c.quadraticCurveTo(s * 14, 0, s * 12, B + 5); }, 2.2);
+  rope((c) => { c.moveTo(-21, -6); c.quadraticCurveTo(0, 1.4, 21, -6); }, 3); rope((c) => { c.moveTo(-20, 10); c.quadraticCurveTo(0, 17.4, 20, 10); }, 3);
+  x.restore();
+  // 印：朱の丸に「八」
+  x.beginPath(); x.arc(0, 4.4, 8.4, 0, TAU); x.fillStyle = '#d8281c'; x.fill(); line(1.3, '#fff0d8');
+  x.fillStyle = '#fff8ea'; x.beginPath(); x.moveTo(-1.6, 0.2); x.quadraticCurveTo(-2.6, 5.4, -6, 8.4); x.lineTo(-4.4, 9.4); x.quadraticCurveTo(-0.8, 6.2, 0.2, 0.4); x.closePath(); x.fill(); x.beginPath(); x.moveTo(1, -0.4); x.quadraticCurveTo(2.4, 5.6, 6.4, 8.2); x.lineTo(4.6, 9.6); x.quadraticCurveTo(0.8, 6.2, -0.6, 0.2); x.closePath(); x.fill();
+  // 口
+  x.beginPath(); x.ellipse(0, T, W0, 6.6, 0, 0, TAU); x.fillStyle = '#5a3a1a'; x.fill(); line(1.6, '#2a1408');
+  x.beginPath(); x.ellipse(0, T + 0.3, W0 - 2.2, 5.2, 0, 0, TAU);
+  if (!st) { const l = x.createLinearGradient(-18, T - 5, 18, T + 5); l.addColorStop(0, '#fff0cc'); l.addColorStop(1, '#c89a58'); x.fillStyle = l; x.fill(); line(0.8, '#6a4420'); x.save(); x.clip(); x.strokeStyle = 'rgba(100,60,20,0.6)'; x.lineWidth = 0.7; for (const q of [-12, -4, 4, 12]) { x.beginPath(); x.moveTo(q, T - 6); x.lineTo(q, T + 6); x.stroke(); } x.restore(); x.beginPath(); x.ellipse(0, T - 1, 5, 2.6, 0, 0, TAU); x.fillStyle = '#e0b05a'; x.fill(); line(1, '#4a2c0e'); }
+  else if (st === 1) { const l = x.createRadialGradient(-5, T - 1, 1, 0, T, 19); l.addColorStop(0, '#ffffff'); l.addColorStop(0.6, '#f6f0e0'); l.addColorStop(1, '#cdbf9c'); x.fillStyle = l; x.fill(); for (const [a, b] of [[-9, 0], [3, -2.4], [9, 1], [-2, 2.4]]) { x.fillStyle = '#ffc93a'; x.beginPath(); x.ellipse(a, T + b, 1.5, 0.8, a, 0, TAU); x.fill(); } } else { x.fillStyle = '#20100a'; x.fill(); }
+}

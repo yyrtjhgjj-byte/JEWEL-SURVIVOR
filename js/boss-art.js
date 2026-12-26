@@ -5,7 +5,8 @@
 import { imgUrl } from './util.js';
 
 // 絵の名前 → n コマの数（1 枚なら 1。2 枚以上は「名前_コマ.webp」）、
-// c 当たり判定の円の中心に置く点（体のまんなか。画像の幅を 1 とした位置）、k 大きさの倍率（翼や尾で体が小さく見える絵は大きく）
+// c 当たり判定の円の中心に置く点（体のまんなか。画像の幅を 1 とした位置）、k 大きさの倍率（翼や尾で体が小さく見える絵は大きく）、
+// raw 画像のまま貼る（敵の絵として先に描いておかない）
 export const BOSS_ART = {
   boss1: { n: 1, c: [0.5, 0.55], k: 1.08 },
   boss2: { n: 1, c: [0.56, 0.55], k: 1.16 },
@@ -78,9 +79,14 @@ export const BOSS_ART = {
   ladon: { n: 3, c: [0.5, 0.62], k: 1.38 },
   ladonneck: { n: 2, c: [0.5, 0.5], k: 1 },
   ladonhead: { n: 2, c: [0.5, 0.5], k: 1 },
+  // 0 は全身（図鑑・影）、1 奥の胴・2 手前の胴（ラン中。首は js/orochi.js が 1 本ずつ描く）
+  orochi: { n: 3, c: [0.5, 0.58], k: 1.345, raw: true },
+  orochineck: { n: 2, c: [0.5, 0.5], k: 1, raw: true },
+  orochihead: { n: 2, c: [0.5, 0.5], k: 1, raw: true },
+  orochiface: { n: 2, c: [0.5, 0.5], k: 1, raw: true },
 };
 // ボスが途中で出す仲間のうち、描き込んだ絵を持つもの。ボスと一緒にランの始めに読み込む（書き忘れると、出てきたとき enemy-art の絵のままになる）
-export const BOSS_MATES = { bufo: ['aquila'], worm: ['wormseg'], azathoth: ['piper'], zmey: ['zmeyhead'], peluda: ['peludaball', 'peludatail'], fafnir: ['fafnircrawl'], ladon: ['ladonneck', 'ladonhead'] };
+export const BOSS_MATES = { bufo: ['aquila'], worm: ['wormseg'], azathoth: ['piper'], zmey: ['zmeyhead'], peluda: ['peludaball', 'peludatail'], fafnir: ['fafnircrawl'], ladon: ['ladonneck', 'ladonhead'], orochi: ['orochineck', 'orochihead', 'orochiface'] };
 const file = (type, f) => `img/bosses/${type}${BOSS_ART[type].n > 1 ? '_' + f : ''}.webp`;
 export const bossFrames = (type) => (BOSS_ART[type] ? BOSS_ART[type].n : 0);
 export const bossFrame = (type, frame) => Math.max(0, Math.min(frame, BOSS_ART[type].n - 1));

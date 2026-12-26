@@ -9,7 +9,7 @@ import { STAGES } from './stages.js';
 import { BREAK_TIME } from './game.js';
 
 // 自動のテストでは出さない（URL に tips を付けると出る。docs/test.md）
-const AUTO = navigator.webdriver && !new URLSearchParams(location.search).has('tips');
+export const AUTO = navigator.webdriver && !new URLSearchParams(location.search).has('tips');
 const Q = (s) => document.querySelector(s);
 const seen = () => save.seen.tips || (save.seen.tips = {});
 
@@ -353,6 +353,6 @@ export function pagesKnown(s) {
 // 設定の「再表示を有効化」：第5章の説明も含めて、全部をまた 1 回ずつ出す
 export function tipsAgain() {
   save.seen.tips = {};
-  save.seen.nestTut = save.seen.trioTip = save.seen.pairTip = save.seen.curseTip = save.seen.stealTip = false;
+  save.seen.nestTut = save.seen.trioTip = save.seen.pairTip = save.seen.curseTip = save.seen.stealTip = save.seen.sakeTip = save.seen.vatTip = false;
   persist();
 }
