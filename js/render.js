@@ -1015,7 +1015,8 @@ export function playerArt(gemId, hurt, z) {
   return bakedArt(`player:${gemId}:${hurt ? 1 : 0}`, PLAYER_R * 1.8 + 16 / z, z, (x, blur) => paintPlayer(x, PLAYER_R, g, playerGlow(g), hurt, blur));
 }
 // z：1 あたりの画素数（ラン中は game.js の zoom × dpr）
-export function drawPlayer(ctx, p, time, gemId, z = ctx.getTransform().a) {
+// k：体の大きさ（赤い竜の第 1 形態では、当たり判定の大きさまで縮める。まわりの光はそのまま残して、見失わないようにする）
+export function drawPlayer(ctx, p, time, gemId, z = ctx.getTransform().a, k = 1) {
   const glow = playerGlow(GEMS[gemId] || GEMS.ruby), r = PLAYER_R;
   const bob = Math.sin(time * 6) * (p.moving ? 2 : 1.2);
   const hurt = p.hurtT > 0 && Math.floor(time * 30) % 2 === 0;
@@ -1031,11 +1032,11 @@ export function drawPlayer(ctx, p, time, gemId, z = ctx.getTransform().a) {
   ctx.strokeStyle = rgba(glow, 0.35);
   ctx.lineWidth = 1;
   ctx.beginPath();
-  ctx.ellipse(0, r + 5, r * 0.9, r * 0.28, 0, 0, TAU);
+  ctx.ellipse(0, (r + 5) * k, r * 0.9 * k, r * 0.28 * k, 0, 0, TAU);
   ctx.stroke();
 
-  ctx.translate(0, bob - 2);
-  ctx.scale(p.face, 1);
+  ctx.translate(0, (bob - 2) * k);
+  ctx.scale(p.face * k, k);
   const c = playerArt(gemId, hurt, z);
   ctx.drawImage(c, -c.half, -c.half, c.half * 2, c.half * 2);
   ctx.restore();

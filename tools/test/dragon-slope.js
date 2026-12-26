@@ -12,7 +12,7 @@ async function run(page, c) {
     const st = S.STAGE_BY_ID[c.stage], B = st.finalBoss;
     if (c.set && c.set[B]) { if (c.set[B].dmg) D.ENEMIES[B].dmg = c.set[B].dmg; if (c.set[B].hp) st.run.boss[B] = c.set[B].hp * 1000; }
     await G.setGrowth(window.__save, c.grow ?? G.growthAt(st.no));
-    for (const k of ['nestTut', 'trioTip', 'pairTip', 'curseTip', 'stealTip', 'sakeTip', 'vatTip', 'rataTip', 'crownTip', 'stgTip']) window.__save.seen[k] = true;
+    for (const k of ['nestTut', 'trioTip', 'pairTip', 'curseTip', 'stealTip', 'sakeTip', 'vatTip', 'rataTip', 'crownTip']) window.__save.seen[k] = true;
     U.getApp().startGame(c.gem, { stageId: c.stage });
     const g = window.__game;
     g.noRender = true;

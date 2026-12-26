@@ -9,18 +9,18 @@
 import { TAU, rand, randi, pick } from './util.js';
 import { audio } from './audio.js';
 import { AI } from './enemies.js';
-import { bossPic } from './boss-art.js';
+import { bossPic, loadBossArt } from './boss-art.js';
 import { enemySprite, softSprite, starSprite, bakedArt } from './render.js';
 import { hashRng } from './gimmick-kit.js';
 import { rubble } from './rubble.js';
-import { stgTip } from './nest-tut.js';
 import { DRAGON, coinRain, descend, turn } from './duel.js';
 import { CURSE } from './fafnir.js';
 import { even, tube, flipFor } from './neck.js';
 import { HEADS, ORDER, neckOf, drawNeck, drawHead, drawWing, drawBody, tailLine, tailWid, spot, MOUTH, TOP } from './draco-body.js';
 import { SHOTS, stepStg, stepShots, drawShots, gehMouth } from './draco-stg.js';
 import { MOVES, stepMoves, warnMoves, overMoves, dropMoves, avoidMoves } from './draco-moves.js';
-import { rise, stepRise, drawRise, overRise, hurl, stepAfter, drawAfter, goneSky } from './draco-scene.js';
+import { rise, stepAfter, drawAfter, SPIRIT } from './draco-scene.js';
+import { hurl, goneSky } from './draco-end.js';
 
 const R0 = 48;
 // 形態の境目と、段の境目（体力の割合）、段ごとの最低の秒数（[ふつう, BOSS モード]。火力が高くても、技をひととおり見せる）
@@ -49,13 +49,13 @@ function setup(g, e) {
   n.lv = n.lv ?? 0;
   // 呪いの箱を開けた数だけ、攻撃力も上がる（HP は出したときに掛けてある）
   if (e.curse === undefined) { const s = g.hazards.s; e.curse = (!g.rush && s && s.curse) || 0; e.dmg *= 1 + CURSE.dmg * e.curse; }
-  Object.assign(n, { q, aw: A.W, ah: A.H, c: null, clk: 0, sw: 0, hurtT: 0, heads: n.heads || [], flap: 0, tw: 0, roar: 0, lift: 0, cut: n.cut || null, fx: [], stars: n.stars || heaven() });
+  Object.assign(n, { q, aw: A.W, ah: A.H, c: null, clk: 0, sw: 0, hurtT: 0, heads: n.heads || [], flap: 0, tw: 0, roar: 0, lift: 0, fx: [], stars: n.stars || heaven() });
   n.lost = lost(g);
   n.H = HEADS.map((h, i) => ({ ox: 0, oy: 0, oa: 0, k: 1, open: 0, on: 0, look: null, glow: 0, kick: 0, crown: !n.lost.has(i) }));
   n.N = HEADS.map((h, i) => neckOf(i, F.x, F.y, q));
   e.r = Math.round((n.lv < 4 ? R0 : 74) * q);
   if (n.lv < 4) { n.hx = F.x; n.hy = A.y0 + 150 * q; } else place(g, e);
-  g.duel.core = n.lv < 4 ? 1 : 0;
+  if (n.lv > 3) g.duel.mini = 0;
 }
 // 第 2 形態の居場所（当たり判定の中心は胸）
 export function place(g, e) { const F = frame(g); e.x = F.x; e.y = F.y - 4 * F.q - (e.nd.lift || 0); }
@@ -68,9 +68,8 @@ function step(g, e, dt) {
   if (A.W !== n.aw || A.H !== n.ah) { n.q = scaleOf(A); n.aw = A.W; n.ah = A.H; e.r = Math.round((n.lv < 4 ? R0 : 74) * n.q); }
   e.air = true; n.z = 1; e.vx = e.vy = 0;
   const down = e.breakT > 0;
-  n.clk += down || n.cut ? 0 : dt;
+  n.clk += down ? 0 : dt;
   n.hurtT = Math.max(0, n.hurtT - dt); n.roar = Math.max(0, n.roar - dt * 1.1);
-  if (n.cut) { stepRise(g, e, dt); return; }
   if (n.lv < 4) stepOne(g, e, dt, down); else stepTwo(g, e, dt, down);
   // 体力バーは、最低の秒数より速くは減って見えない（空になったまま待つように見えないように）
   { const a = n.lv ? EDGE[n.lv - 1] : 1, b = EDGE[n.lv]; e.least = b + (a - b) * Math.max(0, 1 - n.clk / MIN[g.rush ? 1 : 0][n.lv]); }
@@ -83,7 +82,9 @@ function step(g, e, dt) {
 // 第 1 形態：左右へゆっくり往復する
 function stepOne(g, e, dt, down) {
   const n = e.nd, A = g.duel.arena, cx = (A.x0 + A.x1) / 2, w = A.x1 - A.x0;
-  if (n.lv === 0 && n.clk > 0.5 && !n.told) { n.told = true; stgTip(g); }
+  // 自機が、当たり判定の大きさまで縮む
+  if (!g.duel.mini) { const p = g.player; g.fx.ring(p.x, p.y, 44, 8, 0.3, '#ffffff', 4); audio.clink(1); }
+  g.duel.mini = Math.min(1, (g.duel.mini || 0) + dt * 3.4);
   if (!down) n.sw += dt * (n.c && n.c.k === 'snake' ? 0.3 : 0.62);
   const x = cx + Math.sin(n.sw) * w * 0.25, y = A.y0 + (150 + 9 * Math.sin(n.sw * 2.7)) * n.q, k = Math.min(1, dt * 3);
   e.x += (x - e.x) * k; e.y += (y - e.y) * k;
@@ -138,7 +139,7 @@ AI.draco = (g, e, dt, dist, mv) => {
   if (!n || !A || n.mode === 'cine') return;
   // BOSS モードで次に来るとき：ゲヘナ・ドラゴンとして空から降りてくる
   if (n.mode === 'air') { if (descend(g, e, dt, '#ffb84a')) begin(e, 0); return; }
-  if (!n.H || n.cut) return;
+  if (!n.H) return;
   n.hold = Math.max(0, (n.hold || 0) - dt);
   if (n.hold > 0) return;
   const CAST = n.lv < 4 ? SHOTS : MOVES;
@@ -159,15 +160,17 @@ AI.draco = (g, e, dt, dist, mv) => {
   if (n.lv < 4) { const right = g.player.x > e.x + 30; e.faceTo = e.face = right ? -1 : 1; }
 };
 export function begin(e, lv) {
+  // 変身と決着で出る、七体の竜の絵（戦っている間に読んでおく）
+  loadBossArt(SPIRIT, true);
   setRed(lv > 3);
-  Object.assign(e.nd, { lv, i: 0, c: null, hold: 0, heads: e.nd.heads || [], H: null, z: 1, lift: 0, cut: null });
+  Object.assign(e.nd, { lv, i: 0, c: null, hold: 0, heads: e.nd.heads || [], H: null, z: 1, lift: 0 });
   e.air = true; e.holdFace = true; e.faceTo = e.face = 1; e.sprFrame = 0;
   gate(e);
 }
 // ブレイク：していた技をやめる（空へ上がっている間は、降りてくるまで続ける）
 function stop(e) {
   const n = e.nd;
-  if (!n.H || n.cut || n.lift > 0) return;
+  if (!n.H || n.lift > 0) return;
   n.c = null;
   dropMoves(e);
 }
@@ -257,7 +260,6 @@ function under(ctx, g, e) {
   const n = e.nd;
   if (!n.H) return;
   view(g);
-  if (n.cut) { drawHeaven(ctx, g, n, n.cut.sky || 0); return; }
   if (n.lv > 3) { drawHeaven(ctx, g, n); drawClouds(ctx, g); }
 }
 function warnDraw(ctx, e, w, g) {
@@ -265,7 +267,6 @@ function warnDraw(ctx, e, w, g) {
   if (g.duel.cine || n.mode !== 'roam') return;
   if (!n.H) setup(g, e);
   view(g);
-  if (n.cut) { drawRise(ctx, g, e); return; }
   if (n.lv < 4) { drawShots(ctx, g); drawGehenna(ctx, g, e); return; }
   warnMoves(ctx, g, e, w, 0);
   drawDraco(ctx, g, e);
@@ -285,7 +286,6 @@ export function drawGehenna(ctx, g, e, o = {}) {
 function over(ctx, g, e) {
   const n = e.nd;
   if (!n.H) return;
-  if (n.cut) { overRise(ctx, g, e); return; }
   if (n.lv > 3) overMoves(ctx, g, e);
 }
 
@@ -298,7 +298,7 @@ DRAGON.draco = {
   get fire() { return dimmed ? 0.18 : red ? 0.8 : 1; },
   mouth: (e) => (e.nd && e.nd.H && e.nd.lv > 3 ? mouthOf(e.nd, 3) : gehMouth(e)),
   decor: (z, v) => rubble('stone', z, v, 1), gone: goneSky,
-  die(g, e) { const c = e.nd.cut; if (c && c.off) c.off(); g.duel.hush = g.duel.cut = false; g.duel.core = 0; audio.clink(1); },
+  die(g, e) { void e; g.duel.hush = g.duel.cut = false; g.duel.mini = 0; audio.clink(1); },
   avoid(g, side, v) { const e = g.boss, n = e.nd; if (n.H && n.lv > 3) avoidMoves(g, e, side, v); else if (n.H) { const A = g.duel.arena, p = g.player; if (p.y < A.y0 + 460 * n.q) v[1] += 0.12; v[0] += Math.max(-1, Math.min(1, (e.x - p.x) / 160)) * 0.05; } },
 };
 // 囲いの炎の色：変身してからは赤

@@ -470,6 +470,8 @@ export class Game {
   // いま攻撃しているウェポン。石なら変化先
   get acting() { const w = this.stone; return w ? (w.cur ? [w.cur] : []) : this.weapons; }
   // 描くウェポン。石なら変化先と、その前の変化の残り
+  // 自機の体の大きさ（赤い竜の第 1 形態だけ小さくなる。draco.js の g.duel.mini）
+  get bodyScale() { return this.duel && this.duel.mini ? 1 - 0.5 * this.duel.mini : 1; }
   // 武器を止めている間（竜の変身など）は、止まった玉などが浮いて残らないように描かない
   get drawn() { if (this.duel && this.duel.hush) return []; const w = this.stone; return w ? w.live : this.weapons; }
   // ウェポン id の状態。石なら、その id に変化したときのもの
@@ -3312,7 +3314,7 @@ export class Game {
     // プレイヤー（いちばん うえ）
     if (this.state !== 'dying' && this.state !== 'over') {
       if (p.iT > 0 && Math.floor(this.clock * 20) % 2 === 0) ctx.globalAlpha = 0.5;
-      drawPlayer(ctx, p, this.clock, this.charId, this.zoom * this.dpr);
+      drawPlayer(ctx, p, this.clock, this.charId, this.zoom * this.dpr, this.bodyScale);
       if (this.earthT > 0) {
         // 土の加護：足元に回る土色の輪
         ctx.strokeStyle = ELEMENTS.earth.color;
@@ -3401,7 +3403,7 @@ export class Game {
     if (needles) drawNeedles(ctx, this);
     if (baugar) drawBaugar(ctx, this);
     if (nids) drawNid(ctx, this);
-    if (stgs || (this.duel && this.duel.core > 0)) drawStg(ctx, this);
+    if (stgs) drawStg(ctx, this);
     const disc = (grow, color) => {
       ctx.fillStyle = color;
       ctx.beginPath();
@@ -3433,20 +3435,20 @@ export class Game {
 
     // HP バー（ニーズヘッグの幕間で、海に沈んでいる間は出さない）
     if (this.state !== 'dying' && !(this.duel && this.duel.hush)) {
-      const w = 34;
+      const small = (1 - this.bodyScale) * 2, w = 34 - 10 * small, hy = p.y + 21 - 9 * small;
       ctx.fillStyle = 'rgba(255,255,255,0.12)';
-      ctx.fillRect(p.x - w / 2 - 1, p.y + 21, w + 2, 6);
+      ctx.fillRect(p.x - w / 2 - 1, hy, w + 2, 6);
       const r = Math.max(0, p.hp / p.maxHp), eat = w * this.hpEaten;
       if (eat) {
         // 石に吸われた分：赤黒くつぶれて、回復しない
         ctx.fillStyle = '#2b0409';
-        ctx.fillRect(p.x + w / 2 - eat, p.y + 21, eat + 1, 6);
+        ctx.fillRect(p.x + w / 2 - eat, hy, eat + 1, 6);
         ctx.fillStyle = '#7c0d1c';
-        ctx.fillRect(p.x + w / 2 - eat, p.y + 21, 1, 6);
-        ctx.fillRect(p.x + w / 2 - eat, p.y + 26, eat + 1, 1);
+        ctx.fillRect(p.x + w / 2 - eat, hy, 1, 6);
+        ctx.fillRect(p.x + w / 2 - eat, hy + 5, eat + 1, 1);
       }
       ctx.fillStyle = r > 0.5 ? '#4ade80' : r > 0.25 ? '#ffc21a' : '#ff3d6e';
-      ctx.fillRect(p.x - w / 2, p.y + 22, (w - eat) * r, 4);
+      ctx.fillRect(p.x - w / 2, hy + 1, (w - eat) * r, 4);
     }
 
     // がめんの はしの やじるし（ボス / たからばこ）

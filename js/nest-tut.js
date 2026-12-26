@@ -43,12 +43,6 @@ export function vatTip(g, v) {
   const q = toScreen(g, v.x, v.y - 4, 78);
   tip(g, q, '酒樽', '<p><b>酒樽の近く</b>にいると、大蛇の首が樽に食いつく。</p><p>飲んだ首は眠って弱点になり、最後に剣が落ちて<b>首が落ちる</b>。</p>', '飲ませる');
 }
-// 赤い竜：第 1 形態の、小さい当たり判定。初めの 1 回だけ
-export function stgTip(g) {
-  if (save.seen.stgTip || g.bot || g.noRender || AUTO) return;
-  save.seen.stgTip = true;
-  tip(g, toScreen(g, g.player.x, g.player.y, 46), '弾の当たり判定', '<p>この戦いの弾は、<b>宝石のまん中の白い点</b>に触れたときだけ当たる。</p><p>弾と弾の間を、細かく動いて抜けられる。</p>', '始める');
-}
 function guide(text) {
   let n = Q('#ntguide');
   if (!text) { if (n) n.remove(); return; }

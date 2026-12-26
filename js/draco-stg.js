@@ -1,7 +1,7 @@
 // =====================================================================
 //  赤い竜の第 1 形態（第5章 STAGE 30）：ゲヘナ・ドラゴンの姿のまま、縦の STG のボスのように撃つ（ユーザーの指定）。
 //  左右へゆっくり動き、弾の出る所が変わるだけ。技は段ごとに 2 つ（js/draco.js の PLAN）。1 つの技は 9〜11 秒続く。
-//  弾は敵弾（g.ebullets）の stg（絵の種類）。当たり判定は、弾の芯と、自機のまんなかの点だけ（HIT）。絵は drawStg が描く
+//  弾は敵弾（g.ebullets）の stg（絵の種類）。この形態の間は自機が小さくなり（g.duel.mini）、当たり判定もその大きさ（HIT）。絵は drawStg が描く
 // =====================================================================
 import { TAU, rand, pick } from './util.js';
 import { audio } from './audio.js';
@@ -128,11 +128,11 @@ export function stepStg(g, e, dt) {
 
 // 自機のショット：この形態の間だけ、真上へ撃ち続ける（近くにしか届かないウェポンばかりでも戦えるように。竜の真下にいるほど削れる）。
 // 当たった分は、竜の最大 HP の割合で、まとめて当てる。dps は真下に居続けたときの 1 秒ぶん
-const SHOT = { gap: 0.085, v: 1350, dx: 10, dps: 0.0046, every: 0.3 };
+const SHOT = { gap: 0.085, v: 1350, dx: 7, dps: 0.0046, every: 0.3 };
 export function stepShots(g, e, dt) {
   const D = g.duel, n = e.nd, L = (D.shots ||= []), p = g.player, top = D.arena.y0 - 8;
   n.gun = (n.gun || 0) - dt;
-  if (n.gun <= 0) { n.gun = Math.max(n.gun + SHOT.gap, 0); for (const s of [-1, 1]) L.push({ x: p.x + s * SHOT.dx, y: p.y - 20, on: true }); }
+  if (n.gun <= 0) { n.gun = Math.max(n.gun + SHOT.gap, 0); for (const s of [-1, 1]) L.push({ x: p.x + s * SHOT.dx, y: p.y - 14, on: true }); }
   for (const b of L) {
     b.y -= SHOT.v * dt;
     if (Math.abs(b.x - e.x) < e.r * 1.9 && b.y < e.y + e.r * 0.8) { b.on = false; n.dent = (n.dent || 0) + 1; if (Math.random() < 0.4) g.fx.add(b.x, b.y, rand(-120, 120), rand(20, 190), 0.25, rand(6, 12), '#d8f4ff', 'dot'); }
@@ -183,16 +183,5 @@ export function drawStg(ctx, g) {
     const s = stgSprite(b.stg, b.sc, z), h = s.half, turn = b.stg === 'rice' || b.stg === 'star';
     if (!turn) { ctx.drawImage(s, b.x - h, b.y - h, h * 2, h * 2); continue; }
     ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.stg === 'star' ? g.clock * 5 + b.na : b.na); ctx.drawImage(s, -h, -h, h * 2, h * 2); ctx.restore();
-  }
-  // 自機の当たり判定：まんなかの点
-  const k = g.duel && g.duel.core;
-  if (k > 0) {
-    const p = g.player, r = 4.6 + 0.5 * Math.sin(g.clock * 6);
-    ctx.globalAlpha = k;
-    ctx.globalCompositeOperation = 'lighter'; ctx.drawImage(softSprite('#ff3050'), p.x - 20, p.y - 20, 40, 40); ctx.globalCompositeOperation = 'source-over';
-    ctx.beginPath(); ctx.arc(p.x, p.y, r + 2.2, 0, TAU); ctx.fillStyle = '#0a0206'; ctx.fill();
-    ctx.beginPath(); ctx.arc(p.x, p.y, r + 0.9, 0, TAU); ctx.fillStyle = '#ff2444'; ctx.fill();
-    ctx.beginPath(); ctx.arc(p.x, p.y, r - 1.3, 0, TAU); ctx.fillStyle = '#ffffff'; ctx.fill();
-    ctx.globalAlpha = 1;
   }
 }
