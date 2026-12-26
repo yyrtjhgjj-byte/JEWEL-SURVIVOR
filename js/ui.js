@@ -24,7 +24,7 @@ import { gearState, gearOpen, gearImg, wornGear, sixReady, gearStrip, revealGear
 import { cardTip, pageTip, tipsAgain } from './tips.js';
 import { GEAR6_COST } from './gear-core.js';
 import { CURSE } from './fafnir.js';
-import { vatsFor } from './hazards5.js';
+import { vatsFor, friendsFor } from './hazards5.js';
 import { stageScene, stageSceneCached } from './scene-art.js';
 import { showcaseBack, showcaseFront } from './case-art.js';
 import { openSpec } from './gem-spec.js';
@@ -2295,6 +2295,7 @@ export function bossBar(e) {
   if (!e) { H.boss.classList.add('hidden'); return; }
   H.boss.classList.remove('hidden');
   H.boss.classList.toggle('quarter', e.type === 'orochi');
+  H.boss.classList.toggle('half', e.type === 'nidhogg');
   H.bossName.textContent = ENEMIES[e.type].name;
 }
 // 一対一（duel.js）：場面の間（cine）は計器をしまい、戦いの間（fight）は要らない数字を出さない
@@ -2312,11 +2313,11 @@ function countHud(g) {
   if (H.timer.textContent !== t) H.timer.textContent = t;
   cls.toggle('skip', g.hazards.s.skip > 0);
   cls.toggle('hurry', left <= 10);
-  if (!g.stage.curse && !g.stage.brew) return;
+  if (!g.stage.curse && !g.stage.brew && !g.stage.rata) return;
   // 呪い：開けた分の竜の強さ。酒樽：竜との戦いに並ぶ数
-  const n = g.stage.brew ? (g.duel ? 0 : g.hazards.s.opens) : g.hazards.s.curse, c = !n ? '' : g.stage.brew ? `大蛇の酒 ×${vatsFor(g.hazards.s.opens)}` : `竜 +${Math.round(CURSE.hp * 100 * n)}%`;
+  const n = g.stage.brew ? (g.duel ? 0 : g.hazards.s.opens) : g.stage.rata ? (g.duel ? 0 : g.hazards.s.tattle) : g.hazards.s.curse, c = !n ? '' : g.stage.rata ? `大鷲の加勢 ×${friendsFor(n)}` : g.stage.brew ? `大蛇の酒 ×${vatsFor(g.hazards.s.opens)}` : `竜 +${Math.round(CURSE.hp * 100 * n)}%`;
   H.hud.classList.toggle('curse', !!n);
-  H.hud.classList.toggle('brew', !!n && !!g.stage.brew);
+  H.hud.classList.toggle('brew', !!n && !!(g.stage.brew || g.stage.rata));
   if (H.rushlap.textContent !== c) H.rushlap.textContent = c;
 }
 // quiet：知らせの字を出さない（ボスと戦っている間）

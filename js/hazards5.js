@@ -11,6 +11,7 @@ import { paintGoldBox, paintTaru, inBeam, minions } from './gimmick-kit.js';
 import { CURSE } from './fafnir.js';
 import { reach, lane, drawNeck } from './ladon.js';
 import { SAKE, strike } from './orochi.js';
+import { ALLY } from './nidhogg.js';
 import { DRAGON, heap, drawShadow, wing, turn } from './duel.js';
 import { rubble, dust, gold } from './rubble.js';
 import { tutStart, tutStep, tutDraw } from './nest-tut.js';
@@ -272,6 +273,89 @@ function drawPools(h, ctx) {
     }
   }
 }
+// 世界樹の根の底（stage.rata）：飛び出した宝箱を、リスのラタトスクがくわえて走り回る（『グリームニルの言葉』32：木を上り下りして、鷲と竜に互いの悪口を伝える）。
+// 追いかけて触れると箱が開く（武器は当たらない。攻撃の範囲が広く、いつの間にか倒してしまうので。ユーザーの指定）。捕まえた数 s.tattle だけ、竜との戦いで大鷲の羽の矢が増える（nidhogg.js の ALLY）。
+// 逃げ方：自機からまっすぐ離れる向きへ走り、止まって悪口を言う、をくり返す（止まっている間が捕まえどき）。
+// b.rat = { x, y, z 跳ねる高さ, life 逃げている秒数, run 走り始めてからの秒数（RATA.run を過ぎると止まる）, a 走る向き, look 顔の向き }
+// T この秒数を過ぎると箱を置いて去る、run 走る秒数、stop 止まる秒数、v 速さ（自機の速さの倍率と下限）、edge 自機から離れてよい所（画面の幅と高さの割合。外へ出ると見えない）、get 触れたと見なす距離（自機の半径を足す）
+const RATA = { T: 9, run: 0.95, stop: 1.15, v: [1.6, 250], edge: [0.42, 0.3], get: 32 };
+export const friendsFor = (n) => Math.min(ALLY.max, n);
+const resting = (e) => e.run >= RATA.run;
+// 走る向き：自機から離れる向きのうち、画面の端までいちばん余裕のある方（縦長の画面なら上下寄り）
+function flee(g, e) {
+  const p = g.player, x = e.x - p.x, y = e.y - p.y, away = Math.atan2(y, x), W = g.viewW * RATA.edge[0], H = g.viewH * RATA.edge[1], room = (a) => { const c = Math.cos(a), s = Math.sin(a); return Math.min((W - x * Math.sign(c)) / Math.max(0.01, Math.abs(c)), (H - y * Math.sign(s)) / Math.max(0.01, Math.abs(s))); };
+  e.run = 0; e.a = away; for (const o of [-0.9, -0.45, 0.45, 0.9]) if (room(away + o) > room(e.a)) e.a = away + o;
+  e.a += rand(-0.15, 0.15);
+}
+function snatch(h, b) {
+  const g = h.g;
+  b.rat = { x: b.x, y: b.y - 4, z: 0, life: 0, run: 0, a: 0, look: 1 };
+  flee(g, b.rat);
+  g.fx.ring(b.x, b.y, 8, 60, 0.3, '#ffd2a0', 5);
+  audio.thief();
+}
+// くわえられている箱を進める
+function stepRat(h, b, dt) {
+  const g = h.g, e = b.rat, p = g.player, d = Math.hypot(p.x - e.x, p.y - e.y);
+  // 初めての説明を出すまでは、その場で待つ
+  if (h.s.rataTip) { e.life = Math.min(0.5, e.life + dt); e.run = 9; e.look = p.x > e.x ? 1 : -1; b.x = e.x; b.y = e.y; b.z = 0; return; }
+  e.life += dt; e.run += dt;
+  if (e.run > RATA.run + RATA.stop) flee(g, e);
+  if (resting(e)) { e.z = 0; e.look = p.x > e.x ? 1 : -1; } else {
+    const v = Math.max(RATA.v[1], 150 * g.stats.moveSpeed * RATA.v[0]), mx = Math.cos(e.a), my = Math.sin(e.a);
+    e.x += mx * v * dt; e.y += my * v * dt; e.z = Math.abs(Math.sin(e.life * 12)) * 12;
+    if (Math.abs(mx) > 0.12) e.look = mx > 0 ? 1 : -1;
+    // 画面の外へは出ない（端の手前で止まる）
+    if (e.run > 0.2 && (Math.abs(e.x - p.x) > g.viewW * RATA.edge[0] || Math.abs(e.y - p.y) > g.viewH * RATA.edge[1])) e.run = RATA.run;
+    if (Math.random() < dt * 24) g.fx.add(e.x - e.look * 16, e.y + 22, -mx * 60 + rand(-30, 30), rand(-60, -5), 0.4, rand(6, 11), '#5a7a90', 'dot');
+  }
+  b.x = e.x; b.y = e.y; b.z = 0;
+  if (e.life > RATA.T) {
+    // 逃げきった：箱を置いて、根の間へ消える
+    b.rat = null; b.freed = true; b.t = 0.56; b.x0 = b.x1 = e.x; b.y0 = b.y1 = e.y;
+    g.fx.burst(e.x, e.y, '#d89a5a', 12, 200, 0.5, 9);
+    return;
+  }
+  if (e.life < 0.35 || d > p.r + RATA.get) return;
+  b.rat = null;
+  h.s.tattle++;
+  g.fx.text(p.x, p.y + 58, '捕まえた', { size: 24, color: '#ffe0a8', stroke: 'rgba(60,24,0,0.95)', life: 1, vy: -34, crit: true, pri: true });
+  for (let i = 0; i < 10; i++) g.dropPickup('coin', e.x + rand(-24, 24), e.y + rand(-24, 24), randi(2, 6));
+  g.fx.confetti(e.x, e.y, 24, 320);
+  audio.eagle();
+  b.gone = true; NEST.open(h, b);
+}
+export const ratStops = (b) => !!b.rat && b.rat.life > 0.35;
+// リスの絵：大きな尾と、額の角（ラタは「きり」の意。写本では角のある姿）。足は f で走らせる
+const rataArt = (z, f) => bakedArt(`rata${f}`, 40, z, (x) => {
+  x.lineJoin = x.lineCap = 'round';
+  const all = (fn) => { x.save(); fn('#0a0502', 7); x.restore(); x.save(); fn('#ffffff', 4); x.restore(); x.save(); fn(null, 0); x.restore(); };
+  const el = (px, py, a, b, q, c, ol, w) => { x.beginPath(); x.ellipse(px, py, a, b, q, 0, TAU); if (ol) { x.lineWidth = w; x.strokeStyle = ol; x.stroke(); } else { x.fillStyle = c; x.fill(); } };
+  const line = (P, w, c, ol, k) => { x.beginPath(); x.moveTo(P[0], P[1]); x.quadraticCurveTo(...P.slice(2)); x.lineWidth = w + (ol ? k : 0); x.strokeStyle = ol || c; x.stroke(); };
+  all((ol, w) => {
+    const tail = (k, c) => { x.beginPath(); x.moveTo(-12, 10); x.bezierCurveTo(-34, 14, -38, -12, -24, -24); x.bezierCurveTo(-16, -32, -4, -24, -10, -16); x.bezierCurveTo(-18, -14, -16, 0, -8, 4); x.closePath(); if (ol) { x.lineWidth = w; x.strokeStyle = ol; x.stroke(); } else { const G = x.createLinearGradient(-36, -20, -8, 10); G.addColorStop(0, '#ffcf8a'); G.addColorStop(0.45, '#e07a2c'); G.addColorStop(1, '#8a3a10'); x.fillStyle = G; x.fill(); } };
+    tail();
+    const s = f ? 1 : -1;
+    line([-6, 10, -10 - s * 4, 14, -12 - s * 6, 18], 5, '#a04c18', ol, w); line([-1, 11, 2 + s * 3, 15, 2 + s * 7, 18], 5, '#c8661f', ol, w); line([12, 9, 16 + s * 4, 14, 17 + s * 6, 18], 4.4, '#a04c18', ol, w); line([15, 9, 18 - s * 4, 13, 19 - s * 6, 18], 4.4, '#c8661f', ol, w);
+    el(3, 6, 17, 9, -0.12, '#d8702a', ol, w); if (!ol) el(6, 10, 11, 5, -0.1, '#ffe8c8');
+    // 耳・頭・鼻先
+    for (const [a, b] of [[17, -14], [23, -14]]) { x.beginPath(); x.moveTo(a - 3.4, b + 7); x.lineTo(a - 2, b - 5); x.lineTo(a + 3.6, b + 5); x.closePath(); if (ol) { x.lineWidth = w; x.strokeStyle = ol; x.stroke(); } else { x.fillStyle = '#a04c18'; x.fill(); } }
+    el(21, -2, 10, 8.6, 0.1, '#e07a2c', ol, w); el(28, 1.6, 5, 4, 0.1, '#ffe0b8', ol, w);
+    x.beginPath(); x.moveTo(23, -9); x.lineTo(33, -20); x.lineTo(27.4, -7.6); x.closePath(); if (ol) { x.lineWidth = w; x.strokeStyle = ol; x.stroke(); } else { x.fillStyle = '#f4ecd8'; x.fill(); }
+    if (!ol) { el(23.4, -3, 2.8, 3.2, 0, '#120804'); el(24.2, -4.2, 1, 1, 0, '#ffffff'); el(32.4, 0.6, 1.5, 1.2, 0, '#120804'); x.strokeStyle = '#7a3410'; x.lineWidth = 1.4; for (const q of [-28, -24, -20]) { x.beginPath(); x.moveTo(q, -16); x.quadraticCurveTo(q - 3, -4, q + 5, 6); x.stroke(); } x.beginPath(); x.moveTo(20, -8); x.lineTo(26, -6.4); x.strokeStyle = '#4a1c06'; x.lineWidth = 2; x.stroke(); }
+  });
+});
+function drawRat(ctx, g, b) {
+  const e = b.rat, z = g.zoom * g.dpr, stay = resting(e), c = rataArt(z * 1.4, stay ? 0 : Math.floor(e.life * 14) % 2), k = e.look || 1;
+  ctx.fillStyle = 'rgba(0,0,0,0.42)'; ctx.beginPath(); ctx.ellipse(e.x + k * 8, e.y + 25, 42 - e.z, 9, 0, 0, TAU); ctx.fill();
+  ctx.save(); ctx.translate(e.x, e.y - e.z); ctx.rotate(stay ? 0 : -k * 0.12 * Math.cos(e.life * 12)); ctx.scale(k * 1.4, 1.4); ctx.drawImage(c, -c.half, -c.half, c.half * 2, c.half * 2); ctx.restore();
+  // 去るまでの時間の弧
+  const t = Math.max(0, 1 - e.life / RATA.T); ctx.beginPath(); ctx.arc(e.x + k * 8, e.y - 2, 52, -Math.PI / 2, -Math.PI / 2 + TAU * t); ctx.lineWidth = 6; ctx.strokeStyle = 'rgba(0,0,0,0.7)'; ctx.stroke(); ctx.lineWidth = 3.4; ctx.strokeStyle = '#ffd24a'; ctx.stroke();
+  // 悪口の吹き出し
+  if (!stay) return;
+  const q = e.run - RATA.run, s = Math.min(1, q * 9, Math.max(0, (RATA.stop - q) * 9) + (e.run === 9 ? 1 : 0)); if (s <= 0) return;
+  ctx.save(); ctx.translate(e.x + k * 6, e.y - 74); ctx.scale(s, s); ctx.rotate(Math.sin(e.life * 20) * 0.05); ctx.beginPath(); ctx.roundRect(-30, -15, 60, 28, 11); ctx.moveTo(k * 2, 12); ctx.lineTo(k * 18, 25); ctx.lineTo(k * 14, 12); ctx.lineWidth = 5; ctx.strokeStyle = '#0a0a10'; ctx.lineJoin = 'round'; ctx.stroke(); ctx.fillStyle = '#ffffff'; ctx.fill(); ctx.font = '700 21px "Rajdhani", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#d8321c'; ctx.fillText(['#@!%', '%&$!', '!#*?'][Math.floor(e.life / 2.1) % 3], 0, 0); ctx.textBaseline = 'alphabetic'; ctx.restore();
+}
 // 金の宝箱と、うしろの光
 function goldBox(z) {
   return bakedArt('nestbox', 32, z, paintGoldBox);
@@ -353,6 +437,7 @@ function moveBoxes(h, dt) {
       if (b.take > TAKE) b.gone = true;
       continue;
     }
+    if (b.rat) { stepRat(h, b, dt); continue; }
     // 説明を出すまでは、歩いていても自機の下に落ちるように追う（離れると、説明の置き場所がなくなる）
     if (s.tutHold && !b.land && b.ox !== undefined) { b.x1 = p.x + b.ox; b.y1 = p.y + b.oy; }
     else if (!b.land && !g.duel) { let dx = b.x1 - p.x, dy = b.y1 - p.y, d = Math.hypot(dx, dy); if (d < DROP) { if (d < 8) { dx = b.x1 - b.x0 || 1; dy = b.y1 - b.y0; d = Math.hypot(dx, dy) || 1; } b.x1 = p.x + (dx / d) * DROP; b.y1 = p.y + (dy / d) * DROP; } }
@@ -360,7 +445,7 @@ function moveBoxes(h, dt) {
     b.x = b.x0 + (b.x1 - b.x0) * k;
     b.y = b.y0 + (b.y1 - b.y0) * k;
     b.z = Math.sin(k * Math.PI) * 62;
-    if (k >= 1 && !b.land) { b.land = true; g.fx.ring(b.x, b.y + 10, 6, 46, 0.25, '#ffe9a0', 4); audio.coinDrop(); }
+    if (k >= 1 && !b.land) { b.land = true; g.fx.ring(b.x, b.y + 10, 6, 46, 0.25, '#ffe9a0', 4); audio.coinDrop(); if (g.stage.rata && !b.freed && !g.duel) snatch(h, b); }
     if (b.t > 0.55 && !s.tutHold && !(b.pick && !b.pick.done) && (p.x - b.x) ** 2 + (p.y - b.y) ** 2 < (p.r + 22) ** 2) { b.gone = true; NEST.open(h, b); }
   }
   stepPicks(h, dt);
@@ -371,7 +456,7 @@ const NEST = {
   init(h) {
     // dug：掘り終えた瓦礫（途中保存から戻っても、もう一度掘れないように）
     // skip：これから飛ぶ秒数、opens：開けた数、boxes：盤面の金の宝箱、reel：中身を決めているところ、wait：0 になり、中身が決まるのを待っている
-    h.s = { skip: 0, rate: 0, opens: 0, boxes: [], cases: [], reels: [], reel: null, dig: null, wait: false, fly: null, sec: 999, dug: new Set(), tut: 99, aim: null, sets: new Map(), setNo: 0, curse: 0, guards: [], pools: [] };
+    h.s = { skip: 0, rate: 0, opens: 0, boxes: [], cases: [], reels: [], reel: null, dig: null, wait: false, fly: null, sec: 999, dug: new Set(), tut: 99, aim: null, sets: new Map(), setNo: 0, curse: 0, tattle: 0, guards: [], pools: [] };
     if (!casePic) { casePic = new Image(); casePic.src = imgUrl('img/gear/case_0.webp'); }
     tutStart(h);
   },
@@ -389,6 +474,7 @@ const NEST = {
     const s = h.s;
     if (s.fly) { s.fly.t += dt; if (s.fly.t > s.fly.T) s.fly = null; }
     s.guards.length = s.pools.length = 0;
+    for (const b of s.boxes) b.rat = null;
     s.boxes.forEach((b, i) => { if (b.take === undefined) b.take = -0.05 * (i % 6); });
     moveBoxes(h, dt);
     if (over) { s.boxes.length = s.cases.length = 0; s.fly = null; }
@@ -405,13 +491,14 @@ const NEST = {
   // 途中保存：開けた数・掘った瓦礫・まだ開けていない箱（戻ったら自機のそばに置く。竜が来たあとは、持っていかれたので残さない）・まだ決まっていない中身
   save(h) {
     const s = h.s;
-    return { opens: s.opens, curse: s.curse, skip: s.skip, wait: s.wait, boxes: h.g.duel ? [] : s.boxes.filter((b) => b.take === undefined && b.wash === undefined).map((b) => (b.pick ? [b.set, b.pick.id] : b.tier ? [0, '', b.tier] : b.set || 0)).concat(s.guards.filter((G) => !G.hit && !G.grown).map((G) => [0, '', G.tier + 1])), reels: [...(s.reel && !s.reel.done ? [s.reel] : []), ...s.reels].map((r) => [r.id, r.set || 0]), sets: [...s.sets].map(([k, S]) => [k, S.got]), dug: [...s.dug] };
+    return { opens: s.opens, curse: s.curse, tattle: s.tattle, skip: s.skip, wait: s.wait, boxes: h.g.duel ? [] : s.boxes.filter((b) => b.take === undefined && b.wash === undefined).map((b) => (b.pick ? [b.set, b.pick.id] : b.tier ? [0, '', b.tier] : b.set || 0)).concat(s.guards.filter((G) => !G.hit && !G.grown).map((G) => [0, '', G.tier + 1])), reels: [...(s.reel && !s.reel.done ? [s.reel] : []), ...s.reels].map((r) => [r.id, r.set || 0]), sets: [...s.sets].map(([k, S]) => [k, S.got]), dug: [...s.dug] };
   },
   load(h, v) {
     const s = h.s, p = h.g.player;
     s.tut = 99;
     s.opens = v.opens || 0;
     s.curse = v.curse || 0;
+    s.tattle = v.tattle || 0;
     s.skip = v.skip || 0;
     s.rate = Math.max(9, s.skip / NEST_SET.roll);
     s.wait = !!v.wait;
@@ -641,6 +728,7 @@ const NEST = {
     }
     // 金の宝箱（攻撃の光より上）
     for (const b of s.boxes) {
+      if (b.rat) { drawRat(ctx, g, b); const c = goldBox(g.zoom * g.dpr), L = c.half * 1.24, k = b.rat.look || 1; ctx.save(); ctx.translate(b.x + k * 56, b.y + 4 - b.rat.z); ctx.rotate(Math.sin(b.rat.life * 13) * 0.14); ctx.drawImage(c, -L / 2, -L / 2, L, L); ctx.restore(); label(ctx, `−${Math.round(Math.min(Math.max(0, g.stageTime - g.time - s.skip), nestCost(s.opens)))} 秒`, b.x + k * 8, b.y + 52, 16, '#ff8a7a'); continue; }
       const bob = b.land && b.take === undefined ? Math.sin(h.t * 5) * 2 : 0, y = b.y - (b.z || 0) + bob, spr = (g.stage.curse ? cursedBox : g.stage.steal ? goldApple : g.stage.brew ? taru : goldBox)(g.zoom * g.dpr), ry = rays(g.zoom * g.dpr), L = spr.half * 2 * 1.15 * (b.take > 0 ? 1 - 0.5 * Math.min(1, b.take / TAKE) : 1);
       if (b.wash !== undefined) { ctx.globalAlpha = Math.max(0, 1 - b.wash / 1.2); ctx.drawImage(spr, b.x - L / 2, y - L / 2 + b.wash * 10, L, L); ctx.globalAlpha = 1; continue; }
       ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.beginPath(); ctx.ellipse(b.x, b.y + 17, 24, 8, 0, 0, TAU); ctx.fill();

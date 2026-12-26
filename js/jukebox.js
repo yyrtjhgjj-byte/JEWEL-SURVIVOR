@@ -24,9 +24,11 @@ const BOSS_BGM = {
 // 章の最後のボスだけの曲：[ステージ, ボス＝曲, 名前に添える言葉, 英題, 色]
 const LAST_BGM = [['azathoth', 'azathoth', '目覚め', 'AWAKENING', '#ff5fd2'], ['coagulatio', 'ouroboros', '円環', 'HEN TO PAN', '#ffd24a']];
 // 第5章の竜の曲の英題
-const DRAGON_EN = { zmey: 'THREE-HEADED DANCE', peluda: 'ROLLING QUILLS', fafnir: 'GOLD THAT KILLS', ladon: 'HUNDRED VOICES', orochi: 'EIGHTFOLD BREW' };
+const DRAGON_EN = { zmey: 'THREE-HEADED DANCE', peluda: 'ROLLING QUILLS', fafnir: 'GOLD THAT KILLS', ladon: 'HUNDRED VOICES', orochi: 'EIGHTFOLD BREW', nidhogg: 'GNAWING ROOT' };
+// 二幕ある竜の、二幕目の曲：[英題, 名前に添える言葉]
+const ACT2 = { nidhogg: ['nidhogg2', 'RAGNAROK DAWN', '朝の空'] };
 // 旧曲のない曲（作り直したあとに足した曲）
-export const NEW_ONLY = new Set(['casino', 'boss2', 'final2', 'boss3', 'calcinatio', 'solutio', 'separatio', 'coniunctio', 'fermentatio', 'distillatio', 'coagulatio', 'boss4', 'opus', 'ouroboros', 'dragon', 'zmey', 'peluda', 'fafnir', 'ladon', 'orochi']);
+export const NEW_ONLY = new Set(['casino', 'boss2', 'final2', 'boss3', 'calcinatio', 'solutio', 'separatio', 'coniunctio', 'fermentatio', 'distillatio', 'coagulatio', 'boss4', 'opus', 'ouroboros', 'dragon', 'zmey', 'peluda', 'fafnir', 'ladon', 'orochi', 'nidhogg', 'nidhogg2']);
 // その章の中ボスに会ったか・ステージをどれかクリアしたか
 const midSeen = (ch) => STAGES.some((s) => s.chapter === ch && s.events.some((e) => e.type === 'boss' && e.enemy !== s.finalBoss && save.seen.enemies && save.seen.enemies[e.enemy]));
 const chCleared = (ch) => STAGES.some((s) => s.chapter === ch && save.stages[s.id] && save.stages[s.id].cleared);
@@ -46,7 +48,11 @@ export function trackList() {
     const duel = STAGES.filter((s) => s.chapter === ch.no && s.count && s.bgm === 'dragon');
     if (duel.length) {
       list.push({ id: 'dragon', name: '竜狩り', en: 'DRAGON HUNT', color: '#ffb33a', open: duel.some(stageUnlocked), lock: '🔒 STAGE 23 をクリアで解放' });
-      for (const st of duel) list.push({ id: st.finalBgm, name: ENEMIES[st.finalBoss].name, en: DRAGON_EN[st.finalBgm], no: st.no, color: st.pal.accent, open: stageUnlocked(st) && !!(heard(st.finalBgm) || (save.stages[st.id] && save.stages[st.id].cleared)) });
+      for (const st of duel) {
+        list.push({ id: st.finalBgm, name: ENEMIES[st.finalBoss].name, en: DRAGON_EN[st.finalBgm], no: st.no, color: st.pal.accent, open: stageUnlocked(st) && !!(heard(st.finalBgm) || (save.stages[st.id] && save.stages[st.id].cleared)) });
+        const two = ACT2[st.finalBgm];
+        if (two) list.push({ id: two[0], name: `${ENEMIES[st.finalBoss].name}（${two[2]}）`, en: two[1], no: st.no, color: st.pal.accent, open: stageUnlocked(st) && !!(heard(two[0]) || (save.stages[st.id] && save.stages[st.id].cleared)), lock: '🔒 ゲーム中に流れると解放' });
+      }
       continue;
     }
     for (const st of STAGES.filter((s) => s.chapter === ch.no)) {

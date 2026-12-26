@@ -353,6 +353,41 @@ function goshinboku(x, r, k) {
   grass(x, r, 0, 30, 60, 12);
 }
 
+// ---- 世界樹の根の底：かじられた根のかたまり・竜がすすった死者の骨・凍りついた泉
+function gnawn(x, r, k) {
+  const C = '#0a0604', bark = lin(x, -30, -20, 30, 20, '#b89068', '#6a4c34', '#241810');
+  soft(x, 0, -6, 60, `rgba(120,210,255,${0.2 - k * 0.03})`);
+  x.lineJoin = x.lineCap = 'round';
+  const root = (P, w) => { for (const [lw, c] of [[w + 5, C], [w, '#5a4030'], [w * 0.6, '#8a6a4a'], [w * 0.2, '#d0a878']]) { x.beginPath(); x.moveTo(P[0], P[1]); x.bezierCurveTo(...P.slice(2)); x.lineWidth = lw; x.strokeStyle = c; x.stroke(); } };
+  if (k < 2) root([-44, 26, -40, -4, -20, -34, 4, -42 + k * 12], 13); root([46, 26, 40, 4, 26, -16, 8, -20 + k * 8], 11); if (!k) root([-30, 28, -10, -16, 20, -30, 34, -40], 8);
+  // 太い根の切り株と、かじり跡
+  const h = [30, 18, 6][k]; poly(x, [[-26, 24], [-22, -h], [-8, -h - 9], [10, -h - 4], [22, -h + 6], [25, 24]]); x.lineWidth = 3; x.strokeStyle = C; x.stroke(); x.fillStyle = bark; x.fill();
+  x.save(); x.clip(); x.lineWidth = 1.6; for (let i = -3; i <= 3; i++) { x.strokeStyle = i % 2 ? 'rgba(16,8,4,0.6)' : 'rgba(255,220,170,0.3)'; x.beginPath(); x.moveTo(i * 8, 28); x.quadraticCurveTo(i * 5 + 2, 0, i * 6, -h - 10); x.stroke(); }
+  x.beginPath(); x.moveTo(30, -h - 6); for (let i = 0; i <= 6; i++) { const t = i / 6; x.lineTo(24 - 26 * Math.sin(t * Math.PI) - (i % 2 ? 5 : 0), -h + 2 + t * (h + 14)); } x.lineTo(34, 18); x.closePath(); x.fillStyle = lin(x, -2, 0, 26, 0, '#fff0c0', '#e8a850', '#a05a20'); x.fill(); x.strokeStyle = '#5a2c0c'; x.lineWidth = 1.6; x.stroke(); x.restore();
+  for (let i = 0; i < 5 + k * 5; i++) { x.save(); x.translate(-40 + r() * 80, 14 + r() * 18); x.rotate(r() * 6); poly(x, [[-7, -2], [5, -3], [8, 1], [-5, 3]]); x.fillStyle = ['#e8a850', '#ffe0a0', '#7a5438'][i % 3]; x.fill(); x.strokeStyle = C; x.lineWidth = 1; x.stroke(); x.restore(); }
+}
+function bones(x, r, k) {
+  const C = '#0a0e14', bn = lin(x, 0, -30, 0, 28, '#f4f8f6', '#b4c4c8', '#5a6c78');
+  soft(x, 0, -6, 58, `rgba(140,230,255,${0.24 - k * 0.04})`);
+  x.lineJoin = x.lineCap = 'round';
+  const limb = (px, py, l, a) => { x.save(); x.translate(px, py); x.rotate(a); x.beginPath(); for (const s of [-1, 1]) for (const q of [-2.6, 2.6]) { x.moveTo(s * l + 3.4, q); x.arc(s * l, q, 3.4, 0, TAU); } x.rect(-l, -2.4, l * 2, 4.8); x.lineWidth = 3; x.strokeStyle = C; x.stroke(); x.fillStyle = bn; x.fill(); x.restore(); };
+  const skull = (px, py, s, a) => { x.save(); x.translate(px, py); x.rotate(a); x.scale(s, s); x.beginPath(); x.moveTo(-9, 8); x.lineTo(-9, 3); x.bezierCurveTo(-15, -4, -12, -16, 0, -16); x.bezierCurveTo(12, -16, 15, -4, 9, 3); x.lineTo(9, 8); x.lineTo(4, 11); x.lineTo(-4, 11); x.closePath(); x.lineWidth = 3; x.strokeStyle = C; x.stroke(); x.fillStyle = bn; x.fill(); x.fillStyle = C; for (const q of [-5, 5]) { x.beginPath(); x.ellipse(q, -3, 3.4, 4, 0, 0, TAU); x.fill(); } x.beginPath(); x.moveTo(0, 1); x.lineTo(-2, 5); x.lineTo(2, 5); x.fill(); x.fillStyle = '#7fdcff'; for (const q of [-5, 5]) { x.beginPath(); x.arc(q, -3, 1.3, 0, TAU); x.fill(); } x.restore(); };
+  // あばら
+  if (k < 2) for (let i = 0; i < 4; i++) { x.beginPath(); x.arc(8, 22, 34 - i * 6 - k * 6, -2.6 + i * 0.14, -0.6 - i * 0.1); x.lineWidth = 7; x.strokeStyle = C; x.stroke(); x.lineWidth = 4.2; x.strokeStyle = i % 2 ? '#c8d8dc' : '#eef6f4'; x.stroke(); }
+  for (let i = 0; i < 9 - k * 2; i++) limb(-34 + r() * 68, 6 + r() * 20, 9 + r() * 7, r() * 3.1);
+  const L = [[[-20, 4, 0.9, -0.2], [16, 8, 1, 0.16], [-2, -14, 1.1, 0.04]], [[-24, 10, 0.86, -0.5], [20, 12, 0.94, 0.3], [-2, 0, 1, 0.1]], [[-26, 18, 0.8, -1.1], [24, 18, 0.84, 0.7]]][k]; for (const q of L) skull(...q);
+}
+function icewell(x, r, k) {
+  const C = '#06141e';
+  soft(x, 0, 0, 62, `rgba(120,220,255,${0.3 + k * 0.05})`);
+  x.lineJoin = 'round';
+  // 凍った泉と、立ち並ぶ氷柱
+  x.beginPath(); x.ellipse(0, 18, 46, 15, 0, 0, TAU); x.fillStyle = lin(x, 0, 4, 0, 34, '#bff0ff', '#3a9ac8', '#0c3a5a'); x.fill(); x.lineWidth = 2.6; x.strokeStyle = C; x.stroke(); x.strokeStyle = 'rgba(255,255,255,0.7)'; x.lineWidth = 1.4; for (let i = 0; i < 4 + k * 3; i++) { const a = r() * TAU; x.beginPath(); x.moveTo(0, 18); x.lineTo(Math.cos(a) * 20, 18 + Math.sin(a) * 6); x.lineTo(Math.cos(a + 0.3) * 42, 18 + Math.sin(a + 0.3) * 13); x.stroke(); }
+  const P = [[-34, 20, 26, 7, -0.16], [32, 20, 30, 8, 0.14], [-17, 14, 42, 9, -0.06], [16, 12, 48, 10, 0.05], [0, 10, 58, 12, 0]];
+  P.forEach(([px, py, h, w, a], i) => { const q = k === 0 ? 1 : k === 1 ? (i % 2 ? 0.42 : 0.8) : 0.26; x.save(); x.translate(px, py); x.rotate(a); const H = h * q; poly(x, q === 1 ? [[-w, 0], [-w * 0.7, -H * 0.72], [0, -H], [w * 0.7, -H * 0.68], [w, 0]] : [[-w, 0], [-w * 0.8, -H], [-w * 0.2, -H - 5], [w * 0.3, -H + 3], [w * 0.8, -H - 3], [w, 0]]); x.fillStyle = lin(x, -w, 0, w, 0, '#ffffff', '#8fdcf6', '#2a7aa8'); x.fill(); x.lineWidth = 2.4; x.strokeStyle = C; x.stroke(); x.strokeStyle = 'rgba(255,255,255,0.85)'; x.lineWidth = 1.5; x.beginPath(); x.moveTo(-w * 0.3, -3); x.lineTo(-w * 0.16, -H * 0.8); x.stroke(); x.restore(); });
+  for (let i = 0; i < k * 7; i++) { x.save(); x.translate(-42 + r() * 84, 14 + r() * 18); x.rotate(r() * 6); poly(x, [[-6, 0], [0, -4], [7, 1], [-1, 4]]); x.fillStyle = i % 2 ? '#d8f6ff' : '#6fc8ec'; x.fill(); x.strokeStyle = C; x.lineWidth = 1; x.stroke(); x.restore(); }
+}
+
 // 絵の並びと、掘ったときに飛び散るかけらの色
 const KINDS = {
   stone: [[(x, r, v, k) => stone(x, r, v, k)], [['#a4968a', '#655a52', '#3a332f']]],
@@ -360,6 +395,7 @@ const KINDS = {
   heath: [[(x, r, v, k) => irondoor(x, r, k), (x, r, v, k) => moor(x, r, k), (x, r, v, k) => otter(x, r, k)], [['#8c95a6', '#3c4350', '#a85a20'], ['#a59cae', '#4a4454', '#b05ab8'], ['#d2a274', '#6a4024', '#ffe39a']]],
   garden: [[(x, r, v, k) => appletree(x, r, k), (x, r, v, k) => skypillar(x, r, k), (x, r, v, k) => spring(x, r, k)], [['#38905a', '#5e4028', '#ffe39a'], ['#d8d4c8', '#565a62', '#5a7aff'], ['#b0bcb4', '#3a4a48', '#7af0e0']]],
   izumo: [[(x, r, v, k) => torii(x, r, k), (x, r, v, k) => sakagura(x, r, k), (x, r, v, k) => goshinboku(x, r, k)], [['#e8462a', '#7a1408', '#ffd0b0'], ['#f0d29a', '#8a5a2a', '#ffffff'], ['#3a8a3e', '#5a3c26', '#a8d878']]],
+  hvergelmir: [[(x, r, v, k) => gnawn(x, r, k), (x, r, v, k) => bones(x, r, k), (x, r, v, k) => icewell(x, r, k)], [['#e8a850', '#6a4c34', '#ffe0a0'], ['#eef6f4', '#8a9ca4', '#7fdcff'], ['#d8f6ff', '#6fc8ec', '#2a7aa8']]],
   river: [[(x, r, v, k) => burnt(x, r, k), (x, r, v, k) => frozen(x, r, k), (x, r, v, k) => riven(x, r, k)], [['#3a2c26', '#1c1614', '#ff7a2a'], ['#bdeeff', '#5ab4d4', '#ffffff'], ['#d8b070', '#4a3626', '#ffe95a']]],
 };
 export const rubble = (kind, z, v, k) => bakedArt(`nestrub:${kind}:${v}:${k}`, 76, z, (x) => {

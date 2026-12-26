@@ -442,4 +442,4 @@ art('B', {
   },
 });
 // 絵の名前だけ分けたボス。専用の画像が読めないときの控え
-for (const [k, v] of Object.entries({ byakheelord: 'byakhee', halcore: 'hal', migoqueen: 'migo', yog: 'eyes', cassilda: 'lady', outershoggoth: 'shoggoth', gehenna: 'boss2', zmey: 'boss2', zmeyhead: 'boss2', peluda: 'boss2', peludaball: 'boss2', peludatail: 'boss2', fafnir: 'boss2', fafnircrawl: 'boss2', ladon: 'boss2', ladonneck: 'boss2', ladonhead: 'boss2', orochi: 'boss2', orochineck: 'boss2', orochihead: 'boss2', orochiface: 'boss2' })) ENEMY_ART[k] = ENEMY_ART[v];
+for (const [k, v] of Object.entries({ byakheelord: 'byakhee', halcore: 'hal', migoqueen: 'migo', yog: 'eyes', cassilda: 'lady', outershoggoth: 'shoggoth', gehenna: 'boss2', zmey: 'boss2', zmeyhead: 'boss2', peluda: 'boss2', peludaball: 'boss2', peludatail: 'boss2', fafnir: 'boss2', fafnircrawl: 'boss2', ladon: 'boss2', ladonneck: 'boss2', ladonhead: 'boss2', orochi: 'boss2', orochineck: 'boss2', orochihead: 'boss2', orochiface: 'boss2', nidhogg: 'boss2', nidbody: 'boss2', nidhead: 'boss2', nidface: 'boss2', nidwing: 'boss2', nideagle: 'boss2', nidroot: 'boss2' })) ENEMY_ART[k] = ENEMY_ART[v];

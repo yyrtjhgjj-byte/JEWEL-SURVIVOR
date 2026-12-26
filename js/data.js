@@ -736,6 +736,8 @@ export const ENEMIES = {
   ladonhead: { name: 'ラードーン（頭）', hp: 1, speed: 0, dmg: 0, r: 27, xp: 0, boss: true, dummy: true, ai: 'ladonhead', sprite: 'ladonhead', desc: '' },
   orochi: { name: 'ヤマタノオロチ', hp: 680000, speed: 0, dmg: 28, r: 78, xp: 5000, boss: true, duel: true, ai: 'orochi', color: '#b8bcc8', desc: '一つの体に、八つの頭と八つの尾。背には木が茂り、谷八つ・峰八つにわたる。酒を飲んだ首は、酔って眠りこむ。' },
   orochihead: { name: 'ヤマタノオロチ（頭）', hp: 1, speed: 0, dmg: 0, r: 34, xp: 0, boss: true, dummy: true, ai: 'orochihead', sprite: 'orochihead', desc: '' },
+  nidhogg: { name: 'ニーズヘッグ', hp: 810000, speed: 0, dmg: 29, r: 46, xp: 5000, boss: true, duel: true, ai: 'nidhogg', color: '#3a5c9c', desc: '世界樹の根をかじる、暗い竜。世界の終わりのあとにも、羽に死者を乗せて飛んでくる。' },
+  nidpart: { name: 'ニーズヘッグ（体）', hp: 1, speed: 0, dmg: 0, r: 26, xp: 0, boss: true, dummy: true, ai: 'nidpart', sprite: 'nidhead', desc: '' },
 };
 
 // ---------------------------------------------------------------------
@@ -862,6 +864,7 @@ export const ACHIEVEMENTS = [
   { id: 'clear26', m: 1, name: 'シグルズ', t: 'STAGE 26 の最終ボスを倒す', check: (r) => r.cleared && r.stageId === 'gnita' },
   { id: 'clear27', m: 1, name: 'アルケイデス', t: 'STAGE 27 の最終ボスを倒す', check: (r) => r.cleared && r.stageId === 'hesperis' },
   { id: 'clear28', m: 1, name: 'スサノオ', t: 'STAGE 28 の最終ボスを倒す', check: (r) => r.cleared && r.stageId === 'izumo' },
+  { id: 'clear29', m: 1, name: 'リーヴスラシル', t: 'STAGE 29 の最終ボスを倒す', check: (r) => r.cleared && r.stageId === 'hvergelmir' },
   { id: 'chapter1', m: 2, meta: true, name: 'ダスク・イクリプス', t: '第1章のステージをすべてクリア', check: (r, s) => ['wastes', 'cavern', 'magma', 'tundra', 'void'].every((id) => s.stages[id] && s.stages[id].cleared) },
   { id: 'chapter2', m: 2, meta: true, name: 'ツアー・コンプリート', t: '第2章のステージをすべてクリア', check: (r, s) => ['deep', 'rlyeh', 'lake', 'carcosa', 'space', 'azathoth'].every((id) => s.stages[id] && s.stages[id].cleared) },
   { id: 'chapter3', m: 2, meta: true, name: 'マンデート・オブ・ヘヴン', t: '第3章のステージをすべてクリア', check: (r, s) => ['yushu', 'uzan', 'sanki', 'chuou'].every((id) => s.stages[id] && s.stages[id].cleared) },

@@ -983,6 +983,45 @@ const SCENES = {
     // 手前の草
     for (let i = 0; i < 90; i++) { const x = 196 + R() * 170, h = 5 + R() * 11, t = (R() - 0.5) * 7, y = 118 + R() * 14; ctx.strokeStyle = ['#0f3c34', '#1c5a48', '#08221e'][i % 3]; ctx.lineWidth = 1.1; ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(x + t * 0.3, y - h * 0.6, x + t, y - h); ctx.stroke(); }
   },
+  // ニーズヘッグ：世界が沈んだあとの夜明け。海からまた緑の大地が上がり、暗い竜が、羽に死者を乗せて野の上を飛んでくる。手前に、かじり切られた世界樹の根。左の空に大鷲
+  hvergelmir(ctx, R) {
+    ctx.fillStyle = lin(ctx, 0, 0, 0, 92, [[0, '#050a18'], [0.45, '#12304a'], [0.8, '#5a6a6e'], [1, '#ffc878']]); ctx.fillRect(0, 0, W, 92);
+    dots(ctx, R, 46, '#e0f4ff', 1.1, 44);
+    glow(ctx, 96, 88, 130, 'rgba(255,190,96,0.75)'); glow(ctx, 96, 90, 34, 'rgba(255,250,220,0.95)');
+    // ニザフィヨル（暗い山なみ）と、朝日の海
+    ridge(ctx, R, 92, 17, 12, 11, '#16283a');
+    ctx.fillStyle = lin(ctx, 0, 88, 0, H, [[0, '#d89a5a'], [0.14, '#3a5a68'], [0.5, '#123244'], [1, '#061420']]); ctx.fillRect(0, 90, W, H - 90);
+    for (let i = 0; i < 80; i++) { const t = R() ** 1.4, y = 91 + 38 * t, x = i % 2 ? 96 + (R() - 0.5) * (18 + 96 * t) : R() * W, l = 3 + 12 * t; ctx.strokeStyle = i % 2 ? 'rgba(255,224,160,0.6)' : 'rgba(150,210,226,0.22)'; ctx.lineWidth = 0.7 + t * 0.7; ctx.beginPath(); ctx.moveTo(x - l, y); ctx.lineTo(x + l, y); ctx.stroke(); }
+    // 海から上がった緑の大地
+    const isle = (x0, x1, y, h, c0, c1) => { ctx.beginPath(); ctx.moveTo(x0, y); for (let i = 0; i <= 16; i++) { const u = i / 16; ctx.lineTo(x0 + u * (x1 - x0), y - h * Math.sin(u * Math.PI) ** 0.7 * (0.8 + 0.3 * R())); } ctx.lineTo(x1, y + 1.5); ctx.lineTo(x0, y + 1.5); ctx.closePath(); ctx.fillStyle = lin(ctx, x0, 0, x1, 0, [[0, c1], [1, c0]]); ctx.fill(); };
+    isle(8, 70, 95, 5, '#1c4a3a', '#6a9a58'); isle(118, 196, 98, 7, '#143c34', '#7aa85a'); isle(214, 372, 108, 9, '#0c2a2a', '#3a7a4c');
+    // 竜：背の光をさえぎる影。羽を大きく広げ、こちらへ飛んでくる
+    glow(ctx, 246, 50, 92, 'rgba(110,200,255,0.34)');
+    const cx = 246, cy = 50, EDGE = 'rgba(126,190,226,0.8)', ink = lin(ctx, 0, 0, 0, 100, [[0, '#101c38'], [0.6, '#0a1024'], [1, '#050812']]);
+    // 尾
+    for (const [w, c] of [[11, EDGE], [9, '#0a1226']]) { ctx.lineCap = 'round'; for (let i = 0; i < 30; i++) { const f = (u) => [cx + 10 + 86 * u + 12 * Math.sin(u * 5), cy - 6 - 40 * u + 20 * Math.sin(u * 3.6)], u = i / 30, q0 = f(u), q1 = f(u + 1 / 30); ctx.lineWidth = Math.max(0.8, w * (1 - u) + (w > 10 ? 1 : 0)); ctx.strokeStyle = c; ctx.beginPath(); ctx.moveTo(...q0); ctx.lineTo(...q1); ctx.stroke(); } }
+    for (const s of [-1, 1]) {
+      // 翼：骨から羽が扇のように並ぶ
+      const B = (u) => [cx + s * (6 + 84 * u), cy - 4 - 38 * Math.sin(u * 2.2) + 16 * u * u];
+      for (let i = 15; i >= 0; i--) { const u = i / 15, q = B(u), l = 30 + 16 * Math.sin(u * 2.6), a = Math.PI / 2 - s * (0.1 + 1.02 * u); ctx.save(); ctx.translate(...q); ctx.rotate(a); ctx.beginPath(); ctx.moveTo(-3, -4.4); ctx.quadraticCurveTo(l * 0.6, -6.4, l, 0); ctx.quadraticCurveTo(l * 0.6, 5, -3, 4.4); ctx.closePath(); ctx.fillStyle = i % 2 ? '#0c1630' : '#13234a'; ctx.fill(); ctx.lineWidth = 0.7; ctx.strokeStyle = 'rgba(120,180,220,0.55)'; ctx.stroke(); ctx.restore(); }
+      ctx.beginPath(); for (let i = 0; i <= 14; i++) ctx.lineTo(...B(i / 14)); ctx.lineWidth = 6.5; ctx.strokeStyle = EDGE; ctx.stroke(); ctx.lineWidth = 5; ctx.strokeStyle = '#0e1a36'; ctx.stroke();
+      // 羽の間の死者
+      for (let i = 0; i < 6; i++) { const u = 0.2 + i * 0.14, q = B(u), x = q[0] + s * 2, y = q[1] + 11 + (i % 2) * 7; glow(ctx, x, y, 6, 'rgba(150,226,255,0.6)'); ctx.fillStyle = '#dcf4ff'; ctx.beginPath(); ctx.ellipse(x, y, 1.9, 2.5, 0, 0, TAU); ctx.fill(); ctx.fillStyle = '#0a1424'; ctx.fillRect(x - 1.1, y - 0.8, 0.8, 1); ctx.fillRect(x + 0.4, y - 0.8, 0.8, 1); }
+    }
+    // 首と頭（正面）・枝角・牙・青白い目
+    ctx.beginPath(); ctx.moveTo(cx - 11, cy - 12); ctx.quadraticCurveTo(cx - 14, cy + 4, cx - 8, cy + 14); ctx.lineTo(cx - 4, cy + 34); ctx.lineTo(cx + 4, cy + 34); ctx.lineTo(cx + 8, cy + 14); ctx.quadraticCurveTo(cx + 14, cy + 4, cx + 11, cy - 12); ctx.closePath(); ctx.lineWidth = 1.8; ctx.strokeStyle = EDGE; ctx.stroke(); ctx.fillStyle = ink; ctx.fill();
+    ctx.strokeStyle = '#c8d4d8'; for (const s of [-1, 1]) for (const [w, P] of [[2.6, [7, 2, 20, -8, 24, -24]], [1.6, [17, -6, 26, -8, 33, -15]], [1.5, [12, -1, 12, -10, 13, -18]]]) { ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(cx + s * P[0], cy + P[1]); ctx.quadraticCurveTo(cx + s * P[2], cy + P[3], cx + s * P[4], cy + P[5]); ctx.stroke(); }
+    ctx.fillStyle = '#f0f6f4'; for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(cx + s * 1, cy + 28); ctx.lineTo(cx + s * 1.8, cy + 44); ctx.lineTo(cx + s * 4.4, cy + 29); ctx.closePath(); ctx.fill(); }
+    for (const s of [-1, 1]) { glow(ctx, cx + s * 5.6, cy + 13, 9, 'rgba(120,226,255,0.8)'); ctx.fillStyle = '#e8fbff'; ctx.beginPath(); ctx.ellipse(cx + s * 5.6, cy + 13, 2.1, 1, s * 0.5, 0, TAU); ctx.fill(); }
+    // 大鷲
+    ctx.save(); ctx.translate(58, 34); ctx.rotate(-0.1); ctx.fillStyle = '#e8b050'; ctx.strokeStyle = '#2a1404'; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.moveTo(0, -3); ctx.quadraticCurveTo(-10, -12, -26, -7); ctx.quadraticCurveTo(-14, -4, -4, 3); ctx.lineTo(-3, 9); ctx.lineTo(3, 9); ctx.lineTo(4, 3); ctx.quadraticCurveTo(14, -4, 26, -7); ctx.quadraticCurveTo(10, -12, 0, -3); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
+    // 手前：かじり切られた世界樹の根
+    const wood = lin(ctx, 0, 92, 0, H, [[0, '#5a4430'], [1, '#120c08']]);
+    ctx.beginPath(); ctx.moveTo(-6, H); ctx.lineTo(-6, 104); ctx.quadraticCurveTo(20, 96, 40, 104); for (let i = 0; i <= 5; i++) ctx.lineTo(44 + i * 3 + (i % 2 ? 5 : 0), 104 + i * 4.4); ctx.quadraticCurveTo(80, 124, 108, H); ctx.closePath(); ctx.fillStyle = wood; ctx.fill(); ctx.strokeStyle = 'rgba(255,214,150,0.55)'; ctx.lineWidth = 1; ctx.stroke();
+    ctx.fillStyle = '#e8b468'; ctx.beginPath(); ctx.moveTo(38, 104); for (let i = 0; i <= 5; i++) ctx.lineTo(44 + i * 3 + (i % 2 ? 5 : 0), 104 + i * 4.4); ctx.quadraticCurveTo(44, 120, 38, 104); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(10,6,2,0.6)'; for (let i = 0; i < 6; i++) { ctx.beginPath(); ctx.moveTo(-4, 110 + i * 4); ctx.quadraticCurveTo(24, 102 + i * 5, 46 + i * 8, 122 + i * 3); ctx.stroke(); }
+    for (let i = 0; i < 26; i++) { const x = R() * W, y = 100 + R() * 28; ctx.fillStyle = 'rgba(255,226,160,0.7)'; ctx.beginPath(); ctx.arc(x, y, 0.4 + R() * 0.7, 0, TAU); ctx.fill(); }
+  },
   // 八岐の大蛇：八重の雲がたなびく出雲の夕暮れ。山のような八つ首の影の下から、赤く染まった河が流れる。手前に鳥居と、待ち受ける酒樽
   izumo(ctx, R) {
     ctx.fillStyle = lin(ctx, 0, 0, 0, 96, [[0, '#0a0612'], [0.42, '#3c1020'], [0.78, '#b43a24'], [1, '#ffa45e']]); ctx.fillRect(0, 0, W, 96);

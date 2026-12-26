@@ -17,7 +17,7 @@ const BUS = { bgm: 0.75, sfx: 1.6 }, CEIL = 0.96;
 // 大きな出来事は BGM の少し上、撃つ・当たる・拾うなど鳴り続ける音は BGM の下
 const LEVEL = {
   warning: 6, hurt: 7, countdown: 4, countTick: 4,
-  levelUp: -3, jackpot: 4, milestone: 2, fever: 2, chestOpen: 2, magnet: -1, heal: 1, gameOver: 2, thunder: 1, splash: 6, whoosh: 10, drum: 3, taiko: -2, bladeBreak: -1,
+  levelUp: -3, jackpot: 4, milestone: 2, fever: 2, chestOpen: 2, magnet: -1, heal: 1, gameOver: 2, thunder: 1, splash: 6, whoosh: 10, drum: 3, taiko: -2, deep: -3, bladeBreak: -1,
   shoot: 3, hit: 5, kill: 3, crit: 1, coin: 1, coinDrop: 1, clink: 1, tap: 2, flip: 1, jpFanfare: -4,
 };
 const levelOf = (key) => 10 ** ((LEVEL[key.replace(/[\d._]+$/, '')] || 0) / 20);
@@ -583,6 +583,34 @@ class AudioEngine {
       [3180, 4710, 6420].forEach((f, i) => this.tone(f, 0.75 - i * 0.14, { type: 'triangle', vol: 0.05 - i * 0.012, slide: f * 0.985, when: 0.02 }));
       this.tone(210, 0.2, { type: 'sine', vol: 0.22, slide: 52, when: 0.03 });
     });
+  }
+  // 木をかじる：硬い歯が入る音と、裂ける音
+  gnaw() {
+    this.sample(`gnaw${Math.floor(Math.random() * 3)}`, 0.5, () => {
+      const f = 210 + Math.random() * 60;
+      this.tone(f, 0.09, { type: 'square', vol: 0.16, slide: f * 0.5, attack: 0.001 });
+      this.noise(0.05, { vol: 0.4, freq: 1700, slide: 700, q: 1.4 });
+      for (let i = 0; i < 5; i++) this.noise(0.022, { vol: 0.24 - i * 0.03, freq: 2600 - i * 260 + Math.random() * 500, q: 2.6, when: 0.05 + i * 0.034 + Math.random() * 0.012 });
+      this.tone(92, 0.22, { type: 'sine', vol: 0.34, slide: 48 });
+    });
+  }
+  // 大鷲の一声：高く伸びて、下がる
+  eagle() {
+    this.sample('eagle', 1.3, () => {
+      [[0, 0.62, 2350, 1720], [0.5, 0.7, 2140, 1380]].forEach(([at, d, a, b]) => { this.tone(a, d, { type: 'sawtooth', vol: 0.055, slide: b, when: at, attack: 0.03 }); this.tone(a * 1.012, d, { type: 'triangle', vol: 0.12, slide: b * 1.01, when: at, attack: 0.03 }); this.noise(d * 0.7, { vol: 0.05, freq: a * 1.4, slide: b, q: 5, when: at }); });
+    });
+  }
+  // 水の底：低くこもった響きと、泡
+  deep() {
+    this.sample('deep', 2.2, () => {
+      this.tone(58, 2, { type: 'sine', vol: 0.34, slide: 38, attack: 0.12 }); this.noise(1.9, { vol: 0.14, freq: 240, slide: 90, q: 0.8 });
+      for (let i = 0; i < 9; i++) this.tone(300 + ((i * 137) % 260), 0.09, { type: 'sine', vol: 0.06, slide: 620 + ((i * 91) % 300), when: 0.2 + i * 0.17 });
+    });
+  }
+  // 死者の声：低い息のような和音
+  choir() {
+    if (!this.throttle('choir', 300)) return;
+    this.sample('choir', 1.1, () => { [[196, 0.09], [233, 0.075], [294, 0.07], [392, 0.03]].forEach(([f, v], i) => this.tone(f, 1, { type: 'triangle', vol: v, slide: f * 0.94, attack: 0.12 + i * 0.02 })); this.noise(0.9, { vol: 0.05, freq: 700, slide: 420, q: 2 }); });
   }
   // 太鼓の一打
   taiko(k = 1) {
