@@ -544,6 +544,42 @@ class AudioEngine {
       this.noise(0.9, { vol: 0.12 * v, freq: 2300, slide: 600, q: 2.2, when: 0.08 });
     });
   }
+  // 刀の一閃：空を切る音と、鋼の余韻
+  slash() {
+    if (!this.throttle('slash', 90)) return;
+    this.sample('slash', 0.9, () => {
+      this.noise(0.17, { vol: 0.34, freq: 7600, slide: 1500, q: 0.9 });
+      this.noise(0.05, { vol: 0.3, freq: 9000, q: 0.6, type: 'highpass', when: 0.015 });
+      [3180, 4710, 6420].forEach((f, i) => this.tone(f, 0.75 - i * 0.14, { type: 'triangle', vol: 0.05 - i * 0.012, slide: f * 0.985, when: 0.02 }));
+      this.tone(210, 0.2, { type: 'sine', vol: 0.22, slide: 52, when: 0.03 });
+    });
+  }
+  // 太鼓の一打
+  taiko(k = 1) {
+    const v = Math.max(1, Math.round(k * 4)) / 4;
+    this.sample(`taiko${v}`, 0.75, () => {
+      this.tone(128, 0.6, { type: 'sine', vol: 0.5 * v, slide: 54, attack: 0.002 });
+      this.tone(236, 0.16, { type: 'triangle', vol: 0.16 * v, slide: 92, attack: 0.002 });
+      this.noise(0.05, { vol: 0.2 * v, freq: 900, slide: 260, q: 0.7, type: 'lowpass' });
+    });
+  }
+  // ごくり、と飲む音
+  gulp() {
+    this.sample(`gulp${Math.floor(Math.random() * 3)}`, 0.24, () => {
+      const f = 150 + Math.random() * 40;
+      this.tone(f, 0.1, { type: 'sine', vol: 0.3, slide: f * 2.1, attack: 0.012 });
+      this.tone(f * 1.9, 0.09, { type: 'sine', vol: 0.2, slide: f * 0.8, when: 0.09 });
+      this.noise(0.06, { vol: 0.05, freq: 700, slide: 1500, q: 3, when: 0.04 });
+    });
+  }
+  // 刃が欠ける
+  bladeBreak() {
+    this.sample('bladeBreak', 1.5, () => {
+      this.noise(0.04, { vol: 0.42, freq: 6800, q: 0.7 });
+      [2637, 3951, 5274, 7040, 8869].forEach((f, i) => this.tone(f, 1.35 - i * 0.2, { type: i % 2 ? 'sine' : 'triangle', vol: 0.12 - i * 0.017, slide: f * 0.994, attack: 0.001 }));
+      this.tone(190, 0.3, { type: 'sine', vol: 0.3, slide: 45 });
+    });
+  }
   whoosh() {
     if (!this.throttle('whoosh', 120)) return;
     this.sample('whoosh', 0.3, () => this.noise(0.25, { vol: 0.08, freq: 600, slide: 3000, q: 3 }));

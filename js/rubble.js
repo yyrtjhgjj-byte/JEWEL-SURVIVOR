@@ -4,7 +4,7 @@
 // =====================================================================
 import { TAU } from './util.js';
 import { bakedArt } from './render.js';
-import { hashRng } from './gimmick-kit.js';
+import { hashRng, paintTaru } from './gimmick-kit.js';
 
 // 影と、下からのぞく金
 function bed(x, r, k) {
@@ -312,12 +312,54 @@ function spring(x, r, k) {
   grass(x, r, -38, 28, 22, 8); grass(x, r, 40, 28, 20, 8);
 }
 
+// ---- 八岐の大蛇（オロチ）：崩れた鳥居・大蛇に荒らされた酒蔵・注連縄を巻いた御神木
+const pine = (x, r, cx, cy, w) => { for (const [q, c] of [[1, '#0e3a20'], [0.72, '#2a6a34'], [0.42, '#6aa84a']]) for (let i = 0; i < 9; i++) { const u = (i / 8) * 2 - 1, a = -Math.PI / 2 + u * 1.35 + (r() - 0.5) * 0.2; x.strokeStyle = c; x.lineWidth = 2; x.lineCap = 'round'; x.beginPath(); x.moveTo(cx + u * w * q * 0.7, cy); x.lineTo(cx + u * w * q * 0.7 + Math.cos(a) * w * 0.4, cy + Math.sin(a) * w * 0.42); x.stroke(); } };
+// 紙垂（ギザギザの白い紙）
+const shide = (x, px, py, s) => { poly(x, [[px, py], [px + 4 * s, py], [px + 2.6 * s, py + 5 * s], [px + 6 * s, py + 5 * s], [px + 4 * s, py + 11 * s], [px + 7.4 * s, py + 11 * s], [px + 1.6 * s, py + 19 * s], [px + 2.6 * s, py + 13 * s], [px - 0.4 * s, py + 13 * s], [px + 1.6 * s, py + 7 * s], [px - 1.6 * s, py + 7 * s]]); x.fillStyle = '#ffffff'; x.fill(); x.lineWidth = 0.9; x.strokeStyle = 'rgba(30,14,10,0.8)'; x.stroke(); };
+const nawa = (x, P, w) => { const go = () => { x.beginPath(); P(x); }; x.lineCap = 'round'; go(); x.lineWidth = w + 2.4; x.strokeStyle = '#2a1608'; x.stroke(); go(); x.lineWidth = w; x.strokeStyle = '#e6c078'; x.stroke(); go(); x.setLineDash([1.8, 3.4]); x.lineWidth = w; x.strokeStyle = 'rgba(128,80,26,0.7)'; x.stroke(); x.setLineDash([]); };
+function torii(x, r, k) {
+  const C = '#1c0604', red = (x0, x1) => lin(x, x0, 0, x1, 0, '#ff7a52', '#d8321c', '#7a1408');
+  soft(x, 0, -14, 58, `rgba(255,110,60,${0.2 - k * 0.04})`);
+  x.lineJoin = 'round'; x.lineWidth = 2.4; x.strokeStyle = C;
+  const beam = (cx, cy, l, h, a, top) => { x.save(); x.translate(cx, cy); x.rotate(a); poly(x, top ? [[-l, -h - 3], [-l * 0.5, -h], [l * 0.5, -h], [l, -h - 3], [l - 3, h], [-l + 3, h]] : [[-l, -h], [l, -h], [l, h], [-l, h]]); x.fillStyle = lin(x, 0, -h - 2, 0, h, '#ff8a60', '#dc3a20', '#8a1a0c'); x.fill(); x.stroke(); if (top) { poly(x, [[-l - 2, -h - 7], [-l * 0.5, -h - 4], [l * 0.5, -h - 4], [l + 2, -h - 7], [l, -h - 3], [l * 0.5, -h], [-l * 0.5, -h], [-l, -h - 3]]); x.fillStyle = '#2a2430'; x.fill(); x.stroke(); } x.restore(); };
+  const post = (cx, y0, y1, w, a, cut) => { x.save(); x.translate(cx, y1); x.rotate(a); const h = y1 - y0; poly(x, cut ? [[-w, 0], [-w, -h + 4], [-w * 0.3, -h - 3], [w * 0.2, -h + 5], [w, -h], [w, 0]] : [[-w, 0], [-w * 0.86, -h], [w * 0.86, -h], [w, 0]]); x.fillStyle = red(-w, w); x.fill(); x.stroke(); poly(x, [[-w - 1.6, 1], [-w - 1.2, -8], [w + 1.2, -8], [w + 1.6, 1]]); x.fillStyle = '#26202a'; x.fill(); x.stroke(); x.restore(); };
+  if (k < 2) { post(-24, -38, 20, 5.4, -0.04 - k * 0.06, false); post(24, k ? -4 : -36, 20, 5.4, 0.06, k > 0); if (!k) { beam(0, -27, 26, 3, 0.03); beam(0, -42, 42, 4.2, 0.04, true); nawa(x, (c) => { c.moveTo(-20, -22); c.quadraticCurveTo(0, -10, 20, -21); }, 4); shide(x, -11, -15, 0.8); shide(x, 6, -14, 0.8); } else { beam(4, -14, 40, 4.2, 0.62, true); nawa(x, (c) => { c.moveTo(-22, -20); c.quadraticCurveTo(-14, 2, -2, 10); }, 4); shide(x, -16, -6, 0.8); } } else { post(-24, 4, 20, 5.4, -0.1, true); beam(8, 14, 36, 4, 0.12, true); beam(-14, 22, 20, 3, -0.3); shide(x, 18, 12, 0.7); }
+  grass(x, r, -34, 26, 28, 9); grass(x, r, 36, 27, 26, 9);
+}
+function sakagura(x, r, k) {
+  soft(x, 0, -6, 58, `rgba(255,226,170,${0.2 + k * 0.05})`);
+  // こぼれた酒
+  x.fillStyle = lin(x, 0, 8, 0, 34, 'rgba(255,252,240,0.9)', 'rgba(214,196,150,0.75)'); x.beginPath(); x.ellipse(2, 22, 34 + k * 8, 10 + k * 2, 0, 0, TAU); x.fill(); x.strokeStyle = 'rgba(255,255,255,0.8)'; x.lineWidth = 1.4; x.beginPath(); x.ellipse(-6, 20, 16, 4, 0, 3.4, 5.8); x.stroke();
+  const taru = (cx, cy, s, a, st) => { x.save(); x.translate(cx, cy); x.rotate(a); x.scale(s, s); paintTaru(x, st); x.restore(); };
+  const L = [[-24, 2, 0.86, 0, 0], [24, 2, 0.86, 0, 0], [0, -24, 0.86, 0, 0], [-2, 12, 0.9, 0, 1]], M = [[-28, 6, 0.86, -0.3, 0], [28, 4, 0.86, 0.1, 1], [2, 2, 0.86, 1.5, 2]], N = [[-28, 12, 0.8, -1.4, 2], [26, 12, 0.82, 0.3, 1]];
+  for (const q of [L, M, N][k]) taru(...q);
+  // 割れた樽板と、はずれた縄
+  x.lineJoin = 'round'; for (let i = 0; i < 3 + k * 3; i++) { x.save(); x.translate(-34 + r() * 68, 16 + r() * 16); x.rotate(r() * 3); poly(x, [[-10, -2.4], [9, -2], [11, 1], [8, 2.6], [-9, 2.2]]); x.fillStyle = lin(x, 0, -3, 0, 3, '#f0cc94', '#a8733c'); x.fill(); x.lineWidth = 1.6; x.strokeStyle = '#2a1408'; x.stroke(); x.restore(); }
+  if (k) nawa(x, (c) => { c.arc(k === 2 ? 0 : -8, 24, 11, 0.3, 5.2); }, 3);
+}
+function goshinboku(x, r, k) {
+  const C = '#100a06', bark = lin(x, -24, 0, 24, 0, '#b08a60', '#6a4a30', '#2c1c12');
+  soft(x, 0, -8, 56, `rgba(120,220,130,${0.18 - k * 0.03})`);
+  x.lineJoin = 'round'; x.lineWidth = 2.4; x.strokeStyle = C;
+  const h = [48, 32, 14][k];
+  // 折れた太い幹
+  x.beginPath(); x.moveTo(-34, 24); x.quadraticCurveTo(-22, 14, -20, -h * 0.4); x.lineTo(-19, -h + 6); x.lineTo(-11, -h - 6); x.lineTo(-5, -h + 5); x.lineTo(3, -h - 9); x.lineTo(9, -h + 3); x.lineTo(18, -h - 2); x.lineTo(20, -h * 0.4); x.quadraticCurveTo(23, 14, 36, 24); x.quadraticCurveTo(0, 33, -34, 24); x.closePath(); x.fillStyle = bark; x.fill(); x.stroke();
+  x.save(); x.clip(); x.strokeStyle = 'rgba(16,8,4,0.55)'; x.lineWidth = 1.5; for (let i = -4; i <= 4; i++) { x.beginPath(); x.moveTo(i * 8.4, 30); x.quadraticCurveTo(i * 4.6, 6, i * 4.4, -h - 10); x.stroke(); }
+  // 苔
+  for (let i = 0; i < 46; i++) { const px = -30 + r() * 60, py = -h + 4 + r() * (h + 22); x.fillStyle = ['#1c5a2c', '#3a8a3e', '#7ab84e'][i % 3]; x.globalAlpha = 0.8; x.beginPath(); x.ellipse(px, py, 2.6 + r() * 4, 1.6 + r() * 2, 0, 0, TAU); x.fill(); } x.globalAlpha = 1; x.restore();
+  if (k < 2) { nawa(x, (c) => { c.moveTo(-21, -8 + k * 6); c.quadraticCurveTo(0, 4 + k * 6, 21, -9 + k * 6); }, 6.4); for (const q of k ? [-9] : [-15, -3, 9]) shide(x, q, -2 + k * 6 - Math.abs(q + 2) * 0.12, 1); } else nawa(x, (c) => { c.moveTo(-30, 26); c.quadraticCurveTo(-6, 14, 16, 26); }, 5.4);
+  if (k) { x.save(); x.translate(k === 1 ? 34 : -36, 20); x.rotate(k === 1 ? 0.2 : -0.24); poly(x, [[-16, -7], [15, -8], [18, 0], [14, 7], [-17, 8]]); x.fillStyle = lin(x, 0, -8, 0, 8, '#a07a50', '#4a3020'); x.fill(); x.stroke(); x.beginPath(); x.ellipse(-16.5, 0.5, 3.6, 7.6, 0, 0, TAU); x.fillStyle = '#e8c48c'; x.fill(); x.stroke(); x.restore(); }
+  pine(x, r, -26, 12, 16); pine(x, r, 28, 14, 15); if (!k) pine(x, r, 16, -44, 14);
+  grass(x, r, 0, 30, 60, 12);
+}
+
 // 絵の並びと、掘ったときに飛び散るかけらの色
 const KINDS = {
   stone: [[(x, r, v, k) => stone(x, r, v, k)], [['#a4968a', '#655a52', '#3a332f']]],
   ark: [[(x, r, v, k) => bridge(x, r, k), (x, r, v, k) => ark(x, r, k), (x, r, v, k) => mill(x, r, k)], [['#9aa090', '#4a5046', '#5a9e2e'], ['#a87a48', '#5a3a20', '#d8bc84'], ['#b08450', '#4e3018', '#6fe0c8']]],
   heath: [[(x, r, v, k) => irondoor(x, r, k), (x, r, v, k) => moor(x, r, k), (x, r, v, k) => otter(x, r, k)], [['#8c95a6', '#3c4350', '#a85a20'], ['#a59cae', '#4a4454', '#b05ab8'], ['#d2a274', '#6a4024', '#ffe39a']]],
   garden: [[(x, r, v, k) => appletree(x, r, k), (x, r, v, k) => skypillar(x, r, k), (x, r, v, k) => spring(x, r, k)], [['#38905a', '#5e4028', '#ffe39a'], ['#d8d4c8', '#565a62', '#5a7aff'], ['#b0bcb4', '#3a4a48', '#7af0e0']]],
+  izumo: [[(x, r, v, k) => torii(x, r, k), (x, r, v, k) => sakagura(x, r, k), (x, r, v, k) => goshinboku(x, r, k)], [['#e8462a', '#7a1408', '#ffd0b0'], ['#f0d29a', '#8a5a2a', '#ffffff'], ['#3a8a3e', '#5a3c26', '#a8d878']]],
   river: [[(x, r, v, k) => burnt(x, r, k), (x, r, v, k) => frozen(x, r, k), (x, r, v, k) => riven(x, r, k)], [['#3a2c26', '#1c1614', '#ff7a2a'], ['#bdeeff', '#5ab4d4', '#ffffff'], ['#d8b070', '#4a3626', '#ffe95a']]],
 };
 export const rubble = (kind, z, v, k) => bakedArt(`nestrub:${kind}:${v}:${k}`, 76, z, (x) => {

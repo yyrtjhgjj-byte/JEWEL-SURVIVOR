@@ -451,6 +451,23 @@ STAGES.push({
     { t: 105, type: 'elite', enemy: 'golem' }, { t: 130, type: 'swarm', enemy: 'bat', n: 70 }, { t: 150, type: 'elite', enemy: 'knight' }, { t: 180, type: 'boss', enemy: 'ladon' },
   ],
   finalBoss: 'ladon',
+}, {
+  // 名前は、『古事記』上巻「其の虵を切り散らししかば、肥河血に変りて流れき」（國學院大學の校訂本文・訓読文）。英語名の欄はその原文「切散其虵者、肥河變血而流」。
+  // brew：箱の代わりに酒樽。こぼれた酒に雑魚が集まって酔いつぶれ、まとめて斬られる。開けた数だけ、竜との戦いで首を斬るダメージが増える（hazards5.js の BREW）
+  id: 'izumo', no: 28, chapter: 5, name: '肥の河は血に変りて流る', en: '肥河變血而流', count: true, time: 180,
+  desc: '年ごとに大蛇の来る里。酒樽を開けると、雑魚が集まって酔いつぶれる。開けた分だけ、大蛇も深く酔う。',
+  hazard: 'nest', rubble: 'izumo', brew: true, hazardText: '瓦礫・酒樽', hp: 5.8, dmg: 3.5, reward: 56000, bgm: 'dragon', finalBgm: 'orochi',
+  pal: { bg: '#170b08', grid: '255,140,100', mark: '255,176,140', dust: '255,222,204', glow: 'rgba(226,80,40,0.2)', accent: '#ff7f5a' },
+  tint: '#8a4a3c',
+  waves: [
+    [0, ['bat', 'moryo'], 70, 9], [20, ['bat', 'moryo', 'ghost'], 105, 13], [45, ['ghost', 'toge', 'bat', 'moryo'], 140, 16],
+    [80, ['golem', 'toge', 'ghost', 'bat', 'chimi'], 175, 19], [125, ['knight', 'golem', 'chimi', 'bat', 'toge'], 210, 22],
+  ],
+  events: [
+    { t: 18, type: 'elite', enemy: 'chimi' }, { t: 40, type: 'swarm', enemy: 'bat', n: 40 }, { t: 60, type: 'elite', enemy: 'ghost' }, { t: 85, type: 'ring', enemy: 'moryo', n: 40 },
+    { t: 105, type: 'elite', enemy: 'golem' }, { t: 130, type: 'swarm', enemy: 'bat', n: 70 }, { t: 150, type: 'elite', enemy: 'knight' }, { t: 180, type: 'boss', enemy: 'orochi' },
+  ],
+  finalBoss: 'orochi',
 });
 
 // 12分ステージの 540秒前後はボス戦なので軽めに
@@ -513,6 +530,7 @@ const RUN = {
   huisne: [4.8, 2.6, [4200], [4200]],
   gnita: [5.2, 2.7, [4600], [5600]],
   hesperis: [5.4, 2.8, [5400], [6700]],
+  izumo: [5.6, 2.9, [11300], [5400]],
 };
 for (const st of STAGES) {
   const [hp, dmg, boss, rush] = RUN[st.id];

@@ -5,11 +5,12 @@
 // =====================================================================
 import { TAU, rand, randi, pick, weightedPick, imgUrl } from './util.js';
 import { GEAR_COLORS, WIN_GEAR } from './gear-core.js';
-import { bakedArt, softSprite, starSprite } from './render.js';
+import { spriteOf, bakedArt, softSprite, starSprite } from './render.js';
 import { audio } from './audio.js';
-import { paintGoldBox, inBeam } from './gimmick-kit.js';
+import { paintGoldBox, paintTaru, inBeam, minions } from './gimmick-kit.js';
 import { CURSE } from './fafnir.js';
 import { reach, lane, drawNeck } from './ladon.js';
+import { SAKE, strike } from './orochi.js';
 import { DRAGON, heap, drawShadow, wing, turn } from './duel.js';
 import { rubble, dust, gold } from './rubble.js';
 import { tutStart, tutStep, tutDraw } from './nest-tut.js';
@@ -165,10 +166,117 @@ function stepGuards(h, dt) {
   }
   s.guards = s.guards.filter((G) => G.N[0].t < G.N[0].T + GUARD.B.out + GUARD.B.stay + GUARD.B.back);
 }
+// 八岐の大蛇（stage.brew）：箱の代わりに酒樽。割ると、中身のほかに酒がこぼれ、匂いにつられた雑魚が集まって酔いつぶれる。しばらくすると十拳剣が落ちて、まとめて斬る。
+// 開けた数だけ、竜との戦いで首を斬るダメージが増える（orochi.js の SAKE）。「酔わせて、斬る」という戦い方を、道中で先に見せる形。
+// つられた雑魚は敵の一覧から外して、酒だまりの客（P.E）として持つ：弾は当たらず、狙われず、触れても痛くない。斬られるときに戻して倒す。
+// r 酒だまりの大きさ、pull 匂いの届く所、T 斬られるまでの秒数、v 寄ってくる速さ、n・grow つられて来る雑魚の数と、開けるたびに増える分、cap 1 つの酒だまりに寄る数、elite エリートへのダメージ（最大 HP の割合）、sweep 端から端まで斬る秒数
+const BREW = { r: 146, pull: 470, T: 2.6, v: 330, n: 18, grow: 6, cap: 54, elite: 0.35, sweep: 0.24 };
+export const vatsFor = (opens) => Math.min(SAKE.max, opens);
+function pour(h, b) {
+  const g = h.g, s = h.s, P = { x: b.x, y: b.y, t: 0, E: [], H: [], a: rand(-0.35, 0.35), n: 0 }, W = g.wave()[1];
+  s.pools.push(P);
+  // 鏡開き：ふたが割れて、酒と金箔が飛び散る
+  for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU + rand(0.4); g.fx.add(b.x, b.y - 14, Math.cos(a) * rand(120, 280), Math.sin(a) * 120 - rand(160, 320), 0.9, rand(8, 14), pick(['#f0cc94', '#c89a58']), 'conf', { g: 760, drag: 0.98 }); }
+  for (let i = 0; i < 40; i++) { const a = rand(TAU), v = rand(60, 330); g.fx.add(b.x, b.y - 10, Math.cos(a) * v, Math.sin(a) * v * 0.6 - rand(60, 240), rand(0.5, 1), rand(5, 13), pick(['#ffffff', '#fff6e0', '#eadcb4', '#ffd24a']), 'dot', { g: 700, drag: 0.98 }); }
+  audio.taiko(1); audio.splash();
+  if (g.enemies.length > 280) return;
+  for (let i = 0, n = BREW.n + BREW.grow * (s.opens - 1); i < n; i++) { const a = (i / n) * TAU + rand(-0.1, 0.1), d = rand(390, 520); invite(P, g.spawnEnemy(pick(W), b.x + Math.cos(a) * d, b.y + Math.sin(a) * d, { soft: true })); }
+  g.enemies = g.enemies.filter((e) => e.alive);
+}
+// 客にする：酒だまりの中の決まった場所へ、1 匹ずつ
+function invite(P, e) {
+  // 先に来た客からいちばん離れた、あいている所を選ぶ
+  let best = null, bs = -1;
+  for (let i = 0; i < 9; i++) { const q = rand(TAU), R = BREW.r * 0.94 * Math.sqrt(Math.random()), x = P.x + Math.cos(q) * R, y = P.y + Math.sin(q) * R * 0.86; let d = 1e9; for (const o of P.E) d = Math.min(d, (o.tx - x) ** 2 + (o.ty - y) ** 2); if (d > bs) { bs = d; best = [x, y]; } }
+  e.alive = false;
+  P.E.push({ e, x: e.x, y: e.y, tx: best[0], ty: best[1], t: 0, down: -1, side: P.E.length % 2 ? 1 : -1, done: false });
+}
+function stepPools(h, dt) {
+  const g = h.g, s = h.s;
+  if (!s.pools.length) return;
+  let took = false;
+  for (const e of minions(g)) {
+    if (e.ai === 'thief' || e.wall || e.segs || e.charmT > 0) continue;
+    let bd = BREW.pull ** 2, best = null;
+    for (const P of s.pools) { if (P.t > BREW.T - 1.7 || P.E.length >= BREW.cap) continue; const d = (e.x - P.x) ** 2 + (e.y - P.y) ** 2; if (d < bd) { bd = d; best = P; } }
+    if (best) { invite(best, e); took = true; }
+  }
+  if (took) g.enemies = g.enemies.filter((e) => e.alive);
+  for (const P of s.pools) {
+    if (P.t < BREW.T - 0.68 && P.t + dt >= BREW.T - 0.68 && P.E.length) audio.clink(0.9);
+    P.t += dt;
+    for (const o of P.E) {
+      if (o.done) continue;
+      o.t += dt;
+      if (o.down >= 0) o.down += dt; else {
+        const dx = o.tx - o.x, dy = o.ty - o.y, d = Math.hypot(dx, dy), v = Math.max(BREW.v, o.e.speed * 1.8) * dt;
+        if (d > v) { o.x += (dx / d) * v; o.y += (dy / d) * v; } else { o.x = o.tx; o.y = o.ty; o.down = 0; for (let i = 0; i < 3; i++) g.fx.add(o.x, o.y + 6, rand(-90, 90), rand(-150, -50), 0.4, rand(4, 8), pick(['#ffffff', '#f4e6bc']), 'dot', { g: 520 }); }
+      }
+    }
+    if (P.t < BREW.T) continue;
+    if (!P.cut) { P.cut = true; g.fx.ring(P.x, P.y, 20, BREW.r * 1.8, 0.35, '#ffffff', 10); g.fx.shake(8 + Math.min(12, P.E.length * 0.2)); g.hooks.haptic(); audio.slash(); audio.taiko(1); }
+    // 端から端へ、順に斬られていく
+    const c = Math.cos(P.a), q = Math.sin(P.a), at = ((P.t - BREW.T) / BREW.sweep) * 2 - 1;
+    for (const o of P.E) {
+      if (o.done || ((o.x - P.x) * c + (o.y - P.y) * q) / (BREW.r * 1.05) > at) continue;
+      o.done = true; P.n++;
+      const e = o.e;
+      e.x = o.x; e.y = o.y; e.alive = true;
+      if (e.elite) { g.enemies.push(e); g.damage(e, e.maxHp * BREW.elite, { wid: null, fixed: true }); if (e.alive) continue; } else g.kill(e, null);
+      P.H.push({ o, t: 0 });
+    }
+    if (!P.told && P.t > BREW.T + BREW.sweep + 0.05) {
+      P.told = true;
+      if (P.n) g.fx.text(P.x, P.y - 34, `${P.n} 斬`, { size: 28 + Math.min(20, P.n * 0.5), color: '#ffffff', stroke: 'rgba(120,16,0,0.95)', life: 1.1, vy: -22, crit: true, pri: true });
+      if (P.n >= 20) audio.slotLine(1);
+    }
+    for (const x of P.H) x.t += dt;
+  }
+  s.pools = s.pools.filter((P) => P.t < BREW.T + 1);
+}
+const zzz = (z) => bakedArt('drunkz', 12, z, (x) => { x.font = '700 15px "Rajdhani", sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round'; x.lineWidth = 4; x.strokeStyle = 'rgba(20,8,30,0.9)'; x.strokeText('Z', 0, 0); x.fillStyle = '#dfe8ff'; x.fillText('Z', 0, 0); });
+// 酔った雑魚の絵：いつもの絵に、赤らんだ色をのせる
+function tipsy(e, z) {
+  const spr = spriteOf(e, 0), b = spr.box;
+  return bakedArt(`tipsy:${e.spr || e.type}:${e.r}:${e.tint || ''}`, Math.max(-b[0], -b[1], b[0] + b[2], b[1] + b[3]), z / 2, (x) => {
+    x.drawImage(spr, b[0], b[1], b[2], b[3]);
+    x.globalCompositeOperation = 'source-atop';
+    x.fillStyle = 'rgba(255,120,120,0.2)'; x.fillRect(b[0], b[1], b[2], b[3]);
+    // 頬の赤み
+    for (const q of [-1, 1]) { const u = q * e.r * 0.42, v = e.r * 0.16, c = x.createRadialGradient(u, v, 0, u, v, e.r * 0.5); c.addColorStop(0, 'rgba(255,60,80,0.85)'); c.addColorStop(1, 'rgba(255,60,80,0)'); x.fillStyle = c; x.fillRect(b[0], b[1], b[2], b[3]); }
+    x.globalCompositeOperation = 'source-over';
+  });
+}
+function drawPools(h, ctx) {
+  const g = h.g, z = g.zoom * g.dpr;
+  for (const P of h.s.pools) {
+    const k = Math.min(1, P.t / 0.4), q = 1 - (1 - k) ** 3, al = P.cut ? Math.max(0, 1 - (P.t - BREW.T) / 0.6) : 1, R = (BREW.r + 16) * q, G = ctx.createRadialGradient(P.x - R * 0.2, P.y - R * 0.2, 4, P.x, P.y, R);
+    G.addColorStop(0, 'rgba(255,253,244,0.92)'); G.addColorStop(0.62, 'rgba(250,240,214,0.74)'); G.addColorStop(1, 'rgba(232,210,158,0.5)');
+    ctx.globalAlpha = al; ctx.fillStyle = G; ctx.beginPath(); for (let i = 0; i <= 60; i++) { const a = (i / 60) * TAU, r = R * (1 + 0.07 * Math.sin(a * 5 + P.a * 9) + 0.04 * Math.sin(a * 3 - P.a * 20)); ctx.lineTo(P.x + Math.cos(a) * r, P.y + Math.sin(a) * r * 0.86); } ctx.closePath(); ctx.fill(); ctx.lineWidth = 2.4; ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.stroke();
+    // 斬られるまでの残り
+    ctx.beginPath(); ctx.arc(P.x, P.y, BREW.r + 30, -Math.PI / 2, -Math.PI / 2 + TAU * Math.max(0, 1 - P.t / BREW.T)); ctx.lineWidth = 7; ctx.strokeStyle = 'rgba(40,10,0,0.75)'; ctx.stroke(); ctx.lineWidth = 4; ctx.strokeStyle = '#ffd24a'; ctx.stroke();
+    ctx.globalAlpha = 1;
+    // 客：千鳥足で寄ってきて、ばたんと倒れ、寝息に合わせてふくらむ
+    for (const o of P.E) {
+      if (o.done || !g.inView(o, 40)) continue;
+      const c = tipsy(o.e, z), f = o.down < 0 ? 0 : Math.min(1, o.down / 0.22), rot = o.down < 0 ? Math.sin(o.t * 9 + o.side) * 0.34 : o.side * (1.5 * f + 0.22 * Math.sin(Math.min(1, o.down / 0.5) * Math.PI * 2) * (1 - Math.min(1, o.down / 0.5))), br = f < 1 ? 0 : 0.05 * Math.sin(h.t * 3.4 + o.tx);
+      ctx.save(); ctx.translate(o.x + (o.down < 0 ? Math.sin(o.t * 5 + o.side) * 7 : 0), o.y - (o.down < 0 ? Math.abs(Math.sin(o.t * 11)) * 6 : 0)); ctx.rotate(rot); ctx.scale(1 + br, 1 - br); ctx.drawImage(c, -c.half, -c.half, c.half * 2, c.half * 2); ctx.restore();
+    }
+    // 真っ二つ：上と下に分かれて、離れていく
+    for (const { o, t } of P.H) {
+      if (t > 0.6) continue;
+      const c = tipsy(o.e, z), u = t / 0.6, d = 30 * (1 - (1 - u) ** 2), W = c.width, H = c.height, m = c.half;
+      ctx.globalAlpha = Math.min(1, (1 - u) * 2.2);
+      for (const e of [-1, 1]) { ctx.save(); ctx.translate(o.x, o.y + 26 * u * u); ctx.rotate(o.side * 1.5); ctx.translate(0, e * d); ctx.rotate(e * u * 0.9 * o.side); ctx.drawImage(c, 0, e < 0 ? 0 : H / 2, W, H / 2, -m, e < 0 ? -m : 0, m * 2, m); if (t < 0.12) { ctx.fillStyle = '#ffffff'; ctx.fillRect(-m * 0.8, -1.5, m * 1.6, 3); } ctx.restore(); }
+      ctx.globalAlpha = 1;
+    }
+  }
+}
 // 金の宝箱と、うしろの光
 function goldBox(z) {
   return bakedArt('nestbox', 32, z, paintGoldBox);
 }
+const taru = (z) => bakedArt('nesttaru', 32, z, (x) => paintTaru(x, 0));
 function rays(z) {
   return bakedArt('nestrays', 78, z / 2, (x) => {
     const g = x.createRadialGradient(0, 0, 10, 0, 0, 76); g.addColorStop(0, 'rgba(255,205,90,0.75)'); g.addColorStop(1, 'rgba(255,170,40,0)');
@@ -225,7 +333,7 @@ function drawCases(h, ctx) {
 function moveBoxes(h, dt) {
   const g = h.g, s = h.s, p = g.player;
   moveCases(h, dt);
-  if (!g.duel) stepGuards(h, dt);
+  if (!g.duel) { stepGuards(h, dt); stepPools(h, dt); }
   for (const b of s.boxes) {
     b.t += dt;
     if (b.wash !== undefined) {
@@ -260,7 +368,7 @@ const NEST = {
   init(h) {
     // dug：掘り終えた瓦礫（途中保存から戻っても、もう一度掘れないように）
     // skip：これから飛ぶ秒数、opens：開けた数、boxes：盤面の金の宝箱、reel：中身を決めているところ、wait：0 になり、中身が決まるのを待っている
-    h.s = { skip: 0, rate: 0, opens: 0, boxes: [], cases: [], reels: [], reel: null, dig: null, wait: false, fly: null, sec: 999, dug: new Set(), tut: 99, aim: null, sets: new Map(), setNo: 0, curse: 0, guards: [] };
+    h.s = { skip: 0, rate: 0, opens: 0, boxes: [], cases: [], reels: [], reel: null, dig: null, wait: false, fly: null, sec: 999, dug: new Set(), tut: 99, aim: null, sets: new Map(), setNo: 0, curse: 0, guards: [], pools: [] };
     if (!casePic) { casePic = new Image(); casePic.src = imgUrl('img/gear/case_0.webp'); }
     tutStart(h);
   },
@@ -277,7 +385,7 @@ const NEST = {
   duelStep(h, dt, landed, over) {
     const s = h.s;
     if (s.fly) { s.fly.t += dt; if (s.fly.t > s.fly.T) s.fly = null; }
-    s.guards.length = 0;
+    s.guards.length = s.pools.length = 0;
     if (landed) for (const b of s.boxes) if (b.take === undefined) b.take = 0;
     moveBoxes(h, dt);
     if (over) { s.boxes.length = s.cases.length = 0; s.fly = null; }
@@ -364,7 +472,7 @@ const NEST = {
         s.dug.add(rubKey(on));
         // 箱は、掘った人から離れる向きへ飛び出す（出た瞬間に開いてしまわないように。開けるかどうかは自分で決める）
         // 初めての説明を出すときは、説明が上に収まるように下へ
-        const a = s.trioTip || s.pairTip || s.curseTip || s.stealTip || s.tut === 1 ? Math.PI / 2 : p.moving ? Math.atan2(p.dirY, p.dirX) : Math.atan2(on.y - p.y, on.x - p.x) || rand(TAU), trio = g.stage.trio, pair = g.stage.pair, d = trio ? TRIO.d : pair ? PAIR.d : 92, set = trio || pair ? ++s.setNo : 0, n = trio ? TRIO.n : pair ? 2 : 1, ids = [];
+        const a = s.trioTip || s.pairTip || s.curseTip || s.stealTip || s.sakeTip || s.tut === 1 ? Math.PI / 2 : p.moving ? Math.atan2(p.dirY, p.dirX) : Math.atan2(on.y - p.y, on.x - p.x) || rand(TAU), trio = g.stage.trio, pair = g.stage.pair, d = trio ? TRIO.d : pair ? PAIR.d : 92, set = trio || pair ? ++s.setNo : 0, n = trio ? TRIO.n : pair ? 2 : 1, ids = [];
         if (trio) s.sets.set(set, { got: [], t: 0 });
         // 2 つの箱の中身は、必ず違うもの
         while (pair && ids.length < 2) { const id = weightedPick(LOOTS.filter((l) => !ids.includes(l.id) && (l.id !== 'evo' || canEvo(g))), (l) => l.w).id; ids.push(id); }
@@ -428,6 +536,7 @@ const NEST = {
       s.reels.push({ ...spin(loot(g, g.stage.steal ? STEAL[b.tier || 0].k : 0)), set: b.set || 0 });
     }
     if (g.stage.steal) guard(h, b.src || b, b.tier || 0);
+    if (g.stage.brew) pour(h, b);
     // 箱 1 つにつき、アクセサリーも 1 つ（ユーザーの指定）
     dropCase(h, b);
     g.hooks.skipPop(Math.round(cost));
@@ -438,7 +547,7 @@ const NEST = {
     // 竜の咆哮と、横切る影（チュートリアルには竜がいない）
     if (!g.stage.tut) {
       audio.roar(Math.min(1, 0.45 + s.opens * 0.1));
-      if (!DRAGON[g.stage.finalBoss].rise) s.fly = { t: 0, T: 1.5, a: wing(), off: rand(-60, 60) };
+      if (!DRAGON[g.stage.finalBoss].rise && !DRAGON[g.stage.finalBoss].own) s.fly = { t: 0, T: 1.5, a: wing(), off: rand(-60, 60) };
     }
     g.hooks.haptic();
   },
@@ -468,6 +577,7 @@ const NEST = {
   warn(h, ctx) {
     const g = h.g, p = g.player, s = h.s, z = g.zoom * g.dpr, kind = g.stage.rubble;
     if (g.duel) return;
+    drawPools(h, ctx);
     for (const o of h.inView(p.x, p.y, h._v || (h._v = []))) {
       if (o.kind === 'heap') {
         if (o.done) continue;
@@ -511,9 +621,24 @@ const NEST = {
   },
   overlay(h, ctx) {
     const g = h.g, s = h.s;
+    // 酔いつぶれた雑魚の寝息と、落ちてくる剣
+    if (s.pools.length && !g.duel) {
+      const c = zzz(g.zoom * g.dpr);
+      for (const P of s.pools) {
+        // 鼻ちょうちんと、寝息
+        P.E.forEach((o, i) => {
+          if (o.done || o.down < 0.3 || i % 2 || i > 80) return;
+          const r = o.e.r, u = (h.t * 0.9 + i * 0.37) % 1, b = 0.5 + 0.5 * Math.sin(h.t * 3.4 + o.tx), x = o.x + o.side * r * 0.5, y = o.y - r * 0.55;
+          if (i % 4) { ctx.globalAlpha = 0.8; ctx.fillStyle = 'rgba(214,240,255,0.55)'; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(x + o.side * 4, y - 2, 2.5 + 5 * b, 0, TAU); ctx.fill(); ctx.stroke(); }
+          else { ctx.globalAlpha = Math.sin(u * Math.PI); ctx.drawImage(c, x + 5 + u * 9 - c.half, y - 5 - u * 17 - c.half, c.half * 2, c.half * 2); }
+        });
+        ctx.globalAlpha = 1;
+        strike(ctx, g, { x: P.x, y: P.y, t: P.t - BREW.T + 0.26, T: 0.26, hang: true, big: true, a: P.a - Math.PI / 2, l: BREW.r * 2.4 });
+      }
+    }
     // 金の宝箱（攻撃の光より上）
     for (const b of s.boxes) {
-      const bob = b.land && b.take === undefined ? Math.sin(h.t * 5) * 2 : 0, y = b.y - (b.z || 0) + bob, spr = (g.stage.curse ? cursedBox : g.stage.steal ? goldApple : goldBox)(g.zoom * g.dpr), ry = rays(g.zoom * g.dpr), L = spr.half * 2 * 1.15 * (b.take !== undefined ? 1 - 0.6 * Math.min(1, b.take / 1.5) : 1);
+      const bob = b.land && b.take === undefined ? Math.sin(h.t * 5) * 2 : 0, y = b.y - (b.z || 0) + bob, spr = (g.stage.curse ? cursedBox : g.stage.steal ? goldApple : g.stage.brew ? taru : goldBox)(g.zoom * g.dpr), ry = rays(g.zoom * g.dpr), L = spr.half * 2 * 1.15 * (b.take !== undefined ? 1 - 0.6 * Math.min(1, b.take / 1.5) : 1);
       if (b.wash !== undefined) { ctx.globalAlpha = Math.max(0, 1 - b.wash / 1.2); ctx.drawImage(spr, b.x - L / 2, y - L / 2 + b.wash * 10, L, L); ctx.globalAlpha = 1; continue; }
       ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.beginPath(); ctx.ellipse(b.x, b.y + 17, 24, 8, 0, 0, TAU); ctx.fill();
       ctx.save();
@@ -532,6 +657,7 @@ const NEST = {
       if (b.take === undefined && b.wash === undefined && b.land) label(ctx, `−${Math.round(Math.min(Math.max(0, g.stageTime - g.time - s.skip), nestCost(s.opens)))} 秒`, b.x, y - 38, 17, '#ff8a7a');
       if (b.tier && b.take === undefined && b.land) label(ctx, STEAL[b.tier].t, b.x, y - 57, 19, b.tier === 3 ? `hsl(${(h.t * 300) % 360},100%,72%)` : STEAL[b.tier].c);
       if (g.stage.curse && b.take === undefined && b.land) label(ctx, `竜 +${Math.round(CURSE.hp * 100)}%`, b.x, y - 57, 17, '#ff5a78');
+      if (g.stage.brew && b.take === undefined && b.land && vatsFor(s.opens) < SAKE.max) label(ctx, '大蛇の酒 +1', b.x, y - 57, 17, '#ffe6b0');
     }
   },
   // 中身のリール（自機の頭の上。数字に隠れないように、いちばん上に描く）
