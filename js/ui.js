@@ -2041,6 +2041,7 @@ export function showSettings(back, asOverlay, focus) {
         <div class="setting"><span>BGM</span><input type="range" min="0" max="1" step="0.05" value="${save.settings.bgm}" id="bgm"></div>
         <div class="setting"><span>効果音</span><input type="range" min="0" max="1" step="0.05" value="${save.settings.sfx}" id="sfx"></div>
         <div class="setting"><span>ダメージ表示</span><button class="switch ${save.settings.dmgNum ? 'on' : ''}" data-k="dmgNum"></button></div>
+        <div class="setting"><span>視認性アップモード</span><button class="switch ${save.settings.clear ? 'on' : ''}" data-k="clear"></button></div>
         <div class="setting"><span>画面の揺れ</span><button class="switch ${save.settings.shake ? 'on' : ''}" data-k="shake"></button></div>
         <div class="setting"><span>振動（iOS 18以降）</span><button class="switch ${save.settings.haptic ? 'on' : ''}" data-k="haptic"></button></div>
         <div class="setting"><span>チュートリアル</span><button class="btn small" id="tipagain">再表示を有効化</button></div>
