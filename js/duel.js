@@ -117,6 +117,11 @@ export function coinRain(g) {
   g.ebullets.length = g.warns.length = 0;
 }
 // 倒したとき（game.js の bossDefeated）
+// BOSS モードで力の差が大きいとき：段の区切りで止めた分のダメージが最大 HP の半分を超えたら、仕掛けも演出も待たずに決着にする（周回のテンポを止めない）
+export const routed = (g, e) => !!g.rush && e.floor > 0 && e.hp <= e.floor && (e.over || 0) > e.maxHp * 0.5;
+export function finish(g, e) { e.floor = 0; e.invulnT = 0; e.breakT = 0; e.asleep = false; g.ebullets.length = 0; coinRain(g); g.damage(e, e.hp * 2 + 9, { wid: null, fixed: true }); }
+// BOSS モードの 2 周目から：毎周流すと長いので、幕間と決着の演出を飛ばす
+export const again = (g) => !!g.rush && g.rushKills > 0;
 export function duelWon(g, e) { const K = DRAGON[e.type]; if (K && K.die) K.die(g, e); }
 // ボスを置く所：囲いの奥の真ん中
 const perch = (A, type) => { const at = DRAGON[type].at ?? 0.3; return { x: (A.x0 + A.x1) / 2, y: typeof at === 'function' ? at(A) : A.y0 + (A.y1 - A.y0) * at }; };
