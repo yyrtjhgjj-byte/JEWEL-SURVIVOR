@@ -22,6 +22,7 @@ import * as UI from './ui.js';
 import { queueUnlocks, unlocking } from './unlock.js';
 import { addRankExp, runExp, settleRank } from './rank.js';
 import { initDiag } from './diag.js';
+import { cutCount } from './strip.js';
 import { gemImage, hasRaw } from './gem-gl.js';
 import { LEGENDS } from './legends-data.js';
 import { BEASTS, BEAST_IDS, beastIcon, recountBeasts } from './beasts.js';
@@ -697,6 +698,7 @@ const crashed = initDiag(() => {
   const audioRate = dt > 0 ? Math.round((audio.nodeCount - lastAudio.n) / dt) : 0;
   lastAudio = { n: audio.nodeCount, t: now };
   const info = {
+    v: +new URL(import.meta.url).searchParams.get('v') || 0, cuts: cutCount(),
     screen: top ? [...top.classList].filter((c) => c !== 'screen' && c !== 'dim').join(' ') || 'screen' : '',
     audioNodes: audio.nodeCount, audioRate, bgm: audio.bgmTrack ? audio.bgmTrack.name : '', audioState: audio.ctx ? audio.ctx.state : '', audioFix: audio.fixes, audioSfx: audio.sfxPlays, audioBake: audio.bakes ? `${audio.bakes.done}/${audio.bakes.made}${audio.bakes.fail ? ' x' + audio.bakes.fail : ''}` : '', w: innerWidth, h: innerHeight, dpr: window.devicePixelRatio || 1,
     os: (navigator.userAgent.match(/OS ([\d_]+)/) || [])[1] || '',

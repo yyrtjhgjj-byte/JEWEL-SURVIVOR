@@ -3,7 +3,8 @@
 const cuts = new Map();
 // 縮めて貼るときの細かさ：k は、絵の 1 画素が画面の何画素になるか。1・1/2・1/4・1/8 から選ぶ（元の大きさのまま強く縮めると、模様がざらつく）
 const fine = (k) => (k > 0.62 ? 1 : k > 0.31 ? 0.5 : k > 0.155 ? 0.25 : 0.125);
-// 絵 im の (x, y) から w × h（整数の画素）を、細かさ r で切る。per を渡すと、横は 0〜per のくり返しの模様として切る
+// 絵 im の (x, y) から w × h（整数の画素）を、細かさ r で切る。per を渡すと、横は 0〜per のくり返しの模様として切る。
+// 切るときも、絵の全体をずらして貼り、はみ出しを落とす（一部を切り出す貼り方だと、首が現れた 1 コマに何百回も集まって、iPhone のメモリを使い切る）
 export function cut(im, x, y, w, h, r = 1, per = 0) {
   let m = cuts.get(im);
   if (!m) cuts.set(im, (m = new Map()));
@@ -11,16 +12,42 @@ export function cut(im, x, y, w, h, r = 1, per = 0) {
   let c = m.get(key);
   if (c) return c;
   c = document.createElement('canvas');
-  c.width = Math.ceil(w * r); c.height = Math.ceil(h * r);
-  const q = c.getContext('2d');
-  q.imageSmoothingQuality = 'high';
-  q.scale(c.width / w, c.height / h);
-  if (per) for (const o of [-per, 0, per]) q.drawImage(im, 0, y, per, h, o - x, 0, per, h);
-  else q.drawImage(im, x, y, w, h, 0, 0, w, h);
+  c.paint = () => {
+    c.width = Math.ceil(w * r); c.height = Math.ceil(h * r);
+    const q = c.getContext('2d');
+    if (!q) return;
+    q.imageSmoothingQuality = 'high';
+    q.setTransform(c.width / w, 0, 0, c.height / h, 0, 0);
+    if (!per) { q.drawImage(im, -x, -y); return; }
+    for (const o of [-per, 0, per]) {
+      if (o - x >= w || o - x + per <= 0) continue;
+      q.save(); q.beginPath(); q.rect(o - x, 0, per, h); q.clip();
+      q.drawImage(im, o - x, -y); q.restore();
+    }
+  };
+  c.paint();
   m.set(key, c);
   return c;
 }
-// もう使わない絵の分を捨てる（keep(im) が真のものは残す）
+// 見張り：iPhone では、キャンバスの中身が消えたり、白紙で切れたりすることがある。使い回す絵なので、そのままだとずっと見えない。
+// 全部を 1 画素ずつに縮めて一度に読み、白紙のものは切り直す（もとから透明な所もあるので、2 回まで）。切り直した数と、調べた数を返す
+let probe = null;
+export function watchCuts() {
+  const all = [];
+  for (const m of cuts.values()) for (const c of m.values()) if (!(c.redo > 1) && all.length < 512) all.push(c);
+  if (!all.length) return [0, 0];
+  if (!probe) { probe = document.createElement('canvas'); probe.width = 512; probe.height = 1; }
+  const q = probe.getContext('2d');
+  if (!q) return [0, all.length];
+  q.clearRect(0, 0, 512, 1);
+  all.forEach((c, i) => q.drawImage(c, i, 0, 1, 1));
+  const d = q.getImageData(0, 0, all.length, 1).data;
+  let n = 0;
+  all.forEach((c, i) => { if (!d[i * 4 + 3]) { c.redo = (c.redo || 0) + 1; c.paint(); n++; } });
+  return [n, all.length];
+}
+export const cutCount = () => { let n = 0; for (const m of cuts.values()) n += m.size; return n; };
+// 絵の分を捨てる（keep(im) が真のものは残す）
 export function dropCuts(keep = () => false) {
   for (const [im, m] of cuts) if (!keep(im)) { for (const c of m.values()) c.width = c.height = 1; cuts.delete(im); }
 }

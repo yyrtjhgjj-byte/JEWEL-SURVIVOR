@@ -14,6 +14,7 @@ import { drawCutGem } from './gem-art.js';
 import { paintChest } from './gimmick-kit.js';
 import { gemImage } from './gem-gl.js';
 import { diagCanvas } from './diag.js';
+import { dropCuts } from './strip.js';
 import { K, reddenCtx, onRedChange } from './red.js';
 
 const RES = 2; // スプライトの 解像度倍率
@@ -659,6 +660,7 @@ export function clearEnemySprites(list = []) {
   for (const [k, c] of enemyCache) if (!keep.has(k)) { c.width = c.height = 1; enemyCache.delete(k); }
   for (const c of bakes.values()) c.width = c.height = 1;
   bakes.clear();
+  dropCuts();
   enemyGen++;
   if (!plan.some((it) => typeof it === 'function')) clearSerpent();
   clearTimeout(warmTimer);
