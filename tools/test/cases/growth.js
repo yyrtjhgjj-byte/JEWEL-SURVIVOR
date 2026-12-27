@@ -2,43 +2,53 @@
 const { still, seeded } = require('../../lib.js');
 const IDS = ['ruby', 'sapphire', 'garnet', 'diamond', 'kyanite', 'alexandrite', 'tourmaline', 'moonstone', 'amethyst', 'rhodochrosite'], FAST = 20;
 
+// 1 体だけの相手には、当たり外れが大きい（garnet は 1 回ごとに 0.5〜2 倍）。12 回ぶんを足す。乱数と時計を決めてあるので、毎回同じ答えになる
 function speedRun([id, FAST]) {
-  const g = window.__game, w = g.getWeapon(id), out = [];
-  g.weapons = [w];
+  const g = window.__game, { level, evolved } = g.getWeapon(id), R0 = Math.random, N0 = performance.now;
+  let now = 0;
+  performance.now = () => now;
   g.director = () => {};
-  for (const big of [true, false]) {
-    const r = [];
-    for (const sp of [1, FAST]) {
-      w.lb = { speed: sp - 1 };
-      for (const a of [g.projs, g.areas, g.enemies, g.modalQueue, w.shots || []]) a.length = 0;
-      g.player.x = g.player.y = 0;
-      g.player.dirX = 1;
-      g.player.dirY = 0;
-      g.computeStats();
-      const T = [];
-      for (let i = 0; i < (big ? 1 : 30); i++) {
-        const a = big ? 0.3 : i * 2.4, d = big ? 200 : 90 + i * 7;
-        const e = g.spawnEnemy('golem', Math.cos(a) * d, Math.sin(a) * d, {});
-        e.r = big ? 66 : 12;
-        e.infHp = true;
-        e.hp = e.maxHp = 1e9;
-        T.push([e, e.x, e.y]);
-      }
-      const d0 = g.dmgBy[id] || 0;
-      for (let i = 0; i < 60 * 24; i++) {
-        g.modalQueue.length = 0;
-        g.pickups.length = 0;
-        g.state = 'play';
-        g.time = 30 + i / 60;
-        g.enemies = T.map((t) => t[0]);
-        g.player.x = g.player.y = 0;
-        for (const [e, x, y] of T) Object.assign(e, { x, y, vx: 0, vy: 0, frozenT: 9, alive: true });
-        g.update(1 / 60);
-      }
-      r.push((g.dmgBy[id] || 0) - d0);
+  const once = (big, sp, seed) => {
+    let sd = seed * 7919 + 11;
+    now = 1000;
+    Math.random = () => (sd = (sd * 48271) % 2147483647) / 2147483647;
+    // 持ち替えて、時計も戻す（前の回の角度や撃つ順番を持ち越さない）
+    g.weapons = [];
+    g.projAt = {};
+    g.clock = 30;
+    g.eid = 1000;
+    Object.assign(g.addWeapon(id), { level, evolved, lb: { speed: sp - 1 } });
+    for (const a of [g.projs, g.areas, g.enemies, g.ebullets, g.modalQueue]) a.length = 0;
+    g.player.x = g.player.y = 0;
+    g.player.dirX = 1;
+    g.player.dirY = 0;
+    g.computeStats();
+    const T = [];
+    for (let i = 0; i < (big ? 1 : 30); i++) {
+      const a = big ? 0.3 + seed : i * 2.4, d = big ? 200 : 90 + i * 7;
+      const e = g.spawnEnemy('golem', Math.cos(a) * d, Math.sin(a) * d, {});
+      e.r = big ? 66 : 12;
+      e.infHp = true;
+      e.hp = e.maxHp = 1e9;
+      T.push([e, e.x, e.y]);
     }
-    out.push(r[0] > 0 ? r[1] / r[0] : 0);
-  }
+    const d0 = g.dmgBy[id] || 0;
+    for (let i = 0; i < 60 * 24; i++) {
+      g.modalQueue.length = 0;
+      g.pickups.length = 0;
+      g.state = 'play';
+      g.time = 30 + i / 60;
+      g.enemies = T.map((t) => t[0]);
+      g.player.x = g.player.y = 0;
+      for (const [e, x, y] of T) Object.assign(e, { x, y, vx: 0, vy: 0, frozenT: 9, alive: true });
+      now += 1000 / 60;
+      g.update(1 / 60);
+    }
+    return (g.dmgBy[id] || 0) - d0;
+  };
+  const out = [true, false].map((big) => { const [a, b] = [1, FAST].map((sp) => Array.from({ length: big ? 12 : 1 }, (_, i) => i).reduce((t, seed) => t + once(big, sp, seed), 0)); return a > 0 ? b / a : 0; });
+  Math.random = R0;
+  performance.now = N0;
   return out;
 }
 

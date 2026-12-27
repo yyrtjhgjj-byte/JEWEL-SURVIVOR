@@ -31,13 +31,13 @@ module.exports = ({ page, say }) => {
     await p.context().close();
   };
 
-  // 体や首を、大きな絵の一部を切り出しながら貼っていないか（iPhone では 1 枚ごとに重く、画質が下がる）。戦いを最後の段まで進めながら、1 コマの枚数を数える
+  // 体や首を、大きな絵の一部を切り出しながら貼っていないか（iPhone では 1 枚ごとに重く、画質が下がる。初めて現れた 1 コマに集まるのも、メモリの山になる）。戦いを最後の段まで進めながら、1 コマの枚数を数える
   const strips = async (stage) => {
     const p = await page(`?auto=ruby&god&norender&stage=${stage}`, FREEZE);
     const r = await p.evaluate(async (stage) => {
       const g = window.__game, P = CanvasRenderingContext2D.prototype, draw = P.drawImage, rest = (ms) => new Promise((f) => setTimeout(f, ms));
       let n = 0, max = 0, at = '', seen = 0;
-      P.drawImage = function (im, ...a) { if (this === g.ctx && a.length === 8 && (im.naturalWidth || im.width) * (im.naturalHeight || im.height) > 4e4) n++; return draw.call(this, im, ...a); };
+      P.drawImage = function (im, ...a) { if (a.length === 8 && (im.naturalWidth || im.width) * (im.naturalHeight || im.height) > 4e4) n++; return draw.call(this, im, ...a); };
       g.weapons = []; g.gainXp = () => {}; g.autoRes = () => {};
       g.time = stage === 'coagulatio' ? 419 : g.stageTime - 1;
       while (g.stage.events[g.eventIdx] && g.stage.events[g.eventIdx].t < g.time) g.eventIdx++;
@@ -57,7 +57,39 @@ module.exports = ({ page, say }) => {
     await p.context().close();
   };
 
+  // 貼っていた細切れが白紙になったら（iPhone ではキャンバスの中身が消えることがある）、数秒で切り直す
+  const heal = async () => {
+    const p = await page('?auto=ruby&god&norender&stage=patmos', FREEZE);
+    const r = await p.evaluate(async () => {
+      const g = window.__game, P = CanvasRenderingContext2D.prototype, draw = P.drawImage, used = new Set(), rest = (ms) => new Promise((f) => setTimeout(f, ms));
+      const { cutCount } = await import(performance.getEntriesByType('resource').find((x) => /\/js\/strip\.js/.test(x.name)).name);
+      const step = (n) => { for (let i = 0; i < n; i++) { g.modalQueue.length = g.pendingLevels = 0; g.weapons = []; g.state = 'play'; g.update(1 / 60); } };
+      g.gainXp = () => {}; g.time = g.stageTime - 1;
+      while (g.stage.events[g.eventIdx] && g.stage.events[g.eventIdx].t < g.time) g.eventIdx++;
+      for (let i = 0; i < 4000 && !(g.boss && g.boss.nd && g.boss.nd.lv > 3 && !g.duel.cine && !g.duel.cut); i++) { step(1); const e = g.boss; if (e && e.nd && e.nd.lv < 4 && i % 4 === 0 && !(e.invulnT > 0) && !g.duel.cine) g.damage(e, e.maxHp * 0.004, { fixed: true }); if (i % 200 === 0) await rest(1); }
+      step(120); await rest(200);
+      P.drawImage = function (im, ...a) { if (im.paint) used.add(im); return draw.call(this, im, ...a); };
+      g.render(); P.drawImage = draw;
+      const ink = () => [...used].filter((c) => { const d = c.getContext('2d').getImageData(c.width >> 1, c.height >> 1, 1, 1).data; return d[3] > 0; }).length;
+      const a = ink();
+      for (const c of used) c.width = c.width + 0;
+      const b = ink();
+      step(60 * 4);
+      return { 段: g.boss && g.boss.nd.lv, 枚: used.size, 前: a, 消した: b, 後: ink(), 数: cutCount(), 記録: (JSON.parse(localStorage.getItem('jewel-survivor-diag')).notes || []).filter((x) => x.kind === 'cut').length };
+    });
+    say(r.枚 > 40 && r.前 > r.枚 * 0.9 && !r.消した && r.後 === r.前 && r.記録 === 1, '首の細切れが白紙になっても、切り直す', r);
+    await p.context().close();
+  };
+  // BOSS モードで、ボスを待っている間も描ける（道中の仕掛けが無いので、仕掛けの状態を読むと止まる）
+  const wait = async (id) => {
+    const p = await page(`?auto=ruby&god&norender&rush=ruby&stage=${id}`, FREEZE);
+    const r = await p.evaluate(() => { const g = window.__game, out = []; for (let i = 0; i < 100; i++) { g.modalQueue.length = 0; g.state = 'play'; g.update(1 / 60); if (i % 30 === 0) { try { g.render(); } catch (e) { out.push(e.message); } } } return { ボス: !!g.boss, 例外: out }; });
+    say(!r.ボス && !r.例外.length, `BOSS モードの待ち時間も描ける（${id}）`, r);
+    await p.context().close();
+  };
+
   return [
+    heal, ...['otoshi', 'gnita', 'hvergelmir', 'patmos'].map((id) => () => wait(id)),
     ...['coagulatio', 'gnita', 'hesperis', 'izumo', 'hvergelmir', 'patmos'].map((id) => () => strips(id)),
     ...['end', 'skip', 'save'].map((how) => () => dragon('puchai', how)), () => dragon('huisne', 'end'),
     ...['gnita', 'hesperis', 'izumo', 'hvergelmir', 'patmos'].flatMap((id) => ['end', 'save'].map((how) => () => dragon(id, how))),

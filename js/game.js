@@ -39,6 +39,7 @@ import './draco.js';
 import { beginDuel, enterArena, resumeDuel, stepScene, stepArena, drawDuelFloor, drawDuelWall, drawScene, duelWon, dragonAir, dragonWarn, duelAvoid } from './duel.js';
 import { veil, thinOf } from './veil.js';
 import { diagNote, diagQuality } from './diag.js';
+import { watchCuts } from './strip.js';
 import { save } from './save.js';
 
 // ------------------------------------------------------------------ 空間グリッド
@@ -570,6 +571,17 @@ export class Game {
     }
   }
 
+  // 竜の首や胴の細切れ（strip.js）の見張り：白紙になっていたら切り直し、まとまって消えていたら動作の記録に残す
+  cutWatch(dt) {
+    this.cutT = (this.cutT || 0) - dt;
+    if (this.cutT > 0) return;
+    this.cutT = 3;
+    const [n, of] = watchCuts();
+    if (n < 8 || n < of * 0.3 || this.cutNoted) return;
+    this.cutNoted = true;
+    diagNote({ kind: 'cut', why: 'blank', n, of });
+  }
+
   addWeapon(id) {
     const w = { id, level: 1, t: 0, evolved: false, bornT: this.clock };
     this.weapons.push(w);
@@ -798,6 +810,7 @@ export class Game {
     if (this.duel && this.duel.hush); else if (this.stone) stoneUpdate(this, this.stone, dt, wdt);
     else for (const w of this.weapons) LOGIC[w.id].update(this, w, w.s, wdt);
     this.weaponWatch(dt);
+    this.cutWatch(dt);
     this.updateArtifacts(dt);
 
     this.updateProjs(dt);
@@ -3584,8 +3597,8 @@ export class Game {
     if (this.boss && this.boss.alive && !(this.boss.nd && this.boss.nd.lift > 0)) items.push({ x: this.boss.x, y: this.boss.y, color: '#ff3ddc', label: 'BOSS' });
     for (const pk of this.pickups) if (pk.kind === 'chest' || pk.kind === 'bigchest') items.push({ x: pk.x, y: pk.y, color: '#ffc21a', label: 'CHEST' });
     for (const e of this.enemies) if (e.alive && e.ai === 'thief') items.push({ x: e.x, y: e.y, color: '#ffd24a', label: 'THIEF', left: e.life / THIEF_LIFE, top: e.r + 26 });
-    // 箱をくわえて逃げているリス（hazards5.js）
-    if (this.stage.rata && !this.duel) for (const b of this.hazards.s.boxes) if (b.rat) items.push({ x: b.rat.x, y: b.rat.y, color: '#ffb070', label: 'RATATOSK' });
+    // 箱をくわえて逃げているリス（hazards5.js。BOSS モードには道中が無い）
+    if (this.stage.rata && !this.duel && this.hazards.s) for (const b of this.hazards.s.boxes) if (b.rat) items.push({ x: b.rat.x, y: b.rat.y, color: '#ffb070', label: 'RATATOSK' });
     const hw = this.viewW / 2 - 18, hh = this.viewH / 2 - 60;
     for (const it of items) {
       const dx = it.x - camX, dy = it.y - camY;
