@@ -185,7 +185,7 @@ export function trainDummyHp(n) {
 
 // 雑魚の重さ：押し返し（ノックバック）の効きやすさ。体の大きい敵ほど押し返しにくい
 // （半径 13 以下は 1、16 で 0.72、20 で 0.5、24 で 0.37）。エリートはさらに 0.3 倍、ボスは 0.05
-const kbWeight = (d, elite) => (d.boss ? 0.05 : Math.min(1, Math.pow(13 / d.r, 1.6)) * (elite || d.ai === 'thief' ? 0.3 : 1));
+const kbWeight = (d, elite) => (d.duel ? 0 : d.boss ? 0.05 : Math.min(1, Math.pow(13 / d.r, 1.6)) * (elite || d.ai === 'thief' ? 0.3 : 1));
 
 // フィーバーが始まったときの、四辺から差し込む光が引くまでの秒数
 const FEVER_GLOW = 1.1;
@@ -997,7 +997,7 @@ export class Game {
     this.trainReset();
   }
   // c の武器・チャームを、決めたレベル・進化・リミットブレイクで持つ（トレーニングと、INTENDED の「ボスから開始」）。
-  // 武器のリミットブレイクの中身はふつうと同じ抽選だが、同じ設定なら毎回同じになるよう、決まった乱数で選ぶ
+  // 武器のリミットブレイクの中身はふつうと同じ抽選。トレーニングでは、同じ設定なら毎回同じになるよう、決まった乱数で選ぶ
   equip(c) {
     // CHAOS は枠の上限なし
     const mw = c.chaos ? Infinity : MAX_WEAPONS, mp = c.chaos ? Infinity : MAX_CHARMS;
@@ -1018,7 +1018,7 @@ export class Game {
     this.computeStats();
     const R0 = Math.random;
     let sd = 20261011;
-    Math.random = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+    if (this.train) Math.random = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
     try {
       for (const it of c.w || []) {
         const w = this.getWeapon(it.id);

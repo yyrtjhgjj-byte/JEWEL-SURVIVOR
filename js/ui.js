@@ -1001,7 +1001,7 @@ export function showStageSelect() {
           ${MODES.filter(([k]) => rec.cleared && gateOpen(save, k) && modeFor(st, k)).map(([k, id, t]) => `<div class="toggle-row" style="margin-top:10px"><span>${k.toUpperCase()}<small>${t}</small></span><button class="switch ${save[k] ? 'on' : ''}" id="${id}"></button></div>`).join('')}
           ${rec.cleared && chaosOpen() ? `<div class="toggle-row" style="margin-top:10px"><span>CHAOS<small>全装備で開始<br>強化・宝箱・敵の強さ ×${CHAOS}${sideNote('chaosRec', sel)}</small></span><button class="switch ${save.chaos ? 'on' : ''}" id="ch"></button></div>` : ''}</div>
           ${rec.cleared ? `<div class="toggle-row" style="margin-top:10px"><span>INTENDED<small>ステージごとに決まった強さで遊ぶ<br>上の設定は使えない${sideNote('intendedRec', sel)}</small></span><button class="switch ${save.intended ? 'on' : ''}" id="in"></button></div>` : ''}
-          ${rec.cleared && save.intended ? `<div class="toggle-row" style="margin-top:10px"><span>ボスから開始<small>育った装備で、最終ボスとだけ戦う${((save.intendedRec || {})[sel] || {}).boss ? '<br>記録：クリア' : ''}</small></span><button class="switch ${save.intendedBoss ? 'on' : ''}" id="ib"></button></div>` : ''}`);
+          ${rec.cleared && save.intended ? `<div class="toggle-row" style="margin-top:10px"><span>ボスから開始<small>ランダムな装備で、最終ボスとだけ戦う${((save.intendedRec || {})[sel] || {}).boss ? '<br>記録：クリア' : ''}</small></span><button class="switch ${save.intendedBoss ? 'on' : ''}" id="ib"></button></div>` : ''}`);
         const sync = () => { persist(); draw(); renderOpts(); };
         $('#hm', body).onclick = () => { hs[sel] = Math.max(0, h - 1); audio.tap(); sync(); };
         $('#hp', body).onclick = () => { hs[sel] = Math.min(maxHeat, h + 1); audio.tap(); sync(); };

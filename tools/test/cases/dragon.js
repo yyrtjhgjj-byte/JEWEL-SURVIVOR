@@ -80,6 +80,31 @@ module.exports = ({ page, say }) => {
     say(r.枚 > 40 && r.前 > r.枚 * 0.9 && !r.消した && r.後 === r.前 && r.記録 === 1, '首の細切れが白紙になっても、切り直す', r);
     await p.context().close();
   };
+  // 竜は、どれだけ激しく当てられても押されない（場所を戻す動きが無い間に積もると、画面の上へ出ていく）
+  const firm = async (stage) => {
+    const path = [];
+    for (const kb of [0, 400]) {
+      const p = await page(`?auto=ruby&god&norender&stage=${stage}`, FREEZE);
+      path.push(await p.evaluate((kb) => {
+        const g = window.__game, L = [];
+        let sd = 77, now = 1000; Math.random = () => (sd = (sd * 48271) % 2147483647) / 2147483647; performance.now = () => now;
+        g.gainXp = () => {}; g.time = g.clock = g.stageTime - 1; g.eid = 100; g.enemies.length = 0; g.player.x = g.player.y = 0;
+        while (g.stage.events[g.eventIdx] && g.stage.events[g.eventIdx].t < g.time) g.eventIdx++;
+        for (let i = 0; i < 60 * 40; i++) {
+          now += 1000 / 60;
+          g.modalQueue.length = g.pendingLevels = 0; g.weapons = []; g.state = 'play'; g.update(1 / 60);
+          const e = g.boss;
+          if (!e || g.duel.cine || g.duel.cut) continue;
+          for (let k = 0; k < 4; k++) g.damage(e, 1, { kb, kx: 0, ky: -1, fixed: true });
+          if (i % 10 === 0) L.push([e.x, e.y]);
+        }
+        return L;
+      }, kb));
+      await p.context().close();
+    }
+    const [a, b] = path, gap = Math.max(...a.map((q, i) => (b[i] ? Math.hypot(q[0] - b[i][0], q[1] - b[i][1]) : 999)));
+    say(a.length > 60 && gap < 1, `竜が攻撃で押されない（${stage}）`, `ずれ ${gap.toFixed(1)}・${a.length} 点`);
+  };
   // BOSS モードで、ボスを待っている間も描ける（道中の仕掛けが無いので、仕掛けの状態を読むと止まる）
   const wait = async (id) => {
     const p = await page(`?auto=ruby&god&norender&rush=ruby&stage=${id}`, FREEZE);
@@ -90,6 +115,7 @@ module.exports = ({ page, say }) => {
 
   return [
     heal, ...['otoshi', 'gnita', 'hvergelmir', 'patmos'].map((id) => () => wait(id)),
+    ...['otoshi', 'puchai', 'huisne', 'gnita', 'hesperis', 'izumo', 'hvergelmir', 'patmos'].map((id) => () => firm(id)),
     ...['coagulatio', 'gnita', 'hesperis', 'izumo', 'hvergelmir', 'patmos'].map((id) => () => strips(id)),
     ...['end', 'skip', 'save'].map((how) => () => dragon('puchai', how)), () => dragon('huisne', 'end'),
     ...['gnita', 'hesperis', 'izumo', 'hvergelmir', 'patmos'].flatMap((id) => ['end', 'save'].map((how) => () => dragon(id, how))),
