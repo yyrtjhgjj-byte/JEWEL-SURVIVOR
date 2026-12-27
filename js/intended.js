@@ -1,5 +1,5 @@
 // INTENDED：自機をステージごとの「ふつうの育ち」に固定し、ボスの技をひと通り見られる速さで戦うモード（育ちの表・ステージごとの攻撃力・ボスの体力の減り方）
-import { SHOP, WEAPONS, WEAPON_IDS, WEAPON_MAX, MAX_WEAPONS, MAX_CHARMS, PHILOS } from './data.js';
+import { SHOP, WEAPON_IDS, WEAPON_MAX, PASSIVES, PASSIVE_IDS, MAX_WEAPONS, MAX_CHARMS, PHILOS } from './data.js';
 import { MASTERY_BONUS } from './atelier.js';
 import { BEAST_FIRST } from './beasts.js';
 import { FORM2 } from './ouroboros.js';
@@ -33,16 +33,10 @@ export const INTENDED_REVIVES = 1;
 export const bossStart = (st) => st.events.find((e) => e.type === 'boss' && e.enemy === st.finalBoss).t - (st.count ? 1.5 : 4);
 // 育ち：章ごとの [レベル, チャームのレベル, ウェポン 1 つのリミットブレイクの数]。INTENDED のランで最終ボスが出たときと、同じくらいの強さにする
 const RIPE = { 1: [36, 3, 0], 2: [36, 4, 0], 3: [39, 4, 1], 4: [39, 5, 3], 5: [63, 5, 9] };
-// 一緒に持つウェポンの候補（進化に使うチャームが、ボス戦でも役に立つもの）と、空いた枠に入れるチャーム
-const TEAM = ['ruby', 'sapphire', 'garnet', 'labradorite', 'diamond', 'opal', 'emerald', 'rhodochrosite', 'aquamarine', 'alexandrite', 'moonstone', 'obsidian', 'amethyst'], SPARE = ['topaz', 'iolite', 'jasper', 'milkyquartz', 'granite', 'coral'];
-// ジュエルのウェポン main から、持つものを決める。同じジュエルなら、いつも同じ（RETRY しても変わらない）
+// 持つものは、始めるたびに全部くじで決める。賢者の石は石 1 つだけ。経験値の入らないボス戦で何も起きないチャーム（成長）は入れない
 export function ripeGear(st, main) {
-  const [level, plv, lb] = RIPE[st.chapter], w = [main], p = [], need = (id) => WEAPONS[id].evo.with, from = Math.max(0, WEAPON_IDS.indexOf(main));
-  if (main !== PHILOS.id) {
-    p.push(need(main));
-    for (let i = 0; w.length < MAX_WEAPONS && i < TEAM.length; i++) { const id = TEAM[(from * 3 + i * 4) % TEAM.length]; if (!w.includes(id) && !p.includes(need(id))) { w.push(id); p.push(need(id)); } }
-  }
-  for (const id of SPARE) if (p.length < MAX_CHARMS && !p.includes(id)) p.push(id);
+  const [level, plv, lb] = RIPE[st.chapter], draw = (L, n) => { const l = [...L]; return Array.from({ length: n }, () => l.splice(Math.floor(Math.random() * l.length), 1)[0]); };
+  const w = main === PHILOS.id ? [main] : draw(WEAPON_IDS, MAX_WEAPONS), p = draw(PASSIVE_IDS.filter((id) => !PASSIVES[id].per.growth), MAX_CHARMS);
   return { level, w: w.map((id) => ({ id, lv: WEAPON_MAX, evo: true, lb })), p: p.map((id) => ({ id, lv: plv })) };
 }
 
