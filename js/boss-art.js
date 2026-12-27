@@ -1,6 +1,7 @@
 // ボスの絵：書き出した画像（img/bosses/）を読み込んで、敵の絵の代わりに貼る
 // 読み込めるまで（または読み込めないとき）は null を返し、呼ぶ側が enemy-art の絵で描く
 import { imgUrl } from './util.js';
+import { dropCuts } from './strip.js';
 
 // 絵の名前 → n コマの数（1 枚なら 1。2 枚以上は「名前_コマ.webp」）、
 // c 当たり判定の円の中心に置く点（体のまんなか。画像の幅を 1 とした位置）、k 大きさの倍率（翼や尾で体が小さく見える絵は大きく）、
@@ -122,6 +123,8 @@ export function drawBossPic(ctx, im, type, S) {
 export function dropBossArt(types = []) {
   const keep = new Set(types.filter((t) => BOSS_ART[t]).flatMap((t) => Array.from({ length: BOSS_ART[t].n }, (_, f) => file(t, f))));
   for (const k of pics.keys()) if (!keep.has(k)) pics.delete(k);
+  const live = new Set(pics.values());
+  dropCuts((im) => live.has(im) || !!im.getContext);
 }
 // types の絵を読み込む（first なら最初のコマだけ）。全部そろうか、失敗するかで終わる
 export function loadBossArt(types, first) {

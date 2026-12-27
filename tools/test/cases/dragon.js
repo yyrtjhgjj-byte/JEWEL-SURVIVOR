@@ -31,7 +31,34 @@ module.exports = ({ page, say }) => {
     await p.context().close();
   };
 
+  // 体や首を、大きな絵の一部を切り出しながら貼っていないか（iPhone では 1 枚ごとに重く、画質が下がる）。戦いを最後の段まで進めながら、1 コマの枚数を数える
+  const strips = async (stage) => {
+    const p = await page(`?auto=ruby&god&norender&stage=${stage}`, FREEZE);
+    const r = await p.evaluate(async (stage) => {
+      const g = window.__game, P = CanvasRenderingContext2D.prototype, draw = P.drawImage, rest = (ms) => new Promise((f) => setTimeout(f, ms));
+      let n = 0, max = 0, at = '', seen = 0;
+      P.drawImage = function (im, ...a) { if (this === g.ctx && a.length === 8 && (im.naturalWidth || im.width) * (im.naturalHeight || im.height) > 4e4) n++; return draw.call(this, im, ...a); };
+      g.weapons = []; g.gainXp = () => {}; g.autoRes = () => {};
+      g.time = stage === 'coagulatio' ? 419 : g.stageTime - 1;
+      while (g.stage.events[g.eventIdx] && g.stage.events[g.eventIdx].t < g.time) g.eventIdx++;
+      for (let i = 0; i < 60 * 110; i++) {
+        g.modalQueue.length = g.pendingLevels = 0; g.weapons = [];
+        if (g.state === 'over' || g.state === 'dying') break;
+        g.state = 'play'; g.update(1 / 60);
+        const e = g.boss;
+        if (!e || (g.duel && (g.duel.cine || g.duel.cut))) { if (i % 60 === 0) await rest(1); continue; }
+        if (i % 4 === 0 && e.hp > e.maxHp * 0.03 && !(e.invulnT > 0)) g.damage(e, e.maxHp * 0.0012, { fixed: true });
+        if (i % 50 === 0) { n = 0; g.render(); await rest(8); seen++; if (n > max) { max = n; at = `${e.nd ? `段${e.nd.lv} ${e.nd.c && e.nd.c.k}` : e.type}`; } }
+      }
+      P.drawImage = draw;
+      return { max, at, seen, 段: g.boss && g.boss.nd && g.boss.nd.lv };
+    }, stage);
+    say(r.seen > 20 && r.max <= 12, `大きな絵を切り出して貼る回数が、1 コマ 12 回まで（${stage}）`, r);
+    await p.context().close();
+  };
+
   return [
+    ...['coagulatio', 'gnita', 'hesperis', 'izumo', 'hvergelmir', 'patmos'].map((id) => () => strips(id)),
     ...['end', 'skip', 'save'].map((how) => () => dragon('puchai', how)), () => dragon('huisne', 'end'),
     ...['gnita', 'hesperis', 'izumo', 'hvergelmir', 'patmos'].flatMap((id) => ['end', 'save'].map((how) => () => dragon(id, how))),
   ];

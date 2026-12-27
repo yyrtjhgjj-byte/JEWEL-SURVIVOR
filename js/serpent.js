@@ -1,6 +1,7 @@
 // ウロボロスの体と頭の絵：1 本につながった蛇
 // 背骨は、頭から尾へ DS おきに並べた点（頭が 0 番）。鱗の帯（1 模様ぶん）を背骨に沿って短く切って貼り、
 // 体の向きと光の向きの差で、明るい側を変えた帯を使い分ける
+import { cut, dropCuts } from './strip.js';
 const TAU = Math.PI * 2;
 // 背骨の点の間隔・胴の太さ（半分）・模様 1 つの長さ・鱗の帯の細かさ（1 あたりの画素）・光の向きの段の数
 export const DS = 8;
@@ -278,7 +279,7 @@ export function drawSerpentHead(ctx, x, y, a, o = {}) {
 }
 
 // 描いておいた絵を捨てる（ランの始め）
-export function clearSerpent() { for (const m of [skins, heads]) { for (const c of m.values()) c.width = c.height = 1; m.clear(); } }
+export function clearSerpent() { dropCuts((im) => !im.getContext); for (const m of [skins, heads]) { for (const c of m.values()) c.width = c.height = 1; m.clear(); } }
 // 出てきた瞬間・金に変わる瞬間に止まらないよう、ランの始めに 1 枚ずつ描いておく（i は 0 から SERPENT_WARM - 1）
 export const SERPENT_WARM = LV * 2 + 6;
 export function warmSerpent(i) {
@@ -301,7 +302,8 @@ export function drawSerpent(ctx, sp, L, o = {}) {
     const l = -sn * LX + cs * LY, img = lit(kind, Math.max(0, Math.min(LV - 1, Math.round(((l + 1) / 2) * (LV - 1)))));
     const len = DS * st + ext * 2, u = (((-(i + off) * DS) % P) + P) % P + P * 0.5 - len / 2;
     ctx.setTransform(cs * z, sn * z, -sn * z, cs * z, X[i] * z + m.e, Y[i] * z + m.f);
-    ctx.drawImage(img, u * Q, 0, len * Q, img.height, -len / 2, -w * MARGIN, len, w * 2 * MARGIN);
+    // 帯の上の位置 u は決まった数しか出てこないので、切り出した絵を使い回せる
+    ctx.drawImage(cut(img, Math.round(u * Q), 0, Math.round(len * Q), img.height), -len / 2, -w * MARGIN, len, w * 2 * MARGIN);
   };
   // 尾から頭へ、少しずつ描く。影（地面と、下になった胴に落ちる）は 1 つ頭の側の分を先に敷き、つなぎ目が帯の下に隠れるようにする
   const CH = 6 * st, shade = (k) => {
