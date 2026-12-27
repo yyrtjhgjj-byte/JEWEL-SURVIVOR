@@ -110,8 +110,25 @@ module.exports = ({ page, say }) => {
     await p.context().close();
   };
 
+  // 一瞬止まったことが、すぐに動作の記録へ残る（落ちる前触れかもしれないので）。画面を開いている間は数えない
+  const hitch = async () => {
+    const p = await page('?auto=ruby&god&norender&stage=wastes');
+    const r = await p.evaluate(async () => {
+      const g = window.__game, rest = (ms) => new Promise((f) => setTimeout(f, ms)), block = (ms) => { const t = performance.now(); while (performance.now() - t < ms); }, read = () => (JSON.parse(localStorage.getItem('jewel-survivor-diag')).live || {}).hitch || { n: 0, last: [] };
+      const long = () => read().last.filter((x) => x.ms >= 380).length;
+      await rest(700);
+      g.state = 'play'; g.modalQueue.length = 0; await rest(100);
+      block(400); await rest(150);
+      const a = long(), h = read().last.find((x) => x.ms >= 380) || {};
+      g.state = 'paused'; await rest(600); block(400); await rest(150);
+      return { 止まった: a, 長さ: h.ms, 計算: h.js, 画面の間: long() - a };
+    });
+    say(r.止まった === 1 && r.計算 < 100 && !r.画面の間, '一瞬止まったことの記録', r);
+    await p.context().close();
+  };
+
   return [
-    () => pace('60 回', 60, false, 0, /^1+$/), () => pace('60 回・丸めと揺れ', 60, true, 2, /^1+$/), () => pace('30 回・丸めと揺れ', 30, true, 2, /^2+$/), () => pace('120 回', 120, false, 0, /^0?(10)+1?$/),
+    hitch, () => pace('60 回', 60, false, 0, /^1+$/), () => pace('60 回・丸めと揺れ', 60, true, 2, /^1+$/), () => pace('30 回・丸めと揺れ', 30, true, 2, /^2+$/), () => pace('120 回', 120, false, 0, /^0?(10)+1?$/),
     () => pace('低負荷・60 回・丸めと揺れ', 60, true, 2, /^0?(20)+2?$/, true), () => pace('低負荷・30 回・丸めと揺れ', 30, true, 2, /^2+$/, true), soundStop, quality,
   ];
 };

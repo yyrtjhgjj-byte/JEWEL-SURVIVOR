@@ -21,7 +21,7 @@ import { paintMedals } from './medal-art.js';
 import * as UI from './ui.js';
 import { queueUnlocks, unlocking } from './unlock.js';
 import { addRankExp, runExp, settleRank } from './rank.js';
-import { initDiag } from './diag.js';
+import { diagHitch, HITCH, initDiag } from './diag.js';
 import { cutCount } from './strip.js';
 import { gemImage, hasRaw } from './gem-gl.js';
 import { LEGENDS } from './legends-data.js';
@@ -111,22 +111,30 @@ function renderTitle(dt) {
 }
 
 // ------------------------------------------------------------------ ループ
-let last = performance.now(), seen = last;
+// busy：前のコマの計算と描画の命令にかかった時間。live：前のコマでランが動いていたか（画面を開いた・裏から戻ったときの間は、止まったと数えない）
+let last = performance.now(), seen = last, busy = 0, live = false;
 function loop(now) {
   // 1 フレームの例外でループが止まり、ゲームが固まらないよう、次のフレームは先に予約しておく
   requestAnimationFrame(loop);
   const gap = now - seen;
   seen = now;
+  if (live && gap > HITCH && game && game.state === 'play') {
+    const n = game.boss && game.boss.nd;
+    diagHitch({ t: Math.round(game.time), ms: Math.round(gap), js: Math.round(busy), cuts: cutCount(), boss: game.boss ? `${game.boss.type}${n ? `:${n.lv}:${(n.c && n.c.k) || ''}` : ''}` : '' });
+  }
   // 低負荷モード：1 秒に約 30 回だけ動かして描く（間の分は次の dt にまとめる）
   if (save.settings.lite && now - last < near30(gap)) return;
   let dt = (now - last) / 1000;
   last = now;
   if (dt > 0.25) dt = 0.25;
+  const t = performance.now();
   try {
     step(dt);
   } catch (e) {
     console.error(e);
   }
+  busy = performance.now() - t;
+  live = !!game && game.state === 'play';
 }
 function step(dt) {
   if (game) {
