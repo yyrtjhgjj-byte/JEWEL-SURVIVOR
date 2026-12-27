@@ -17,7 +17,7 @@ import { rollGear, gearLevel, gearCap, gearTotal, gearApply, wornOf } from './ge
 import { ARTIFACT_BY_ID, ARTIFACT_MAX, unlockedArtifacts } from './artifacts.js';
 import { FX } from './fx.js';
 import { rankCoinMul } from './rank.js';
-import { bossStart, intendedPlan, intendedRun, paced, ripeGear, INTENDED_REVIVES } from './intended.js';
+import { bossStart, intendedPlan, intendedRun, paced, ripeGear, INTENDED_REVIVES, STG_HP } from './intended.js';
 const CAM_SCALE = +new URLSearchParams(location.search).get('cam') || 1; // 試し用：?cam=0.8
 import { ELEMENTS, recalcElements, procElement, elementVs, tickElements, elementMove, blindDt, touchMul, onElementHit, onElementKill, updateElements, earthGuard, earthBreak } from './elements.js';
 import { LOGIC, weaponStats, stoneMul, drawArea, bodyOf, oneLimb } from './weapons.js';
@@ -246,6 +246,7 @@ export class Game {
     this.chaos = !!opts.chaos && !opts.rush && !opts.train; // CHAOS（全ステージクリアで解放）
     this.intended = !!opts.intended; // INTENDED（intended.js）：自機の強さを固定し、ブレイクなし
     this.bossOnly = this.intended && !!opts.bossOnly; // INTENDED の「ボスから開始」：育った装備で、最終ボスとだけ戦う
+    this.stgMode = this.bossOnly && !!opts.stgMode; // さらに「STG 風モード」：ウェポンとチャームの代わりに、針と四角弾を撃つ（draco-stg.js の stepShots）
     this.banished = new Set(); // バニッシュした武器・チャーム（このランでは候補に出ない）
     this.spent = new Set(); // 身代わりに砕けたマラカイト（このランでは候補に出ない）
     // 秘宝
@@ -379,7 +380,7 @@ export class Game {
     } else if (this.train) this.trainSetup();
     else if (this.bossOnly) {
       const R = ripeGear(this.stage, this.startWeapon);
-      this.equip(R);
+      if (!this.stgMode) this.equip(R);
       this.level = R.level;
     }
     else if (this.chaos) {
@@ -445,6 +446,7 @@ export class Game {
       s.cooldown -= 0.08 * empty;
     }
     s.maxHp *= 1 + s.hpMul; // 百獣（ペルシャ）
+    if (this.stgMode) s.maxHp *= STG_HP;
     if (this.revBuff) {
       const n = this.revBuff;
       s.maxHp *= 1 + 0.2 * n;
@@ -455,7 +457,7 @@ export class Game {
       s.duration += 0.1 * n;
     }
     // 賢者の石：最大 HP の半分を石に吸われる（ゲージの右半分が黒くつぶれる。render の HP バー）
-    this.hpEaten = CHARACTERS[this.charId].weapon === PHILOS.id ? 1 - PHILOS.hp : 0;
+    this.hpEaten = CHARACTERS[this.charId].weapon === PHILOS.id && !this.stgMode ? 1 - PHILOS.hp : 0;
     s.maxHp *= 1 - this.hpEaten;
     s.greed *= rankCoinMul(); // ユーザーランクによる獲得コインの倍率
     if (this.run && !this.chaos) s.greed *= this.run.coin;
@@ -1895,8 +1897,8 @@ export class Game {
     if (!fixed) dmg *= rand(0.92, 1.08);
     dmg = Math.max(1, Math.round(dmg));
     const hp0 = e.hp;
-    // INTENDED のボスは、早く削るほど体力の減り方がゆるやかになる（決まった量を削る仕掛けの分は、そのまま）
-    const take = this.intended && e.boss && !fixed ? paced(e, dmg, e.type === this.stage.finalBoss) : dmg;
+    // INTENDED のボスは、早く削るほど体力の減り方がゆるやかになる（決まった量を削る仕掛けの分は、そのまま。pace なら、その分も）
+    const take = this.intended && e.boss && (!fixed || o.pace) ? paced(e, dmg, e.type === this.stage.finalBoss) : dmg;
     let dealt = Math.min(take, hp0);
     if (e.boss && !e.hitOn) { e.hitOn = true; e.openT = e.openT || 0; }
     // 飛び級の計算（paceOf）のために、余った分も入れて数える
@@ -2994,7 +2996,7 @@ export class Game {
     return {
       // カウントダウンのステージの時間は、実際にかかった秒数（倒したらその時刻）
       time: (this.stage.count ? this.wonAt || this.clock : this.time) - this.t0, ...(this.stage.count && !this.rush ? { boxes: this.hazards.s.opens } : {}), kills: this.kills, level: this.level, coins: this.coins + this.clearCoins, damage: this.totalDmg,
-      roughGot: { ...this.roughGot }, gear: this.gearGot.map((x) => ({ ...x })), gearWin: this.gearWin, hyper: this.hyper, hurry: this.hurry, chaos: this.chaos, intended: this.intended, bossOnly: this.bossOnly, arts: [...this.arts], healed: this.healedTotal, moved: this.moved, maxCombo: this.maxCombo, fevers: this.fevers, evolved: this.evolvedCount, bosses: this.bosses,
+      roughGot: { ...this.roughGot }, gear: this.gearGot.map((x) => ({ ...x })), gearWin: this.gearWin, hyper: this.hyper, hurry: this.hurry, chaos: this.chaos, intended: this.intended, bossOnly: this.bossOnly, stgMode: this.stgMode, arts: [...this.arts], healed: this.healedTotal, moved: this.moved, maxCombo: this.maxCombo, fevers: this.fevers, evolved: this.evolvedCount, bosses: this.bosses,
       miracles: this.miracles, weaponCount: this.weapons.length, cleared: this.cleared, dmgBy: { ...this.dmgBy },
       weapons: this.weapons.map((w) => ({ id: w.id, level: w.level, evolved: w.evolved })),
       passives: this.passives.map((p) => ({ id: p.id, level: p.level })),

@@ -488,7 +488,7 @@ STAGES.push({
   // lands：瓦礫が、これまでに倒した 7 体の竜の地のもの（hazards5.js の LANDS）。箱を開けると、星が 7 つ落ちてくる（同じ節の 4 節「龍の尾は天の星の三分の一を引きて之を地に落せり」。STAR）
   id: 'patmos', no: 30, chapter: 5, name: 'おのが時の短きを知りて', en: 'εἰδὼς ὅτι ὀλίγον καιρὸν ἔχει', lang: 'el', count: true, time: 180,
   desc: '七つの地の瓦礫が積もる、終わりの島。宝箱を開けると、天から星が落ちてくる。',
-  hazard: 'nest', rubble: 'stone', lands: true, hazardText: '瓦礫・七つの星', hp: 6.4, dmg: 3.7, reward: 64000, bgm: 'dragon', bossBgm: 'ouroboros', finalBgm: 'ouroboros',
+  hazard: 'nest', rubble: 'stone', lands: true, stg: true, hazardText: '瓦礫・七つの星', hp: 6.4, dmg: 3.7, reward: 64000, bgm: 'dragon', bossBgm: 'ouroboros', finalBgm: 'ouroboros',
   pal: { bg: '#140709', grid: '255,110,90', mark: '255,150,120', dust: '255,214,190', glow: 'rgba(230,40,30,0.2)', accent: '#ff5a46' },
   tint: '#8a2a24',
   waves: [

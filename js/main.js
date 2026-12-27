@@ -240,7 +240,7 @@ function startGame(charId, opt = {}) {
   const s0 = STAGE_BY_ID[opt.stageId];
   const stage = s0 && (!s0.finale || opt.rush) ? s0 : STAGE_BY_ID.wastes;
   // INTENDED は、HEAT・秘宝の持ち込み・ほかのモードと一緒に使えない
-  if (opt.intended) opt = { stageId: opt.stageId, resume: opt.resume, intended: !stage.tut, bossOnly: !stage.tut && !!opt.bossOnly };
+  if (opt.intended) opt = { stageId: opt.stageId, resume: opt.resume, intended: !stage.tut, bossOnly: !stage.tut && !!opt.bossOnly, stgMode: !!stage.stg && !!opt.stgMode };
   UI.clearScreens();
   audio.unlock();
   input.reset();
@@ -267,7 +267,7 @@ function startGame(charId, opt = {}) {
     ...botHooks,
     // 成績を残さないラン（トレーニング・チュートリアル）と、育った装備で始める「ボスから開始」は、実績も判定しない
     checkAchievements: (r, live) => { if (!opt.train && !stage.tut && !opt.bossOnly) achDuringRun.push(...checkAchievements(r, live)); },
-  },{ charId, artifact: opt.artifact || null, artifact2: opt.artifact2 || null, endless: !opt.rush && !opt.train && !stage.count && !!opt.endless, hyper: !opt.train && !!opt.hyper, hurry: !opt.rush && !opt.train && !!opt.hurry, chaos: !opt.rush && !opt.train && !!opt.chaos, intended: !!opt.intended, bossOnly: !!opt.bossOnly, stageId: stage.id, heat: opt.rush || opt.train ? 0 : opt.heat || 0, rush: opt.rush || null, train: opt.train || null, bot: DEBUG.bot, god: DEBUG.god, startTime: opt.resume ? opt.resume.time : DEBUG.start, build: DEBUG.build, noRender: DEBUG.norender });
+  },{ charId, artifact: opt.artifact || null, artifact2: opt.artifact2 || null, endless: !opt.rush && !opt.train && !stage.count && !!opt.endless, hyper: !opt.train && !!opt.hyper, hurry: !opt.rush && !opt.train && !!opt.hurry, chaos: !opt.rush && !opt.train && !!opt.chaos, intended: !!opt.intended, bossOnly: !!opt.bossOnly, stgMode: !!opt.stgMode, stageId: stage.id, heat: opt.rush || opt.train ? 0 : opt.heat || 0, rush: opt.rush || null, train: opt.train || null, bot: DEBUG.bot, god: DEBUG.god, startTime: opt.resume ? opt.resume.time : DEBUG.start, build: DEBUG.build, noRender: DEBUG.norender });
   achDuringRun = [];
   window.__game = game; // デバッグ用
   UI.hudShow(true);
@@ -355,7 +355,7 @@ function settleRun(res, cleared) {
     const c = cr[stage.id] || (cr[stage.id] = {});
     // 「ボスから開始」は、倒したかどうかだけを別に残す
     if (!res.bossOnly) sideBest = noteBest(c, stage, res, cleared) && (res.chaos ? 'CHAOS' : 'INTENDED');
-    if (cleared) c[res.bossOnly ? 'boss' : 'cleared'] = true;
+    if (cleared) c[res.stgMode ? 'stg' : res.bossOnly ? 'boss' : 'cleared'] = true;
   }
   const hint = !res.rush && !res.intended && noteLoss(stage.id, cleared);
   const rec = res.rush || side ? { cleared: true } : save.stages[stage.id] || (save.stages[stage.id] = {});
@@ -437,7 +437,7 @@ function recoverPendingRun() {
     UI.resumePrompt(res, () => {
       // 中断の記録はここでは消さない（再開した直後に落ちたり再読み込みされたりしても、もう一度再開できるように）。
       // 再開したランの途中保存で上書きされ、ランが終われば settleRun で消える
-      startGame(res.charId, { stageId: res.stageId, heat: res.heat || 0, endless: !!res.endless, hyper: !!res.hyper, hurry: !!res.hurry, chaos: !!res.chaos, intended: !!res.intended, bossOnly: !!res.bossOnly, rush: res.rush ? { w: res.rush.w, p: res.rush.p } : null, resume: res.resume });
+      startGame(res.charId, { stageId: res.stageId, heat: res.heat || 0, endless: !!res.endless, hyper: !!res.hyper, hurry: !!res.hurry, chaos: !!res.chaos, intended: !!res.intended, bossOnly: !!res.bossOnly, stgMode: !!res.stgMode, rush: res.rush ? { w: res.rush.w, p: res.rush.p } : null, resume: res.resume });
     }, () => { settle(); UI.refreshCoinPill(); });
   } else settle();
 }
@@ -729,7 +729,7 @@ if (DEBUG.autostart) {
   if (save.pendingRun) { delete save.pendingRun; persist(); }
   const rs = DEBUG.rush !== null ? DEBUG.rush.split('/') : null;
   const rush = rs ? { w: (rs[0] || '').split(',').filter(Boolean), p: (rs[1] || '').split(',').filter(Boolean), from: +(rs[2] || 0) } : null;
-  startGame(DEBUG.autostart in GEMS ? DEBUG.autostart : 'ruby', { endless: params.has('endless'), hyper: params.has('hyper'), hurry: params.has('hurry'), chaos: params.has('chaos'), intended: params.has('intended'), bossOnly: params.has('bossonly'), artifact: params.get('art'), stageId: DEBUG.stage, heat: DEBUG.heat, rush });
+  startGame(DEBUG.autostart in GEMS ? DEBUG.autostart : 'ruby', { endless: params.has('endless'), hyper: params.has('hyper'), hurry: params.has('hurry'), chaos: params.has('chaos'), intended: params.has('intended'), bossOnly: params.has('bossonly'), stgMode: params.has('stgmode'), artifact: params.get('art'), stageId: DEBUG.stage, heat: DEBUG.heat, rush });
 } else {
   UI.showTitle();
   // 中断したランがあれば再開の画面が出るので、落ちた知らせは出さない（再開の画面に重なって意味がわかりにくい）

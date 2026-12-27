@@ -31,7 +31,7 @@ const MORE = [
   ['shop-sheet', then(js('ui', 'showShop', false), '.lrow')], ['ach-sheet', then(js('ui', 'showZukan', 'trophy'), '.arow')], ['gear-sheet', then(js('gear', 'showGear'), '#gwsum')], ['gear-help', js('ui', 'openHelp', 'accessory')],
   ['auction-after', `(async()=>{(await import('/js/atelier-ui.js')).showAtelier('auction');for(let i=0;i<2;i++){await new Promise((r)=>setTimeout(r,300));document.querySelector('#auc-pass')?.click();}})()`],
   ['biz-find', then(BIZ, '.bx-pin:not(.vip)')], ['biz-vip', then(BIZ, '.bx-pin.vip')], ['biz-partner', then(then(BIZ, '.bx-tabs [data-tab="mines"]'), '.bx-fac')],
-  ['stage-options', then(js('ui', 'showStageSelect'), '#stg-opt-btn')], ['stage-intended', then(`(async()=>{window.__save.intended=window.__save.intendedBoss=true;window.__save.intendedRec={wastes:{cleared:true,best:420,boss:true}};(await import('/js/ui.js')).showStageSelect();setTimeout(()=>{window.__save.intended=false;},1500);})()`, '#stg-opt-btn')],
+  ['stage-options', then(js('ui', 'showStageSelect'), '#stg-opt-btn')], ['stage-stg', then(`(async()=>{const s=window.__save;s.intended=s.intendedBoss=s.intendedStg=true;s.stages.patmos={cleared:true};s.selectedStage='patmos';s.intendedRec={patmos:{cleared:true,fast:420,boss:true,stg:true}};(await import('/js/ui.js')).showStageSelect();setTimeout(()=>{s.intended=s.intendedStg=false;},1500);})()`, '#stg-opt-btn')], ['stage-intended', then(`(async()=>{window.__save.intended=window.__save.intendedBoss=true;window.__save.intendedRec={wastes:{cleared:true,best:420,boss:true}};(await import('/js/ui.js')).showStageSelect();setTimeout(()=>{window.__save.intended=false;},1500);})()`, '#stg-opt-btn')],
   ['artifact-pick', then(then(js('ui', 'showStageSelect'), '#stg-opt-btn'), '#artsel')],
 ];
 // はじめて遊ぶ人の画面
@@ -46,7 +46,7 @@ const probe = () => {
   const name = (e) => `${e.id ? '#' + e.id : ''}.${[...e.classList].slice(0, 3).join('.') || e.tagName} 「${(e.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 24)}」`;
   const over = (a, b, m) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > m && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > m;
   // 1 行で … になってよいもの（押すと全部読める、一覧の行の名前と説明・宝物庫のマス）
-  const ALLOW = '.lr-name,.lr-val,.ar-name,.ar-t,.hc-f,.sht-sub,.zrow *,.mn-jp,.chip,.lchips *,.bx-vitem span';
+  const ALLOW = '.lr-name,.lr-val,.ar-name,.ar-t,.hc-f,.sht-sub,.zrow *,.mn-jp,.chip,.lchips *,.bx-vitem span,.st-fold:not(.sel) .st-name,.st-fold:not(.sel) .st-name *';
   for (const e of document.querySelectorAll('#screens *, #mnav *')) {
     if (![...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()) || !vis(e)) continue;
     const c = css(e), r = box(e), cut = c.overflow !== 'visible' || c.overflowX !== 'visible' || c.textOverflow === 'ellipsis' || c.webkitLineClamp !== 'none';

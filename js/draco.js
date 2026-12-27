@@ -110,7 +110,7 @@ function stepOne(g, e, dt, down) {
   // 体の傾き：動く速さに合わせる
   n.vx = (n.vx || 0) + ((e.x - was) / Math.max(dt, 1e-3) * 0.3 - (n.vx || 0)) * Math.min(1, dt * 8);
   stepStg(g, e, dt);
-  stepShots(g, e, dt, { x: e.x, w: e.r * 1.9, y: e.y + e.r * 0.8 });
+  stepShots(g, e, dt, { x: e.x, w: e.r * 1.9, y: e.y + e.r * 0.8, cy: e.y, r: e.r * 1.1 });
 }
 // 弾幕の間は、自機が当たり判定の大きさまで縮む。to 1 縮む・0 戻る。SHRINK：1 秒に進む割合
 const SHRINK = 1.25;
@@ -179,7 +179,7 @@ function stepTwo(g, e, dt, down) {
   // 自機は第 1 形態と同じ大きさまで縮む。最後の段（弾幕だけ）では、上へ撃ち返す
   const stg = n.lv === 7;
   shrink(g, dt, 1);
-  stepShots(g, e, dt, { x: F.x, w: 128 * F.q, y: F.y + 150 * F.q }, stg && !!n.c && n.c.t > 0.6);
+  stepShots(g, e, dt, { x: F.x, w: 128 * F.q, y: F.y + 150 * F.q, cy: F.y + 40 * F.q, r: 105 * F.q }, stg && !!n.c && n.c.t > 0.6);
   // 的：腹と前足、頭。技で空へ上がっている間は当たらない
   while (n.limbs.length < LIMBS.length) { const t = g.spawnEnemy('dracopart', e.x, e.y); Object.assign(t, { shareTo: e, limb: e, hp: 2e12, maxHp: 2e12, dmg: 0, air: true, asleep: true }); n.limbs.push(t); }
   e.limb = e;

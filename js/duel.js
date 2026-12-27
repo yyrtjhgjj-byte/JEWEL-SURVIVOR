@@ -168,7 +168,7 @@ function sweepArena(g, type) {
   if (d.type === type) return;
   if (!d.decor.length && d.decor0) d.decor = d.decor0;
   d.type = type;
-  d.sky = d.pits = d.last = d.heaven = d.seal = d.shots = null;
+  d.sky = d.pits = d.last = d.heaven = d.seal = d.shots = d.seeks = null;
   d.hush = d.cut = false;
   d.thin = d.mini = 0;
 }

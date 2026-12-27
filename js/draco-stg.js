@@ -139,24 +139,55 @@ export function stepStg(g, e, dt) {
 // 自機のショット：弾幕の間（第 1 形態と、第 2 形態の wrath）だけ、真上へ撃ち続ける（近くにしか届かないウェポンばかりでも戦えるように。竜の真下にいるほど削れる）。
 // 当たった分は、竜の最大 HP の割合で、まとめて当てる。dps は真下に居続けたときの 1 秒ぶん
 const SHOT = { gap: 0.085, v: 1350, dx: 7, dps: 0.0038, every: 0.3 };
-// box：当たる範囲 { x, w 半分の幅, y 下の端 }。fire：撃つか（撃ち終わったあとも、飛んでいる弾は進める）
+// STG 風モード（g.stgMode。INTENDED の「ボスから開始」から選ぶ）◆：ウェポンもチャームも持たず、戦いの始めから終わりまで、針と四角弾を同時に撃ち続ける。
+// 四角弾は左右から出て、竜へひとりでに曲がっていく（どこにいても当たる、最低保証の分）。needle・seek は、それぞれが当たり続けたときに 1 秒で削る割合。
+// 両方当て続けると、技をひと通り見る長さ（intended.js の PACE）で倒れ、四角弾だけだと 1.5 倍ほどかかる
+const STG = { needle: 0.0075, needleGap: 0.05, seek: 0.0042, gap: 0.12, v: [360, 980], side: 13, half: 6.5 };
+// box：当たる範囲 { x, w 半分の幅, y 下の端, cy・r 四角弾の当たる円 }。fire：撃つか（撃ち終わったあとも、飛んでいる弾は進める）
 export function stepShots(g, e, dt, box, fire = true) {
-  const D = g.duel, n = e.nd, L = (D.shots ||= []), p = g.player, top = D.arena.y0 - 8;
+  const D = g.duel, n = e.nd, L = (D.shots ||= []), p = g.player, top = D.arena.y0 - 8, solo = g.stgMode, soft = e.asleep, gap = solo ? STG.needleGap : SHOT.gap;
+  const hit = (x, y, k, col) => { n.dent = (n.dent || 0) + k; if (Math.random() < 0.4) g.fx.add(x, y, rand(-120, 120), rand(20, 190), 0.25, rand(6, 12), col, 'dot'); };
   n.gun = (n.gun || 0) - dt;
-  if (fire && n.gun <= 0) { n.gun = Math.max(n.gun + SHOT.gap, 0); for (const s of [-1, 1]) L.push({ x: p.x + s * SHOT.dx, y: p.y - 14, on: true }); }
+  if ((fire || solo) && n.gun <= 0) { n.gun = Math.max(n.gun + gap, 0); for (const s of [-1, 1]) L.push({ x: p.x + s * SHOT.dx, y: p.y - 14, on: true }); }
   for (const b of L) {
     b.y -= SHOT.v * dt;
-    if (Math.abs(b.x - box.x) < box.w && b.y < box.y) { b.on = false; n.dent = (n.dent || 0) + 1; if (Math.random() < 0.4) g.fx.add(b.x, b.y, rand(-120, 120), rand(20, 190), 0.25, rand(6, 12), '#d8f4ff', 'dot'); }
+    if (!soft && Math.abs(b.x - box.x) < box.w && b.y < box.y) { b.on = false; hit(b.x, b.y, (solo ? STG.needle : SHOT.dps) * gap * 0.5, '#d8f4ff'); }
     else if (b.y < top) b.on = false;
   }
   D.shots = L.filter((b) => b.on);
+  if (solo) seek(g, e, dt, box, hit);
   n.dentT = (n.dentT || 0) - dt;
-  if (n.dentT <= 0 && n.dent > 0) { n.dentT = SHOT.every; g.damage(e, e.maxHp * SHOT.dps * SHOT.gap * 0.5 * n.dent, { wid: null, fixed: true }); n.dent = 0; }
+  if (n.dentT <= 0 && n.dent > 0) { n.dentT = SHOT.every; g.damage(e, e.maxHp * n.dent, { wid: null, fixed: true, pace: solo }); n.dent = 0; }
+}
+// 四角弾：初めは外へ開き、時間がたつほど強く竜へ曲がる
+function seek(g, e, dt, box, hit) {
+  const D = g.duel, n = e.nd, S = (D.seeks ||= []), p = g.player, A = D.arena;
+  n.gun2 = (n.gun2 || 0) - dt;
+  if (n.gun2 <= 0) {
+    n.gun2 = Math.max(n.gun2 + STG.gap, 0); n.volley = (n.volley || 0) + 1;
+    for (const s of [-1, 1]) S.push({ x: p.x + s * STG.side, y: p.y - 4, a: -Math.PI / 2 + s * 0.62, t: 0, on: true });
+    if (n.volley % 3 === 1) audio.shoot();
+  }
+  for (const b of S) {
+    b.t += dt;
+    if (!e.asleep) { let d = Math.atan2(box.cy - b.y, box.x - b.x) - b.a; d -= TAU * Math.round(d / TAU); const w = (2 + b.t * 26) * dt; b.a += Math.max(-w, Math.min(w, d)); }
+    const v = Math.min(STG.v[1], STG.v[0] + b.t * 1500);
+    b.x += Math.cos(b.a) * v * dt; b.y += Math.sin(b.a) * v * dt;
+    if (!e.asleep && Math.hypot(b.x - box.x, b.y - box.cy) < box.r) { b.on = false; hit(b.x, b.y, STG.seek * STG.gap * 0.5, '#ffffff'); }
+    else if (b.t > 4 || b.y < A.y0 - 60 || b.y > A.y1 + 40 || b.x < A.x0 - 60 || b.x > A.x1 + 60) b.on = false;
+  }
+  D.seeks = S.filter((b) => b.on);
 }
 export function drawShots(ctx, g) {
-  const L = g.duel.shots;
-  if (!L || !L.length) return;
+  const L = g.duel.shots || [], S = g.duel.seeks || [];
+  if (!L.length && !S.length) return;
   const k = thinOf(g);
+  if (S.length) {
+    // 白い四角（◆）。飛びながら回る
+    const path = (h) => { ctx.beginPath(); for (const b of S) { const a = b.t * 7, c = Math.cos(a) * h * Math.SQRT2, s = Math.sin(a) * h * Math.SQRT2; ctx.moveTo(b.x + c, b.y + s); ctx.lineTo(b.x - s, b.y + c); ctx.lineTo(b.x - c, b.y - s); ctx.lineTo(b.x + s, b.y - c); ctx.closePath(); } };
+    path(STG.half); ctx.globalAlpha = 0.9 * k; ctx.fillStyle = '#ffffff'; ctx.fill();
+    ctx.globalAlpha = 1;
+  }
   ctx.globalCompositeOperation = 'lighter';
   for (const [w, h, c, a] of [[7, 40, '#3f9ad8', 0.4], [2.6, 32, '#e8faff', 0.75]]) { ctx.globalAlpha = a * k; ctx.fillStyle = c; ctx.beginPath(); for (const b of L) { ctx.moveTo(b.x, b.y - h * 0.6); ctx.lineTo(b.x + w / 2, b.y); ctx.lineTo(b.x, b.y + h * 0.4); ctx.lineTo(b.x - w / 2, b.y); ctx.closePath(); } ctx.fill(); }
   ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';

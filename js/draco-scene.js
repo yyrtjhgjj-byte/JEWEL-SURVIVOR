@@ -125,7 +125,7 @@ const FROM = R.sign + 0.36;
 export function rise(g, e) {
   const n = e.nd;
   if (!again(g)) { feint(g, e, (sign) => scene(g, e, sign)); return; }
-  n.c = null; dropMoves(e); coinRain(g); g.duel.shots = null;
+  n.c = null; dropMoves(e); coinRain(g); g.duel.shots = g.duel.seeks = null;
   audio.stopBgm(); audio.bomb(true); audio.roar(1); g.hooks.haptic();
   scene(g, e, null);
 }

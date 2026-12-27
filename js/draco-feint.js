@@ -19,7 +19,7 @@ const AWAY = 5000;
 // next(sign)：文字が砕けはじめるときに呼ぶ。sign は出ていた文字の場所と大きさ（画面に対する割合）
 export function feint(g, e, next) {
   const n = e.nd, x = e.x, y = e.y, d = g.duel, first = !g.rush && !g.endless && !g.bot && !save.seen.dracoFeint;
-  n.c = null; dropMoves(e); d.shots = null;
+  n.c = null; dropMoves(e); d.shots = d.seeks = null;
   // 竜は消える（狙われないよう、遠くへ置いておく）
   Object.assign(n, { mode: 'feint', lift: 1 });
   Object.assign(e, { asleep: true, invulnT: 99, breakT: 0 });
