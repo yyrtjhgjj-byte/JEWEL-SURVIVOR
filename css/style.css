@@ -3211,6 +3211,10 @@ html.lite .sl-marquee::before, html.lite .sl-marquee::after { animation: none; }
 #hud.cine { opacity: 0; }
 #hud.duel .stat, #hud.duel #combo, #hud.duel #feverwrap, #hud.duel #timer { display: none; }
 #hud.duel #slots { opacity: 0.55; }
+/* STG 風モード：装備が無いので、残りの復活だけを左上に大きく出す */
+#hud.stg #slots { opacity: 1; top: calc(var(--safe-t) + 12px); left: calc(var(--safe-l) + 12px); }
+#hud.stg #slots .lives svg { width: 24px; height: 22px; }
+#slots .lives .off svg { fill: rgba(10,12,18,0.6); stroke: rgba(255,255,255,0.45); filter: none; }
 #hud.duel #bossbar { top: calc(var(--safe-t) + 14px); width: min(52%, 240px); }
 #hud.duel #bossbar .btrack { animation: bossfill 0.8s ease-out both; }
 /* 段に分けて戦うボス：段の境目の切れ目（ui.js の cutBar が、ボスの e.cuts から引く） */

@@ -31,8 +31,8 @@ export const INTENDED_REVIVES = 1;
 
 // ---- ボスから開始（bossOnly）：最終ボスが出る少し前から、そこまで育った装備で始める。雑魚・経験値・フィーバーはなし（地形と仕掛け・クリスタルはそのまま）
 export const bossStart = (st) => st.events.find((e) => e.type === 'boss' && e.enemy === st.finalBoss).t - (st.count ? 1.5 : 4);
-// 「STG 風モード」の最大 HP の倍率：ウェポンの回復もチャームも無い分。自動プレイで倒れる回数が 1 回前後になるように合わせる（INTENDED=1 BOSS=1 STG=1 node tools/measure/stages.js 30 16）
-export const STG_HP = 1.9;
+// 「STG 風モード」の最大 HP の倍率：ウェポンの回復もチャームも無い分。弾が激しいので、自動プレイで倒れる回数が 1 回より少し少なくなるように合わせる（INTENDED=1 BOSS=1 STG=1 node tools/measure/stages.js 30 16）
+export const STG_HP = 4.2;
 // 育ち：章ごとの [レベル, チャームのレベル, ウェポン 1 つのリミットブレイクの数]。INTENDED のランで最終ボスが出たときと、同じくらいの強さにする
 const RIPE = { 1: [36, 3, 0], 2: [36, 4, 0], 3: [39, 4, 1], 4: [39, 5, 3], 5: [63, 5, 9] };
 // 持つものは、始めるたびに全部くじで決める。賢者の石は石 1 つだけ。経験値の入らないボス戦で何も起きないチャーム（成長）は入れない
@@ -47,7 +47,7 @@ export function ripeGear(st, main) {
 const HIT = {
   wastes: 1.4, cavern: 0.85, magma: 0.65, void: 0.65, deep: 0.75, rlyeh: 0.7, lake: 1.1, carcosa: 0.75, space: 0.85, azathoth: 0.7,
   yushu: 0.65, uzan: 0.7, sanki: 1.1, chuou: 0.5, calcinatio: 0.65, solutio: 1.25, separatio: 0.7, coniunctio: 0.7, fermentatio: 0.85, distillatio: 0.55, coagulatio: 0.4,
-  otoshi: 0.7, puchai: 0.9, huisne: 0.65, gnita: 0.55, hesperis: 0.7, izumo: 0.8, hvergelmir: 0.75, patmos: 0.75,
+  otoshi: 0.7, puchai: 0.9, huisne: 0.65, gnita: 0.55, hesperis: 0.7, izumo: 0.8, hvergelmir: 0.75, patmos: 0.65,
 };
 // 最終ボスの体力の倍率（ブレイクが無いぶん、長くなりすぎるステージだけ）
 const LONG = { azathoth: 0.6 };
@@ -56,14 +56,14 @@ export function intendedRun(st, run) {
   return { ...run, dmg: run.dmg * (HIT[st.id] || 1), boss: { ...run.boss, [st.finalBoss]: run.boss[st.finalBoss] * (LONG[st.id] || 1) } };
 }
 
-// ボスの体力の減り方：段ごとの [段の終わりの体力（割合）, 秒数]。秒数は、技の順番がひと回りする長さ（技の種類が少ない段は 2 回り）。
+// ボスの体力の減り方：段ごとの [段の終わりの体力（割合）, 秒数]。秒数は、技の順番がひと回りし終わるまでを実際に測った長さの 1.2 倍ほど（いちばん火力の出る組み合わせでも、1 回りは見られる。技の種類が少ない段は 2 回り）。
 // これより早く削ると、そのぶんだけ減り方がゆるやかになる（止まりはしない）。削るのが遅い人には何も掛からない
 const even = (...s) => s.map((t, i) => [1 - (i + 1) / s.length, t]), cut = (E, s) => s.map((t, i) => [E[i], t]);
 const PACE = {
   emperor: even(26, 26, 26), konton: even(10, 10, 10, 10, 10, 10, 10), homunculus: even(22, 22, 22), piper: [[0, 25]],
   leoruber: even(42, 34), leoviridis: even(42, 34), pavo: even(42, 34), ouroboros: [[FORM2, 34], [FORM2 / 2, 26], [0, 26]],
   gehenna: even(38, 32), zmey: even(20, 16, 20), peluda: even(26, 29, 33), fafnir: even(31, 39, 43), ladon: even(21, 33, 31),
-  orochi: cut(OROCHI, [18, 18, 18, 22]), nidhogg: cut(NIDHOGG, [30, 27, 28, 28]), draco: cut(DRACO, [20, 14, 16, 25, 23, 24, 18, 30]),
+  orochi: cut(OROCHI, [18, 18, 18, 22]), nidhogg: cut(NIDHOGG, [30, 27, 28, 28]), draco: cut(DRACO, [27, 28, 28, 30, 26, 41, 28, 34]),
 };
 // 上に無いもの：最終ボスは 3 種類の技を前半・後半で 2 回りずつ、中ボスは 2 回りほど
 const LAST = even(34, 28), MID = [[0, 18]];

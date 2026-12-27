@@ -2635,7 +2635,7 @@ export class Game {
       if (e.shareTo) continue;
       if (Math.abs(e.x - p.x) > this.viewW / 2 + 40 || Math.abs(e.y - p.y) > this.viewH / 2 + 40) continue;
       // fixed：ばらつきや画面外の半減を掛けない（掛けると、雑魚が HP 数 % で残る）
-      if (e.boss) this.damage(e, e.maxHp * 0.05, { wid: null, fixed: true });
+      if (e.boss) this.damage(e, e.maxHp * 0.05, { wid: null, fixed: true, pace: true });
       else this.damage(e, e.hp + 1, { wid: null, silent: true, fixed: true });
     }
     this.ebullets.length = 0;

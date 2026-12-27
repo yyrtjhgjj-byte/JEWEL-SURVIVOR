@@ -28,6 +28,7 @@ import { showcaseBack, showcaseFront } from './case-art.js';
 import { openSpec } from './gem-spec.js';
 import { BREAK_TIME, trainDummyHp, CHAOS } from './game.js';
 import { formHp } from './ouroboros.js';
+import { INTENDED_REVIVES } from './intended.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 function el(html) {
@@ -2271,7 +2272,8 @@ export function hud(g) {
       '<i style="grid-column:1/-1;height:0"></i>' +
       g.passives.map((p) => `<div class="slotico"><img src="${gemIcon(PASSIVES[p.id].gem, 48)}">${lv(p, p.level)}</div>`).join('') + empty(g.passives.length, MAX_CHARMS)) +
       // 残りの復活の回数（チャームの下にハートで並べる）
-      (lives > 0 ? `<div class="lives">${LIFE_HEART.repeat(lives)}</div>` : '') +
+      // STG 風モードでは、使った分も枠だけ残す
+      (lives > 0 || g.stgMode ? `<div class="lives">${LIFE_HEART.repeat(lives)}${g.stgMode ? `<span class="off">${LIFE_HEART.repeat(Math.max(0, INTENDED_REVIVES - lives))}</span>` : ''}</div>` : '') +
       (g.arts.length ? '<i style="grid-column:1/-1;height:0"></i>' + g.arts.map((id) => `<div class="slotico art"><img src="${artifactIcon(id, 48)}"></div>`).join('') : '');
   }
   const f = g.feverT > 0 ? g.feverT / (g.feverDur || 10) : g.feverGauge / g.feverNeed;
