@@ -105,6 +105,30 @@ module.exports = ({ page, say }) => {
     const [a, b] = path, gap = Math.max(...a.map((q, i) => (b[i] ? Math.hypot(q[0] - b[i][0], q[1] - b[i][1]) : 999)));
     say(a.length > 60 && gap < 1, `竜が攻撃で押されない（${stage}）`, `ずれ ${gap.toFixed(1)}・${a.length} 点`);
   };
+  // INTENDED の赤い竜：強く当て続けても、どの段でも、全部の技を最後まで 1 回は見てから次へ進む（need は段ごとの技の数。draco.js の PLAN）
+  const cycle = async (q) => {
+    const p = await page(`?auto=ruby&god&norender&stage=patmos&intended&bossonly${q}`, FREEZE);
+    const r = await p.evaluate(async () => {
+      const g = window.__game, seen = [], need = [2, 2, 2, 2, 2, 3, 2, 1];
+      let lv = -1, cur = null, lit = -1;
+      for (let i = 0; i < 60 * 600 && !g.cleared; i++) {
+        g.modalQueue.length = 0; g.state = 'play'; g.weapons = []; g.update(1 / 60);
+        if (i % 600 === 0) await new Promise((f) => setTimeout(f, 1));
+        const e = g.boss, n = e && e.nd;
+        if (!n || !n.H || g.duel.cine || g.duel.cut || n.mode !== 'roam') continue;
+        if (n.lv !== lv) { lv = n.lv; seen[lv] = new Set(); cur = null; }
+        const k = n.c ? n.c.k : null;
+        if (k !== cur) { if (cur) seen[lv].add(cur); cur = k; }
+        // 1 秒に体力の 2% を削る火力（INTENDED で実際に出るのは、いちばん強い 10 秒間でも 1.5% ほど）
+        g.damage(e, (e.maxHp * 0.02) / 60, { dot: true });
+        // ボムと復活の光も、段ごとに 1 回
+        if (g.duel && lv !== lit && e.openT > 0) { lit = lv; g.jewelFlash(true); }
+      }
+      return { 倒した: g.cleared, 見た技: seen.map((s) => s.size).join(), 足りない段: need.flatMap((c, i) => (seen[i] && seen[i].size >= c ? [] : [i])).join() };
+    });
+    say(r.倒した && !r.足りない段, `INTENDED の赤い竜は、どの段でも技をひと通り見せる${q}`, r);
+    await p.context().close();
+  };
   // BOSS モードで、ボスを待っている間も描ける（道中の仕掛けが無いので、仕掛けの状態を読むと止まる）
   const wait = async (id) => {
     const p = await page(`?auto=ruby&god&norender&rush=ruby&stage=${id}`, FREEZE);
@@ -114,7 +138,7 @@ module.exports = ({ page, say }) => {
   };
 
   return [
-    heal, ...['otoshi', 'gnita', 'hvergelmir', 'patmos'].map((id) => () => wait(id)),
+    heal, () => cycle(''), () => cycle('&stgmode'), ...['otoshi', 'gnita', 'hvergelmir', 'patmos'].map((id) => () => wait(id)),
     ...['otoshi', 'puchai', 'huisne', 'gnita', 'hesperis', 'izumo', 'hvergelmir', 'patmos'].map((id) => () => firm(id)),
     ...['coagulatio', 'gnita', 'hesperis', 'izumo', 'hvergelmir', 'patmos'].map((id) => () => strips(id)),
     ...['end', 'skip', 'save'].map((how) => () => dragon('puchai', how)), () => dragon('huisne', 'end'),

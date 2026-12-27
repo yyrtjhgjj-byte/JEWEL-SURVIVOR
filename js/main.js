@@ -274,6 +274,7 @@ function startGame(charId, opt = {}) {
   // BOSS モードと「ボスから開始」は経験値もフィーバーもないので、レベル・経験値バー・フィーバーのゲージを出さない
   document.getElementById('hud').classList.toggle('rush', !!game.rush || !!game.train || game.bossOnly);
   document.getElementById('hud').classList.toggle('train', !!game.train);
+  document.getElementById('hud').classList.toggle('stg', game.stgMode);
   // CHAOS は装備が多いので、左上の装備の絵を小さく並べる
   document.getElementById('hud').classList.toggle('chaos', !!game.chaos || !!(game.train && game.train.chaos));
   if (opt.resume) game.restore(opt.resume); // 中断したランの続き（HUD の準備のあとに）
