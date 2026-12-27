@@ -26,7 +26,8 @@ export function defaults() {
     chaosOpen: false, // CHAOS を開いたか（一度開いたら、章を足しても閉じない）
     chaosRec: {}, // CHAOS の記録（ステージごとの { cleared, best }。ふつうの記録とは別）
     intended: false, // INTENDED（ステージ選択の切り替え）
-    intendedRec: {}, // INTENDED の記録（chaosRec と同じ形）
+    intendedBoss: false, // INTENDED の「ボスから開始」
+    intendedRec: {}, // INTENDED の記録（chaosRec と同じ形。boss は「ボスから開始」で倒した印）
     artSel: null, // 持ち込む秘宝
     artSel2: null, // 2 つ目の持ち込む秘宝（上位工房「秘宝の持ち込み」）
     upgrades2: {}, // 上位工房の強化レベル

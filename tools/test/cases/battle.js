@@ -275,6 +275,34 @@ module.exports = ({ page, say }) => {
     say(a.強さ === b.強さ && a.ほか === '0,false,0,1' && b.ほか === a.ほか && b.コイン && b.便利 && b.秒 >= 45 && b.秒 <= 80 && b.止まった秒 < 1.5 && !b.ブレイク && b.再開 && b.記録.startsWith('true,0'), 'INTENDED', b);
   };
 
+  // INTENDED の「ボスから開始」：育った装備で始まる（同じジュエルなら毎回同じ）・すぐ最終ボスが出る・雑魚と経験値が出ない・再開しても続く・倒した印だけが残る・実績は付かない
+  const bossOnly = async (id, jewel) => {
+    const p = await page('', FREEZE);
+    const r = await p.evaluate(async ([id, jewel]) => {
+      const s = window.__save, { getApp } = await import('/js/ui.js'), rest = (ms) => new Promise((f) => setTimeout(f, ms));
+      s.stages[id] = { cleared: true };
+      const kit = (g) => JSON.stringify([g.level, g.weapons.map((w) => [w.id, w.level, w.evolved, w.lb]), g.passives.map((x) => [x.id, x.level])]);
+      const go = (o = {}) => { getApp().startGame(jewel, { stageId: id, intended: true, bossOnly: true, ...o }); const g = window.__game; g.noRender = true; g.god = true; return g; };
+      const a = kit(go());
+      let g = go(), when = 0, mobs = 0, trip = false;
+      const out = { 同じ装備: kit(g) === a, 進化: g.weapons.every((w) => w.evolved && w.level === 8), 復活: g.revives, 画面待ち: g.modalQueue.length }, lv = g.level;
+      for (let i = 1; i < 60 * 400 && !g.cleared; i++) {
+        g.update(1 / 60);
+        if (g.duel && g.duel.cine) g.duel.cine.tap = true;
+        if (i % 600 === 0) await rest(1);
+        const e = g.boss;
+        if (!e) { mobs = Math.max(mobs, g.enemies.filter((x) => x.alive && !x.prop).length); continue; }
+        when ||= i / 60;
+        if (i % 4 === 0 && !(e.invulnT > 0)) g.damage(e, e.maxHp / 300, { dot: true });
+        if (!trip && e.hp < e.maxHp * 0.7) { trip = true; const res = JSON.parse(JSON.stringify({ ...g.results(), resume: g.snapshot() })); g = go({ resume: res.resume, bossOnly: res.bossOnly }); out.再開 = g.bossOnly && kit(g) === a && !!g.boss && Math.abs(g.results().time - res.time) < 0.1; }
+      }
+      for (let k = 0; k < 40 && !s.intendedRec[id]; k++) { await rest(200); for (let q = 0; q < 30; q++) g.update(1 / 60); }
+      return { ...out, 出るまで: +when.toFixed(1), 雑魚: mobs, レベル: g.level - lv, 秒: Math.round(g.results().time), 記録: JSON.stringify(s.intendedRec[id]), 実績: ['lv30', 'clear', 'evo4', 'full'].filter((k) => s.achievements[k]).length };
+    }, [id, jewel]);
+    say(r.同じ装備 && r.進化 && r.復活 === 1 && !r.画面待ち && r.再開 && r.出るまで > 0 && r.出るまで < 8 && !r.雑魚 && !r.レベル && r.秒 > 30 && r.秒 < 300 && r.記録 === '{"boss":true}' && !r.実績, `INTENDED のボスから開始（${id}・${jewel}）`, r);
+    await p.context().close();
+  };
+
   // 敵の壁（WALL）。装備を外して、縦長と横長の画面で確かめる
   const wall = async (w, h) => {
     const p = await page('?auto=ruby&god&stage=wastes', FREEZE);
@@ -397,7 +425,7 @@ module.exports = ({ page, say }) => {
     ...['sapphire', 'opal', 'moonstone'].map((id) => () => hurry(id)),
     () => overlap('wastes', 'ruby,sapphire,garnet,opal'), () => overlap('rlyeh', 'diamond,kyanite,aquamarine,amethyst:evo'), () => overlap('coagulatio', 'emerald,alexandrite,tourmaline,pectolite:evo'),
     limitBreak, () => longBody('magma', 'worm'), () => longBody('coagulatio', 'ouroboros'), () => immune('magma', 'worm'), () => immune('coagulatio', 'ouroboros'), () => immune('void'),
-    () => shared('separatio'), () => shared('azathoth'), intended,
+    () => shared('separatio'), () => shared('azathoth'), intended, () => bossOnly('wastes', 'ruby'), () => bossOnly('uzan', 'philos'), () => bossOnly('puchai', 'amber'),
     () => wall(370, 801), () => wall(801, 500), () => finalKill(false), () => finalKill(true), training,
   ];
 };
