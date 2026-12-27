@@ -211,7 +211,7 @@ function stab(g, e, c, S) {
   g.hooks.haptic();
   p.iT = Math.max(p.iT, 1.2);
   // のびるのは、ねぐらへ戻ってから。ゲージがたまれば、その場でブレイクする
-  e.breakG = Math.min(0.99, (e.breakG || 0) + PIT.brk);
+  if (!e.noBreak) e.breakG = Math.min(0.99, (e.breakG || 0) + PIT.brk);
   g.damage(e, e.maxHp * PIT.stab, { wid: null, fixed: true });
 }
 // 技の順番（段ごと）：[次の技までの秒数, 技, 指定]。also は同時に走らせる技（e.nd.s）

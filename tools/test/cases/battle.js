@@ -235,6 +235,46 @@ module.exports = ({ page, say }) => {
     await p.context().close();
   };
 
+  // INTENDED：育ったセーブでも自機の強さが変わらない・どれだけ強く当てても、ボスは技をひと通り見せてから倒れ、体力は止まって見えない・ブレイクしない・再開しても続く・記録は別
+  const intended = async () => {
+    const stats = [];
+    for (const v of [0, 1]) {
+      const p = await page('', FREEZE);
+      const r = await p.evaluate(async (v) => {
+        const s = window.__save, { getApp } = await import('/js/ui.js'), { STAGES } = await import('/js/stages.js');
+        s.stages.uzan = { cleared: true };
+        if (v) { (await import('/tools/test/rich.mjs')).rich(s); s.upgrades2.autoPick = 1; s.upgrades2Off = {}; s.beasts = { coral: 90, diamond: 90, obsidian: 90 }; }
+        const go = (o = {}) => { getApp().startGame('ruby', { stageId: 'uzan', intended: true, heat: 9, chaos: true, artifact: 'grail', ...o }); const g = window.__game; g.noRender = true; g.god = true; return g; };
+        let g = go();
+        const K = ['might', 'mightOut', 'maxHp', 'cooldown', 'area', 'crit', 'critDmg', 'armor', 'guard', 'luck', 'dmgUp', 'growth', 'reroll', 'choice', 'startLv'];
+        const out = { 強さ: JSON.stringify(K.map((k) => g.stats[k])), ほか: [g.heat, g.chaos, g.arts.length, g.revives].join() };
+        if (!v) return out;
+        out.コイン = g.stats.greed > g.run.coin * 2; out.便利 = !!g.stats.autoPick;
+        // 本来なら 10 秒で倒せる火力で当て続ける。途中で 1 回、中断して再開する
+        g.director = () => {}; g.modalQueue.length = 0; g.state = 'play';
+        g.runEvent({ type: 'boss', enemy: g.stage.finalBoss, mul: 1 });
+        let e = g.boss, t0 = null, broke = false, last = 1, still = 0, hold = 0, trip = false, i = 0;
+        for (; i < 60 * 200 && e.alive; i++) {
+          g.weapons = []; g.modalQueue.length = 0; g.state = 'play'; g.player.x = e.x + 60; g.player.y = e.y; g.update(1 / 60);
+          if (e.hitOn && t0 === null) t0 = i;
+          g.damage(e, e.maxHp / 600, { dot: true });
+          broke ||= e.breakT > 0 || e.breakG > 0;
+          const x = e.hp / e.maxHp; still = x < last ? 0 : still + 1 / 60; hold = Math.max(hold, still); last = x;
+          if (!trip && x < 0.6) { trip = true; const res = JSON.parse(JSON.stringify({ ...g.results(), resume: g.snapshot() })); g = go({ resume: res.resume, intended: res.intended }); g.director = () => {}; e = g.boss; out.再開 = g.intended && Math.abs(e.hp / e.maxHp - x) < 0.01; still = 0; }
+        }
+        out.秒 = Math.round((i - t0) / 60); out.止まった秒 = +hold.toFixed(1); out.ブレイク = broke;
+        for (let k = 0; k < 20 && !window.__save.intendedRec.uzan; k++) { await new Promise((f) => setTimeout(f, 300)); for (let q = 0; q < 30; q++) g.update(1 / 60); }
+        const R = window.__save;
+        out.記録 = [!!(R.intendedRec.uzan || {}).cleared, R.stages.uzan.heatOpen || 0, STAGES.length > 0].join();
+        return out;
+      }, v);
+      stats.push(r);
+      await p.context().close();
+    }
+    const [a, b] = stats;
+    say(a.強さ === b.強さ && a.ほか === '0,false,0,1' && b.ほか === a.ほか && b.コイン && b.便利 && b.秒 >= 45 && b.秒 <= 80 && b.止まった秒 < 1.5 && !b.ブレイク && b.再開 && b.記録.startsWith('true,0'), 'INTENDED', b);
+  };
+
   // 敵の壁（WALL）。装備を外して、縦長と横長の画面で確かめる
   const wall = async (w, h) => {
     const p = await page('?auto=ruby&god&stage=wastes', FREEZE);
@@ -357,7 +397,7 @@ module.exports = ({ page, say }) => {
     ...['sapphire', 'opal', 'moonstone'].map((id) => () => hurry(id)),
     () => overlap('wastes', 'ruby,sapphire,garnet,opal'), () => overlap('rlyeh', 'diamond,kyanite,aquamarine,amethyst:evo'), () => overlap('coagulatio', 'emerald,alexandrite,tourmaline,pectolite:evo'),
     limitBreak, () => longBody('magma', 'worm'), () => longBody('coagulatio', 'ouroboros'), () => immune('magma', 'worm'), () => immune('coagulatio', 'ouroboros'), () => immune('void'),
-    () => shared('separatio'), () => shared('azathoth'),
+    () => shared('separatio'), () => shared('azathoth'), intended,
     () => wall(370, 801), () => wall(801, 500), () => finalKill(false), () => finalKill(true), training,
   ];
 };

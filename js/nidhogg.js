@@ -19,7 +19,8 @@ import { sinking } from './nid-scene.js';
 const R0 = 46, N = 66, SP = 9, HW = 27;
 const ICE = '#7fdcff', PALE = '#d8f6ff', BILE = '#9fe8b0', DAWN = '#ffd98a', GOLD = '#ffd24a', INK = '#06101a';
 // 段の境目（体力の割合）と、段ごとの最低の秒数（[ふつう, BOSS モード]。火力が高くても、技をひととおり見せる）
-const EDGE = [0.787, 0.556, 0.334, 0], CUTS = EDGE.slice(0, 3);
+export const EDGE = [0.787, 0.556, 0.334, 0];
+const CUTS = EDGE.slice(0, 3);
 // ダメージの通り方：ふだん・急降下で通り過ぎる体・的になる体の節
 const SOFT = { body: 1, part: 0.8 };
 const PARTS = 3, AWAY = 5000;

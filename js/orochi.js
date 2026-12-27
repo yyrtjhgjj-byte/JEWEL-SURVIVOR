@@ -25,7 +25,8 @@ const SOFT = { body: 0.9, stay: 1.4, sleep: 2.3 };
 // 噛みつき：w 首の幅、T 予告の秒数（段ごと）、out 突き出す・hit 当たる・stay 伸びきっている・back 戻る秒数
 const BITE = { w: 74, T: [1.05, 1, 0.95, 0.86], out: 0.13, hit: 0.24, stay: 0.95, back: 0.42 };
 // 段の境目（体力の割合。体力バーの区切り e.cuts にもなる）と、首が落ちる組（左右から 1 本ずつ）
-const EDGE = [0.89, 0.74, 0.596, 0], CUTS = EDGE.slice(0, 3);
+export const EDGE = [0.89, 0.74, 0.596, 0];
+const CUTS = EDGE.slice(0, 3);
 // 最後の段で草薙剣が出る所（段の半分）
 const HALF = 0.298;
 const PAIRS = [[0, 3], [4, 7], [1, 6], [2, 5]];

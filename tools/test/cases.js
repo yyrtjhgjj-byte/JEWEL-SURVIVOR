@@ -1,5 +1,5 @@
 // ありがちな壊れ方を 1 つずつ条件を作って確かめる（中身は cases/ のフォルダ。不具合を直したら、合うファイルに 1 つ足す）
-//@ on: js/game.js>battle,growth,system js/weapons.js>battle,growth js/philos.js>battle,growth js/enemies.js>battle js/ouroboros.js>battle js/data.js>battle,growth,save js/main.js>save,system js/save.js>save js/rebirth.js>save js/stages.js>save js/beasts.js>save js/atelier.js>save js/slot*.js>save js/biz*.js>save js/artifacts.js>save js/ui.js>screen js/input.js>screen js/legends.js>screen js/gear.js>screen js/audio.js>system js/chip.js>system js/diag.js>system js/duel.js>dragon js/hazards5.js>dragon
+//@ on: js/game.js>battle,growth,system js/intended.js>battle js/weapons.js>battle,growth js/philos.js>battle,growth js/enemies.js>battle js/ouroboros.js>battle js/data.js>battle,growth,save js/main.js>save,system js/save.js>save js/rebirth.js>save js/stages.js>save js/beasts.js>save js/atelier.js>save js/slot*.js>save js/biz*.js>save js/artifacts.js>save js/ui.js>screen js/input.js>screen js/legends.js>screen js/gear.js>screen js/audio.js>system js/chip.js>system js/diag.js>system js/duel.js>dragon js/hazards5.js>dragon
 //@ parts: battle growth dragon save screen system
 //@ sec: 45
 // 使い方：node tools/test/cases.js [battle,growth,dragon,save,screen,system（省くと全部）]

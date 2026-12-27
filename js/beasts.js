@@ -38,16 +38,16 @@ export function jewelStock(id) {
   const r = save.jewels[id];
   return r ? r.have || 0 : 0;
 }
-export function beastLevel(id) {
-  return (save.beasts && save.beasts[id]) || 0;
+export function beastLevel(id, from = save) {
+  return (from.beasts && from.beasts[id]) || 0;
 }
 export function beastValue(id, lv = beastLevel(id)) {
   const b = BEASTS[id];
   return lv ? b.base + b.step * (lv - 1) : 0;
 }
 // 実際に使う値：調節できる動物（set）は、選んだ値まで下げる（選んでいなければ最大）
-export function beastUse(id) {
-  const v = beastValue(id), s = (save.beastSet || {})[id];
+export function beastUse(id, from = save) {
+  const v = beastValue(id, beastLevel(id, from)), s = (from.beastSet || {})[id];
   return BEASTS[id].set && s !== undefined ? Math.min(v, s) : v;
 }
 // どれか 1 体でも召喚できるか（召喚したものがあれば、宝石を使ったあとでもそのまま）。百獣の画面が開く条件（stages.js の GATES）
@@ -103,12 +103,12 @@ export function raiseBeast(id) {
   return true;
 }
 // 全体のボーナス（game.js の computeStats から使う）
-export function beastStats() {
+export function beastStats(from = save) {
   const s = {};
   let n = 0;
   for (const id of BEAST_IDS) {
-    if (!beastLevel(id)) continue;
-    const v = beastUse(id);
+    if (!beastLevel(id, from)) continue;
+    const v = beastUse(id, from);
     s[BEASTS[id].stat] = (s[BEASTS[id].stat] || 0) + v;
     n++;
   }

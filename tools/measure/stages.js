@@ -1,7 +1,7 @@
 // ステージの難しさの並び：腕前を変えたボットで通常のランを通しで動かし、倒れた回数・ボス戦の秒数・レベル・コインを出す
 // 使い方：node tools/measure/stages.js [番号 1-11 か 1,5,22] [回数（既定 3）] [腕前 nov|mid|pro（既定 mid）] [ヒート] [育ち（省くとステージに合わせたふつうの育ち。growth.mjs）]
 //   REAL=1 で、倒れたらそこで終わり（クリア率を見る。省くとその場で復活して回数を数える。運のブレが小さい）。BASE で前の版と比べられる
-//   CHAOS=1 で CHAOS のラン（育ちは 2 を渡す）。V=1 で、1 分ごとのレベル・自機の強さ（est）・画面にいる雑魚の数も出す
+//   CHAOS=1 で CHAOS のラン（育ちは 2 を渡す）。INTENDED=1 で INTENDED のラン（育ちは決まっている。倒れた回数が 1 前後になるように、js/intended.js の HIT を合わせる）。HIT='{"void":0.8}' で、敵の攻撃力にさらに掛けて試せる。V=1 で、1 分ごとのレベル・自機の強さ（est）・画面にいる雑魚の数も出す
 //   nov：反応が 0.3 秒遅く、ときどき逆に動き、カードは適当。mid：ふつう。pro：避けるのがうまく、1 つずつ進化させる
 // 目安：mid で倒れた回数が、STAGE 1 はほぼ 0、先のステージほど少しずつ増える（どこかだけ飛び出さない）
 const { launch, open, still, pool } = require('../lib.js');
@@ -12,9 +12,10 @@ async function run(page, c) {
     Math.random = () => (sd = (sd * 48271) % 2147483647) / 2147483647;
     const D = await import('/js/data.js'), U = await import('/js/ui.js'), G = await import('/tools/measure/growth.mjs');
     await G.setGrowth(window.__save, c.grow ?? G.growthAt(c.no));
-    U.getApp().startGame('ruby', { stageId: c.stage, heat: c.heat, chaos: c.chaos });
+    U.getApp().startGame('ruby', { stageId: c.stage, heat: c.heat, chaos: c.chaos, intended: c.intended });
     const g = window.__game;
     g.noRender = true;
+    if (c.hit) g.stageDmg *= c.hit;
     // 腕前：何コマごとに動きを決め直すか、でたらめに動く割合、経験値を拾いに行く範囲
     const K = { nov: { re: 18, err: 0.18, look: 0 }, mid: { re: 10, err: 0.07, look: 0.45 }, pro: { re: 4, err: 0, look: 0.8 } }[c.skill];
     const good = ['topaz', 'iolite', 'nephrite', 'milkyquartz'];
@@ -75,7 +76,8 @@ async function run(page, c) {
   const [a, b] = (process.argv[2] || '1-99').split('-').map(Number);
   const nos = (process.argv[2] || '').includes(',') ? process.argv[2].split(',').map(Number) : STAGES.map((s) => s.no).filter((x) => x >= a && x <= (b || a));
   const times = +(process.argv[3] || 3), skill = process.argv[4] || 'mid', heat = +(process.argv[5] || 0), grow = process.argv[6] === undefined ? null : +process.argv[6];
-  const jobs = nos.flatMap((no) => Array.from({ length: times }, (_, i) => ({ no, stage: STAGES[no - 1].id, skill, heat, grow, seed: i + 1, real: !!process.env.REAL, chaos: !!process.env.CHAOS }))), res = {};
+  const hit = JSON.parse(process.env.HIT || '{}');
+  const jobs = nos.flatMap((no) => Array.from({ length: times }, (_, i) => ({ no, stage: STAGES[no - 1].id, skill, heat, grow, seed: i + 1, real: !!process.env.REAL, chaos: !!process.env.CHAOS, intended: !!process.env.INTENDED, hit: hit[STAGES[no - 1].id] }))), res = {};
   const browser = await launch('fast'), pages = [];
   await pool(jobs, 4, async (j, w) => { const p = (pages[w] ||= await open(browser, '?auto=ruby&bot&norender&stage=wastes', { init: still })); (res[j.no] ||= []).push(await run(p, j)); });
   await browser.close();

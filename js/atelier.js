@@ -76,12 +76,12 @@ export function nextMilestone(rec) {
 }
 
 // コレクション全体のボーナス（game.js の computeStats から使う）
-export function collectionStats() {
+export function collectionStats(from = save) {
   const s = {};
   for (const id of COLLECTION_IDS) {
-    const m = mastery(save.jewels[id]);
+    const m = mastery(from.jewels[id]);
     if (!m) continue;
-    const c = caratMul(save.jewels[id].ct);
+    const c = caratMul(from.jewels[id].ct);
     for (const [k, v] of Object.entries(MASTERY_BONUS[id])) s[k] = (s[k] || 0) + v * m * c;
   }
   return s;

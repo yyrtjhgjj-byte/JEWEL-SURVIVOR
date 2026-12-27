@@ -679,9 +679,9 @@ const heatSteps = (max) => {
 const modeFor = (st, k) => !(k === 'endless' && st.count);
 // ステージの記録：最長（残り時間を数えるステージは、クリアの最速）
 const bestText = (r) => (r.fast ? `最速 ${fmtTime(r.fast)}` : r.best ? `最長 ${fmtTime(r.best)}` : '');
-// CHAOS の記録（ふつうの記録とは別）
-function chaosNote(id) {
-  const c = (save.chaosRec || {})[id];
+// CHAOS・INTENDED の記録（ふつうの記録とは別。k：save.chaosRec か save.intendedRec）
+function sideNote(k, id) {
+  const c = (save[k] || {})[id];
   return c && bestText(c) ? `<br>記録：${c.cleared ? 'クリア ・ ' : ''}${bestText(c)}` : '';
 }
 export function stageUnlocked(st) {
@@ -962,9 +962,11 @@ export function showStageSelect() {
     if (save.artSel2 && (!arts.includes(save.artSel2) || save.artSel2 === save.artSel)) save.artSel2 = null;
     const artNames = [save.artSel, upperLv('art2') > 0 ? save.artSel2 : null].filter(Boolean).map((id) => ARTIFACT_BY_ID[id]?.name).filter(Boolean);
     const chips = [];
-    if (artNames.length) chips.push(`<span class="sb-c art">${artNames.join('・')}</span>`);
+    // INTENDED の間は、秘宝・HEAT・ほかのモードは使わない（選んだ内容は残る）
+    if (rec.cleared && save.intended) chips.push('<span class="sb-c on">INTENDED</span>');
+    else if (artNames.length) chips.push(`<span class="sb-c art">${artNames.join('・')}</span>`);
     else if (arts.length) chips.push('<span class="sb-c muted">秘宝 なし</span>');
-    if (rec.cleared) {
+    if (rec.cleared && !save.intended) {
       chips.push(`<span class="sb-c ${h > 0 ? 'heat' : 'muted'}">HEAT ${h}</span>`);
       for (const k of ['endless', 'hyper', 'hurry']) if (modeOn(k) && modeFor(STAGE_BY_ID[sel], k)) chips.push(`<span class="sb-c on">${k.toUpperCase()}</span>`);
       if (chaosOpen() && save.chaos) chips.push('<span class="sb-c chaos">CHAOS</span>');
@@ -991,12 +993,13 @@ export function showStageSelect() {
         const m = heatMods(h), base = STAGE_BY_ID[sel].run, rp = save.chaos ? base : runPower(STAGE_BY_ID[sel], h);
         const coinMul = (1 + (0.3 + 0.06 * upperLv('heatCoin')) * h) * (save.chaos ? 1 : STAGE_BY_ID[sel].run.coin);
         const body = $('#stg-sht-body', sh);
-        setHTML(body, `${artHTML()}
+        setHTML(body, `<div class="${rec.cleared && save.intended ? 'opts-off' : ''}">${artHTML()}
           <div class="toggle-row"><span>HEAT<small>${rec.cleared ? [['敵HP', m.hp * rp.hp / base.hp], ['敵攻撃', m.dmg * rp.dmg / base.dmg], ['獲得コイン', coinMul]].map(([t, v]) => `<span class="nw">${t} ×${v >= 100 ? fmt(Math.round(v)) : v.toFixed(2)}</span>`).join(' ／ ') : 'このステージをクリアすると解放'}</small></span>
             <div class="heat-ctl"><button class="iconbtn" id="hm" ${h <= 0 ? 'disabled' : ''}>−</button><b class="heat-val h${Math.min(h, HEAT_FULL)}">${h}</b><button class="iconbtn" id="hp" ${h >= maxHeat ? 'disabled' : ''}>＋</button></div></div>
           ${maxHeat >= 10 ? `<div class="heat-q ${maxHeat >= 1000 ? 'wide' : ''} ${maxHeat >= 10000 ? 'w5' : ''}">${heatSteps(maxHeat).map((v) => `<button class="btn small" data-hq="${v}" ${(v < 0 ? h <= 0 : h >= maxHeat) ? 'disabled' : ''}>${v === HEAT_MAX ? `最大 ${maxHeat}` : v === -HEAT_MAX ? '0' : `${v < 0 ? '−' : '＋'}${Math.abs(v)}`}</button>`).join('')}</div>` : ''}
           ${MODES.filter(([k]) => rec.cleared && gateOpen(save, k) && modeFor(st, k)).map(([k, id, t]) => `<div class="toggle-row" style="margin-top:10px"><span>${k.toUpperCase()}<small>${t}</small></span><button class="switch ${save[k] ? 'on' : ''}" id="${id}"></button></div>`).join('')}
-          ${rec.cleared && chaosOpen() ? `<div class="toggle-row" style="margin-top:10px"><span>CHAOS<small>全装備で開始<br>強化・宝箱・敵の強さ ×${CHAOS}${chaosNote(sel)}</small></span><button class="switch ${save.chaos ? 'on' : ''}" id="ch"></button></div>` : ''}`);
+          ${rec.cleared && chaosOpen() ? `<div class="toggle-row" style="margin-top:10px"><span>CHAOS<small>全装備で開始<br>強化・宝箱・敵の強さ ×${CHAOS}${sideNote('chaosRec', sel)}</small></span><button class="switch ${save.chaos ? 'on' : ''}" id="ch"></button></div>` : ''}</div>
+          ${rec.cleared ? `<div class="toggle-row" style="margin-top:10px"><span>INTENDED<small>ステージごとに決まった強さで遊ぶ<br>上の設定は使えない${sideNote('intendedRec', sel)}</small></span><button class="switch ${save.intended ? 'on' : ''}" id="in"></button></div>` : ''}`);
         const sync = () => { persist(); draw(); renderOpts(); };
         $('#hm', body).onclick = () => { hs[sel] = Math.max(0, h - 1); audio.tap(); sync(); };
         $('#hp', body).onclick = () => { hs[sel] = Math.min(maxHeat, h + 1); audio.tap(); sync(); };
@@ -1004,7 +1007,7 @@ export function showStageSelect() {
         artWire(sync, body);
         const en = $('#en', body);
         if (en) en.onclick = () => { save.endless = !save.endless; audio.tap(); sync(); };
-        for (const [id, k] of [['#hy', 'hyper'], ['#hu', 'hurry'], ['#ch', 'chaos']]) {
+        for (const [id, k] of [['#hy', 'hyper'], ['#hu', 'hurry'], ['#ch', 'chaos'], ['#in', 'intended']]) {
           const b = $(id, body);
           if (b) b.onclick = () => { save[k] = !save[k]; audio.tap(); sync(); };
         }
@@ -1159,7 +1162,7 @@ export function showStageSelect() {
     save.selectedStage = STAGE_BY_ID[sel].tut || sel;
     persist();
     const rec = stageRec(sel);
-    app.startGame(save.selected, { stageId: sel, heat: Math.min((save.heatSels || {})[sel] ?? 0, heatTop(rec)), endless: !!rec.cleared && modeOn('endless') && modeFor(STAGE_BY_ID[sel], 'endless'), hyper: !!rec.cleared && modeOn('hyper'), hurry: !!rec.cleared && modeOn('hurry'), chaos: !!rec.cleared && chaosOpen() && !!save.chaos, artifact: save.artSel || null, artifact2: upperLv('art2') ? save.artSel2 : null });
+    app.startGame(save.selected, { stageId: sel, heat: Math.min((save.heatSels || {})[sel] ?? 0, heatTop(rec)), endless: !!rec.cleared && modeOn('endless') && modeFor(STAGE_BY_ID[sel], 'endless'), hyper: !!rec.cleared && modeOn('hyper'), hurry: !!rec.cleared && modeOn('hurry'), chaos: !!rec.cleared && chaosOpen() && !!save.chaos, intended: !!rec.cleared && !!save.intended, artifact: save.artSel || null, artifact2: upperLv('art2') ? save.artSel2 : null });
   };
 }
 
@@ -2298,6 +2301,7 @@ export function bossBar(e) {
   if (!e) { H.boss.classList.add('hidden'); return; }
   H.boss.classList.remove('hidden');
   H.bossName.textContent = e.title || ENEMIES[e.type].name;
+  H.bossBreak.parentElement.classList.toggle('hidden', !!e.noBreak);
 }
 // 一対一（duel.js）：場面の間（cine）は計器をしまい、戦いの間（fight）は要らない数字を出さない
 export function duelHud(k) {
@@ -2951,7 +2955,7 @@ export function resumePrompt(res, onResume, onSettle) {
       <div class="big-title prism-text">RESUME</div>
       <div class="sub-title">中断したランがあります</div>
       <div class="panel" style="min-width:260px">
-        <div class="rrow"><span>ステージ</span><b>${res.rush ? `BOSS ・ ${stageTag(st)}` : st.name}${res.heat ? `　HEAT ${res.heat}` : ''}${res.chaos ? '　CHAOS' : ''}</b></div>
+        <div class="rrow"><span>ステージ</span><b>${res.rush ? `BOSS ・ ${stageTag(st)}` : st.name}${res.heat ? `　HEAT ${res.heat}` : ''}${res.chaos ? '　CHAOS' : ''}${res.intended ? '　INTENDED' : ''}</b></div>
         <div class="rrow"><span>ジュエル</span><b>${GEMS[res.charId].jp}</b></div>
         <div class="rrow"><span>経過時間</span><b>${fmtTime(r.time)}</b></div>
         ${res.rush ? `<div class="rrow"><span>倒したボス</span><b>${res.rush.kills} 体</b></div>` : `<div class="rrow"><span>レベル</span><b>LV ${r.level}</b></div>`}
@@ -3026,8 +3030,8 @@ export function results(res, cleared, extra) {
       <div class="rays"></div>
       <div class="result-head">
         ${res.rush ? '<div class="big-title prism-text">BOSS RUSH</div>' : cleared ? '<div class="big-title prism-text">STAGE CLEAR</div>' : '<div class="big-title lose">GAME OVER</div>'}
-        <div class="sub-title" style="margin-top:6px">${res.rush ? 'BOSS ・ ' : ''}${stageTag(STAGE_BY_ID[res.stageId])}　${STAGE_BY_ID[res.stageId].name}${res.heat ? `　HEAT ${res.heat}` : ''}${res.endless ? '　ENDLESS' : ''}${res.hyper ? '　HYPER' : ''}${res.hurry ? '　HURRY' : ''}${res.chaos ? '　CHAOS' : ''}</div>
-        ${extra.chaosBest ? `<div class="hint" style="margin-top:6px;color:#ffe39a">CHAOS の${STAGE_BY_ID[res.stageId].count ? '最速' : '最長'}記録を更新</div>` : ''}
+        <div class="sub-title" style="margin-top:6px">${res.rush ? 'BOSS ・ ' : ''}${stageTag(STAGE_BY_ID[res.stageId])}　${STAGE_BY_ID[res.stageId].name}${res.heat ? `　HEAT ${res.heat}` : ''}${res.endless ? '　ENDLESS' : ''}${res.hyper ? '　HYPER' : ''}${res.hurry ? '　HURRY' : ''}${res.chaos ? '　CHAOS' : ''}${res.intended ? '　INTENDED' : ''}</div>
+        ${extra.sideBest ? `<div class="hint" style="margin-top:6px;color:#ffe39a">${extra.sideBest} の${STAGE_BY_ID[res.stageId].count ? '最速' : '最長'}記録を更新</div>` : ''}
         ${extra.heatOpen ? `<div class="hint" style="margin-top:6px;color:#ffe39a">HEAT ${extra.heatOpen} まで解放（最終ボス ${res.finalT.toFixed(1)} 秒）</div>` : ''}
         ${extra.firstClear ? `<div class="hint" style="margin-top:6px;color:#ffe39a">${firstGains(res.stageId, extra).map((t, i, a) => `<span class="nw">${t}${i < a.length - 1 ? ' ／' : ''}</span>`).join(' ')}</div>` : ''}
       </div>
@@ -3056,7 +3060,7 @@ export function results(res, cleared, extra) {
     if (!res.rush) save.selectedStage = res.stageId;
     playUnlocks(go);
   };
-  $('#again', node).onclick = () => { audio.select(); leave(() => app.startGame(res.charId, { stageId: res.stageId, heat: res.heat, endless: res.endless, hyper: res.hyper, hurry: res.hurry, chaos: res.chaos, rush: res.rush ? { w: res.rush.w, p: res.rush.p, from: save.rushFromBest ? (save.bossRush || {})[res.stageId] || 0 : 0 } : null, artifact: save.artSel || null, artifact2: upperLv('art2') ? save.artSel2 : null })); };
+  $('#again', node).onclick = () => { audio.select(); leave(() => app.startGame(res.charId, { stageId: res.stageId, heat: res.heat, endless: res.endless, hyper: res.hyper, hurry: res.hurry, chaos: res.chaos, intended: res.intended, rush: res.rush ? { w: res.rush.w, p: res.rush.p, from: save.rushFromBest ? (save.bossRush || {})[res.stageId] || 0 : 0 } : null, artifact: save.artSel || null, artifact2: upperLv('art2') ? save.artSel2 : null })); };
   $('#stage', node).onclick = () => { audio.tap(); leave(() => app.toStageSelect(res)); };
   $('#home', node).onclick = () => { audio.tap(); leave(() => app.toTitle()); };
   const rowsEl = $('#rows', node);

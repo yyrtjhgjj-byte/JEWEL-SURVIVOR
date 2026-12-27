@@ -79,6 +79,7 @@ export function mergeLives(P, N) {
   R.best = maxMap(P.best, N.best);
   R.stages = recMap(P.stages, N.stages);
   R.chaosRec = recMap(P.chaosRec, N.chaosRec);
+  R.intendedRec = recMap(P.intendedRec, N.intendedRec);
   R.bossRush = maxMap(P.bossRush, N.bossRush);
   // 連敗は、今の人生の分だけを続ける
   R.lose = clone(N.lose || { all: 0, st: {} });

@@ -230,6 +230,8 @@ function startGame(charId, opt = {}) {
   // 最終ボス連戦のステージは BOSS モードでだけ遊べる（ほかは黒曜の荒野にする）
   const s0 = STAGE_BY_ID[opt.stageId];
   const stage = s0 && (!s0.finale || opt.rush) ? s0 : STAGE_BY_ID.wastes;
+  // INTENDED は、HEAT・秘宝の持ち込み・ほかのモードと一緒に使えない
+  if (opt.intended) opt = { stageId: opt.stageId, resume: opt.resume, intended: !stage.tut };
   UI.clearScreens();
   audio.unlock();
   input.reset();
@@ -256,7 +258,7 @@ function startGame(charId, opt = {}) {
     ...botHooks,
     // 成績を残さないラン（トレーニング・チュートリアル）は実績も判定しない
     checkAchievements: (r, live) => { if (!opt.train && !stage.tut) achDuringRun.push(...checkAchievements(r, live)); },
-  },{ charId, artifact: opt.artifact || null, artifact2: opt.artifact2 || null, endless: !opt.rush && !opt.train && !stage.count && !!opt.endless, hyper: !opt.train && !!opt.hyper, hurry: !opt.rush && !opt.train && !!opt.hurry, chaos: !opt.rush && !opt.train && !!opt.chaos, stageId: stage.id, heat: opt.rush || opt.train ? 0 : opt.heat || 0, rush: opt.rush || null, train: opt.train || null, bot: DEBUG.bot, god: DEBUG.god, startTime: opt.resume ? opt.resume.time : DEBUG.start, build: DEBUG.build, noRender: DEBUG.norender });
+  },{ charId, artifact: opt.artifact || null, artifact2: opt.artifact2 || null, endless: !opt.rush && !opt.train && !stage.count && !!opt.endless, hyper: !opt.train && !!opt.hyper, hurry: !opt.rush && !opt.train && !!opt.hurry, chaos: !opt.rush && !opt.train && !!opt.chaos, intended: !!opt.intended, stageId: stage.id, heat: opt.rush || opt.train ? 0 : opt.heat || 0, rush: opt.rush || null, train: opt.train || null, bot: DEBUG.bot, god: DEBUG.god, startTime: opt.resume ? opt.resume.time : DEBUG.start, build: DEBUG.build, noRender: DEBUG.norender });
   achDuringRun = [];
   window.__game = game; // デバッグ用
   UI.hudShow(true);
@@ -284,7 +286,7 @@ function startGame(charId, opt = {}) {
     if (!game.rushFrom) UI.banner('BOSS RUSH', 'start', `${stage.finale ? `第${stage.finale}章の最終ボス` : `STAGE ${stage.no} のボス`} ${game.rushOrder.length} 体`);
     save.stats.runs++;
   } else {
-    UI.banner(stage.en, 'start', `${game.chaos ? 'CHAOS ・ ' : ''}${m}:00 — ${ENEMIES[(!save.seen.enemies[stage.finalBoss] && ENEMIES[stage.finalBoss].veil) || stage.finalBoss].name}を撃破せよ`);
+    UI.banner(stage.en, 'start', `${game.chaos ? 'CHAOS ・ ' : game.intended ? 'INTENDED ・ ' : ''}${m}:00 — ${ENEMIES[(!save.seen.enemies[stage.finalBoss] && ENEMIES[stage.finalBoss].veil) || stage.finalBoss].name}を撃破せよ`);
     save.stats.runs++;
   }
   persist();
@@ -336,16 +338,17 @@ function settleRun(res, cleared) {
     rushBest = res.rush.kills > (br[stage.id] || 0);
     if (rushBest) br[stage.id] = res.rush.kills;
   }
-  // CHAOS：ふつうのクリア・ヒート・最長の記録とは別に、ステージごとのクリアと最長だけを残す（初クリアの報酬もなし）
-  let chaosBest = false;
-  if (res.chaos && !res.rush) {
-    const cr = save.chaosRec || (save.chaosRec = {});
+  // CHAOS・INTENDED：ふつうのクリア・ヒート・最長の記録とは別に、ステージごとのクリアと最長だけを残す（初クリアの報酬もなし）
+  const side = res.rush ? null : res.chaos ? 'chaosRec' : res.intended ? 'intendedRec' : null;
+  let sideBest = false;
+  if (side) {
+    const cr = save[side] || (save[side] = {});
     const c = cr[stage.id] || (cr[stage.id] = {});
-    chaosBest = noteBest(c, stage, res, cleared);
+    sideBest = noteBest(c, stage, res, cleared) && (res.chaos ? 'CHAOS' : 'INTENDED');
     if (cleared) c.cleared = true;
   }
-  const hint = !res.rush && noteLoss(stage.id, cleared);
-  const rec = res.rush || res.chaos ? { cleared: true } : save.stages[stage.id] || (save.stages[stage.id] = {});
+  const hint = !res.rush && !res.intended && noteLoss(stage.id, cleared);
+  const rec = res.rush || side ? { cleared: true } : save.stages[stage.id] || (save.stages[stage.id] = {});
   const firstClear = cleared && !rec.cleared;
   let unlocked = null, nextStage = null, heatOpen = 0;
   const shut = Object.keys(GATES).filter((id) => !gateOpen(save, id));
@@ -360,7 +363,7 @@ function settleRun(res, cleared) {
     rec.heat = Math.max(rec.heat ?? 0, res.heat || 0);
     // 飛び級：最終ボスを早く倒すほど、選べる HEAT の上限が先まで開く
     const top = heatTop(rec), to = Math.min(HEAT_MAX, (res.heat || 0) + heatJump(res.finalPace, res.heat || 0, stage));
-    if (!res.chaos && to > top) { rec.heatOpen = to; heatOpen = to; }
+    if (!side && to > top) { rec.heatOpen = to; heatOpen = to; }
   }
   const hadFast = !!rec.fast, fastBest = noteBest(rec, stage, res, cleared) && hadFast;
   // ヒート・HYPER の倍率はラン中のコインに掛け済み（game.js の computeStats）
@@ -379,8 +382,8 @@ function settleRun(res, cleared) {
   const gear = kept.length ? { items: kept, lost, win: res.gearWin || 0, ...addGear(kept) } : null;
   refreshLot();
   const newBest = {};
-  // 全体の最高記録（記録の画面）は、CHAOS では更新しない（装備も敵の強さも別物なので）
-  for (const k of res.chaos ? [] : ['time', 'kills', 'level', 'damage']) {
+  // 全体の最高記録（記録の画面）は、CHAOS と INTENDED では更新しない（装備も敵の強さも別物なので）
+  for (const k of side ? [] : ['time', 'kills', 'level', 'damage']) {
     const v = res[k];
     newBest[k] = v > (save.best[k] || 0) && save.stats.runs > 1;
     if (v > (save.best[k] || 0)) save.best[k] = v;
@@ -393,7 +396,7 @@ function settleRun(res, cleared) {
   const rankUp = DEBUG.bot ? null : addRankExp(runExp(res, cleared)); // ユーザーランクの経験値
   const newAch = checkAchievements(res, false);
   persist();
-  return { hint, coinsEarned, gear, newBest, newAch, firstClear, unlocked, opened, nextStage, rankUp, rushBest, chaosBest, heatOpen };
+  return { hint, coinsEarned, gear, newBest, newAch, firstClear, unlocked, opened, nextStage, rankUp, rushBest, sideBest, heatOpen };
 }
 
 // 途中保存：ラン中の成績と状態を数秒ごとにセーブへ書いておく。アプリが落ちたり終了させられたりしても、
@@ -424,7 +427,7 @@ function recoverPendingRun() {
     UI.resumePrompt(res, () => {
       // 中断の記録はここでは消さない（再開した直後に落ちたり再読み込みされたりしても、もう一度再開できるように）。
       // 再開したランの途中保存で上書きされ、ランが終われば settleRun で消える
-      startGame(res.charId, { stageId: res.stageId, heat: res.heat || 0, endless: !!res.endless, hyper: !!res.hyper, hurry: !!res.hurry, chaos: !!res.chaos, rush: res.rush ? { w: res.rush.w, p: res.rush.p } : null, resume: res.resume });
+      startGame(res.charId, { stageId: res.stageId, heat: res.heat || 0, endless: !!res.endless, hyper: !!res.hyper, hurry: !!res.hurry, chaos: !!res.chaos, intended: !!res.intended, rush: res.rush ? { w: res.rush.w, p: res.rush.p } : null, resume: res.resume });
     }, () => { settle(); UI.refreshCoinPill(); });
   } else settle();
 }
@@ -715,7 +718,7 @@ if (DEBUG.autostart) {
   if (save.pendingRun) { delete save.pendingRun; persist(); }
   const rs = DEBUG.rush !== null ? DEBUG.rush.split('/') : null;
   const rush = rs ? { w: (rs[0] || '').split(',').filter(Boolean), p: (rs[1] || '').split(',').filter(Boolean), from: +(rs[2] || 0) } : null;
-  startGame(DEBUG.autostart in GEMS ? DEBUG.autostart : 'ruby', { endless: params.has('endless'), hyper: params.has('hyper'), hurry: params.has('hurry'), chaos: params.has('chaos'), artifact: params.get('art'), stageId: DEBUG.stage, heat: DEBUG.heat, rush });
+  startGame(DEBUG.autostart in GEMS ? DEBUG.autostart : 'ruby', { endless: params.has('endless'), hyper: params.has('hyper'), hurry: params.has('hurry'), chaos: params.has('chaos'), intended: params.has('intended'), artifact: params.get('art'), stageId: DEBUG.stage, heat: DEBUG.heat, rush });
 } else {
   UI.showTitle();
   // 中断したランがあれば再開の画面が出るので、落ちた知らせは出さない（再開の画面に重なって意味がわかりにくい）

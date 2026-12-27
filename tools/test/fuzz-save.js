@@ -32,7 +32,7 @@ const BASE = here();
   });
   // 欠けさせ方
   const muts = [['(そのまま)', (s) => s]];
-  const homog = new Set(['jewels', 'stages', 'unlocked', 'kills', 'achievements', 'upgrades', 'upgrades2', 'heatSels', 'chaosRec', 'bossRush', 'beasts']);
+  const homog = new Set(['jewels', 'stages', 'unlocked', 'kills', 'achievements', 'upgrades', 'upgrades2', 'heatSels', 'chaosRec', 'intendedRec', 'bossRush', 'beasts']);
   for (const k of Object.keys(base)) {
     muts.push([`-${k}`, (s) => { delete s[k]; return s; }]);
     const v = base[k];
