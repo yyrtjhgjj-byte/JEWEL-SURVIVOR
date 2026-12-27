@@ -13,6 +13,7 @@ import { softSprite, starSprite } from './render.js';
 import { inBeam, warnLine } from './gimmick-kit.js';
 import { rubble } from './rubble.js';
 import { DRAGON, descend, coinRain, turn, castPlan } from './duel.js';
+import { lay } from './strip.js';
 
 // 絵の上の位置（画像の幅を 1 とした値。tools/boss/ladon.js の ladonSpots）
 const SPOT = { mouth: [0.435, 0.379] };
@@ -245,7 +246,7 @@ export function drawNeck(ctx, g, [x0, y0], q, night) {
   ctx.translate(x0, y0); ctx.rotate(q.a); ctx.scale(1, side);
   // 影
   ctx.strokeStyle = 'rgba(0,0,0,0.36)'; ctx.lineWidth = BITE.w * 0.9; ctx.lineCap = 'round'; ctx.beginPath(); for (let d = 30; d < L; d += 20) ctx.lineTo(d, wav(d) + 13 * side); ctx.stroke();
-  if (body) for (let d = 24; d < L; d += SL) { const sx = (d / z) % PER, sw = SL / z + 3, y = wav(d), s = 1.12 - 0.3 * (d / Math.max(1, L)); if (q.B) ctx.globalAlpha = Math.min(1, (d - 14) / 34); ctx.drawImage(body, Math.min(sx, PER - sw), 0, sw, PIC, d, y - (PIC / 2) * z * s, SL + 1.6, PIC * z * s); }
+  if (body) lay(body, { per: PER, y: 0, h: PIC, from: 24, to: L, size: () => z, step: SL, thick: z, res: g.zoom * g.dpr * (g.camK || 1) }, (c, d, len) => { const y = wav(d), s = 1.12 - 0.3 * (d / Math.max(1, L)); if (q.B) ctx.globalAlpha = Math.max(0, Math.min(1, (d - 14) / 34)); ctx.drawImage(c, d - len / 2, y - (PIC / 2) * z * s, len, PIC * z * s); });
   ctx.globalAlpha = 1;
   if (head) { const K = z * 1.02, y = wav(L); ctx.translate(L, y); ctx.rotate(Math.sin(g.clock * 5 + q.s) * 0.1 * slack); ctx.drawImage(head, -0.32 * PIC * K, -0.5 * PIC * K, PIC * K, PIC * K); }
   ctx.restore();

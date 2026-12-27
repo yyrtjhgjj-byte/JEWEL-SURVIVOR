@@ -1,5 +1,6 @@
 // 曲がる長い首（ヤマタノオロチ）：まっすぐな帯の絵を細切りにして、曲線に沿って貼る。
-// 何も import しない（ラン中の js/orochi.js と、絵の書き出し tools/boss/orochi.js の両方が使う）
+// ラン中の js/orochi.js と、絵の書き出し tools/boss/orochi.js の両方が使う
+import { lay } from './strip.js';
 
 // 付け根 B・控え点 C1・C2・頭 P の曲線を、step ごとの点 [x, y, 向き] にする（間隔がそろっていないと、帯に隙間が空く）
 export function spine(B, C1, C2, P, step = 9) {
@@ -28,16 +29,23 @@ export function even(Q, step = 9, w = 1) {
 export const PER = 0.8, HALF = 0.162;
 // 点の並び L の i0〜i1 に帯を貼る。im 絵、wid(u) 太さの半分（u は 0 が付け根）、V 画面への変換 { z, ex, ey }、o.off 模様のずれ、o.step 点の間隔、o.flip 上下を返す、o.alpha(u) 濃さ、o.cap 始めの端を丸くする（胴を越えてくる首）
 export function tube(ctx, L, im, wid, V, o = {}) {
-  const S = im.naturalWidth || im.width, n = L.length - 1, i0 = o.from ?? 0, i1 = o.to ?? n, step = o.step || 9, fy = o.flip ? -1 : 1;
-  for (let i = i0; i <= i1; i++) {
-    const [x, y, a] = L[i], u = i / n, h0 = wid(u), e = o.cap ? Math.min(1, (i * step + 2) / h0) : 1, h = e < 1 ? h0 * Math.sqrt(1 - (1 - e) ** 2) : h0, k = h0 / (HALF * S), p = L[Math.max(0, i - 1)][2], q = L[Math.min(n, i + 1)][2];
+  const S = im.naturalWidth || im.width, n = L.length - 1, i0 = o.from ?? 0, i1 = o.to ?? n, step = o.step || 9, fy = o.flip ? -1 : 1, all = n * step, at = (s) => wid(Math.max(0, Math.min(1, s / all)));
+  // 伸び始めで、点が 1 つしかない間は描かない
+  if (n < 1) return;
+  let thick = 0;
+  // いちばん太い所は、いつも全体から取る（体の一部だけを貼るときも、模様の並びがそろう）
+  for (let i = 0; i <= 8; i++) thick = Math.max(thick, wid(i / 8));
+  const y = Math.round(S * (0.5 - HALF)), H = Math.round(S * 2 * HALF), px = HALF * S;
+  lay(im, { per: PER * S, y, h: H, from: (i0 - 0.5) * step, to: (i1 + 0.5) * step, off: (o.off || 0) / (at(0) / px), size: (s) => at(s) / px, step, thick: thick / px, res: V.z }, (c, s, len) => {
+    const t = Math.max(0, Math.min(n, s / step)), i = Math.min(n - 1, Math.floor(t)), f = t - i, A = L[i], B = L[i + 1], turn = (a) => (a > Math.PI ? a - 2 * Math.PI : a < -Math.PI ? a + 2 * Math.PI : a);
+    const x = A[0] + (B[0] - A[0]) * f, y = A[1] + (B[1] - A[1]) * f, a = A[2] + turn(B[2] - A[2]) * f, h0 = at(s), e = o.cap ? Math.max(0, Math.min(1, (s + 2) / h0)) : 1, h = e < 1 ? h0 * Math.sqrt(1 - (1 - e) ** 2) : h0;
+    if (h <= 0) return;
     // 曲がっている所は、外側に隙間が空かないように長めに貼る
-    let d = q - p; if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI;
-    const len = step + 1.4 + Math.abs(d) * h * 0.55, sw = Math.min(len / k, PER * S * 0.5), sx = ((((i * step + (o.off || 0)) / k) % (PER * S)) + PER * S) % (PER * S), cs = Math.cos(a) * V.z, sn = Math.sin(a) * V.z;
-    if (o.alpha) ctx.globalAlpha = o.alpha(u);
+    const l = len + Math.abs(turn(L[Math.min(n, i + 1)][2] - L[Math.max(0, i - 1)][2])) * h * 0.55, cs = Math.cos(a) * V.z, sn = Math.sin(a) * V.z;
+    if (o.alpha) ctx.globalAlpha = o.alpha(Math.max(0, Math.min(1, s / all)));
     ctx.setTransform(cs, sn, -sn * fy, cs * fy, x * V.z + V.ex, y * V.z + V.ey);
-    ctx.drawImage(im, Math.min(sx, PER * S - sw), S * (0.5 - HALF), sw, S * 2 * HALF, -len / 2, -h, len, h * 2);
-  }
+    ctx.drawImage(c, -l / 2, -h, l, h * 2);
+  });
   if (o.alpha) ctx.globalAlpha = 1;
   ctx.setTransform(V.z, 0, 0, V.z, V.ex, V.ey);
 }

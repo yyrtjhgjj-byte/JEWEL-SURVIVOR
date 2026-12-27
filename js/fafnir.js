@@ -15,6 +15,7 @@ import { inBeam, warnLine, routeArrow, hashRng } from './gimmick-kit.js';
 import { rubble } from './rubble.js';
 import { DRAGON, descend, coinRain, heap } from './duel.js';
 import { even } from './neck.js';
+import { cut, lay } from './strip.js';
 
 // 絵の上の位置（画像の幅を 1 とした値。tools/boss/fafnir.js の fafnirSpots）
 const SPOT = { mouth: [0.252, 0.376], eye: [0.33, 0.309], chest: [0.559, 0.57] };
@@ -395,19 +396,21 @@ function serpent(ctx, g, e, c) {
   let pen = false;
   for (let d = Math.max(0, c.d - CRAWL.L); d <= Math.min(c.len, c.d + 40); d += 14) { const q = sway(R, d); if (pen) ctx.lineTo(q[0] + 8, q[1] + 18); else ctx.moveTo(q[0] + 8, q[1] + 18); pen = true; }
   ctx.strokeStyle = 'rgba(0,0,0,0.38)'; ctx.lineWidth = CRAWL.w * 0.92; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.stroke();
-  for (let d = c.d - CRAWL.L; d < c.d - 52; d += SL) {
-    if (!seen(d)) continue;
-    const u = (c.d - d) / CRAWL.L, h = half * wide(u), [x, y, a] = sway(R, d);
+  const z = half / (BODY.half * PIC), tail = c.d - CRAWL.L, part = (d, len, pic) => {
+    if (!seen(d)) return;
+    const h = half * wide(Math.min(1, (c.d - d) / CRAWL.L)), k = h / (BODY.half * PIC), [x, y, a] = sway(R, d);
     ctx.save(); ctx.translate(x, y); ctx.rotate(a);
-    if (body) { const k = h / (BODY.half * PIC), sx = ((d / (half / (BODY.half * PIC))) % BODY.period + BODY.period) % BODY.period, sw = SL / (half / (BODY.half * PIC)) + 3; ctx.drawImage(body, Math.min(sx, BODY.period - sw), 0, sw, PIC, -SL / 2 - 0.8, (-PIC / 2) * k, SL + 1.8, PIC * k); } else { ctx.fillStyle = '#2a2632'; ctx.fillRect(-SL / 2, -h, SL + 1, h * 2); }
+    if (pic) ctx.drawImage(pic, -len / 2, (-PIC / 2) * k, len, PIC * k); else { ctx.fillStyle = '#2a2632'; ctx.fillRect(-len / 2, -h, len, h * 2); }
     ctx.restore();
-  }
+  };
+  // 模様は道に付いている（尾の所 tail の分だけずらして始める）
+  if (body) lay(body, { per: BODY.period, y: 0, h: PIC, from: 0, to: CRAWL.L - 52, off: tail / z, size: () => z, step: SL, thick: z, res: g.zoom * g.dpr * (g.camK || 1) }, (pic, s, len) => part(tail + s, len, pic)); else for (let d = tail; d < c.d - 52; d += SL) part(d, SL + 1);
   // 尾の先のとげ
   { const d = c.d - CRAWL.L + 4; if (seen(d)) { const [x, y, a] = sway(R, d); ctx.save(); ctx.translate(x, y); ctx.rotate(a + Math.PI); ctx.fillStyle = '#8f8794'; ctx.strokeStyle = '#08070a'; ctx.lineWidth = 2; for (const q of [-0.6, 0, 0.6]) { ctx.beginPath(); ctx.moveTo(-4, -5); ctx.lineTo(Math.cos(q) * 26, Math.sin(q) * 26); ctx.lineTo(-4, 5); ctx.closePath(); ctx.fill(); ctx.stroke(); } ctx.restore(); } }
   // 首（頭の絵の後ろの方）は道に沿って細切りで、頭はひとつの塊で貼る
   if (head && c.d < c.len + 40) {
     const K = 0.385, X0 = 0.545 * PIC, CUT = 0.44 * PIC, W = 12, face = () => ctx.drawImage(head, CUT, 0, PIC - CUT, PIC, CUT - X0, -0.5 * PIC, PIC - CUT, PIC);
-    for (let q = 0; q < CUT; q += W) { const d = c.d + (q + W / 2 - X0) * K; if (!seen(d)) continue; const [x, y, a] = sway(R, d); ctx.save(); ctx.translate(x, y); ctx.rotate(a); ctx.scale(K, K); ctx.drawImage(head, q, 0, W + 4, PIC, -W / 2 - 1, -0.5 * PIC, W + 4, PIC); ctx.restore(); }
+    for (let q = 0; q < CUT; q += W) { const d = c.d + (q + W / 2 - X0) * K; if (!seen(d)) continue; const [x, y, a] = sway(R, d); ctx.save(); ctx.translate(x, y); ctx.rotate(a); ctx.scale(K, K); ctx.drawImage(cut(head, q, 0, W + 4, PIC), -W / 2 - 1, -0.5 * PIC, W + 4, PIC); ctx.restore(); }
     const [x, y, a] = sway(R, c.d); ctx.save(); ctx.translate(x, y); ctx.rotate(a + Math.sin(c.d * 0.03) * 0.05); ctx.scale(K, K); face(); if (e.flash > 0) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.4; face(); } ctx.restore();
   }
 }
