@@ -6,6 +6,8 @@ const MAX = 10; // 残す記録の数
 const QUALITY_MAX = 3; // そのうち、画質の自動調整の記録の数（重いランが続いても、ほかの記録を押し出さないように）
 const STEP_MAX = 12; // 画質の自動調整の記録 1 件に残す、上げ下げの数
 const BEAT = 3000; // 様子を書き残す間隔（ミリ秒）
+export const HITCH = 120; // 1 コマがこれより長くかかったら、一瞬止まったとみなす（ミリ秒）
+const HITCH_MAX = 10; // そのうち残す数（新しいものから）
 
 const t0 = performance.now();
 const counters = { canvases: 0, canvasMB: 0 };
@@ -30,6 +32,19 @@ export function diagCanvas(bytes) {
   counters.canvasMB += bytes / 1048576;
 }
 
+// 一瞬止まったこと。落ちたときの記録に、直前の分が入る。落ちる前触れかもしれないので、すぐに書く（続けて重いときは 0.5 秒に 1 回）
+const hitches = { n: 0, last: [] };
+let hitchAt = 0;
+export function diagHitch(h) {
+  hitches.n++;
+  hitches.last.unshift({ up: Math.round((performance.now() - t0) / 1000), ...h });
+  hitches.last.length = Math.min(hitches.last.length, HITCH_MAX);
+  if (!data.live || performance.now() - hitchAt < 500) return;
+  hitchAt = performance.now();
+  data.live.hitch = hitches;
+  write();
+}
+
 function beat() {
   if (document.visibilityState !== 'visible') return;
   let info = {};
@@ -37,7 +52,7 @@ function beat() {
   data.live = {
     ts: Date.now(), clean: false, up: Math.round((performance.now() - t0) / 1000),
     canvases: counters.canvases, canvasMB: Math.round(counters.canvasMB),
-    ...info,
+    ...info, ...(hitches.n ? { hitch: hitches } : {}),
   };
   write();
 }
