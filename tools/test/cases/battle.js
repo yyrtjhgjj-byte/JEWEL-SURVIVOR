@@ -303,6 +303,35 @@ module.exports = ({ page, say }) => {
     await p.context().close();
   };
 
+  // 「STG 風モード」：装備なしで針と四角弾だけを撃つ・竜の真下にいなくても四角弾で倒せる・再開しても続く・記録は別・ほかのステージでは効かない
+  const stgMode = async () => {
+    const p = await page('', FREEZE);
+    const r = await p.evaluate(async () => {
+      const s = window.__save, { getApp } = await import('/js/ui.js'), rest = (ms) => new Promise((f) => setTimeout(f, ms));
+      s.stages.patmos = s.stages.wastes = { cleared: true };
+      const go = (o = {}) => { getApp().startGame('philos', { stageId: 'patmos', intended: true, bossOnly: true, stgMode: true, ...o }); const g = window.__game; g.noRender = true; g.god = true; return g; };
+      const w = go({ stageId: 'wastes' }), out = { ほかのステージ: `${w.stgMode},${w.weapons.length}` };
+      let g = go(), needle = 0, seek = 0, trip = false;
+      out.装備 = [g.weapons.length, g.passives.length, g.hpEaten].join();
+      for (let i = 1; i < 60 * 600 && !g.cleared; i++) {
+        g.modalQueue.length = 0; g.state = 'play';
+        const e = g.boss, D = g.duel;
+        // ずっと左の端にいる（針は当たらない）
+        if (D && D.arena) { g.player.x = D.arena.x0 + 20; g.player.y = D.arena.y1 - 120; }
+        g.update(1 / 60);
+        if (D && D.cine) D.cine.tap = true;
+        if (i % 600 === 0) await rest(1);
+        if (!e || !D) continue;
+        needle = Math.max(needle, (D.shots || []).length); seek = Math.max(seek, (D.seeks || []).length);
+        if (!trip && e.hp < e.maxHp * 0.6) { trip = true; const res = JSON.parse(JSON.stringify({ ...g.results(), resume: g.snapshot() })); g = go({ resume: res.resume, bossOnly: res.bossOnly, stgMode: res.stgMode }); out.再開 = g.stgMode && !g.weapons.length && !!g.boss; }
+      }
+      for (let k = 0; k < 60 && !s.intendedRec.patmos; k++) { await rest(200); for (let q = 0; q < 30; q++) g.update(1 / 60); }
+      return { ...out, 針: needle, 四角: seek, 倒した: g.cleared, 秒: Math.round(g.results().time), 記録: JSON.stringify(s.intendedRec.patmos) };
+    });
+    say(r.ほかのステージ === 'false,1' && r.装備 === '0,0,0' && r.針 > 8 && r.四角 > 6 && r.再開 && r.倒した && r.秒 > 150 && r.秒 < 480 && r.記録 === '{"stg":true}', 'STG 風モード', r);
+    await p.context().close();
+  };
+
   // 敵の壁（WALL）。装備を外して、縦長と横長の画面で確かめる
   const wall = async (w, h) => {
     const p = await page('?auto=ruby&god&stage=wastes', FREEZE);
@@ -425,7 +454,7 @@ module.exports = ({ page, say }) => {
     ...['sapphire', 'opal', 'moonstone'].map((id) => () => hurry(id)),
     () => overlap('wastes', 'ruby,sapphire,garnet,opal'), () => overlap('rlyeh', 'diamond,kyanite,aquamarine,amethyst:evo'), () => overlap('coagulatio', 'emerald,alexandrite,tourmaline,pectolite:evo'),
     limitBreak, () => longBody('magma', 'worm'), () => longBody('coagulatio', 'ouroboros'), () => immune('magma', 'worm'), () => immune('coagulatio', 'ouroboros'), () => immune('void'),
-    () => shared('separatio'), () => shared('azathoth'), intended, () => bossOnly('wastes', 'ruby'), () => bossOnly('uzan', 'philos'), () => bossOnly('puchai', 'amber'),
+    () => shared('separatio'), () => shared('azathoth'), intended, () => bossOnly('wastes', 'ruby'), () => bossOnly('uzan', 'philos'), () => bossOnly('puchai', 'amber'), stgMode,
     () => wall(370, 801), () => wall(801, 500), () => finalKill(false), () => finalKill(true), training,
   ];
 };

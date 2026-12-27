@@ -31,6 +31,8 @@ export const INTENDED_REVIVES = 1;
 
 // ---- ボスから開始（bossOnly）：最終ボスが出る少し前から、そこまで育った装備で始める。雑魚・経験値・フィーバーはなし（地形と仕掛け・クリスタルはそのまま）
 export const bossStart = (st) => st.events.find((e) => e.type === 'boss' && e.enemy === st.finalBoss).t - (st.count ? 1.5 : 4);
+// 「STG 風モード」の最大 HP の倍率：ウェポンの回復もチャームも無い分。自動プレイで倒れる回数が 1 回前後になるように合わせる（INTENDED=1 BOSS=1 STG=1 node tools/measure/stages.js 30 16）
+export const STG_HP = 1.9;
 // 育ち：章ごとの [レベル, チャームのレベル, ウェポン 1 つのリミットブレイクの数]。INTENDED のランで最終ボスが出たときと、同じくらいの強さにする
 const RIPE = { 1: [36, 3, 0], 2: [36, 4, 0], 3: [39, 4, 1], 4: [39, 5, 3], 5: [63, 5, 9] };
 // 持つものは、始めるたびに全部くじで決める。賢者の石は石 1 つだけ。経験値の入らないボス戦で何も起きないチャーム（成長）は入れない

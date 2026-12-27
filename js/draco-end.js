@@ -21,7 +21,7 @@ const STRIKE = [[0, at(3)], [6, at(3, 1)], [1, at(3, 2)], [5, at(3, 3)], [2, at(
 export function hurl(g, e) {
   const n = e.nd, A = g.duel.arena, p = g.player, F = frame(g), q = F.q, C = { x: F.x, y: A.y1 - Math.min(262, F.h * 0.42) }, from = { x: p.x, y: p.y }, low = { x: F.x, y: A.y1 - 70 }, r = hashRng(30, 20, 3);
   n.c = null; dropMoves(e); coinRain(g); n.lift = 0;
-  g.duel.shots = null;
+  g.duel.shots = g.duel.seeks = null;
   n.roar = 1.6; audio.stopBgm(); audio.roar(1); g.hooks.haptic();
   const D = { F, C, low, mini: g.duel.mini || 0, hov: { x: F.x, y: F.y - 372 * q }, fly: HEADS.map(() => null), souls: [], up: [], hit: [], lances: [],
     // 光の軍勢：剣を囲む三重の輪

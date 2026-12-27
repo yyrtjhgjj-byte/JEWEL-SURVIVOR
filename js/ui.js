@@ -684,7 +684,7 @@ function sideNote(k, id) {
   const c = (save[k] || {})[id];
   return c && bestText(c) ? `<br>記録：${c.cleared ? 'クリア ・ ' : ''}${bestText(c)}` : '';
 }
-const intendedTag = (r) => (r.intended ? `　INTENDED${r.bossOnly ? '　ボスから開始' : ''}` : '');
+const intendedTag = (r) => (r.intended ? `　INTENDED${r.stgMode ? '　STG風' : r.bossOnly ? '　ボスから開始' : ''}` : '');
 export function stageUnlocked(st) {
   return st.no === 1 || !!stageRec(STAGES[st.no - 2].id).cleared;
 }
@@ -964,7 +964,7 @@ export function showStageSelect() {
     const artNames = [save.artSel, upperLv('art2') > 0 ? save.artSel2 : null].filter(Boolean).map((id) => ARTIFACT_BY_ID[id]?.name).filter(Boolean);
     const chips = [];
     // INTENDED の間は、秘宝・HEAT・ほかのモードは使わない（選んだ内容は残る）
-    if (rec.cleared && save.intended) chips.push('<span class="sb-c on">INTENDED</span>', ...(save.intendedBoss ? ['<span class="sb-c on">ボスから開始</span>'] : []));
+    if (rec.cleared && save.intended) chips.push('<span class="sb-c on">INTENDED</span>', ...(save.intendedBoss ? [`<span class="sb-c on">${save.intendedStg && STAGE_BY_ID[sel].stg ? 'STG風' : 'ボスから開始'}</span>`] : []));
     else if (artNames.length) chips.push(`<span class="sb-c art">${artNames.join('・')}</span>`);
     else if (arts.length) chips.push('<span class="sb-c muted">秘宝 なし</span>');
     if (rec.cleared && !save.intended) {
@@ -1001,7 +1001,8 @@ export function showStageSelect() {
           ${MODES.filter(([k]) => rec.cleared && gateOpen(save, k) && modeFor(st, k)).map(([k, id, t]) => `<div class="toggle-row" style="margin-top:10px"><span>${k.toUpperCase()}<small>${t}</small></span><button class="switch ${save[k] ? 'on' : ''}" id="${id}"></button></div>`).join('')}
           ${rec.cleared && chaosOpen() ? `<div class="toggle-row" style="margin-top:10px"><span>CHAOS<small>全装備で開始<br>強化・宝箱・敵の強さ ×${CHAOS}${sideNote('chaosRec', sel)}</small></span><button class="switch ${save.chaos ? 'on' : ''}" id="ch"></button></div>` : ''}</div>
           ${rec.cleared ? `<div class="toggle-row" style="margin-top:10px"><span>INTENDED<small>ステージごとに決まった強さで遊ぶ<br>上の設定は使えない${sideNote('intendedRec', sel)}</small></span><button class="switch ${save.intended ? 'on' : ''}" id="in"></button></div>` : ''}
-          ${rec.cleared && save.intended ? `<div class="toggle-row" style="margin-top:10px"><span>ボスから開始<small>ランダムな装備で、最終ボスとだけ戦う${((save.intendedRec || {})[sel] || {}).boss ? '<br>記録：クリア' : ''}</small></span><button class="switch ${save.intendedBoss ? 'on' : ''}" id="ib"></button></div>` : ''}`);
+          ${rec.cleared && save.intended ? `<div class="toggle-row" style="margin-top:10px"><span>ボスから開始<small>ランダムな装備で、最終ボスとだけ戦う${((save.intendedRec || {})[sel] || {}).boss ? '<br>記録：クリア' : ''}</small></span><button class="switch ${save.intendedBoss ? 'on' : ''}" id="ib"></button></div>` : ''}
+          ${rec.cleared && save.intended && save.intendedBoss && st.stg ? `<div class="toggle-row" style="margin-top:10px"><span>STG風モード<small>ウェポンとチャームの代わりに、<br>針と四角弾を撃つ${((save.intendedRec || {})[sel] || {}).stg ? '<br>記録：クリア' : ''}</small></span><button class="switch ${save.intendedStg ? 'on' : ''}" id="is"></button></div>` : ''}`);
         const sync = () => { persist(); draw(); renderOpts(); };
         $('#hm', body).onclick = () => { hs[sel] = Math.max(0, h - 1); audio.tap(); sync(); };
         $('#hp', body).onclick = () => { hs[sel] = Math.min(maxHeat, h + 1); audio.tap(); sync(); };
@@ -1009,7 +1010,7 @@ export function showStageSelect() {
         artWire(sync, body);
         const en = $('#en', body);
         if (en) en.onclick = () => { save.endless = !save.endless; audio.tap(); sync(); };
-        for (const [id, k] of [['#hy', 'hyper'], ['#hu', 'hurry'], ['#ch', 'chaos'], ['#in', 'intended'], ['#ib', 'intendedBoss']]) {
+        for (const [id, k] of [['#hy', 'hyper'], ['#hu', 'hurry'], ['#ch', 'chaos'], ['#in', 'intended'], ['#ib', 'intendedBoss'], ['#is', 'intendedStg']]) {
           const b = $(id, body);
           if (b) b.onclick = () => { save[k] = !save[k]; audio.tap(); sync(); };
         }
@@ -1164,7 +1165,7 @@ export function showStageSelect() {
     save.selectedStage = STAGE_BY_ID[sel].tut || sel;
     persist();
     const rec = stageRec(sel);
-    app.startGame(save.selected, { stageId: sel, heat: Math.min((save.heatSels || {})[sel] ?? 0, heatTop(rec)), endless: !!rec.cleared && modeOn('endless') && modeFor(STAGE_BY_ID[sel], 'endless'), hyper: !!rec.cleared && modeOn('hyper'), hurry: !!rec.cleared && modeOn('hurry'), chaos: !!rec.cleared && chaosOpen() && !!save.chaos, intended: !!rec.cleared && !!save.intended, bossOnly: !!save.intendedBoss, artifact: save.artSel || null, artifact2: upperLv('art2') ? save.artSel2 : null });
+    app.startGame(save.selected, { stageId: sel, heat: Math.min((save.heatSels || {})[sel] ?? 0, heatTop(rec)), endless: !!rec.cleared && modeOn('endless') && modeFor(STAGE_BY_ID[sel], 'endless'), hyper: !!rec.cleared && modeOn('hyper'), hurry: !!rec.cleared && modeOn('hurry'), chaos: !!rec.cleared && chaosOpen() && !!save.chaos, intended: !!rec.cleared && !!save.intended, bossOnly: !!save.intendedBoss, stgMode: !!save.intendedStg, artifact: save.artSel || null, artifact2: upperLv('art2') ? save.artSel2 : null });
   };
 }
 
@@ -2266,9 +2267,9 @@ export function hud(g) {
     const empty = (n, max, seal) => (seal ? `<div class="slotico sealed">${SEAL}</div>` : '<div class="slotico empty"></div>').repeat(Math.max(0, max - n));
     // CHAOS は絵が小さいので、リミットブレイクしたものは回数だけ（+n）を出す
     const lv = (x, base) => ((g.chaos || (g.train && g.train.chaos)) && x.lbN ? `<b class="lbn">+${x.lbN}</b>` : `<b>${base}${x.lbN ? `<i>+${x.lbN}</i>` : ''}</b>`);
-    H.slots.innerHTML = g.weapons.map((w) => `<div class="slotico ${evoMark(g, w)}"><img src="${gemIcon(WEAPONS[w.id].gem, 48)}">${lv(w, w.evolved ? '★' : w.level)}</div>`).join('') + empty(g.weapons.length, MAX_WEAPONS, g.stone) +
+    H.slots.innerHTML = (g.stgMode ? '' : g.weapons.map((w) => `<div class="slotico ${evoMark(g, w)}"><img src="${gemIcon(WEAPONS[w.id].gem, 48)}">${lv(w, w.evolved ? '★' : w.level)}</div>`).join('') + empty(g.weapons.length, MAX_WEAPONS, g.stone) +
       '<i style="grid-column:1/-1;height:0"></i>' +
-      g.passives.map((p) => `<div class="slotico"><img src="${gemIcon(PASSIVES[p.id].gem, 48)}">${lv(p, p.level)}</div>`).join('') + empty(g.passives.length, MAX_CHARMS) +
+      g.passives.map((p) => `<div class="slotico"><img src="${gemIcon(PASSIVES[p.id].gem, 48)}">${lv(p, p.level)}</div>`).join('') + empty(g.passives.length, MAX_CHARMS)) +
       // 残りの復活の回数（チャームの下にハートで並べる）
       (lives > 0 ? `<div class="lives">${LIFE_HEART.repeat(lives)}</div>` : '') +
       (g.arts.length ? '<i style="grid-column:1/-1;height:0"></i>' + g.arts.map((id) => `<div class="slotico art"><img src="${artifactIcon(id, 48)}"></div>`).join('') : '');
@@ -3062,7 +3063,7 @@ export function results(res, cleared, extra) {
     if (!res.rush) save.selectedStage = res.stageId;
     playUnlocks(go);
   };
-  $('#again', node).onclick = () => { audio.select(); leave(() => app.startGame(res.charId, { stageId: res.stageId, heat: res.heat, endless: res.endless, hyper: res.hyper, hurry: res.hurry, chaos: res.chaos, intended: res.intended, bossOnly: res.bossOnly, rush: res.rush ? { w: res.rush.w, p: res.rush.p, from: save.rushFromBest ? (save.bossRush || {})[res.stageId] || 0 : 0 } : null, artifact: save.artSel || null, artifact2: upperLv('art2') ? save.artSel2 : null })); };
+  $('#again', node).onclick = () => { audio.select(); leave(() => app.startGame(res.charId, { stageId: res.stageId, heat: res.heat, endless: res.endless, hyper: res.hyper, hurry: res.hurry, chaos: res.chaos, intended: res.intended, bossOnly: res.bossOnly, stgMode: res.stgMode, rush: res.rush ? { w: res.rush.w, p: res.rush.p, from: save.rushFromBest ? (save.bossRush || {})[res.stageId] || 0 : 0 } : null, artifact: save.artSel || null, artifact2: upperLv('art2') ? save.artSel2 : null })); };
   $('#stage', node).onclick = () => { audio.tap(); leave(() => app.toStageSelect(res)); };
   $('#home', node).onclick = () => { audio.tap(); leave(() => app.toTitle()); };
   const rowsEl = $('#rows', node);
@@ -3072,7 +3073,7 @@ export function results(res, cleared, extra) {
     ...(res.rush && res.rush.from ? [['開始', `${res.rush.from + 1} 体目から`]] : []),
     ...(res.rush && res.rush.skip ? [['飛び級', `${res.rush.skip} 周`]] : []),
     [(STAGE_BY_ID[res.stageId].count || res.bossOnly) && cleared ? 'クリアタイム' : '生存時間', fmtTime(res.time), extra.newBest.time],
-    ...(res.boxes !== undefined ? [['金の宝箱', `${res.boxes} 個`, false]] : []),
+    ...(res.boxes !== undefined && !res.bossOnly ? [['金の宝箱', `${res.boxes} 個`, false]] : []),
     ['撃破数', fmt(res.kills), extra.newBest.kills],
     ...(res.rush || res.bossOnly ? [] : [['レベル', 'LV ' + res.level, extra.newBest.level]]),
     ['総ダメージ', fmt(res.damage), extra.newBest.damage],
@@ -3083,6 +3084,7 @@ export function results(res, cleared, extra) {
   const dmgEl = $('#dmg', node);
   const total = Math.max(1, ...Object.values(res.dmgBy));
   const sorted = Object.entries(res.dmgBy).filter(([id]) => WEAPONS[id]).sort((a, b) => b[1] - a[1]);
+  dmgEl.classList.toggle('hidden', !sorted.length);
   for (const [id, v] of sorted) {
     const c = gemColor(WEAPONS[id].gem);
     const r = el(`<div class="dmgrow"><img src="${gemIcon(WEAPONS[id].gem, 48)}"><div class="dn">${GEMS[WEAPONS[id].gem].jp}</div><div class="num">${fmt(v)}</div><div class="bar"><i style="background:${c};box-shadow:0 0 8px ${c}"></i></div></div>`);

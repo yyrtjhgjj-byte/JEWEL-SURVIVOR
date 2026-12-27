@@ -27,7 +27,8 @@ export function defaults() {
     chaosRec: {}, // CHAOS の記録（ステージごとの { cleared, best }。ふつうの記録とは別）
     intended: false, // INTENDED（ステージ選択の切り替え）
     intendedBoss: false, // INTENDED の「ボスから開始」
-    intendedRec: {}, // INTENDED の記録（chaosRec と同じ形。boss は「ボスから開始」で倒した印）
+    intendedStg: false, // さらに「STG 風モード」（最後のステージだけ）
+    intendedRec: {}, // INTENDED の記録（chaosRec と同じ形。boss は「ボスから開始」、stg は「STG 風モード」で倒した印）
     artSel: null, // 持ち込む秘宝
     artSel2: null, // 2 つ目の持ち込む秘宝（上位工房「秘宝の持ち込み」）
     upgrades2: {}, // 上位工房の強化レベル
