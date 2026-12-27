@@ -17,6 +17,7 @@ import { rollGear, gearLevel, gearCap, gearTotal, gearApply, wornOf } from './ge
 import { ARTIFACT_BY_ID, ARTIFACT_MAX, unlockedArtifacts } from './artifacts.js';
 import { FX } from './fx.js';
 import { rankCoinMul } from './rank.js';
+import { intendedPlan, intendedRun, paced, INTENDED_REVIVES } from './intended.js';
 const CAM_SCALE = +new URLSearchParams(location.search).get('cam') || 1; // 試し用：?cam=0.8
 import { ELEMENTS, recalcElements, procElement, elementVs, tickElements, elementMove, blindDt, touchMul, onElementHit, onElementKill, updateElements, earthGuard, earthBreak } from './elements.js';
 import { LOGIC, weaponStats, stoneMul, drawArea, bodyOf, oneLimb } from './weapons.js';
@@ -242,6 +243,7 @@ export class Game {
     this.hyper = !!opts.hyper; // 自機・敵の移動 ×1.65、敵弾 ×1.2、コイン ×1.5
     this.hurry = !!opts.hurry; // ステージの時計が 2 倍速で進む
     this.chaos = !!opts.chaos && !opts.rush && !opts.train; // CHAOS（全ステージクリアで解放）
+    this.intended = !!opts.intended; // INTENDED（intended.js）：自機の強さを固定し、ブレイクなし
     this.banished = new Set(); // バニッシュした武器・チャーム（このランでは候補に出ない）
     this.spent = new Set(); // 身代わりに砕けたマラカイト（このランでは候補に出ない）
     // 秘宝
@@ -260,6 +262,8 @@ export class Game {
     // 時間で進むラン（BOSS モード・トレーニングではない）の敵の強さ（stages.js の RUN）。
     // CHAOS は全ステージのクリア後なので、前のステージも最後のステージの強さに近づけておく（最大のヒートのときと同じ割合）
     this.run = opts.rush || opts.train ? null : runPower(this.stage, this.chaos ? HEAT_FULL : this.heat);
+    if (this.intended) this.run = intendedRun(this.stage, this.run);
+    this.plan = this.intended ? intendedPlan(this.stage.no, save) : null; // セーブの代わりに使う強化
     this.stageDmg = (this.run || this.stage).dmg * this.heatM.dmg;
     this.lasers = [];
     this.warns = [];
@@ -358,7 +362,7 @@ export class Game {
     this.autoPick = false;
     this.skips = this.stats.skip;
     this.banishes = this.stats.banish;
-    this.revives = this.stats.revive;
+    this.revives = this.intended ? INTENDED_REVIVES : this.stats.revive;
     this.startWeapon = CHARACTERS[this.charId].weapon;
     // 賢者の石：ウェポンは石 1 つだけ（どのモードでも）。攻撃の絵は赤で描く
     const only = this.startWeapon === PHILOS.id;
@@ -381,7 +385,8 @@ export class Game {
     this.hopeNext = this.time + 60;
     if (opts.artifact && ARTIFACT_BY_ID[opts.artifact]) this.addArtifact(opts.artifact, true);
     // 上位工房「秘宝の持ち込み」：2 つ目の秘宝と、1 ランで持てる数 +1
-    this.artMax = ARTIFACT_MAX + (this.stats.art2 ? 1 : 0);
+    // INTENDED は持ち込めず、中ボスが落とす 1 つだけ
+    this.artMax = this.intended ? 1 : ARTIFACT_MAX + (this.stats.art2 ? 1 : 0);
     if (this.stats.art2 && opts.artifact2 && ARTIFACT_BY_ID[opts.artifact2]) this.addArtifact(opts.artifact2, true);
     // 上位工房「初期強化」：開始時のレベルアップ
     // （BOSS モードでは石を宝箱でしか強化しないので、なし）
@@ -392,22 +397,30 @@ export class Game {
   }
 
   // ---------------------------------------------------------------- ステータス
-  computeStats() {
+  // ラン外の強化（キャラ・工房・上位工房・練度・百獣・伝説の宝石）を足したステータス。from はセーブか、INTENDED の決まった強化
+  outerStats(from) {
     const s = { ...BASE_STATS };
     const add = (per, lv = 1) => { for (const k in per) s[k] = (s[k] || 0) + per[k] * lv; };
     add(CHARACTERS[this.charId].stats);
     for (const it of SHOP) {
-      const lv = save.upgrades[it.id] || 0;
+      const lv = from.upgrades[it.id] || 0;
       if (lv) add(it.per, lv);
     }
     for (const it of UPPER_SHOP) { // 上位工房
-      const lv2 = (save.upgrades2 || {})[it.id] || 0;
-      if (lv2 && !(save.upgrades2Off || {})[it.id]) add(it.per, lv2);
+      const lv2 = (from.upgrades2 || {})[it.id] || 0;
+      if (lv2 && !(from.upgrades2Off || {})[it.id]) add(it.per, lv2);
     }
-    add(collectionStats()); // 研磨コレクションの練度ボーナス
-    add(beastStats()); // 百獣
+    add(collectionStats(from)); // 研磨コレクションの練度ボーナス
+    add(beastStats(from)); // 百獣
     // 伝説の宝石：完成した数だけ与ダメージが上がる
-    add({ dmgUp: LEGEND_DMG * legendsDone(save) });
+    add({ dmgUp: LEGEND_DMG * legendsDone(from) });
+    return s;
+  }
+  computeStats() {
+    const s = this.outerStats(this.plan || save);
+    const add = (per, lv = 1) => { for (const k in per) s[k] = (s[k] || 0) + per[k] * lv; };
+    // INTENDED でも、報酬の倍率（コイン・原石の質）は自分のもの
+    if (this.plan) { const own = this.outerStats(save); for (const k of ['greed', 'coinDrop', 'roughUp']) s[k] = own[k]; }
     // 攻撃力はラン外（キャラ・工房・練度・百獣）とラン中（チャーム・秘宝・上限超過）を別枠で掛け合わせる
     const mightOut = s.might;
     s.might = 1;
@@ -441,7 +454,7 @@ export class Game {
     // ヒート・HYPER のコインの倍率もラン中に掛ける（HUD のコインとリザルトの獲得コインが一致するように）
     s.greed *= (1 + (0.3 + s.heatCoin) * this.heat) * (this.hyper ? 1.5 : 1); // ヒート 1 段階ごとに +30%（上位工房のヒートの報酬で上乗せ）
     // アクセサリー：3 つの分を足してから、全部を足し終えたステータスに掛ける（ユーザーの指定）。攻撃力は最後の値に掛かるように、ラン外の枠へ
-    const gear = gearTotal(wornOf(save.gear), this.charId);
+    const worn = gearTotal(wornOf(save.gear), this.charId), gear = this.plan ? { greed: worn.greed } : worn;
     gearApply(s, gear);
     recalcElements(this);
     // 上限を超えた分は攻撃力（ラン中の枠）に変える。攻撃範囲の上限（AREA_CAP）は、範囲のインフレと、描画が重くなって古い iPhone で落ちるのを防ぐため
@@ -1271,6 +1284,7 @@ export class Game {
       vx: 0, vy: 0, flash: 0, flashAt: -1, hitT: {}, alive: true, elite, boss: !!d.boss, prop: !!d.prop, segment: !!d.segment,
       frozenT: 0, slowT: 0, slowMul: 1, anim: rand(10), phase: rand(TAU),
       ai: d.ai || type, spr: d.sprite || type, weave: d.weave, kbk: kbWeight(d, elite),
+      noBreak: this.intended,
       tint: d.tint || (st.tint && !d.boss && !d.prop && !d.segment && !d.ai ? TINT(type, st.tint) : null),
     };
     if (this.rush) {
@@ -1858,11 +1872,13 @@ export class Game {
     if (!fixed) dmg *= rand(0.92, 1.08);
     dmg = Math.max(1, Math.round(dmg));
     const hp0 = e.hp;
-    let dealt = Math.min(dmg, hp0);
+    // INTENDED のボスは、早く削るほど体力の減り方がゆるやかになる（決まった量を削る仕掛けの分は、そのまま）
+    const take = this.intended && e.boss && !fixed ? paced(e, dmg, e.type === this.stage.finalBoss) : dmg;
+    let dealt = Math.min(take, hp0);
     if (e.boss && !e.hitOn) { e.hitOn = true; e.openT = e.openT || 0; }
     // 飛び級の計算（paceOf）のために、余った分も入れて数える
     if (e.boss && !fixed && !(e.floor > 0 && hp0 <= e.floor)) e.raw = (e.raw || 0) + dmg;
-    e.hp -= dmg;
+    e.hp -= take;
     // トレーニングの HP 無限の木人：HP は減らさず、与えたダメージは全部数える（ブレイクは最大 HP の割合でたまる）
     if (e.infHp) { dealt = dmg; e.hp = e.maxHp; }
     if (o.wid && !o.dot && !e.boss && !e.segment && e.ai !== 'thief' && this.artSet.has('loupe') && chance(0.08)) e.frozenT = Math.max(e.frozenT, 1.5); // 秘宝「氷晶のルーペ」
@@ -2544,7 +2560,7 @@ export class Game {
 
   // 始めたばかりの人（工房の強化がまだ 1 つもない）は、最初の 2 分だけ経験値を多めに（苦戦はしつつ、最初のレベルアップを早く）
   rookieXp() {
-    if (this._rookie === undefined) this._rookie = !this.train && !this.rush && !this.chaos && SHOP.every((it) => !(save.upgrades[it.id] || 0));
+    if (this._rookie === undefined) this._rookie = !this.train && !this.rush && !this.chaos && SHOP.every((it) => !((this.plan || save).upgrades[it.id] || 0));
     return this._rookie && this.time < ROOKIE_T ? ROOKIE_XP : 1;
   }
   gainXp(v) {
@@ -2955,7 +2971,7 @@ export class Game {
     return {
       // カウントダウンのステージの時間は、実際にかかった秒数（倒したらその時刻）
       time: this.stage.count ? this.wonAt || this.clock : this.time, ...(this.stage.count && !this.rush ? { boxes: this.hazards.s.opens } : {}), kills: this.kills, level: this.level, coins: this.coins + this.clearCoins, damage: this.totalDmg,
-      roughGot: { ...this.roughGot }, gear: this.gearGot.map((x) => ({ ...x })), gearWin: this.gearWin, hyper: this.hyper, hurry: this.hurry, chaos: this.chaos, arts: [...this.arts], healed: this.healedTotal, moved: this.moved, maxCombo: this.maxCombo, fevers: this.fevers, evolved: this.evolvedCount, bosses: this.bosses,
+      roughGot: { ...this.roughGot }, gear: this.gearGot.map((x) => ({ ...x })), gearWin: this.gearWin, hyper: this.hyper, hurry: this.hurry, chaos: this.chaos, intended: this.intended, arts: [...this.arts], healed: this.healedTotal, moved: this.moved, maxCombo: this.maxCombo, fevers: this.fevers, evolved: this.evolvedCount, bosses: this.bosses,
       miracles: this.miracles, weaponCount: this.weapons.length, cleared: this.cleared, dmgBy: { ...this.dmgBy },
       weapons: this.weapons.map((w) => ({ id: w.id, level: w.level, evolved: w.evolved })),
       passives: this.passives.map((p) => ({ id: p.id, level: p.level })),

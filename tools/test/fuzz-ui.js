@@ -61,7 +61,7 @@ async function monkey(browser, idx) {
         if (idle > 12) {
           idle = 0;
           const st = STAGE_IDS[Math.floor(rnd() * STAGE_IDS.length)], ch = CHARS[Math.floor(rnd() * CHARS.length)];
-          const q = `auto=${ch}&speed=${rnd() < 0.5 ? 6 : 3}&stage=${st}&heat=${Math.floor(rnd() * 21)}${rnd() < 0.4 ? '&chaos' : ''}${rnd() < 0.5 ? '&god' : ''}${rnd() < 0.3 ? '&hyper' : ''}${rnd() < 0.3 ? '&hurry' : ''}${rnd() < 0.3 ? '&endless' : ''}${rnd() < 0.4 ? '&t=' + (100 + Math.floor(rnd() * 300)) : ''}${rnd() < 0.3 ? '&build=' + ch + ',opal,diamond:evo' : ''}${rnd() < 0.15 ? '&rush=' + ch + ',opal/topaz,jasper/0' : ''}`;
+          const q = `auto=${ch}&speed=${rnd() < 0.5 ? 6 : 3}&stage=${st}&heat=${Math.floor(rnd() * 21)}${rnd() < 0.4 ? '&chaos' : ''}${rnd() < 0.2 ? '&intended' : ''}${rnd() < 0.5 ? '&god' : ''}${rnd() < 0.3 ? '&hyper' : ''}${rnd() < 0.3 ? '&hurry' : ''}${rnd() < 0.3 ? '&endless' : ''}${rnd() < 0.4 ? '&t=' + (100 + Math.floor(rnd() * 300)) : ''}${rnd() < 0.3 ? '&build=' + ch + ',opal,diamond:evo' : ''}${rnd() < 0.15 ? '&rush=' + ch + ',opal/topaz,jasper/0' : ''}`;
           hist.push('GOTO ?' + q);
           await page.goto(`${BASE}/?${q}`);
           await page.waitForFunction(() => window.__save, null, { timeout: 15000 });

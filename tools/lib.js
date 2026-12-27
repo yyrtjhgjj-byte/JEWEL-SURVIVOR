@@ -26,8 +26,10 @@ function prevDir(ref = process.env.PREV || 'origin/main') {
   if (fs.existsSync(path.join(ref, 'index.html'))) return path.resolve(ref);
   const sha = git('rev-parse', '--short', ref), dir = path.join(os.tmpdir(), `jewel-prev-${sha}`);
   if (!fs.existsSync(path.join(dir, 'index.html'))) {
-    fs.mkdirSync(dir, { recursive: true });
-    execFileSync('bash', ['-c', `git archive ${sha} index.html sw.js manifest.webmanifest css js img icons | tar -x -C '${dir}'`], { cwd: ROOT });
+    // 別の名前で取り出してから名前を変える（並べて回した点検どうしが、書きかけのフォルダを見ないように）
+    const tmp = fs.mkdtempSync(`${dir}-`);
+    execFileSync('bash', ['-c', `git archive ${sha} index.html sw.js manifest.webmanifest css js img icons | tar -x -C '${tmp}'`], { cwd: ROOT });
+    try { fs.renameSync(tmp, dir); } catch { fs.rmSync(tmp, { recursive: true, force: true }); }
   }
   return dir;
 }

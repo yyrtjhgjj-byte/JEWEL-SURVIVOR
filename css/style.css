@@ -199,6 +199,7 @@ button { font-family: inherit; cursor: pointer; color: inherit; }
 .char-cell.locked::after { content: 'LOCKED'; position: absolute; bottom: 4px; font-size: 9px; letter-spacing: 0.2em; color: var(--muted); }
 .char-cell .mn-badge { top: 4px; left: 4px; right: auto; }
 .toggle-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-weight: 700; letter-spacing: 0.1em; }
+.opts-off { filter: brightness(0.38); pointer-events: none; }
 .toggle-row small { display: block; font-family: var(--font-jp); color: var(--muted); font-weight: 500; letter-spacing: 0; }
 
 /* ------------------------------------------------------------------ レア度 */

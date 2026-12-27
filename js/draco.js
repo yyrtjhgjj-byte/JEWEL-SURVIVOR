@@ -23,7 +23,8 @@ import { hurl, goneSky } from './draco-end.js';
 const R0 = 48;
 // 形態の境目（体力の割合）と、段の境目（第 1 形態は 4 等分。第 2 形態は LEFT：段の終わりに残っている割合。最後の段だけ 1.6 倍長い）
 const FORM = 0.6814;
-const LEFT = [3.6, 2.6, 1.6, 0].map((k) => k / 4.6), EDGE = [0.75, 0.5, 0.25, 0].map((k) => FORM + (1 - FORM) * k).concat(LEFT.map((k) => FORM * k));
+const LEFT = [3.6, 2.6, 1.6, 0].map((k) => k / 4.6);
+export const EDGE = [0.75, 0.5, 0.25, 0].map((k) => FORM + (1 - FORM) * k).concat(LEFT.map((k) => FORM * k));
 // 的（HP を本体と共有する見えない的）：頭 PARTS とその通り方 SOFT。腹と左右の前足 LIMBS（体のまんなかからの場所と半径）は胸と合わせて 1 つの体で、通り方は胸と同じ。上まで寄れば短い射程でも届く
 const PARTS = [0, 3, 6], SOFT = 0.35, AWAY = 5000, LIMBS = [[0, 66, 68], [-74, 124, 50], [74, 124, 50]];
 // 技の順番：[次の技までの秒数, 技]

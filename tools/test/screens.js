@@ -31,7 +31,8 @@ const MORE = [
   ['shop-sheet', then(js('ui', 'showShop', false), '.lrow')], ['ach-sheet', then(js('ui', 'showZukan', 'trophy'), '.arow')], ['gear-sheet', then(js('gear', 'showGear'), '#gwsum')], ['gear-help', js('ui', 'openHelp', 'accessory')],
   ['auction-after', `(async()=>{(await import('/js/atelier-ui.js')).showAtelier('auction');for(let i=0;i<2;i++){await new Promise((r)=>setTimeout(r,300));document.querySelector('#auc-pass')?.click();}})()`],
   ['biz-find', then(BIZ, '.bx-pin:not(.vip)')], ['biz-vip', then(BIZ, '.bx-pin.vip')], ['biz-partner', then(then(BIZ, '.bx-tabs [data-tab="mines"]'), '.bx-fac')],
-  ['stage-options', then(js('ui', 'showStageSelect'), '#stg-opt-btn')], ['artifact-pick', then(then(js('ui', 'showStageSelect'), '#stg-opt-btn'), '#artsel')],
+  ['stage-options', then(js('ui', 'showStageSelect'), '#stg-opt-btn')], ['stage-intended', then(`(async()=>{window.__save.intended=true;window.__save.intendedRec={wastes:{cleared:true,best:420}};(await import('/js/ui.js')).showStageSelect();setTimeout(()=>{window.__save.intended=false;},1500);})()`, '#stg-opt-btn')],
+  ['artifact-pick', then(then(js('ui', 'showStageSelect'), '#stg-opt-btn'), '#artsel')],
 ];
 // はじめて遊ぶ人の画面
 const FRESH = [['login', '0'], ['title', `document.querySelector('#lok')?.click()`], ['select', js('ui', 'showCharSelect')], ['stage', js('ui', 'showStageSelect')], ['hub-power', js('menu', 'showHub', 'power')], ['hub-jewel', js('menu', 'showHub', 'jewel')], ['hub-archive', js('menu', 'showHub', 'archive')]];
@@ -92,7 +93,8 @@ const probe = () => {
     if (!b.offsetParent || b.closest('#hud') || b.matches('.gw-slot')) continue;
     const br = box(b);
     for (const w = document.createTreeWalker(b, NodeFilter.SHOW_TEXT); w.nextNode();) {
-      if (!w.currentNode.data.trim()) continue;
+      // … で縮めてよい所は、縮めた先の字まで数えない
+      if (!w.currentNode.data.trim() || w.currentNode.parentElement.matches(ALLOW)) continue;
       rg.selectNodeContents(w.currentNode);
       if ([...rg.getClientRects()].some((r) => r.width && (r.top < br.top - 2 || r.bottom > br.bottom + 2 || r.left < br.left - 1 || r.right > br.right + 1))) { out.push(`ボタンから字が出る ${name(b)}`); break; }
     }

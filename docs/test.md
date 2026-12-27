@@ -53,7 +53,7 @@ node tools/check.js list            # 一覧（何を見るか・いつ回るか
 | `god` | 無敵 |
 | `build=ruby,amber:evo` | ウェポンを Lv8 で持つ（`:evo` で進化済み、`all` で枠いっぱい） |
 | `rush=ruby,opal/topaz/7` | BOSS モード（ウェポン／チャーム／始める位置） |
-| `stage=`・`heat=`・`endless`・`hyper`・`hurry`・`chaos`・`art=grail`・`cam=0.8` | ステージ・モード・秘宝・カメラ |
+| `stage=`・`heat=`・`endless`・`hyper`・`hurry`・`chaos`・`intended`・`art=grail`・`cam=0.8` | ステージ・モード・秘宝・カメラ |
 | `tips` | 照らす説明を出す（自動のテストでは、付けないと出ない） |
 
 `window.__game` でゲームを直に動かせる（`addWeapon(id)`・`modalQueue.push({ type: 'level' })`・`startFever()` など）。`window.__save` はセーブ。
