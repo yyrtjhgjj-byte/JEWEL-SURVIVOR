@@ -684,6 +684,7 @@ function sideNote(k, id) {
   const c = (save[k] || {})[id];
   return c && bestText(c) ? `<br>記録：${c.cleared ? 'クリア ・ ' : ''}${bestText(c)}` : '';
 }
+const intendedTag = (r) => (r.intended ? `　INTENDED${r.bossOnly ? '　ボスから開始' : ''}` : '');
 export function stageUnlocked(st) {
   return st.no === 1 || !!stageRec(STAGES[st.no - 2].id).cleared;
 }
@@ -963,7 +964,7 @@ export function showStageSelect() {
     const artNames = [save.artSel, upperLv('art2') > 0 ? save.artSel2 : null].filter(Boolean).map((id) => ARTIFACT_BY_ID[id]?.name).filter(Boolean);
     const chips = [];
     // INTENDED の間は、秘宝・HEAT・ほかのモードは使わない（選んだ内容は残る）
-    if (rec.cleared && save.intended) chips.push('<span class="sb-c on">INTENDED</span>');
+    if (rec.cleared && save.intended) chips.push('<span class="sb-c on">INTENDED</span>', ...(save.intendedBoss ? ['<span class="sb-c on">ボスから開始</span>'] : []));
     else if (artNames.length) chips.push(`<span class="sb-c art">${artNames.join('・')}</span>`);
     else if (arts.length) chips.push('<span class="sb-c muted">秘宝 なし</span>');
     if (rec.cleared && !save.intended) {
@@ -999,7 +1000,8 @@ export function showStageSelect() {
           ${maxHeat >= 10 ? `<div class="heat-q ${maxHeat >= 1000 ? 'wide' : ''} ${maxHeat >= 10000 ? 'w5' : ''}">${heatSteps(maxHeat).map((v) => `<button class="btn small" data-hq="${v}" ${(v < 0 ? h <= 0 : h >= maxHeat) ? 'disabled' : ''}>${v === HEAT_MAX ? `最大 ${maxHeat}` : v === -HEAT_MAX ? '0' : `${v < 0 ? '−' : '＋'}${Math.abs(v)}`}</button>`).join('')}</div>` : ''}
           ${MODES.filter(([k]) => rec.cleared && gateOpen(save, k) && modeFor(st, k)).map(([k, id, t]) => `<div class="toggle-row" style="margin-top:10px"><span>${k.toUpperCase()}<small>${t}</small></span><button class="switch ${save[k] ? 'on' : ''}" id="${id}"></button></div>`).join('')}
           ${rec.cleared && chaosOpen() ? `<div class="toggle-row" style="margin-top:10px"><span>CHAOS<small>全装備で開始<br>強化・宝箱・敵の強さ ×${CHAOS}${sideNote('chaosRec', sel)}</small></span><button class="switch ${save.chaos ? 'on' : ''}" id="ch"></button></div>` : ''}</div>
-          ${rec.cleared ? `<div class="toggle-row" style="margin-top:10px"><span>INTENDED<small>ステージごとに決まった強さで遊ぶ<br>上の設定は使えない${sideNote('intendedRec', sel)}</small></span><button class="switch ${save.intended ? 'on' : ''}" id="in"></button></div>` : ''}`);
+          ${rec.cleared ? `<div class="toggle-row" style="margin-top:10px"><span>INTENDED<small>ステージごとに決まった強さで遊ぶ<br>上の設定は使えない${sideNote('intendedRec', sel)}</small></span><button class="switch ${save.intended ? 'on' : ''}" id="in"></button></div>` : ''}
+          ${rec.cleared && save.intended ? `<div class="toggle-row" style="margin-top:10px"><span>ボスから開始<small>育った装備で、最終ボスとだけ戦う${((save.intendedRec || {})[sel] || {}).boss ? '<br>記録：クリア' : ''}</small></span><button class="switch ${save.intendedBoss ? 'on' : ''}" id="ib"></button></div>` : ''}`);
         const sync = () => { persist(); draw(); renderOpts(); };
         $('#hm', body).onclick = () => { hs[sel] = Math.max(0, h - 1); audio.tap(); sync(); };
         $('#hp', body).onclick = () => { hs[sel] = Math.min(maxHeat, h + 1); audio.tap(); sync(); };
@@ -1007,7 +1009,7 @@ export function showStageSelect() {
         artWire(sync, body);
         const en = $('#en', body);
         if (en) en.onclick = () => { save.endless = !save.endless; audio.tap(); sync(); };
-        for (const [id, k] of [['#hy', 'hyper'], ['#hu', 'hurry'], ['#ch', 'chaos'], ['#in', 'intended']]) {
+        for (const [id, k] of [['#hy', 'hyper'], ['#hu', 'hurry'], ['#ch', 'chaos'], ['#in', 'intended'], ['#ib', 'intendedBoss']]) {
           const b = $(id, body);
           if (b) b.onclick = () => { save[k] = !save[k]; audio.tap(); sync(); };
         }
@@ -1162,7 +1164,7 @@ export function showStageSelect() {
     save.selectedStage = STAGE_BY_ID[sel].tut || sel;
     persist();
     const rec = stageRec(sel);
-    app.startGame(save.selected, { stageId: sel, heat: Math.min((save.heatSels || {})[sel] ?? 0, heatTop(rec)), endless: !!rec.cleared && modeOn('endless') && modeFor(STAGE_BY_ID[sel], 'endless'), hyper: !!rec.cleared && modeOn('hyper'), hurry: !!rec.cleared && modeOn('hurry'), chaos: !!rec.cleared && chaosOpen() && !!save.chaos, intended: !!rec.cleared && !!save.intended, artifact: save.artSel || null, artifact2: upperLv('art2') ? save.artSel2 : null });
+    app.startGame(save.selected, { stageId: sel, heat: Math.min((save.heatSels || {})[sel] ?? 0, heatTop(rec)), endless: !!rec.cleared && modeOn('endless') && modeFor(STAGE_BY_ID[sel], 'endless'), hyper: !!rec.cleared && modeOn('hyper'), hurry: !!rec.cleared && modeOn('hurry'), chaos: !!rec.cleared && chaosOpen() && !!save.chaos, intended: !!rec.cleared && !!save.intended, bossOnly: !!save.intendedBoss, artifact: save.artSel || null, artifact2: upperLv('art2') ? save.artSel2 : null });
   };
 }
 
@@ -2243,14 +2245,14 @@ export function hud(g) {
   const lvKey = g.level + (g.autoOn ? 'a' : '');
   if (lvKey !== lastLv) { H.lv.innerHTML = `LV ${g.level}${g.autoOn ? '<span class="autotag">AUTO</span>' : ''}`; lastLv = lvKey; }
   if (g.stage.count && !g.rush) countHud(g);
-  else { const t = fmtTime(g.time); if (H.timer.textContent !== t) H.timer.textContent = t; }
+  else { const t = fmtTime(g.time - g.t0); if (H.timer.textContent !== t) H.timer.textContent = t; }
   if (g.rush) {
     // 周と、いま出ているボス（次のボスが出るまでは倒したボス）が 1 周の何体目か
     const n = g.rushOrder.length, c = g.rushCur ?? g.rushKills;
     // BOSS モードは LV を出さないので、オートコレクトの印はここに付ける
     const lt = `${Math.floor(c / n) + 1} 周目${n > 1 ? ` ・ ${(c % n) + 1} / ${n}` : ''}${g.autoOn ? '<span class="autotag">AUTO</span>' : ''}`;
     if (H.rushlap.innerHTML !== lt) H.rushlap.innerHTML = lt;
-  }
+  } else if (g.bossOnly && !g.stage.count && H.rushlap.textContent) H.rushlap.textContent = '';
   if (g.kills !== lastKills) { H.kills.textContent = fmt(g.kills); lastKills = g.kills; }
   if (g.coins !== lastCoins) {
     H.coins.textContent = fmt(g.coins);
@@ -2910,7 +2912,7 @@ export function pauseMenu(g, onResume, onQuit) {
         </div>
         ${elemSummary(g)}
         ${g.stats.overMight > 0.005 ? `<div class="hint">上限超過 → 攻撃力 +${Math.round(g.stats.overMight * 100)}%</div>` : ''}
-        <div class="hint">${fmtTime(g.time)} ／ ${fmt(g.kills)} KILLS${g.free ? '' : ` ／ ${fmt(g.coins)} COINS`}</div>
+        <div class="hint">${fmtTime(g.time - g.t0)} ／ ${fmt(g.kills)} KILLS${g.free ? '' : ` ／ ${fmt(g.coins)} COINS`}</div>
       </div>
       <button class="btn big primary" id="resume">RESUME</button>
       <div class="rbtns" style="margin:0">
@@ -2955,10 +2957,10 @@ export function resumePrompt(res, onResume, onSettle) {
       <div class="big-title prism-text">RESUME</div>
       <div class="sub-title">中断したランがあります</div>
       <div class="panel" style="min-width:260px">
-        <div class="rrow"><span>ステージ</span><b>${res.rush ? `BOSS ・ ${stageTag(st)}` : st.name}${res.heat ? `　HEAT ${res.heat}` : ''}${res.chaos ? '　CHAOS' : ''}${res.intended ? '　INTENDED' : ''}</b></div>
+        <div class="rrow"><span>ステージ</span><b>${res.rush ? `BOSS ・ ${stageTag(st)}` : st.name}${res.heat ? `　HEAT ${res.heat}` : ''}${res.chaos ? '　CHAOS' : ''}${intendedTag(res)}</b></div>
         <div class="rrow"><span>ジュエル</span><b>${GEMS[res.charId].jp}</b></div>
-        <div class="rrow"><span>経過時間</span><b>${fmtTime(r.time)}</b></div>
-        ${res.rush ? `<div class="rrow"><span>倒したボス</span><b>${res.rush.kills} 体</b></div>` : `<div class="rrow"><span>レベル</span><b>LV ${r.level}</b></div>`}
+        <div class="rrow"><span>経過時間</span><b>${fmtTime(res.bossOnly ? res.time : r.time)}</b></div>
+        ${res.bossOnly ? '' : res.rush ? `<div class="rrow"><span>倒したボス</span><b>${res.rush.kills} 体</b></div>` : `<div class="rrow"><span>レベル</span><b>LV ${r.level}</b></div>`}
       </div>
       ${lossNote(st, res.cleared, res.gear).replace('手に入れた', '精算すると、手に入れた')}
       <div class="rbtns">
@@ -3030,7 +3032,7 @@ export function results(res, cleared, extra) {
       <div class="rays"></div>
       <div class="result-head">
         ${res.rush ? '<div class="big-title prism-text">BOSS RUSH</div>' : cleared ? '<div class="big-title prism-text">STAGE CLEAR</div>' : '<div class="big-title lose">GAME OVER</div>'}
-        <div class="sub-title" style="margin-top:6px">${res.rush ? 'BOSS ・ ' : ''}${stageTag(STAGE_BY_ID[res.stageId])}　${STAGE_BY_ID[res.stageId].name}${res.heat ? `　HEAT ${res.heat}` : ''}${res.endless ? '　ENDLESS' : ''}${res.hyper ? '　HYPER' : ''}${res.hurry ? '　HURRY' : ''}${res.chaos ? '　CHAOS' : ''}${res.intended ? '　INTENDED' : ''}</div>
+        <div class="sub-title" style="margin-top:6px">${res.rush ? 'BOSS ・ ' : ''}${stageTag(STAGE_BY_ID[res.stageId])}　${STAGE_BY_ID[res.stageId].name}${res.heat ? `　HEAT ${res.heat}` : ''}${res.endless ? '　ENDLESS' : ''}${res.hyper ? '　HYPER' : ''}${res.hurry ? '　HURRY' : ''}${res.chaos ? '　CHAOS' : ''}${intendedTag(res)}</div>
         ${extra.sideBest ? `<div class="hint" style="margin-top:6px;color:#ffe39a">${extra.sideBest} の${STAGE_BY_ID[res.stageId].count ? '最速' : '最長'}記録を更新</div>` : ''}
         ${extra.heatOpen ? `<div class="hint" style="margin-top:6px;color:#ffe39a">HEAT ${extra.heatOpen} まで解放（最終ボス ${res.finalT.toFixed(1)} 秒）</div>` : ''}
         ${extra.firstClear ? `<div class="hint" style="margin-top:6px;color:#ffe39a">${firstGains(res.stageId, extra).map((t, i, a) => `<span class="nw">${t}${i < a.length - 1 ? ' ／' : ''}</span>`).join(' ')}</div>` : ''}
@@ -3060,7 +3062,7 @@ export function results(res, cleared, extra) {
     if (!res.rush) save.selectedStage = res.stageId;
     playUnlocks(go);
   };
-  $('#again', node).onclick = () => { audio.select(); leave(() => app.startGame(res.charId, { stageId: res.stageId, heat: res.heat, endless: res.endless, hyper: res.hyper, hurry: res.hurry, chaos: res.chaos, intended: res.intended, rush: res.rush ? { w: res.rush.w, p: res.rush.p, from: save.rushFromBest ? (save.bossRush || {})[res.stageId] || 0 : 0 } : null, artifact: save.artSel || null, artifact2: upperLv('art2') ? save.artSel2 : null })); };
+  $('#again', node).onclick = () => { audio.select(); leave(() => app.startGame(res.charId, { stageId: res.stageId, heat: res.heat, endless: res.endless, hyper: res.hyper, hurry: res.hurry, chaos: res.chaos, intended: res.intended, bossOnly: res.bossOnly, rush: res.rush ? { w: res.rush.w, p: res.rush.p, from: save.rushFromBest ? (save.bossRush || {})[res.stageId] || 0 : 0 } : null, artifact: save.artSel || null, artifact2: upperLv('art2') ? save.artSel2 : null })); };
   $('#stage', node).onclick = () => { audio.tap(); leave(() => app.toStageSelect(res)); };
   $('#home', node).onclick = () => { audio.tap(); leave(() => app.toTitle()); };
   const rowsEl = $('#rows', node);
@@ -3069,13 +3071,13 @@ export function results(res, cleared, extra) {
     ...(res.rush ? [['倒したボス', `${res.rush.kills} 体（${res.rush.laps} 周）`, extra.rushBest]] : []),
     ...(res.rush && res.rush.from ? [['開始', `${res.rush.from + 1} 体目から`]] : []),
     ...(res.rush && res.rush.skip ? [['飛び級', `${res.rush.skip} 周`]] : []),
-    [STAGE_BY_ID[res.stageId].count && cleared ? 'クリアタイム' : '生存時間', fmtTime(res.time), extra.newBest.time],
+    [(STAGE_BY_ID[res.stageId].count || res.bossOnly) && cleared ? 'クリアタイム' : '生存時間', fmtTime(res.time), extra.newBest.time],
     ...(res.boxes !== undefined ? [['金の宝箱', `${res.boxes} 個`, false]] : []),
     ['撃破数', fmt(res.kills), extra.newBest.kills],
-    ...(res.rush ? [] : [['レベル', 'LV ' + res.level, extra.newBest.level]]),
+    ...(res.rush || res.bossOnly ? [] : [['レベル', 'LV ' + res.level, extra.newBest.level]]),
     ['総ダメージ', fmt(res.damage), extra.newBest.damage],
     ['最大コンボ', fmt(res.maxCombo), false],
-    ...(res.rush ? [] : [['フィーバー', String(res.fevers), false]]),
+    ...(res.rush || res.bossOnly ? [] : [['フィーバー', String(res.fevers), false]]),
   ];
   rows.forEach(([k, v, nb]) => rowsEl.appendChild(el(`<div class="rrow"><span>${k}</span><b>${v}${nb ? '<span class="new">NEW RECORD</span>' : ''}</b></div>`)));
   const dmgEl = $('#dmg', node);

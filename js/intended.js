@@ -1,5 +1,5 @@
 // INTENDED：自機をステージごとの「ふつうの育ち」に固定し、ボスの技をひと通り見られる速さで戦うモード（育ちの表・ステージごとの攻撃力・ボスの体力の減り方）
-import { SHOP } from './data.js';
+import { SHOP, WEAPONS, WEAPON_IDS, WEAPON_MAX, MAX_WEAPONS, MAX_CHARMS, PHILOS } from './data.js';
 import { MASTERY_BONUS } from './atelier.js';
 import { BEAST_FIRST } from './beasts.js';
 import { FORM2 } from './ouroboros.js';
@@ -28,6 +28,23 @@ export function intendedPlan(no, save) {
   return P;
 }
 export const INTENDED_REVIVES = 1;
+
+// ---- ボスから開始（bossOnly）：最終ボスが出る少し前から、そこまで育った装備で始める。雑魚・経験値・フィーバーはなし（地形と仕掛け・クリスタルはそのまま）
+export const bossStart = (st) => st.events.find((e) => e.type === 'boss' && e.enemy === st.finalBoss).t - (st.count ? 1.5 : 4);
+// 育ち：章ごとの [レベル, チャームのレベル, ウェポン 1 つのリミットブレイクの数]。INTENDED のランで最終ボスが出たときと、同じくらいの強さにする
+const RIPE = { 1: [36, 3, 0], 2: [36, 4, 0], 3: [39, 4, 1], 4: [39, 5, 3], 5: [63, 5, 9] };
+// 一緒に持つウェポンの候補（進化に使うチャームが、ボス戦でも役に立つもの）と、空いた枠に入れるチャーム
+const TEAM = ['ruby', 'sapphire', 'garnet', 'labradorite', 'diamond', 'opal', 'emerald', 'rhodochrosite', 'aquamarine', 'alexandrite', 'moonstone', 'obsidian', 'amethyst'], SPARE = ['topaz', 'iolite', 'jasper', 'milkyquartz', 'granite', 'coral'];
+// ジュエルのウェポン main から、持つものを決める。同じジュエルなら、いつも同じ（RETRY しても変わらない）
+export function ripeGear(st, main) {
+  const [level, plv, lb] = RIPE[st.chapter], w = [main], p = [], need = (id) => WEAPONS[id].evo.with, from = Math.max(0, WEAPON_IDS.indexOf(main));
+  if (main !== PHILOS.id) {
+    p.push(need(main));
+    for (let i = 0; w.length < MAX_WEAPONS && i < TEAM.length; i++) { const id = TEAM[(from * 3 + i * 4) % TEAM.length]; if (!w.includes(id) && !p.includes(need(id))) { w.push(id); p.push(need(id)); } }
+  }
+  for (const id of SPARE) if (p.length < MAX_CHARMS && !p.includes(id)) p.push(id);
+  return { level, w: w.map((id) => ({ id, lv: WEAPON_MAX, evo: true, lb })), p: p.map((id) => ({ id, lv: plv })) };
+}
 
 // 敵の攻撃力の倍率（ステージの id → 倍率。省くと 1）。自動プレイ（mid）で倒れる回数が、1 ランに 1 回前後になるように合わせる（INTENDED=1 node tools/measure/stages.js）。
 // distillatio・coagulatio は、自動プレイが避けるのが下手な弾と輪で何度も倒れるので、1 回になるまでは下げない

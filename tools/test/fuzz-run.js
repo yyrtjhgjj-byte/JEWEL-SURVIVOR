@@ -1,7 +1,7 @@
 // でたらめなラン：ステージ × モードを自動プレイで回し、例外・数でない値・途中保存 → 再開の食い違いを拾う
 //@ manual: 1 時間（ruby:wastes のように 1 つずつなら 20 秒）
 // 使い方：PAR=4 node tools/test/fuzz-run.js ruby:wastes opal:void:chaos,heat20 garnet:finale1:rush …（省くと、全ステージとモードをひととおり）
-//   指定は "ジュエル:ステージ:旗"。旗：intended・chaos・hyper・hurry・endless・heatN・nogod（無敵なし）・notrip（再開しない）・
+//   指定は "ジュエル:ステージ:旗"。旗：intended・bossonly（intended と一緒に）・chaos・hyper・hurry・endless・heatN・nogod（無敵なし）・notrip（再開しない）・
 //   build（進化済みの武器 4 つ）・tN（開始時刻）・long／xlong（ENDLESS を長く）・rush（BOSS モード）・fromN（CHECKPOINT）
 const { here, hear, launch, pool } = require('../lib.js');
 const BASE = here();
@@ -9,7 +9,7 @@ const par = +(process.env.PAR || 4);
 const specOf = (a) => { const [char, stage, flags = ''] = a.split(':'); return { char, stage, flags: flags.split(',').filter(Boolean), tag: a }; };
 // 省いたとき：全ステージを、ジュエルとモードを順に変えながら
 const whole = async () => {
-  const { STAGES, FINALE_STAGES } = await import('../../js/stages.js'), { CHAR_IDS } = await import('../../js/data.js'), F = ['', 'chaos', 'hyper,heat20', 'hurry', 'endless,build', 'nogod', 'chaos,heat20,nogod', 'intended', 'intended,nogod'];
+  const { STAGES, FINALE_STAGES } = await import('../../js/stages.js'), { CHAR_IDS } = await import('../../js/data.js'), F = ['', 'chaos', 'hyper,heat20', 'hurry', 'endless,build', 'nogod', 'chaos,heat20,nogod', 'intended', 'intended,nogod', 'intended,bossonly', 'intended,bossonly,nogod'];
   return [...STAGES.map((s, i) => `${CHAR_IDS[i % CHAR_IDS.length]}:${s.id}:${F[i % F.length]}`), ...[...STAGES.filter((s) => s.no % 5 === 0), ...FINALE_STAGES].map((s, i) => `${CHAR_IDS[(i * 3) % CHAR_IDS.length]}:${s.id}:rush`)];
 };
 
@@ -26,7 +26,7 @@ async function runOne(browser, spec) {
   const t0p = f.find((x) => /^t\d+$/.test(x));
   let q = `auto=${spec.char}&bot&norender&stage=${spec.stage}&heat=${heat}`;
   if (!f.includes('nogod')) q += '&god';
-  for (const k of ['chaos', 'hyper', 'hurry', 'endless', 'intended']) if (f.includes(k)) q += '&' + k;
+  for (const k of ['chaos', 'hyper', 'hurry', 'endless', 'intended', 'bossonly']) if (f.includes(k)) q += '&' + k;
   if (f.includes('rush')) q += `&rush=${spec.char},opal,diamond,garnet/topaz,jasper,nephrite,coral,iolite,citrine/${(f.find((x) => /^from\d+$/.test(x)) || 'from0').slice(4)}`;
   if (t0p) q += '&t=' + t0p.slice(1);
   if (f.includes('build')) q += `&build=${spec.char},opal,diamond,garnet:evo`;
@@ -84,7 +84,7 @@ async function runOne(browser, spec) {
             const sig = (x) => JSON.stringify({ lv: x.level, w: x.weapons.map((w) => [w.id, w.level, !!w.evolved, w.lbN || 0]), p: x.passives.map((p) => [p.id, p.level, p.lbN || 0]), coins: x.coins, kills: x.kills, rev: x.revives, arts: [...x.arts], boss: x.boss && x.boss.alive ? (x.boss.type === 'piper' ? 'azathoth' : x.boss.type) : null, rk: x.rushKills, auto: x.autoPick });
             const before = sig(g), est0 = g.estPower(), mh0 = g.player.maxHp;
             const { getApp } = await import('/js/ui.js');
-            getApp().startGame(res.charId, { stageId: res.stageId, heat: res.heat || 0, endless: !!res.endless, hyper: !!res.hyper, hurry: !!res.hurry, chaos: !!res.chaos, intended: !!res.intended, rush: res.rush ? { w: res.rush.w, p: res.rush.p } : null, resume: res.resume });
+            getApp().startGame(res.charId, { stageId: res.stageId, heat: res.heat || 0, endless: !!res.endless, hyper: !!res.hyper, hurry: !!res.hurry, chaos: !!res.chaos, intended: !!res.intended, bossOnly: !!res.bossOnly, rush: res.rush ? { w: res.rush.w, p: res.rush.p } : null, resume: res.resume });
             const g2 = window.__game;
             window.__hook();
             const after = sig(g2);
@@ -93,7 +93,7 @@ async function runOne(browser, spec) {
             if (Math.abs(g2.time - res.resume.time) > 0.01) d.push(`time ${res.resume.time} -> ${g2.time}`);
             if (Math.abs(g2.estPower() - est0) / Math.max(1, est0) > 0.02) d.push(`estPower ${est0.toFixed(0)} -> ${g2.estPower().toFixed(0)}`);
             if (Math.abs(g2.player.maxHp - mh0) > 0.5) d.push(`maxHp ${mh0} -> ${g2.player.maxHp}`);
-            for (const k of ['hyper', 'hurry', 'chaos', 'endless', 'heat', 'intended']) if (g2[k] !== g[k]) d.push(`${k} ${g[k]} -> ${g2[k]}`);
+            for (const k of ['hyper', 'hurry', 'chaos', 'endless', 'heat', 'intended', 'bossOnly']) if (g2[k] !== g[k]) d.push(`${k} ${g[k]} -> ${g2[k]}`);
             F.tripLog.push(`t=${g.time.toFixed(0)} ${d.length ? 'DIFF ' + d.join(' ; ') : 'ok'}`);
           } catch (e) { F.tripLog.push(`t=${g.time.toFixed(0)} THROW ` + String(e && e.stack || e).split('\n').slice(0, 3).join(' | ')); }
         }

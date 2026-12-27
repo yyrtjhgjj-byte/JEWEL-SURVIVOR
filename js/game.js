@@ -17,7 +17,7 @@ import { rollGear, gearLevel, gearCap, gearTotal, gearApply, wornOf } from './ge
 import { ARTIFACT_BY_ID, ARTIFACT_MAX, unlockedArtifacts } from './artifacts.js';
 import { FX } from './fx.js';
 import { rankCoinMul } from './rank.js';
-import { intendedPlan, intendedRun, paced, INTENDED_REVIVES } from './intended.js';
+import { bossStart, intendedPlan, intendedRun, paced, ripeGear, INTENDED_REVIVES } from './intended.js';
 const CAM_SCALE = +new URLSearchParams(location.search).get('cam') || 1; // 試し用：?cam=0.8
 import { ELEMENTS, recalcElements, procElement, elementVs, tickElements, elementMove, blindDt, touchMul, onElementHit, onElementKill, updateElements, earthGuard, earthBreak } from './elements.js';
 import { LOGIC, weaponStats, stoneMul, drawArea, bodyOf, oneLimb } from './weapons.js';
@@ -244,6 +244,7 @@ export class Game {
     this.hurry = !!opts.hurry; // ステージの時計が 2 倍速で進む
     this.chaos = !!opts.chaos && !opts.rush && !opts.train; // CHAOS（全ステージクリアで解放）
     this.intended = !!opts.intended; // INTENDED（intended.js）：自機の強さを固定し、ブレイクなし
+    this.bossOnly = this.intended && !!opts.bossOnly; // INTENDED の「ボスから開始」：育った装備で、最終ボスとだけ戦う
     this.banished = new Set(); // バニッシュした武器・チャーム（このランでは候補に出ない）
     this.spent = new Set(); // 身代わりに砕けたマラカイト（このランでは候補に出ない）
     // 秘宝
@@ -306,7 +307,8 @@ export class Game {
     this.weapons = [];
     this.passives = [];
     this.input = { x: 0, y: 0 };
-    this.time = opts.startTime || 0;
+    this.t0 = this.bossOnly ? bossStart(this.stage) : 0; // 始まりの時刻（遊んだ時間は、ここから数える）
+    this.time = opts.startTime || this.t0;
     this.clock = this.time; // 実際に進んだ秒数の時計。time は画面の時計で、HURRY では 2 倍で進む。当たりの間隔・攻撃の見張り・蛇行・見た目の動きはこちらで数える
     this.hurt = 0; // 受けたダメージの合計（アーマーなどで減らした後。実績「かすり傷」）
     this.state = 'play';
@@ -374,6 +376,11 @@ export class Game {
       for (const id of (this.rush.p || []).slice(0, MAX_CHARMS)) if (PASSIVES[id] && !this.getPassive(id)) this.addPassive(id);
       this.player.hp = this.stats.maxHp;
     } else if (this.train) this.trainSetup();
+    else if (this.bossOnly) {
+      const R = ripeGear(this.stage, this.startWeapon);
+      this.equip(R);
+      this.level = R.level;
+    }
     else if (this.chaos) {
       // CHAOS：ジュエルのウェポンを先頭に、全ウェポン・全チャームを Lv1 で持つ
       this.addWeapon(this.startWeapon);
@@ -390,7 +397,7 @@ export class Game {
     if (this.stats.art2 && opts.artifact2 && ARTIFACT_BY_ID[opts.artifact2]) this.addArtifact(opts.artifact2, true);
     // 上位工房「初期強化」：開始時のレベルアップ
     // （BOSS モードでは石を宝箱でしか強化しないので、なし）
-    if (!this.rush && !this.train) for (let i = 0; i < this.stats.startLv; i++) { this.level++; this.pendingLevels++; this.modalQueue.push({ type: 'level' }); }
+    if (!this.rush && !this.train && !this.bossOnly) for (let i = 0; i < this.stats.startLv; i++) { this.level++; this.pendingLevels++; this.modalQueue.push({ type: 'level' }); }
     this.xpNext = xpFor(this.level);
     if (opts.build) this.debugBuild(opts.build);
     this.resize();
@@ -862,9 +869,10 @@ export class Game {
     // イベント
     const EV = this.stage.events;
     while (this.eventIdx < EV.length && EV[this.eventIdx].t <= t) {
-      this.runEvent(EV[this.eventIdx]);
-      this.eventIdx++;
+      const ev = EV[this.eventIdx++];
+      if (!this.bossOnly || ev.enemy === this.stage.finalBoss) this.runEvent(ev);
     }
+    if (this.bossOnly) { this.crystals(dt); return; }
     // エンドレス
     if (this.endless && t > this.stageTime + 5) {
       const late = this.stage.waves[this.stage.waves.length - 2][1];
@@ -913,17 +921,17 @@ export class Game {
       this.spawnEnemy(pick(types), x, y);
       alive++;
     }
-    // クリスタル
+    this.crystals(dt);
+  }
+  // クリスタル：ときどき 1 つ出す（3 つまで）
+  crystals(dt) {
     this.propT -= dt;
-    if (this.propT <= 0) {
-      this.propT = 14;
-      const props = this.enemies.filter((e) => e.alive && e.prop).length;
-      if (props < 3) {
-        const a = rand(TAU), d = rand(this.viewR * 0.5, this.viewR * 0.95);
-        const cx = this.player.x + Math.cos(a) * d, cy = this.player.y + Math.sin(a) * d;
-        if (!this.hazards.blocks(cx, cy)) this.spawnEnemy('crystal', cx, cy);
-      }
-    }
+    if (this.propT > 0) return;
+    this.propT = 14;
+    if (this.enemies.filter((e) => e.alive && e.prop).length >= 3) return;
+    const a = rand(TAU), d = rand(this.viewR * 0.5, this.viewR * 0.95);
+    const cx = this.player.x + Math.cos(a) * d, cy = this.player.y + Math.sin(a) * d;
+    if (!this.hazards.blocks(cx, cy)) this.spawnEnemy('crystal', cx, cy);
   }
 
   // BOSS モード：ボスがいなくなってから RUSH_GAP 秒後に、次のボスを出す
@@ -970,10 +978,14 @@ export class Game {
   // BOSS モードを最高記録の続きから始める：倒した数を from にして、その数だけ BOSS TREASURE をまとめて開ける
   // （中のコインはなし）。開けた結果は、まとめの画面（rushWarp）で 1 回だけ見せる
   // ---------------------------------------------------------------- トレーニング
-  // 選んだ武器・チャームを、選んだレベル・進化・リミットブレイクで持つ。
-  // 武器のリミットブレイクの中身はふつうと同じ抽選だが、同じ設定なら毎回同じになるよう、決まった乱数で選ぶ
   trainSetup() {
-    const c = this.train;
+    this.equip(this.train);
+    this.god = true;
+    this.trainReset();
+  }
+  // c の武器・チャームを、決めたレベル・進化・リミットブレイクで持つ（トレーニングと、INTENDED の「ボスから開始」）。
+  // 武器のリミットブレイクの中身はふつうと同じ抽選だが、同じ設定なら毎回同じになるよう、決まった乱数で選ぶ
+  equip(c) {
     // CHAOS は枠の上限なし
     const mw = c.chaos ? Infinity : MAX_WEAPONS, mp = c.chaos ? Infinity : MAX_CHARMS;
     for (const it of (c.p || []).slice(0, mp)) {
@@ -1008,8 +1020,6 @@ export class Game {
     }
     this.computeStats();
     this.player.hp = this.stats.maxHp;
-    this.god = true;
-    this.trainReset();
   }
   // 数値をリセットし、的も最初から（木人は HP 満タン・ブレイクも最初から）
   trainReset() {
@@ -2052,7 +2062,7 @@ export class Game {
     this.comboT = 1.5;
     if (this.combo > this.maxCombo) this.maxCombo = this.combo;
     // BOSS モードにフィーバーはない
-    if (this.feverT <= 0 && !this.rush && !this.train && !this.won()) {
+    if (this.feverT <= 0 && !this.rush && !this.train && !this.bossOnly && !this.won()) {
       this.feverGauge += e.boss ? 60 : e.elite ? 15 : 1;
       if (this.feverGauge >= this.feverNeed) this.startFever();
     }
@@ -2425,7 +2435,7 @@ export class Game {
 
   // ---------------------------------------------------------------- アイテム
   dropXp(x, y, v) {
-    if (this.rush || this.train) return; // BOSS モードとトレーニングは経験値なし（石は宝箱でだけ強化する）
+    if (this.rush || this.train || this.bossOnly) return; // BOSS モード・トレーニング・ボスから開始は経験値なし（石は宝箱でだけ強化する）
     // おおすぎたら まとめる
     if (this.pickups.length > 380) {
       let best = null, bd = Infinity;
@@ -2970,8 +2980,8 @@ export class Game {
   results() {
     return {
       // カウントダウンのステージの時間は、実際にかかった秒数（倒したらその時刻）
-      time: this.stage.count ? this.wonAt || this.clock : this.time, ...(this.stage.count && !this.rush ? { boxes: this.hazards.s.opens } : {}), kills: this.kills, level: this.level, coins: this.coins + this.clearCoins, damage: this.totalDmg,
-      roughGot: { ...this.roughGot }, gear: this.gearGot.map((x) => ({ ...x })), gearWin: this.gearWin, hyper: this.hyper, hurry: this.hurry, chaos: this.chaos, intended: this.intended, arts: [...this.arts], healed: this.healedTotal, moved: this.moved, maxCombo: this.maxCombo, fevers: this.fevers, evolved: this.evolvedCount, bosses: this.bosses,
+      time: (this.stage.count ? this.wonAt || this.clock : this.time) - this.t0, ...(this.stage.count && !this.rush ? { boxes: this.hazards.s.opens } : {}), kills: this.kills, level: this.level, coins: this.coins + this.clearCoins, damage: this.totalDmg,
+      roughGot: { ...this.roughGot }, gear: this.gearGot.map((x) => ({ ...x })), gearWin: this.gearWin, hyper: this.hyper, hurry: this.hurry, chaos: this.chaos, intended: this.intended, bossOnly: this.bossOnly, arts: [...this.arts], healed: this.healedTotal, moved: this.moved, maxCombo: this.maxCombo, fevers: this.fevers, evolved: this.evolvedCount, bosses: this.bosses,
       miracles: this.miracles, weaponCount: this.weapons.length, cleared: this.cleared, dmgBy: { ...this.dmgBy },
       weapons: this.weapons.map((w) => ({ id: w.id, level: w.level, evolved: w.evolved })),
       passives: this.passives.map((p) => ({ id: p.id, level: p.level })),
