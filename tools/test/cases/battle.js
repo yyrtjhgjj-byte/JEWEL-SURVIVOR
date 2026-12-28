@@ -313,7 +313,7 @@ module.exports = ({ page, say }) => {
       const w = go({ stageId: 'wastes' }), out = { ほかのステージ: `${w.stgMode},${w.weapons.length}` };
       let g = go(), needle = 0, seek = 0, trip = false;
       out.装備 = [g.weapons.length, g.passives.length, g.hpEaten].join();
-      for (let i = 1; i < 60 * 600 && !g.cleared; i++) {
+      for (let i = 1; i < 60 * 1300 && !g.cleared; i++) {
         g.modalQueue.length = 0; g.state = 'play';
         const e = g.boss, D = g.duel;
         // ずっと左の端にいる（針は当たらない）
@@ -328,7 +328,7 @@ module.exports = ({ page, say }) => {
       for (let k = 0; k < 60 && !s.intendedRec.patmos; k++) { await rest(200); for (let q = 0; q < 30; q++) g.update(1 / 60); }
       return { ...out, 針: needle, 四角: seek, 倒した: g.cleared, 秒: Math.round(g.results().time), 記録: JSON.stringify(s.intendedRec.patmos) };
     });
-    say(r.ほかのステージ === 'false,1' && r.装備 === '0,0,0' && r.針 > 8 && r.四角 > 6 && r.再開 && r.倒した && r.秒 > 150 && r.秒 < 480 && r.記録 === '{"stg":true}', 'STG 風モード', r);
+    say(r.ほかのステージ === 'false,1' && r.装備 === '0,0,0' && r.針 > 8 && r.四角 > 6 && r.再開 && r.倒した && r.秒 > 400 && r.秒 < 1100 && r.記録 === '{"stg":true}', 'STG 風モード', r);
     await p.context().close();
   };
 

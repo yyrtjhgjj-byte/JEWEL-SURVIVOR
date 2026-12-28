@@ -17,7 +17,7 @@ import { rollGear, gearLevel, gearCap, gearTotal, gearApply, wornOf } from './ge
 import { ARTIFACT_BY_ID, ARTIFACT_MAX, unlockedArtifacts } from './artifacts.js';
 import { FX } from './fx.js';
 import { rankCoinMul } from './rank.js';
-import { bossStart, intendedPlan, intendedRun, paced, ripeGear, INTENDED_REVIVES, STG_HP } from './intended.js';
+import { bossStart, intendedPlan, intendedRun, paced, ripeGear, INTENDED_REVIVES, STG_FOE, STG_HP } from './intended.js';
 const CAM_SCALE = +new URLSearchParams(location.search).get('cam') || 1; // 試し用：?cam=0.8
 import { ELEMENTS, recalcElements, procElement, elementVs, tickElements, elementMove, blindDt, touchMul, onElementHit, onElementKill, updateElements, earthGuard, earthBreak } from './elements.js';
 import { LOGIC, weaponStats, stoneMul, drawArea, bodyOf, oneLimb } from './weapons.js';
@@ -247,6 +247,7 @@ export class Game {
     this.intended = !!opts.intended; // INTENDED（intended.js）：自機の強さを固定し、ブレイクなし
     this.bossOnly = this.intended && !!opts.bossOnly; // INTENDED の「ボスから開始」：育った装備で、最終ボスとだけ戦う
     this.stgMode = this.bossOnly && !!opts.stgMode; // さらに「STG 風モード」：ウェポンとチャームの代わりに、針と四角弾を撃つ（draco-stg.js の stepShots）
+    this.foeHp = this.stgMode ? STG_FOE : 1;
     this.banished = new Set(); // バニッシュした武器・チャーム（このランでは候補に出ない）
     this.spent = new Set(); // 身代わりに砕けたマラカイト（このランでは候補に出ない）
     // 秘宝
@@ -522,7 +523,7 @@ export class Game {
   bossHp(type, st, mul) {
     // 予定表にないボス（ボスが呼ぶ仲間）は、最終ボスとの HP の比で決める
     const of = (B) => (B[type] || ENEMIES[type].hp * B[st.finalBoss] / ENEMIES[st.finalBoss].hp) * mul;
-    return this.run ? of(this.run.boss) * this.adapt() * (this.chaos ? CHAOS_BOSS : 1) : of(st.run.rush) * (this.rush ? RUSH_WARM[this.rushKills * this.rushUnit] || 1 : 1);
+    return this.run ? of(this.run.boss) * this.adapt() * (this.chaos ? CHAOS_BOSS : 1) * this.foeHp : of(st.run.rush) * (this.rush ? RUSH_WARM[this.rushKills * this.rushUnit] || 1 : 1);
   }
 
   // 自機の火力の目安（武器 1 つの群れへの DPS の目安：Lv1 約 300、Lv4 約 700、Lv8 約 6500、進化後 約 20000。tools/measure/weapons.js の計測とほぼ同じ桁）
@@ -1898,7 +1899,7 @@ export class Game {
     dmg = Math.max(1, Math.round(dmg));
     const hp0 = e.hp;
     // INTENDED のボスは、早く削るほど体力の減り方がゆるやかになる（決まった量を削る仕掛けの分は、そのまま。pace なら、その分も）
-    const take = this.intended && e.boss && (!fixed || o.pace) ? paced(e, dmg, e.type === this.stage.finalBoss) : dmg;
+    const take = this.intended && e.boss && (!fixed || o.pace) ? paced(e, dmg, e.type === this.stage.finalBoss, this.foeHp) : dmg;
     let dealt = Math.min(take, hp0);
     if (e.boss && !e.hitOn) { e.hitOn = true; e.openT = e.openT || 0; }
     // 飛び級の計算（paceOf）のために、余った分も入れて数える
@@ -1971,8 +1972,8 @@ export class Game {
       } else if (crit) {
         this.fx.text(at.x, at.y - at.r, dmg, { size: 22, color: '#ffd23d', stroke: 'rgba(70,20,0,0.85)', life: 0.7, crit: true });
         audio.crit();
-      } else {
-        // 通常ヒットは敵ごとにまとめて表示（数字の洪水を防ぐ）
+      } else if (!this.stgMode) {
+        // 通常ヒットは敵ごとにまとめて表示（数字の洪水を防ぐ）。STG 風モードでは出さない（◆）
         e.dmgAcc = (e.dmgAcc || 0) + dmg;
         if (this.clock - (e.dmgShowT || -1) > 0.3 || e.hp <= 0) {
           this.fx.text(at.x, at.y - at.r, e.dmgAcc, at.weak ? { size: 20, color: '#ffd24a', life: 0.6 } : { size: 15, color: e.thick < 0.8 ? '#9a9cb0' : '#ece8ff', life: 0.55 });

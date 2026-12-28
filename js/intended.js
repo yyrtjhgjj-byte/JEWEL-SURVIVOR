@@ -33,6 +33,8 @@ export const INTENDED_REVIVES = 1;
 export const bossStart = (st) => st.events.find((e) => e.type === 'boss' && e.enemy === st.finalBoss).t - (st.count ? 1.5 : 4);
 // 「STG 風モード」の最大 HP の倍率：ウェポンの回復もチャームも無い分。弾が激しいので、自動プレイで倒れる回数が 1 回より少し少なくなるように合わせる（INTENDED=1 BOSS=1 STG=1 node tools/measure/stages.js 30 16）
 export const STG_HP = 4.2;
+// 「STG 風モード」の竜の体力の倍率 ◆。針と四角弾は最大 HP の割合で削るので、削る量と、段ごとの長さ（PACE）も合わせて伸ばす（倒すのにかかる時間が、そのまま 2 倍になる）
+export const STG_FOE = 2;
 // 育ち：章ごとの [レベル, チャームのレベル, ウェポン 1 つのリミットブレイクの数]。INTENDED のランで最終ボスが出たときと、同じくらいの強さにする
 const RIPE = { 1: [36, 3, 0], 2: [36, 4, 0], 3: [39, 4, 1], 4: [39, 5, 3], 5: [63, 5, 9] };
 // 持つものは、始めるたびに全部くじで決める。賢者の石は石 1 つだけ。経験値の入らないボス戦で何も起きないチャーム（成長）は入れない
@@ -69,12 +71,12 @@ const PACE = {
 const LAST = even(34, 28), MID = [[0, 18]];
 const SOFT = 14;
 // 段の中で、予定より早く削った分（1 段の割合）を ahead とすると、その先は 1/e^(SOFT × ahead) の速さで減る。大きな 1 発でも同じになるように、積分した形で出す。
-// 段の始まりの時刻 e.paceT0 は、段が変わったときと、途中保存から戻ったときに、今の体力から決め直す
-export function paced(e, dmg, last) {
+// slow：秒数を何倍にするか。段の始まりの時刻 e.paceT0 は、段が変わったときと、途中保存から戻ったときに、今の体力から決め直す
+export function paced(e, dmg, last, slow = 1) {
   const P = PACE[e.ai] || (last ? LAST : MID), x = e.hp / e.maxHp;
   let k = 0;
   while (k < P.length - 1 && x <= P[k][0] + 1e-6) k++;
-  const [end, sec] = P[k], top = k ? P[k - 1][0] : 1, span = (top - end) * e.maxHp, lost = (top - x) * e.maxHp, now = e.openT || 0;
+  const [end, s0] = P[k], sec = s0 * slow, top = k ? P[k - 1][0] : 1, span = (top - end) * e.maxHp, lost = (top - x) * e.maxHp, now = e.openT || 0;
   if (e.paceK !== k) { e.paceK = k; e.paceT0 = now - (lost / span) * sec; }
   const plan = Math.min(1, (now - e.paceT0) / sec) * span, free = Math.max(0, plan - lost);
   if (dmg <= free) return dmg;
