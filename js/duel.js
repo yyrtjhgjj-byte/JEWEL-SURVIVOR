@@ -473,7 +473,9 @@ export function drawScene(g, ctx, CW, CH, dpr) {
 // mode：roam（構えて火の玉を撃つ）・breath（火の息）・rain（火の雨）・charge（突進。壁まで走り抜ける）・air（空へ上がり、影の止まった所に落ちる）・fly（横切りながら火を落とし、囲いの奥へ戻る）
 const MOVES = ['breath', 'charge', 'rain', 'air', 'breath', 'fly'];
 const CHARGE_W = 116;
-const AIR_T = 1.7, UP = 0.35, FLY_W = 108, BREATH = 500, FAN = 0.36, SLAM = 116;
+const AIR_T = 1.7, UP = 0.35, FLY_W = 108, SLAM = 116;
+// 火の息：R 届く長さ、fan 扇の半分の角度、aim 狙いが自機を追う秒数、T 火が出るまでの秒数（aim のあとは狙いが止まる。扇のまんなかにいても、ふつうの足の速さで外へ出られる長さ）、turn 吐きながら追う強さ（後半）
+const BREATH = { R: 430, fan: 0.28, aim: 0.45, T: 1.35, turn: [0.22, 0.3] };
 // 口の位置（絵は左向き。faceTo が -1 なら右を向いている）
 const mouth = (e) => [e.x - 1.75 * e.r * (e.faceTo || 1), e.y - 0.95 * e.r];
 DRAGON.gehenna = { glow: '#ff8a3d', floor: ['196,112,36', '120,44,10'], wall: ['#ff5a1f', '#ffc04a', '#ffdf9a'], mouth };
@@ -575,20 +577,20 @@ AI.gehenna = (g, e, dt, dist, mv) => {
   }
   e.air = false; e.asleep = false;
   if (n.mode === 'breath') {
-    // 火の息：扇の予告 → 吐き続ける
+    // 火の息：扇の予告（狙いが追う → 止まる）→ 吐き続ける
     e.holdFace = true;
     const [mx, my] = mouth(e), to = Math.atan2(p.y - my, p.x - mx);
     n.mx = mx; n.my = my;
-    if (n.t < 0.85) { n.a += Math.max(-1, Math.min(1, turn(to, n.a))) * dt * 1.2; return; }
-    n.a += turn(to, n.a) * dt * (mad ? 0.62 : 0.5);
+    if (n.t < BREATH.T) { if (n.t < BREATH.aim) n.a += Math.max(-1, Math.min(1, turn(to, n.a))) * dt * 1.2; return; }
+    n.a += turn(to, n.a) * dt * BREATH.turn[mad ? 1 : 0];
     for (let i = 0; i < 7; i++) {
-      const a = n.a + rand(-FAN, FAN) * 0.9, v = rand(760, 1260);
+      const a = n.a + rand(-BREATH.fan, BREATH.fan) * 0.9, v = rand(660, 1080);
       g.fx.add(mx, my, Math.cos(a) * v, Math.sin(a) * v, rand(0.44, 0.62), rand(20, 48), pick(['#ff5a1f', '#ff8a3d', '#ffd23d']), 'dot', { drag: 0.985 });
     }
     n.snd = (n.snd || 0) - dt;
     if (n.snd <= 0) { n.snd = 0.22; audio.whoosh(); g.fx.shake(3); }
-    if (Math.hypot(p.x - mx, p.y - my) < BREATH + p.r && Math.abs(turn(to, n.a)) < FAN) g.hurtPlayer(e.dmg * 0.75, { src: 'gehenna' });
-    if (n.t - 0.85 > (mad ? 2 : 1.6)) { n.mode = 'roam'; e.holdFace = false; n.cd = mad ? 1.2 : 1.9; }
+    if (Math.hypot(p.x - mx, p.y - my) < BREATH.R + p.r && Math.abs(turn(to, n.a)) < BREATH.fan) g.hurtPlayer(e.dmg * 0.75, { src: 'gehenna' });
+    if (n.t - BREATH.T > (mad ? 2 : 1.6)) { n.mode = 'roam'; e.holdFace = false; n.cd = mad ? 1.2 : 1.9; }
     return;
   }
   if (n.mode === 'rain') {
@@ -614,7 +616,7 @@ AI.gehenna = (g, e, dt, dist, mv) => {
   if (n.cd > 0) return;
   // 火の息が届かない所にいるなら、突進で詰める
   let m = MOVES[n.i++ % MOVES.length];
-  if (m === 'breath' && dist > BREATH + 60) m = 'charge';
+  if (m === 'breath' && dist > BREATH.R - 30) m = 'charge';
   n.mode = m;
   n.t = 0;
   n.k = 0;
@@ -635,13 +637,14 @@ export function dragonWarn(ctx, e, g) {
   const n = e.nd, K = DRAGON[e.type];
   if (K && K.warn) K.warn(ctx, e, WARN_W, g);
   if ((n.mode === 'fly' || n.mode === 'charge') && n.L && n.L.t < n.L.T) drawBeamWarn(ctx, n.L, WARN_W);
-  if (n.mode === 'breath' && !(e.breakT > 0) && n.t < 0.85) {
-    const k = n.t / 0.85, cone = (R) => { ctx.beginPath(); ctx.moveTo(n.mx, n.my); ctx.arc(n.mx, n.my, R, n.a - FAN, n.a + FAN); ctx.closePath(); };
+  if (n.mode === 'breath' && !(e.breakT > 0) && n.t < BREATH.T) {
+    // 狙いが止まってから、扇が満ちていく
+    const k = Math.max(0, (n.t - BREATH.aim) / (BREATH.T - BREATH.aim)), cone = (R) => { ctx.beginPath(); ctx.moveTo(n.mx, n.my); ctx.arc(n.mx, n.my, R, n.a - BREATH.fan, n.a + BREATH.fan); ctx.closePath(); };
     ctx.fillStyle = '#000'; ctx.globalAlpha = 0.3;
-    cone(BREATH); ctx.fill();
+    cone(BREATH.R); ctx.fill();
     ctx.fillStyle = '#ff6a3d'; ctx.globalAlpha = 0.3 + 0.3 * k;
-    cone(BREATH * (0.35 + 0.65 * k)); ctx.fill();
-    cone(BREATH); warnLine(ctx, '#ff6a3d', 1, WARN_W);
+    cone(BREATH.R * k); ctx.fill();
+    cone(BREATH.R); warnLine(ctx, '#ff6a3d', 1, WARN_W);
     ctx.globalAlpha = 1;
   }
 }
