@@ -1,7 +1,7 @@
 // ウロボロス（凝固の最終ボス）：動きと攻撃。体の絵は serpent.js
 //  第一形態：画面を横切って這い回る。胴は頭の通った道をなぞる（自分の体とは重なってよい）
 //  境目    ：自機のまわりをひと回りし、尾をくわえて輪を閉じる（無敵・接触なし）
-//  第二形態：輪で自機を囲み、締めつける。半分を切ると、逆向きに巻き直して速くなる
+//  第二形態：カメラを引き、大きな輪で自機を囲んで締めつける。弾は決まった順番（RING）で撃ち、ひと回りごとに休む。半分を切ると、逆向きに巻き直して速くなる
 // 背骨 e.ob.sp は頭から DS おきの点。節（当たり判定）は背骨の上に並べる
 import { ENEMIES } from './data.js';
 import { TAU, rand, chance } from './util.js';
@@ -11,6 +11,14 @@ import { SIZE } from './size.js';
 
 // 節の数、輪にしたときに頭のために空ける分、輪を閉じるときの速さ
 const N = 30, HEAD = 1.6, COIL_V = 560;
+// カメラの引き（第二形態）と、第一形態の体の長さ（輪になったときの長さに対して。長いと、すぐ囲まれて動けなくなる）
+const CAM = 0.8, SHORT = 0.5;
+// 第二形態の技の順番：[秒, 技]。len はひと回りの長さで、最後の技のあとが休み。hot は体力が半分を切ってから
+const RING = {
+  calm: { len: 8.4, seq: [[0.7, 'fan'], [2.5, 'fan'], [4.3, 'belly'], [5.8, 'big']] },
+  hot: { len: 7.8, seq: [[0.6, 'fan'], [2.1, 'fan'], [3.6, 'belly'], [4.8, 'fan'], [5.7, 'big']] },
+};
+const GLOW = 0.7; // 胴が弾を撃つ前に、撃つ鱗が光る秒数
 // 第二形態に入る HP（最大 HP に対する割合）
 export const FORM2 = ENEMIES.ouroboros.form2;
 // 今の形態の残り HP の割合（HP バーと、怒る境目に使う）
@@ -23,13 +31,13 @@ const banner = (g, a, b, c) => { g.hooks.banner(a, b, c); };
 function init(g, e) {
   const p = g.player;
   // 輪の半径は画面の幅に合わせる（縦長の画面でも頭が画面の外へ出にくいように）
-  const R0 = Math.max(150, Math.min(250, g.viewW * 0.44)), L = bodyLen(R0), n = Math.floor(L / DS) + 1;
+  const R0 = Math.max(170, Math.min(300, (g.W / (g.zoom * CAM)) * 0.44)), L = bodyLen(R0), n = Math.floor(L / DS) + 1;
   const a = Math.atan2(p.y - e.y, p.x - e.x);
   const o = e.ob = {
-    form2: e.hp <= e.maxHp * FORM2 + 1, mode: 'roam', R0, L, seg: (TAU * R0) / (N + HEAD), x: e.x, y: e.y, hd: a, v: 0, f: 0, nx: [], ny: [], sp: { x: new Float32Array(n), y: new Float32Array(n), n },
+    form2: e.hp <= e.maxHp * FORM2 + 1, mode: 'roam', R0, L, Lf: L, seg: 0, x: e.x, y: e.y, hd: a, v: 0, f: 0, nx: [], ny: [], sp: { x: new Float32Array(n), y: new Float32Array(n), n },
     gild: 0, open: 0, tongue: 0, tgT: 1, legT: 0, tx: 0, ty: 0, sk: 1,
-    fan: 2.2, wave: 4, wv: -1, act: 6, pat: 0, rush: 0, ph: '', pT: 0, turn: 0, trailT: 0, drop: 0,
-    px: p.x, py: p.y, pv: 0, t2: 2, spike: 5, belly: 3, pat2: 0, k3: 0, blend: 0, off: null, w: 0.45,
+    fan: 2.4, wave: 5, wv: -1, act: 6, pat: 0, rush: 0, ph: '', pT: 0, turn: 0, trailT: 0, drop: 0,
+    px: p.x, py: p.y, pv: 0, cy: 0, step: 0, pat2: 0, k3: 0, blend: 0, off: null, w: 0.45,
   };
   // 出てくるとき、体は頭のうしろへまっすぐ伸びている
   for (let i = 0; i <= n; i++) { o.nx.push(e.x - Math.cos(a) * i * DS); o.ny.push(e.y - Math.sin(a) * i * DS); }
@@ -37,9 +45,10 @@ function init(g, e) {
   e.segs = [];
   for (let i = 0; i < N; i++) {
     const s = g.spawnEnemy('ouroseg', e.x, e.y);
-    s.parent = e; s.idx = i; s.dmg = e.dmg * 0.25; s.r = Math.max(10 * SIZE.boss, girth((i + 1) * o.seg, L) * 0.94 * SIZE.boss);
+    s.parent = e; s.idx = i; s.dmg = e.dmg * 0.25; 
     e.segs.push(s);
   }
+  setLen(e, o, o.form2 ? L : L * SHORT);
   if (o.form2) {
     // 途中保存から、輪を閉じたあとで再開したとき
     // 半分を切っていれば、巻き直したあとの向きと速さで始める
@@ -51,6 +60,11 @@ function init(g, e) {
   return o;
 }
 
+// 体の長さを L にする（節の間隔と太さも合わせる）
+function setLen(e, o, L) {
+  o.L = L; o.seg = (L + 24) / (N + HEAD);
+  for (const s of e.segs) s.r = Math.max(10, girth((s.idx + 1) * o.seg, L) * 0.94) * SIZE.boss;
+}
 // 輪にする。(cx, cy) は中心、a は頭のある角度、dir は回る向き
 function setRing(g, e, o, cx, cy, a, dir) {
   o.mode = 'ring';
@@ -64,7 +78,7 @@ function crawl(o, d) {
   o.y += Math.sin(o.hd) * d;
   o.f += d;
   let x = o.x, y = o.y;
-  const max = Math.floor(o.L / DS) + 2;
+  const max = Math.floor(o.Lf / DS) + 2;
   while (o.f >= DS) {
     o.f -= DS;
     o.nx.unshift(x - Math.cos(o.hd) * o.f); o.ny.unshift(y - Math.sin(o.hd) * o.f);
@@ -117,32 +131,32 @@ function roam(g, e, o, dt) {
   const gx = p.x + o.tx, gy = p.y + o.ty;
   if (o.legT <= 0 || Math.hypot(gx - o.x, gy - o.y) < 70) {
     const a = Math.atan2(o.y - p.y, o.x - p.x) + Math.PI + rand(-0.85, 0.85);
-    o.tx = Math.cos(a) * g.viewW * 0.4; o.ty = Math.sin(a) * g.viewH * 0.38;
+    o.tx = Math.cos(a) * g.viewW * 0.56; o.ty = Math.sin(a) * g.viewH * 0.46;
     o.legT = 4.5; o.sk = chance(0.5) ? 1 : -1;
   }
   let a = Math.atan2(gy - o.y, gx - o.x);
   const near = wrap(aim - a);
-  if (dist < 290 && Math.abs(near) < 1.1) a = aim - (Math.abs(near) < 0.12 ? o.sk : Math.sign(near)) * Math.min(1.35, Math.asin(Math.min(1, 150 / dist)));
+  if (dist < 330 && Math.abs(near) < 1.1) a = aim - (Math.abs(near) < 0.12 ? o.sk : Math.sign(near)) * Math.min(1.35, Math.asin(Math.min(1, 185 / dist)));
   o.v += (V - o.v) * Math.min(1, dt * 2.5);
-  steer(o, a + Math.sin(g.clock * 3.3) * 0.62, Math.max(3.1, o.v / 92), dt);
+  steer(o, a + Math.sin(g.clock * 3.3) * 0.45, Math.max(3.1, o.v / 92), dt);
   crawl(o, o.v * dt);
 
   // 頭：自機へ扇
   o.fan -= dt;
   if (o.fan <= 0 && dist > 90) {
-    o.fan = hot ? 1.6 : 2.2;
+    o.fan = hot ? 2.2 : 2.7;
     o.open = 0.45;
-    const n = hot ? 7 : 5;
+    const n = 5;
     for (let i = 0; i < n; i++) bullet(g, e, o.x + Math.cos(o.hd) * 40, o.y + Math.sin(o.hd) * 40, aim + (i - (n - 1) / 2) * 0.17, 170, 8, 0.55, '#ff4a5f');
   }
   // 鱗の波：光が頭から尾へ走り、通ったところの両脇から弾が出る
   o.wave -= dt;
-  if (o.wave <= 0 && o.wv < 0) { o.wave = hot ? 3.6 : 4.8; o.wv = 0; }
+  if (o.wave <= 0 && o.wv < 0) { o.wave = hot ? 5 : 6.2; o.wv = 0; }
   // 光の粒：這った跡に粒が残り、しばらくすると順に自機へ飛ぶ
   if (o.trailT > 0) {
     o.trailT -= dt;
     o.drop -= o.v * dt;
-    if (o.drop <= 0) { o.drop = 38; bullet(g, e, o.sp.x[7], o.sp.y[7], 0, 0, 7, 0.5, '#8affc0', { wait: 1.5, go: 150, life: 8 }); }
+    if (o.drop <= 0) { o.drop = 62; bullet(g, e, o.sp.x[7], o.sp.y[7], 0, 0, 7, 0.5, '#8affc0', { wait: 1.5, go: 150, life: 8 }); }
   }
   o.act -= dt;
   if (o.act <= 0) {
@@ -159,7 +173,7 @@ function scaleWave(g, e, o, dt) {
   const sp = o.sp;
   for (const s of e.segs) {
     const at = (s.idx + 1) * o.seg;
-    if (at < s0 || at >= o.wv || !s.alive || (s.idx % 2 && !hot)) continue;
+    if (at < s0 || at >= o.wv || !s.alive || s.idx % (hot ? 3 : 4)) continue;
     const k = Math.min(sp.n - 2, Math.round(at / DS)), a = Math.atan2(sp.y[k - 1] - sp.y[k + 1], sp.x[k - 1] - sp.x[k + 1]);
     for (const d of [-1, 1]) bullet(g, e, s.x + Math.cos(a + (d * Math.PI) / 2) * s.r, s.y + Math.sin(a + (d * Math.PI) / 2) * s.r, a + (d * Math.PI) / 2, 92, 7, 0.5, '#ffd27a');
   }
@@ -187,6 +201,8 @@ function startCoil(g, e, o, dir) {
 function coil(g, e, o, dt) {
   const r = e.ring, p = g.player;
   o.cT += dt;
+  // 輪になれる長さまで、体が伸びる
+  if (o.L < o.Lf) setLen(e, o, Math.min(o.Lf, o.L + o.Lf * dt));
   // 自機が走っても抜け出せないように、輪の中心と蛇の体をまるごと、自機の動いた分だけ動かす
   const k = Math.min(1, o.cT / 0.25), q = Math.min(1, dt * 3.5);
   const sx = o.dx * k, sy = o.dy * k;
@@ -227,7 +243,8 @@ function closeRing(g, e, o) {
   for (let i = 0; i < o.sp.n; i++) { const a = th - (r.dir * i * DS) / o.R0; o.off.push(o.sp.x[i] - r.cx - Math.cos(a) * o.R0, o.sp.y[i] - r.cy - Math.sin(a) * o.R0); }
   o.blend = 1;
   o.w = o.v / o.R0;
-  o.t2 = 1.6; o.belly = 2.4; o.spike = 4.5;
+  o.cy = 0; o.step = 0;
+  setLen(e, o, o.Lf);
   g.fx.ring(e.x, e.y, 14, 190, 0.6, '#ffd24a', 10);
   if (!first) return;
   o.form2 = true;
@@ -264,22 +281,23 @@ function ringMove(g, e, o, dt) {
   e.x = o.x = sp.x[0]; e.y = o.y = sp.y[0];
 }
 function ringAttack(g, e, o, dt) {
-  const p = g.player, r = e.ring, hot = formHp(e) < 0.5;
-  o.t2 -= dt; o.spike -= dt; o.belly -= dt;
-  if (o.t2 <= 0) {
+  const p = g.player, r = e.ring, hot = formHp(e) < 0.5, C = hot ? RING.hot : RING.calm;
+  o.cy += dt;
+  // 次に撃つ胴の鱗（撃つ少し前から光る）
+  const next = C.seq[o.step];
+  o.lit = next && next[1] === 'belly' && next[0] - o.cy < GLOW ? 1 - Math.max(0, next[0] - o.cy) / GLOW : 0;
+  if (!next) { if (o.cy >= C.len) { o.cy -= C.len; o.step = 0; } return; }
+  if (o.cy < next[0]) return;
+  o.step++;
+  if (next[1] === 'fan') {
     // 頭：内側（自機）へ扇
-    o.t2 = hot ? 1.7 : 2.2;
-    const a0 = Math.atan2(p.y - e.y, p.x - e.x), n = hot ? 7 : 5;
-    for (let i = 0; i < n; i++) bullet(g, e, e.x, e.y, a0 + (i - (n - 1) / 2) * 0.15, 175, 8, 0.55, '#ff4a5f');
-  }
-  if (o.belly <= 0) {
-    // 胴：とびとびの鱗から、輪の中心へ向けて弾
-    o.belly = hot ? 2.6 : 3.4;
+    const a0 = Math.atan2(p.y - e.y, p.x - e.x), n = hot ? 6 : 5;
+    for (let i = 0; i < n; i++) bullet(g, e, e.x, e.y, a0 + (i - (n - 1) / 2) * 0.17, 170, 8, 0.55, '#ff4a5f');
+  } else if (next[1] === 'belly') {
+    // 胴：とびとびの鱗から、輪の中心を少しそらして弾（渦になって、まんなかには集まらない）
+    for (let i = o.k3; i < e.segs.length; i += 3) { const s = e.segs[i]; if (s.alive) bullet(g, e, s.x, s.y, Math.atan2(r.cy - s.y, r.cx - s.x) + r.dir * 0.3, 100, 7, 0.5, '#ffd27a'); }
     o.k3 = (o.k3 + 1) % 3;
-    for (let i = o.k3; i < e.segs.length; i += 3) { const s = e.segs[i]; if (s.alive) bullet(g, e, s.x, s.y, Math.atan2(r.cy - s.y, r.cx - s.x), 95, 7, 0.5, '#ffd27a'); }
-  }
-  if (o.spike <= 0) {
-    o.spike = hot ? 6 : 7.5;
+  } else {
     o.pat2 = (o.pat2 + 1) % 2;
     if (o.pat2 === 0) {
       r.sqT = 4.2;
@@ -287,10 +305,10 @@ function ringAttack(g, e, o, dt) {
       audio.warning();
     } else {
       // 牙の雨：輪の中のあちこちに牙が突き刺さる
-      const n = hot ? 8 : 6;
+      const n = hot ? 7 : 5;
       for (let i = 0; i < n; i++) {
         const a = rand(TAU), R = i < 2 ? rand(0, 25) : rand(40, r.R * 0.7), x = r.cx + Math.cos(a) * R, y = r.cy + Math.sin(a) * R;
-        g.warns.push({ x, y, r: 40, t: 0, T: 1.0 + i * 0.08, color: '#ff4a5f', owner: e, fn: (g2) => {
+        g.warns.push({ x, y, r: 40, t: 0, T: 1.2 + i * 0.09, color: '#ff4a5f', owner: e, fn: (g2) => {
           g2.fx.burst(x, y, '#ff6a7a', 10, 180, 0.4, 8);
           if (Math.hypot(g2.player.x - x, g2.player.y - y) < 40 + g2.player.r) g2.hurtPlayer(e.dmg * 0.8);
         } });
@@ -305,6 +323,8 @@ export function ouroborosAI(g, e, dt, dist, mv) {
   e.warpT = 0;
   // このコマに自機が動いた分と、走っている速さ（ならした値）
   const p = g.player;
+  // 輪を閉じに来るときから、カメラを引く
+  { const to = o.mode === 'roam' ? 1 : CAM, k = g.camK || 1; if (Math.abs(to - k) > 0.001) g.setCam(k + (to - k) * Math.min(1, dt * 2.2)); }
   o.dx = p.x - o.px; o.dy = p.y - o.py;
   o.px = p.x; o.py = p.y;
   if (dt > 0) o.pv += (Math.min(450, Math.hypot(o.dx, o.dy) / dt) - o.pv) * Math.min(1, dt * 5);
@@ -353,6 +373,7 @@ export function drawOuroboros(ctx, g, e, glowT, glowK) {
   const o = e.ob, sp = o.sp, ringed = o.mode === 'ring', L = o.L, lite = g.fx.lite || g.fx.ultra;
   const glow = [];
   for (const s of e.segs) if (s.flash > 0) glow.push({ s: (s.idx + 1) * (ringed ? e.ring.step * e.ring.R : o.seg), a: Math.min(1, s.flash / glowT) * glowK });
+  if (ringed && o.lit > 0) for (let i = o.k3; i < e.segs.length; i += 3) glow.push({ s: (i + 1) * e.ring.step * e.ring.R, a: 0.9 * o.lit });
   if (o.wv >= 0) for (let i = 0; i < 4; i++) if (o.wv - i * 34 > 20) glow.push({ s: o.wv - i * 34, a: 0.8 - i * 0.18 });
   const pad = 40, see = (x, y) => Math.abs(x - g.player.x) < g.viewW / 2 + pad && Math.abs(y - g.player.y) < g.viewH / 2 + pad;
   const opt = { gild: o.gild, glow, step: ringed || lite ? 2 : 1, see, thick: SIZE.boss };

@@ -643,6 +643,14 @@ export class Game {
   }
 
   // 攻撃範囲（分光プリズムの波と上限）と、上限を超えた分を足した攻撃力。computeStats の最後と、分光プリズムを持っている間は毎コマ
+  // カメラを k 倍まで引く（1 で元どおり。0.5 なら 2 倍広く見える）。一対一の竜と、ウロボロスの第二形態が使う
+  setCam(k) {
+    this.camK = k;
+    this.viewW = this.W / (this.zoom * k);
+    this.viewH = this.H / (this.zoom * k);
+    this.viewR = Math.hypot(this.viewW, this.viewH) / 2;
+    this.fx.textK = 1 + (1 / k - 1) * 0.75;
+  }
   applyArea(s) {
     let area = s.areaIn, over = s.overIn;
     if (this.artSet && this.artSet.has('prism')) area *= 1.75 + 1.25 * Math.sin((this.clock / 10) * TAU);
@@ -2147,6 +2155,7 @@ export class Game {
     this.bossBlast(e);
     // ウロボロス：蛇の輪が中心へ縮んで、賢者の石が結晶する（描画は render の stoneFx。時間は実時間）
     if (e.ai === 'ouroboros') {
+      if (!this.won()) this.setCam(1);
       const r = e.ring;
       this.stoneFx = { x: r ? r.cx : e.x, y: r ? r.cy : e.y, R: r ? r.R : 220, a: e.ang || 0, dir: r ? r.dir : 1, L: e.ob ? e.ob.L : 1200, t0: performance.now() };
       audio.evolve();
