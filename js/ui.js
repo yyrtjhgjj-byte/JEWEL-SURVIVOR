@@ -2338,8 +2338,8 @@ export function feverUI(on, quiet = false) {
 export function coinPop() { /* HUD の bump で表現 */ }
 
 // ------------------------------------------------------------------ バナー / トースト
-// ランの中の知らせ。レベルアップなどの画面より後ろに出る。メニューの操作の結果は notice で出す
-export function banner(text, kind = '', sub = '') {
+// ランの中の知らせ。sec：出しておく秒数（省くとふつう）。レベルアップなどの画面より後ろに出る。メニューの操作の結果は notice で出す
+export function banner(text, kind = '', sub = '', sec = 0) {
   const box = $('#banners');
   while (box.children.length >= 2) box.firstChild.remove();
   const b = el(`<div class="banner ${kind}"></div>`);
@@ -2349,7 +2349,7 @@ export function banner(text, kind = '', sub = '') {
   if (sub) { const s = document.createElement('small'); s.textContent = sub; b.appendChild(s); }
   box.appendChild(b);
   // 読んでいる間は動きを掛けず、消える 0.4 秒前に消える動きを始める（動いている間は iPhone で文字がにじむことがあるため）
-  const life = kind === 'warning' ? 2500 : 2300;
+  const life = sec ? sec * 1000 : kind === 'warning' ? 2500 : 2300;
   setTimeout(() => b.classList.add('out'), life - 400);
   setTimeout(() => b.remove(), life);
 }

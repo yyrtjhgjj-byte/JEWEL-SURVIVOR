@@ -35,6 +35,8 @@ export function hurl(g, e) {
     p.x = low.x; p.y = low.y;
     for (const s of n.stars) { s.on = 1; s.off = 0; }
     g.duel.heaven = n; g.duel.seal = C; g.duel.hymn = !M.skip;
+    // 曲が始まる前に飛ばしたとき：リザルトまで無音にしない
+    if (M.skip && !g.rush && !audio.bgmTrack) audio.playBgm('dracoend');
     e.floor = 0; e.invulnT = 0; e.asleep = false; e.x = C.x; e.y = C.y;
     g.damage(e, e.hp * 2 + 9, { wid: null, fixed: true });
   };

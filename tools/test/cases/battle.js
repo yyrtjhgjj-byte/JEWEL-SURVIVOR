@@ -410,6 +410,25 @@ module.exports = ({ page, say }) => {
     await p.context().close();
   };
 
+  // ボスのあとの曲：中ボスと ENDLESS はステージ曲へ戻し、最終ボスならリザルトまでボスの曲のまま
+  const bossSong = async (id, endless) => {
+    const p = await page(`?auto=ruby&god&stage=${id}${endless ? '&endless' : ''}`, FREEZE);
+    const r = await p.evaluate(async (endless) => {
+      const g = window.__game, { audio } = await import('/js/audio.js'), log = [], play = audio.playBgm;
+      audio.playBgm = function (n, ...a) { log.push(n); return play.call(this, n, ...a); };
+      const step = (n) => { for (let i = 0; i < n; i++) { if (g.state === 'over') return; g.modalQueue.length = 0; g.state = 'play'; g.update(1 / 60); } };
+      const kill = (type) => { const at = log.length; g.runEvent({ type: 'boss', enemy: type }); step(5); g.damage(g.enemies.find((e) => e.type === type && e.alive), 1e12, { fixed: true }); return log.slice(at); };
+      const S = g.stage, mid = g.bossBgm('boss1', S), fin = g.bossBgm(S.finalBoss, S);
+      g.time = g.clock = g.stageTime; g.eventIdx = S.events.length;
+      const a = kill('boss1'), at = log.length;
+      kill(S.finalBoss);
+      // リザルトが出るまで（実時間で数える）
+      if (!endless) for (let t = 0; t < 90 && !document.querySelector('.result-screen'); t++) { step(6); g.frame(1 / 60); await new Promise((f) => setTimeout(f, 100)); }
+      return { 中ボス: a.join() === [mid, S.bgm].join(), 最終ボス: log.slice(at).join() === (endless ? [fin, S.bgm] : [fin, 'result']).join(), 曲: log };
+    }, endless);
+    say(r.中ボス && r.最終ボス, `ボスのあとの曲 ${id}${endless ? '（ENDLESS）' : ''}`, r);
+    await p.context().close();
+  };
   const finalKill = async (endless) => {
     const p = await page('?auto=ruby&god&stage=wastes' + (endless ? '&endless' : ''), FREEZE);
     const r = await p.evaluate(() => {
@@ -497,6 +516,6 @@ module.exports = ({ page, say }) => {
     () => overlap('wastes', 'ruby,sapphire,garnet,opal'), () => overlap('rlyeh', 'diamond,kyanite,aquamarine,amethyst:evo'), () => overlap('coagulatio', 'emerald,alexandrite,tourmaline,pectolite:evo'),
     limitBreak, () => longBody('magma', 'worm'), () => longBody('coagulatio', 'ouroboros'), () => immune('magma', 'worm'), () => immune('coagulatio', 'ouroboros'), () => immune('void'),
     () => shared('separatio'), () => shared('azathoth'), intended, () => bossOnly('wastes', 'ruby'), () => bossOnly('uzan', 'philos'), () => bossOnly('puchai', 'amber'), stgMode, oneHit, sizes,
-    () => wall(370, 801), () => wall(801, 500), () => finalKill(false), () => finalKill(true), training,
+    () => wall(370, 801), () => wall(801, 500), () => finalKill(false), () => finalKill(true), () => bossSong('wastes', false), () => bossSong('wastes', true), training,
   ];
 };

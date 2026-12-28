@@ -4,7 +4,7 @@ import {
   charmLbMax, charmLbPer,
 } from './data.js';
 import { TAU, rand, randi, pick, chance, weightedPick, mix, ease } from './util.js';
-import { STAGES, STAGE_BY_ID, HEAT_FULL, heatMods, runPower, TIME_SCALE, rushStep, rushJump, RUSH_DMG } from './stages.js';
+import { STAGES, STAGE_BY_ID, HEAT_FULL, heatMods, runPower, TIME_SCALE, rushStep, rushJump, RUSH_DMG, CLEAR_WAIT } from './stages.js';
 import { stepTips } from './tips.js';
 import { AI, onEnemyKilled, thiefTick, spillEaten, spawnWall, tickWalls, moveInWall } from './enemies.js';
 import { FORM2, harmless, drawOuroboros, drawDevour } from './ouroboros.js';
@@ -156,8 +156,7 @@ function refPower(t) {
   const [t0, a] = R[i - 1], [t1, b] = R[i];
   return a * (b / a) ** Math.min(1, (t - t0) / (t1 - t0));
 }
-// 賢者の石の完成の演出：クリア画面までの秒数と、背景がもとに戻るまでの秒数（ENDLESS で続くとき）
-const STONE_FX = 4.5;
+// 賢者の石の完成の演出：背景がもとに戻るまでの秒数（ENDLESS で続くとき）
 const STONE_BG = 14;
 const BREAK_NEED = 0.42;
 const BREAK_GROW = 1.5;
@@ -2160,8 +2159,8 @@ export class Game {
       this.stoneFx = { x: r ? r.cx : e.x, y: r ? r.cy : e.y, R: r ? r.R : 220, a: e.ang || 0, dir: r ? r.dir : 1, L: e.ob ? e.ob.L : 1200, t0: performance.now() };
       audio.evolve();
     }
-    // 渾沌は七つ目の穴（口）が開いて死ぬ
-    this.hooks.banner(e.ai === 'konton' ? '七日ニシテ渾沌死ス' : e.ai === 'ouroboros' ? '賢者の石、成れり' : 'BOSS DEFEATED', 'victory');
+    // 渾沌は七つ目の穴（口）が開いて死ぬ。ランが終わるときは、文字をリザルトまで出しておく（偽の撃破の文字も出たままなので、見分けがつかない）
+    this.hooks.banner(e.ai === 'konton' ? '七日ニシテ渾沌死ス' : e.ai === 'ouroboros' ? '賢者の石、成れり' : 'BOSS DEFEATED', 'victory', '', this.won() ? CLEAR_WAIT + 0.4 : 0);
     // BOSS モードは宝箱を拾わず、撃破の演出のあとそのまま BOSS TREASURE の画面を開く
     // 中身はそれまでに倒した数だけ多い（1 体目 +0、2 体目 +1 …。ユーザーの指定）
     if (this.rush) {
@@ -2176,8 +2175,8 @@ export class Game {
     if (e.artChest && this.arts.length < this.artMax && this.artifactChoices().length) this.modalQueue.push({ type: 'artifact' });
     if (!this.rush) this.dropPickup('rough', e.x, e.y, upgradeTier(bossDrop(e.type === this.stage.finalBoss, this.heat), this.stage.no, this.heat, this.stats.roughUp));
     this.bossShower(e);
-    // hymn：決着の演出の曲を、終わりの和音まで鳴らす（赤い竜）
-    if (this.state !== 'over' && !other && !this.rush && !(this.duel && this.duel.hymn)) audio.playBgm(this.stage.bgm, true);
+    // ランが終わるときは、ボスの曲をリザルトまで流し続ける。hymn：決着の演出の曲を、終わりの和音まで鳴らす（赤い竜）
+    if (this.state !== 'over' && !other && !this.rush && !this.won() && !(this.duel && this.duel.hymn)) audio.playBgm(this.stage.bgm, true);
     // BOSS モード：撃破数を数えて、RUSH_GAP 秒後に次のボス（クリアにはしない）
     if (this.rush && !other) {
       this.rushDone = ++this.rushKills;
@@ -2207,7 +2206,7 @@ export class Game {
       setTimeout(() => {
         if (this.state === 'over') return;
         this.pendingClear = true;
-      }, e.ai === 'ouroboros' ? STONE_FX * 1000 : 2800);
+      }, CLEAR_WAIT * 1000);
     }
   }
 
