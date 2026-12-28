@@ -116,8 +116,9 @@ module.exports = ({ page, say }) => {
     const r = await p.evaluate(async () => {
       const g = window.__game, rest = (ms) => new Promise((f) => setTimeout(f, ms)), block = (ms) => { const t = performance.now(); while (performance.now() - t < ms); }, read = () => (JSON.parse(localStorage.getItem('jewel-survivor-diag')).live || {}).hitch || { n: 0, last: [] };
       const long = () => read().last.filter((x) => x.ms >= 380).length;
-      await rest(700);
-      g.state = 'play'; g.modalQueue.length = 0; await rest(100);
+      // 記録の保存は 0.5 秒に 1 回まで。並べて回していると本当に止まることもあるので、数えない間に 0.6 秒空け、なめらかに 3 枚進んだ直後に止める
+      const frame = () => new Promise(requestAnimationFrame), smooth = async () => { for (let i = 0; i < 3; i++) { const t = performance.now(); await frame(); if (performance.now() - t > 100) return false; } return true; };
+      for (let i = 0; i < 20; i++) { g.state = 'paused'; await rest(600); g.state = 'play'; g.modalQueue.length = 0; if (await smooth()) break; }
       block(400); await rest(150);
       const a = long(), h = read().last.find((x) => x.ms >= 380) || {};
       g.state = 'paused'; await rest(600); block(400); await rest(150);

@@ -162,8 +162,26 @@ module.exports = ({ page, say }) => {
     await p.context().close();
   };
 
+  // 赤い竜の偽の撃破：一度見たセーブでも、本物と同じだけ待たせる（曲も本物ならリザルトが出る時刻まで止めない）。BOSS モードはすぐ
+  const feint = async (rush) => {
+    const p = await page(`?auto=ruby&god&norender&stage=patmos${rush ? '&rush=ruby' : '&intended&bossonly'}`, FREEZE);
+    const r = await p.evaluate(async (rush) => {
+      const g = window.__game, { audio } = await import('/js/audio.js'), { CLEAR_WAIT } = await import('/js/stages.js'), stop = audio.stopBgm;
+      window.__save.seen.dracoFeint = window.__save.seen.dracoScene = true;
+      const step = () => { g.modalQueue.length = 0; g.state = 'play'; g.weapons = []; g.update(1 / 60); };
+      for (let i = 0; i < 60 * 90 && !g.feint; i++) { step(); const e = g.boss; if (i % 10 === 0 && e && !(e.invulnT > 0)) g.damage(e, e.maxHp * 0.3, { fixed: true }); }
+      const F = g.feint, at = [];
+      if (!F) return { 偽の撃破: false };
+      audio.stopBgm = function () { at.push(+F.t.toFixed(1)); return stop.call(this); };
+      for (let i = 0; i < 60 * 40 && g.feint; i++) step();
+      return { 待ち: +F.t.toFixed(1), 曲が止まる: at[0], ok: rush ? F.t < 2 : F.t > CLEAR_WAIT + 2 && Math.abs(at[0] - CLEAR_WAIT) < 0.15 };
+    }, rush);
+    say(r.ok, `赤い竜の偽の撃破${rush ? '（BOSS モード）' : ''}`, r);
+    await p.context().close();
+  };
+
   return [
-    heal, breath, () => cycle(''), () => cycle('&stgmode'), ...['otoshi', 'gnita', 'hvergelmir', 'patmos'].map((id) => () => wait(id)),
+    heal, breath, () => feint(false), () => feint(true), () => cycle(''), () => cycle('&stgmode'), ...['otoshi', 'gnita', 'hvergelmir', 'patmos'].map((id) => () => wait(id)),
     ...['otoshi', 'puchai', 'huisne', 'gnita', 'hesperis', 'izumo', 'hvergelmir', 'patmos'].map((id) => () => firm(id)),
     ...['coagulatio', 'gnita', 'hesperis', 'izumo', 'hvergelmir', 'patmos'].map((id) => () => strips(id)),
     ...['end', 'skip', 'save'].map((how) => () => dragon('puchai', how)), () => dragon('huisne', 'end'),

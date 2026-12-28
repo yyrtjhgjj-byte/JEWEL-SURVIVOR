@@ -94,7 +94,7 @@ export function sinking(g, e, done) {
       on('cry', K.aim, () => { audio.eagle(); audio.evolve(); });
       on('dash', K.dash, () => { audio.whoosh(); audio.slash(); });
       on('hit', K.hit, () => {
-        audio.stopBgm(); audio.slash(); audio.thunder(); audio.bomb(true); g.hooks.haptic(); M.shake(34); n.roar = 1.6;
+        audio.slash(); audio.thunder(); audio.bomb(true); g.hooks.haptic(); M.shake(34); n.roar = 1.6;
         for (let i = 0; i < 74; i++) { const a = rand(TAU), v = rand(120, 760), big1 = i % 5 === 0; M.P.push({ x: n.hx + rand(-90, 90) * b, y: n.hy + rand(-60, 60) * b, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.8, drag: 2.3, g: 26, t: 0, T: rand(2.6, 5), s: big1 ? rand(1.5, 2.4) : rand(0.5, 1.1), k: 'plume', a: rand(TAU), w: rand(-2.4, 2.4) }); }
         for (let i = 0; i < 50; i++) { const a = -Math.PI / 2 + rand(-0.5, 0.5), v = rand(200, 1100); M.P.push({ x: n.hx, y: n.hy, vx: Math.cos(a) * v, vy: Math.sin(a) * v, drag: 1.8, t: 0, T: rand(0.4, 1), s: rand(10, 26), k: 'glow', c: pick(['#ffd27a', '#fff6d8', '#8fdcff']) }); }
       });

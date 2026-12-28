@@ -43,8 +43,9 @@ const play = async ([boss, endless, dragon]) => {
     if (++frames > 60 * 240) { bad = true; log.push(`倒れない（${b ? look(b) : 'ボスがいない'}・${g.state}）`); break; }
   }
   drop();
-  // ENDLESS 以外はリザルトまで
-  if (!endless) for (let k = 0; k < 16 && !window.__lastResult; k++) { await new Promise((r) => setTimeout(r, 300)); step(30); }
+  // ENDLESS 以外はリザルトまで（倒してから CLEAR_WAIT 秒。余裕を 3 秒みる）
+  const { CLEAR_WAIT } = await import('/js/stages.js'), t9 = performance.now() + (CLEAR_WAIT + 3) * 1000;
+  if (!endless) while (performance.now() < t9 && !window.__lastResult) { await new Promise((r) => setTimeout(r, 300)); step(30); }
   if (zero > 1) { bad = true; log.push(`体力が尽きてから ${zero.toFixed(1)} 秒残る`); }
   if (cuts.length) { bad = true; log.push(`中断が ${3 - cuts.length} 回だけ`); }
   if (endless ? !g.cleared : !(window.__lastResult && window.__lastResult.cleared)) { bad = true; log.push('クリアにならない'); }

@@ -193,7 +193,7 @@ function toastOpened() {
 // ------------------------------------------------------------------ ゲーム
 const hooks = {
   hud: (g) => UI.hud(g),
-  banner: (t, k, s) => UI.banner(t, k, s),
+  banner: (t, k, s, sec) => UI.banner(t, k, s, sec),
   bossBar: (e) => UI.bossBar(e),
   duel: (k) => UI.duelHud(k),
   lootLines: (g, items) => UI.lootLines(g, items),

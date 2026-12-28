@@ -3,6 +3,9 @@
 import { canBeast, BEASTS, BEAST_IDS } from './beasts.js';
 import { fiveDone } from './gear-core.js';
 
+// 最終ボスを倒してからリザルトが出るまでの秒数 ◆。赤い竜の偽の撃破（draco-feint.js）も、これに合わせてだます
+export const CLEAR_WAIT = 5;
+
 // ステージ1（従来）の出現表
 const WAVES_WASTES = [
   [0, ['slime'], 26, 2.6],
