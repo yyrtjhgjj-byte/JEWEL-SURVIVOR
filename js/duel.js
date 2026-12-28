@@ -245,7 +245,7 @@ function edge(a, d) {
   if (d < 2 * w + h) return [a.x1 - (d - w - h), a.y1, 0, 1];
   return [a.x0, a.y1 - (d - 2 * w - h), -1, 0];
 }
-const setCam = (g, k) => { g.camK = k; g.viewW = g.W / (g.zoom * k); g.viewH = g.H / (g.zoom * k); g.viewR = Math.hypot(g.viewW, g.viewH) / 2; g.fx.textK = 1 + (1 / k - 1) * 0.75; };
+const setCam = (g, k) => g.setCam(k);
 
 // 場面を進める（game.update の代わりに呼ぶ。ゲームは止まったまま）
 export function stepScene(g, dt) {
