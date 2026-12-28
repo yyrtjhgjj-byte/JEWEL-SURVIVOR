@@ -75,7 +75,7 @@ function merge(base, over) {
 }
 
 const readKey = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
-// ?nosave：何も書き残さない（大きさなどを試すページから開いたとき）
+// ?nosave：何も書き残さない（値を試すページから開くとき）
 const DRY = typeof location !== 'undefined' && new URLSearchParams(location.search).has('nosave');
 const writeKey = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* 書けなくても続ける */ } };
 function parse(raw) {
