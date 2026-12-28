@@ -270,7 +270,7 @@ export const AI = {
         warn(g, x, y, 42, 1.15, '#9fe4ff', (g2) => {
           g2.fx.burst(x, y, '#dff6ff', 10, 200, 0.45, 12);
           g2.fx.ring(x, y, 6, 42, 0.3, '#dff6ff', 5);
-          if (Math.hypot(g2.player.x - x, g2.player.y - y) < 42 + g2.player.r) g2.hurtPlayer(e.dmg);
+          if (Math.hypot(g2.player.x - x, g2.player.y - y) < 42 + g2.player.r) g2.hurtPlayer(e.dmg * 0.7);
         }, e);
       }
     }
@@ -326,7 +326,7 @@ export const AI = {
           warn(g, x, y, 50, 1.2, '#3fa8ff', (g2) => {
             g2.fx.burst(x, y, '#9fdcff', 16, 240, 0.6, 12);
             g2.fx.ring(x, y, 8, 55, 0.35, '#3fa8ff', 6);
-            if (Math.hypot(g2.player.x - x, g2.player.y - y) < 50 + g2.player.r) g2.hurtPlayer(e.dmg);
+            if (Math.hypot(g2.player.x - x, g2.player.y - y) < 50 + g2.player.r) g2.hurtPlayer(e.dmg * 0.75);
           }, e);
         }
         audio.whoosh();
@@ -368,7 +368,7 @@ export const AI = {
         const x = e.x + Math.cos(a) * (e.r + i * 55), y = e.y + Math.sin(a) * (e.r + i * 55);
         warn(g, x, y, 34, 0.7 + i * 0.12, '#3fe08a', (g2) => {
           g2.fx.burst(x, y, '#3fe08a', 10, 200, 0.5, 10);
-          if (Math.hypot(g2.player.x - x, g2.player.y - y) < 34 + g2.player.r) g2.hurtPlayer(e.dmg * 0.9);
+          if (Math.hypot(g2.player.x - x, g2.player.y - y) < 34 + g2.player.r) g2.hurtPlayer(e.dmg * 0.75);
         }, e);
       }
     }
@@ -465,7 +465,7 @@ export const AI = {
           warn(g, x, y, 70, 1.6, '#ffd24a', (g2) => {
             g2.fx.ring(x, y, 10, 75, 0.4, '#ffd24a', 8);
             g2.fx.burst(x, y, '#ffe38a', 14, 220, 0.5, 10);
-            if (Math.hypot(g2.player.x - x, g2.player.y - y) < 70 + g2.player.r) g2.hurtPlayer(e.dmg);
+            if (Math.hypot(g2.player.x - x, g2.player.y - y) < 70 + g2.player.r) g2.hurtPlayer(e.dmg * 0.75);
           }, e);
         }
       } else if (e.kyPat === 1) {
@@ -495,7 +495,7 @@ export const AI = {
     e.mo2 -= dt;
     if (e.moT <= 0) {
       e.moT = enraged ? 6 : 7.5;
-      const n = enraged ? 3 : 2, off = rand(TAU), dir = chance(0.5) ? 1 : -1;
+      const n = enraged ? 6 : 4, off = rand(TAU), dir = chance(0.5) ? 1 : -1;
       for (let i = 0; i < n; i++) laser(g, e, off + (i / n) * TAU, { va: dir * (enraged ? 0.6 : 0.45), tele: 1.2, dur: 2.6, color: '#ff5a2d', mul: 0.6 });
       audio.warning();
     }
@@ -746,7 +746,7 @@ export const AI = {
             const x = e.x + Math.cos(a) * R, y = e.y + Math.sin(a) * R;
             warn(g, x, y, 40, 0.75 + i * 0.07, '#e8c070', (g2) => {
               g2.fx.burst(x, y, '#e8c070', 8, 180, 0.4, 8);
-              if (Math.hypot(g2.player.x - x, g2.player.y - y) < 40 + g2.player.r) g2.hurtPlayer(e.dmg * 0.9);
+              if (Math.hypot(g2.player.x - x, g2.player.y - y) < 40 + g2.player.r) g2.hurtPlayer(e.dmg * 0.75);
             }, e);
           }
         }
@@ -891,7 +891,7 @@ export const AI = {
           warn(g, x, y, 50, 1.0, '#ff8a3d', (g2) => {
             g2.fx.burst(x, y, '#ffb84a', 12, 200, 0.5, 10);
             g2.fx.ring(x, y, 6, 52, 0.3, '#ff8a3d', 5);
-            if (Math.hypot(g2.player.x - x, g2.player.y - y) < 50 + g2.player.r) g2.hurtPlayer(e.dmg * 0.9);
+            if (Math.hypot(g2.player.x - x, g2.player.y - y) < 50 + g2.player.r) g2.hurtPlayer(e.dmg * 0.75);
           }, e);
         }
       }
@@ -976,7 +976,7 @@ export const AI = {
           const x = i === n ? cx : cx + Math.cos(a) * R, y = i === n ? cy : cy + Math.sin(a) * R;
           warn(g, x, y, 48, i === n ? 1.5 : 0.9 + i * 0.04, '#ff7a3d', (g2) => {
             g2.fx.burst(x, y, '#ff8a3d', 10, 200, 0.45, 9);
-            if (Math.hypot(g2.player.x - x, g2.player.y - y) < 48 + g2.player.r) g2.hurtPlayer(e.dmg * 0.9);
+            if (Math.hypot(g2.player.x - x, g2.player.y - y) < 48 + g2.player.r) g2.hurtPlayer(e.dmg * 0.75);
           }, e);
         }
         g.hooks.banner('CALCINATIO', 'warning', '焼ける地面');
@@ -1019,7 +1019,7 @@ export const AI = {
           const x = p.x + Math.cos(a) * R, y = p.y + Math.sin(a) * R;
           warn(g, x, y, 44, 1.0 + i * 0.08, '#9fff5f', (g2) => {
             g2.fx.burst(x, y, '#9fff5f', 8, 160, 0.45, 8);
-            if (Math.hypot(g2.player.x - x, g2.player.y - y) < 44 + g2.player.r) g2.hurtPlayer(e.dmg * 0.85);
+            if (Math.hypot(g2.player.x - x, g2.player.y - y) < 44 + g2.player.r) g2.hurtPlayer(e.dmg * 0.7);
           }, e);
         }
         g.hooks.banner('ACID RAIN', 'warning', '酸が降る');
@@ -1103,7 +1103,7 @@ export const AI = {
         g.hooks.banner('LEAP', 'warning', '跳びかかり');
       } else if (e.bfPat === 1) {
         // 舌：自機の方へ一直線（予告のあと伸びる）
-        laser(g, e, Math.atan2(p.y - e.y, p.x - e.x), { tele: 0.8, dur: 0.5, w: 22, len: 520, color: '#ff8aa0', mul: 0.9 });
+        laser(g, e, Math.atan2(p.y - e.y, p.x - e.x), { tele: 0.8, dur: 0.5, w: 22, len: 520, color: '#ff8aa0', mul: 0.65 });
       } else {
         const R = g.viewR * 0.8;
         for (let i = 0; i < (enraged ? 4 : 3); i++) { const a = rand(TAU); g.spawnEnemy('hiki', p.x + Math.cos(a) * R, p.y + Math.sin(a) * R); }
@@ -1275,9 +1275,9 @@ export const AI = {
         for (let i = 0; i < n; i++) {
           const a = rand(TAU), R = i < 2 ? rand(0, 25) : rand(50, 220);
           const x = p.x + Math.cos(a) * R, y = p.y + Math.sin(a) * R;
-          warn(g, x, y, 42, 1.3 + i * 0.06, '#9fdcff', (g2) => {
+          warn(g, x, y, 42, 1.8 + i * 0.07, '#9fdcff', (g2) => {
             g2.fx.burst(x, y, '#d0f0ff', 10, 170, 0.45, 8);
-            if (Math.hypot(g2.player.x - x, g2.player.y - y) < 42 + g2.player.r) g2.hurtPlayer(e.dmg * 0.85);
+            if (Math.hypot(g2.player.x - x, g2.player.y - y) < 42 + g2.player.r) g2.hurtPlayer(e.dmg * 0.7);
           }, e);
         }
         g.hooks.banner('ASCENDIT ・ DESCENDIT', 'warning', '雫が降る');
@@ -1364,7 +1364,7 @@ export const AI = {
       if (e.atkT <= 0) {
         e.atkT = 6;
         const off = rand(TAU), dir = chance(0.5) ? 1 : -1;
-        for (let i = 0; i < 4; i++) laser(g, e, off + (i / 4) * TAU, { va: dir * 0.75, tele: 1.0, dur: 3, color: '#ff3ddc' });
+        for (let i = 0; i < 4; i++) laser(g, e, off + (i / 4) * TAU, { va: dir * 0.6, tele: 1.0, dur: 3, color: '#ff3ddc', mul: 0.75 });
         audio.warning();
       }
       if (e.atk2 <= 0) {
@@ -1373,7 +1373,7 @@ export const AI = {
           const x = p.x + rand(-90, 90), y = p.y + rand(-90, 90);
           warn(g, x, y, 55, 1.2, '#e05cff', (g2) => {
             g2.fx.burst(x, y, '#e05cff', 14, 240, 0.5, 14);
-            if (Math.hypot(g2.player.x - x, g2.player.y - y) < 55 + g2.player.r) g2.hurtPlayer(e.dmg);
+            if (Math.hypot(g2.player.x - x, g2.player.y - y) < 55 + g2.player.r) g2.hurtPlayer(e.dmg * 0.75);
           }, e);
         }
       }

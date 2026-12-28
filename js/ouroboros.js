@@ -36,7 +36,7 @@ function init(g, e) {
   e.segs = [];
   for (let i = 0; i < N; i++) {
     const s = g.spawnEnemy('ouroseg', e.x, e.y);
-    s.parent = e; s.idx = i; s.dmg = e.dmg * 0.4; s.r = Math.max(10, girth((i + 1) * o.seg, L) * 0.94);
+    s.parent = e; s.idx = i; s.dmg = e.dmg * 0.25; s.r = Math.max(10, girth((i + 1) * o.seg, L) * 0.94);
     e.segs.push(s);
   }
   if (o.form2) {
@@ -86,7 +86,7 @@ function steer(o, a, w, dt) { const d = wrap(a - o.hd); o.hd += Math.max(-w * dt
 function roam(g, e, o, dt) {
   const p = g.player, hot = formHp(e) < 0.4, k = g.hyper ? 1.2 : 1;
   // 自機が走っていれば、その分だけ速く泳ぐ（画面の外へ置いていかれないように。画面の外にいるときはさらに速く）
-  const V = (hot ? 285 : 240) * k + o.pv * (g.inView(o, 0) ? 0.8 : 1.5);
+  const V = (hot ? 215 : 180) * k + o.pv * (g.inView(o, 0) ? 0.6 : 1.5);
   const dx = p.x - o.x, dy = p.y - o.y, dist = Math.hypot(dx, dy) || 1, aim = Math.atan2(dy, dx);
   o.open = Math.max(0, o.open - dt);
   if (o.rush > 0) {
@@ -95,13 +95,13 @@ function roam(g, e, o, dt) {
     o.open = 0.2;
     if (o.ph === 'turn') {
       o.v += (Math.max(270, V) - o.v) * Math.min(1, dt * 6);
-      if ((steer(o, aim, 4.4, dt) < 0.12 && dist > 120) || o.pT <= 0) { o.ph = 'aim'; o.pT = hot ? 0.55 : 0.68; o.la = o.hd + Math.max(-0.25, Math.min(0.25, wrap(aim - o.hd))); }
+      if ((steer(o, aim, 4.4, dt) < 0.12 && dist > 120) || o.pT <= 0) { o.ph = 'aim'; o.pT = hot ? 0.7 : 0.85; o.la = o.hd + Math.max(-0.25, Math.min(0.25, wrap(aim - o.hd))); }
     } else if (o.ph === 'aim') {
       // ためている間は狙いを変えない（線を見て避けられるように）
       o.v += (40 - o.v) * Math.min(1, dt * 9);
       steer(o, o.la, 2.5, dt);
       e.windup = 0.05; e.dvx = Math.cos(o.la); e.dvy = Math.sin(o.la);
-      if (o.pT <= 0) { o.ph = 'go'; o.pT = 0.66; o.hd = o.la; o.v = 820 * k + o.pv * 0.5; e.windup = 0; audio.whoosh(); g.fx.shake(5); }
+      if (o.pT <= 0) { o.ph = 'go'; o.pT = 0.66; o.hd = o.la; o.v = 700 * k + o.pv * 0.4; e.windup = 0; audio.whoosh(); g.fx.shake(5); }
     } else {
       // 画面の外へ出たら、そこで切り上げて折り返す
       if (o.pT > 0.14 && Math.cos(o.hd) * dx + Math.sin(o.hd) * dy < 0 && !g.inView(o, 20)) o.pT = 0.14;
@@ -121,7 +121,7 @@ function roam(g, e, o, dt) {
   }
   let a = Math.atan2(gy - o.y, gx - o.x);
   const near = wrap(aim - a);
-  if (dist < 230 && Math.abs(near) < 1.1) a = aim - (Math.abs(near) < 0.12 ? o.sk : Math.sign(near)) * Math.min(1.35, Math.asin(Math.min(1, 104 / dist)));
+  if (dist < 290 && Math.abs(near) < 1.1) a = aim - (Math.abs(near) < 0.12 ? o.sk : Math.sign(near)) * Math.min(1.35, Math.asin(Math.min(1, 150 / dist)));
   o.v += (V - o.v) * Math.min(1, dt * 2.5);
   steer(o, a + Math.sin(g.clock * 3.3) * 0.62, Math.max(3.1, o.v / 92), dt);
   crawl(o, o.v * dt);
@@ -147,7 +147,7 @@ function roam(g, e, o, dt) {
   if (o.act <= 0) {
     o.act = hot ? 6.2 : 7.6;
     o.pat = (o.pat + 1) % 2;
-    if (o.pat) { o.rush = hot ? 4 : 3; o.ph = 'turn'; o.pT = 2; o.act += 6; banner(g, 'SOLVE', 'warning', '頭から突っ込んでくる'); audio.warning(); } else o.trailT = 2.6;
+    if (o.pat) { o.rush = hot ? 3 : 2; o.ph = 'turn'; o.pT = 2; o.act += 6; banner(g, 'SOLVE', 'warning', '頭から突っ込んでくる'); audio.warning(); } else o.trailT = 2.6;
   }
 }
 // 鱗の波を進める
@@ -246,7 +246,7 @@ function ringMove(g, e, o, dt) {
   // 締めつけ：尾をさらに呑み込んで輪が縮み、しばらくしてから戻る
   if (r.sqT > 0) {
     r.sqT -= dt;
-    r.R += ((r.sqT > 1.6 ? r.R0 * (hot ? 0.62 : 0.7) : r.R0) - r.R) * Math.min(1, dt * 1.6);
+    r.R += ((r.sqT > 1.6 ? r.R0 * (hot ? 0.72 : 0.8) : r.R0) - r.R) * Math.min(1, dt * 1.6);
   } else r.R += (r.R0 - r.R) * Math.min(1, dt * 1.2);
   o.w += ((hot ? 0.62 : 0.45) - o.w) * Math.min(1, dt * 2.6);
   e.ang += r.dir * o.w * dt;

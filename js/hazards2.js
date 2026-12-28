@@ -275,6 +275,11 @@ function colScale(c) {
   return Math.max(0, 1 - (c.t - c.W - c.up) / COL_FALL);
 }
 const GATE_JUMP = 520;
+// 柱の軸の上の点と、そこでの太さ（半分）。k は 0 が根本、1 が先。絵（objects）と同じ傾きと高さなので、見えている石のどこにもぶつかる
+const colTop = (c) => [Math.sin(c.seed) * 0.25 * c.r * 2.6 - c.r * 0.12, -c.r * 2.75];
+const colOf = (c, k) => { const [tx, ty] = colTop(c); return [c.x + tx * k, c.y + ty * k, c.r * (0.95 - 0.27 * k)]; };
+// (x, y) にいちばん近い所
+const colAt = (c, x, y) => { const [tx, ty] = colTop(c); return colOf(c, Math.max(0, Math.min(1, ((x - c.x) * tx + (y - c.y) * ty) / (tx * tx + ty * ty)))); };
 const RLYEH = {
   init(h) {
     h.s = { gateCd: 0, cols: [], colT: 6, riseT: 34, exits: [] };
@@ -371,16 +376,15 @@ const RLYEH = {
   collide(h, obj, r) {
     for (const c of h.s.cols) {
       if (!colUp(c)) continue;
-      const dx = obj.x - c.x, dy = obj.y - c.y, rr = c.r + r, d2 = dx * dx + dy * dy;
-      if (d2 < rr * rr) {
-        const d = Math.sqrt(d2) || 0.01;
-        obj.x = c.x + (dx / d) * rr;
-        obj.y = c.y + (dy / d) * rr;
-      }
+      const [cx, cy, w] = colAt(c, obj.x, obj.y), dx = obj.x - cx, dy = obj.y - cy, rr = w + r, d2 = dx * dx + dy * dy;
+      if (d2 >= rr * rr) continue;
+      const d = Math.sqrt(d2) || 0.01;
+      obj.x = cx + (dx / d) * rr;
+      obj.y = cy + (dy / d) * rr;
     }
   },
   blocks(h, x, y) {
-    for (const c of h.s.cols) if (colUp(c) && (x - c.x) ** 2 + (y - c.y) ** 2 < c.r * c.r) return true;
+    for (const c of h.s.cols) if (colUp(c)) { const [cx, cy, w] = colAt(c, x, y); if ((x - cx) ** 2 + (y - cy) ** 2 < w * w) return true; }
     return false;
   },
   rayCut(h, x, y, a, len) {
@@ -388,12 +392,15 @@ const RLYEH = {
     let best = len;
     for (const c of h.s.cols) {
       if (!colUp(c)) continue;
-      if ((c.x - x) ** 2 + (c.y - y) ** 2 < c.r * c.r) continue;
-      const t = (c.x - x) * ax + (c.y - y) * ay;
-      if (t < 0 || t - c.r > best) continue;
-      const cx = x + ax * t - c.x, cy = y + ay * t - c.y, d2 = cx * cx + cy * cy;
-      if (d2 >= c.r * c.r) continue;
-      best = Math.min(best, Math.max(0, t - Math.sqrt(c.r * c.r - d2)));
+      // 柱を、根本から先まで 4 つの円で見る
+      for (const k of [0, 1 / 3, 2 / 3, 1]) {
+        const [cx, cy, w] = colOf(c, k);
+        if ((cx - x) ** 2 + (cy - y) ** 2 < w * w) continue;
+        const t = (cx - x) * ax + (cy - y) * ay;
+        if (t < 0 || t - w > best) continue;
+        const qx = x + ax * t - cx, qy = y + ay * t - cy, d2 = qx * qx + qy * qy;
+        if (d2 < w * w) best = Math.min(best, Math.max(0, t - Math.sqrt(w * w - d2)));
+      }
     }
     return best;
   },
