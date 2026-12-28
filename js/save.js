@@ -75,6 +75,8 @@ function merge(base, over) {
 }
 
 const readKey = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+// ?nosave：何も書き残さない（大きさなどを試すページから開いたとき）
+const DRY = typeof location !== 'undefined' && new URLSearchParams(location.search).has('nosave');
 const writeKey = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* 書けなくても続ける */ } };
 function parse(raw) {
   try {
@@ -102,7 +104,7 @@ let failCb = null, failed = false;
 export function onSaveFail(fn) { failCb = fn; if (failed) fn(); }
 export function persist() {
   try {
-    localStorage.setItem(KEY, JSON.stringify(save));
+    if (!DRY) localStorage.setItem(KEY, JSON.stringify(save));
     failed = false;
     return true;
   } catch (e) {

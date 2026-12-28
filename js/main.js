@@ -23,6 +23,7 @@ import { queueUnlocks, unlocking } from './unlock.js';
 import { addRankExp, runExp, settleRank } from './rank.js';
 import { diagHitch, HITCH, initDiag } from './diag.js';
 import { cutCount } from './strip.js';
+import { SIZE } from './size.js';
 import { gemImage, hasRaw } from './gem-gl.js';
 import { LEGENDS } from './legends-data.js';
 import { BEASTS, BEAST_IDS, beastIcon, recountBeasts } from './beasts.js';
@@ -725,6 +726,7 @@ const crashed = initDiag(() => {
   return info;
 });
 window.__save = save; // デバッグ用
+window.__size = SIZE;
 
 if (DEBUG.autostart) {
   if (save.pendingRun) { delete save.pendingRun; persist(); }

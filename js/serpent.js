@@ -290,13 +290,13 @@ export function warmSerpent(i) {
 // 体を描く。sp：背骨 { x, y, n, off }（頭から DS おき。off は、途中から描くときの最初の点の番号）、L：全長、o：
 //   gild  頭から金に変わった長さ（0 で全部 jade、L 以上で全部 aurum）
 //   glow  [{ s, a }] 光らせる所（当たった節。s は頭からの距離、a は強さ）
-//   flat  影を付けない（アイコン用）
+//   flat  影を付けない（アイコン用）、thick 太さの倍率
 //   step  貼る間隔（1 か 2。低負荷で 2）、see(x, y) 画面の中か
 export function drawSerpent(ctx, sp, L, o = {}) {
-  const m = ctx.getTransform(), z = m.a, st = o.step || 1, X = sp.x, Y = sp.y, n = sp.n, off = sp.off || 0;
+  const m = ctx.getTransform(), z = m.a, st = o.step || 1, X = sp.x, Y = sp.y, n = sp.n, off = sp.off || 0, thick = o.thick || 1;
   const strip = (i, kind, ext) => {
     const a = Math.max(0, i - st), b = Math.min(n - 1, i + st), dx = X[a] - X[b], dy = Y[a] - Y[b], d = Math.hypot(dx, dy) || 1, cs = dx / d, sn = dy / d;
-    const w = girth((i + off) * DS, L);
+    const w = girth((i + off) * DS, L) * thick;
     if (w < 0.6) return;
     // 帯の下の側（進む向きの右）と、光の来る向きの内積
     const l = -sn * LX + cs * LY, img = lit(kind, Math.max(0, Math.min(LV - 1, Math.round(((l + 1) / 2) * (LV - 1)))));
@@ -308,7 +308,7 @@ export function drawSerpent(ctx, sp, L, o = {}) {
   // 尾から頭へ、少しずつ描く。影（地面と、下になった胴に落ちる）は 1 つ頭の側の分を先に敷き、つなぎ目が帯の下に隠れるようにする
   const CH = 6 * st, shade = (k) => {
     if (k < 0 || o.flat) return;
-    const e = Math.min(n - 1, k + CH), w = girth(((k + e) / 2 + off) * DS, L);
+    const e = Math.min(n - 1, k + CH), w = girth(((k + e) / 2 + off) * DS, L) * thick;
     if (w < 1) return;
     ctx.setTransform(z, 0, 0, z, m.e, m.f);
     ctx.lineCap = 'butt'; ctx.lineJoin = 'round';

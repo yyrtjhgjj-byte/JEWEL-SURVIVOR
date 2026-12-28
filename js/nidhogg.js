@@ -15,6 +15,7 @@ import { rubble } from './rubble.js';
 import { DRAGON, coinRain, routed, finish, again, showForm, stepShow } from './duel.js';
 import { even, tube, headAt, flipFor } from './neck.js';
 import { sinking } from './nid-scene.js';
+import { SIZE } from './size.js';
 
 const R0 = 46, N = 66, SP = 9, HW = 27;
 const ICE = '#7fdcff', PALE = '#d8f6ff', BILE = '#9fe8b0', DAWN = '#ffd98a', GOLD = '#ffd24a', INK = '#06101a';
@@ -66,7 +67,7 @@ export function hoverAt(e, i, t) {
 function setup(g, e) {
   const n = e.nd, A = g.duel.arena, b = Math.max(0.62, Math.min(1, (A.y1 - A.y0) / 960));
   n.lv = n.lv ?? 0;
-  e.r = Math.round(R0 * b);
+  e.r = Math.round(R0 * b * SIZE.dragon);
   Object.assign(n, { C: coilPath(A, b), aw: A.W, ah: A.H, pose: n.lv < 2 ? 'coil' : 'hover', P: null, u: 0, c: null, falls: [], brood: [], venom: [], arrows: [], heads: n.heads || [], bite: 0, roar: 0, flap: 0, ally: 1, hurtT: 0, cut: null });
   n.hx = (A.x0 + A.x1) / 2; n.hy = A.y0 + 226 * b;
   n.Q = Array.from({ length: N }, (_, i) => (n.pose === 'coil' ? (n.C.Q[Math.min(i, n.C.Q.length - 1)]).slice(0, 2) : hoverAt(e, i, 0)));
@@ -121,7 +122,7 @@ function step(g, e, dt) {
   if (!n.cut) stepShow(e, dt);
   // BOSS モードで力の差が大きいときは、残りの段を飛ばす（前半の幕なら、必ず後半の幕が出る）
   if (!n.cut && routed(g, e)) { if (n.lv < 2) curtain(g, e, true); else { clearFight(g, e); finish(g, e); return; } }
-  if (A.W !== n.aw || A.H !== n.ah) { const b = Math.max(0.62, Math.min(1, (A.y1 - A.y0) / 960)); e.r = Math.round(R0 * b); n.C = coilPath(A, b); n.aw = A.W; n.ah = A.H; }
+  if (A.W !== n.aw || A.H !== n.ah) { const b = Math.max(0.62, Math.min(1, (A.y1 - A.y0) / 960)); e.r = Math.round(R0 * b * SIZE.dragon); n.C = coilPath(A, b); n.aw = A.W; n.ah = A.H; }
   e.air = true; n.z = 1; e.asleep = false; e.vx = e.vy = 0;
   if (n.lv > 1 && !n.song) { n.song = true; audio.playBgm('nidhogg2'); }
   const b = big(e), down = e.breakT > 0;
