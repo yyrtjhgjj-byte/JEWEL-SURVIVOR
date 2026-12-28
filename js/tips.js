@@ -220,7 +220,7 @@ export function stepTips(g, dt) {
   for (const id in RUN) {
     const o = RUN[id];
     // ステージの仕掛けは、始まりの数秒を待つ
-    if (S[id] || (o.kind && (o.kind !== kind || g.rush || g.clock < 5)) || (fight && !o.boss) || (!rest && !o.now) || (busy && !o.quick && id !== 'move')) continue;
+    if (S[id] || (o.kind && (o.kind !== kind || g.hazards.off || g.rush || g.clock < 5)) || (fight && !o.boss) || (!rest && !o.now) || (busy && !o.quick && id !== 'move')) continue;
     const r = o.when(g);
     if (!r) continue;
     S[id] = true;

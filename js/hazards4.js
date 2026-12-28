@@ -243,7 +243,7 @@ const SOLU = {
       const ps = h.inView(p.x, p.y, h._v2 || (h._v2 = []));
       for (const e of minions(g)) {
         let inside = lv > 0.5 && !this.onIsland(h, e);
-        if (!inside) for (const o of ps) if (o.pool && (e.x - o.x) ** 2 + (e.y - o.y) ** 2 < o.r * o.r) { inside = true; break; }
+        if (!inside && !h.off) for (const o of ps) if (o.pool && (e.x - o.x) ** 2 + (e.y - o.y) ** 2 < o.r * o.r) { inside = true; break; }
         e.solv = inside;
         if (inside) {
           if (!(e.slowT > 0) || e.slowMul > 0.6) e.slowMul = 0.6;
@@ -302,7 +302,8 @@ const SOLU = {
     }
     for (const o of list) {
       if (o.pool) {
-        if (lv > 0.99) continue;
+        if (lv > 0.99 || h.show <= 0) continue;
+        ctx.globalAlpha = h.show;
         const grd = ctx.createRadialGradient(o.x, o.y, o.r * 0.2, o.x, o.y, o.r);
         grd.addColorStop(0, 'rgba(60,170,220,0.26)');
         grd.addColorStop(1, 'rgba(30,110,170,0.42)');
@@ -313,6 +314,7 @@ const SOLU = {
         ctx.strokeStyle = 'rgba(160,230,255,0.55)';
         ctx.lineWidth = 1.5;
         ctx.stroke();
+        ctx.globalAlpha = 1;
         continue;
       }
       // 塩の島：白い結晶
@@ -342,7 +344,7 @@ const SEPA = {
   update(h, dt) {
     const g = h.g, p = g.player, s = h.s;
     // 分離の環：1 秒立つと、重いもの（雑魚）を押し返し、精妙なもの（経験値）を引き寄せる。そのあと 9 秒休む
-    for (const o of h.around(p.x, p.y, h._c || (h._c = []))) {
+    if (!h.off) for (const o of h.around(p.x, p.y, h._c || (h._c = []))) {
       if (o.cd > 0) { o.cd -= dt; continue; }
       if ((p.x - o.x) ** 2 + (p.y - o.y) ** 2 > o.r * o.r) { o.hold = 0; continue; }
       o.hold += dt;
@@ -419,9 +421,9 @@ const SEPA = {
   },
   ground(h, ctx) {
     const g = h.g, p = g.player;
-    for (const o of h.inView(p.x, p.y, h._v || (h._v = []))) {
+    if (h.show > 0) for (const o of h.inView(p.x, p.y, h._v || (h._v = []))) {
       const ready = o.cd <= 0;
-      ctx.globalAlpha = ready ? 0.75 : 0.22;
+      ctx.globalAlpha = (ready ? 0.75 : 0.22) * h.show;
       ctx.strokeStyle = '#e8ecff';
       ctx.lineWidth = 2;
       ctx.beginPath();
@@ -431,7 +433,7 @@ const SEPA = {
       ctx.arc(o.x, o.y, o.r * 0.72, 0, TAU);
       ctx.stroke();
       if (o.hold > 0) {
-        ctx.globalAlpha = 0.95;
+        ctx.globalAlpha = 0.95 * h.show;
         ctx.strokeStyle = '#ffffff';
         ctx.lineWidth = 4;
         ctx.beginPath();
@@ -590,13 +592,14 @@ const CONI = {
 };
 
 // ================================================================ 発酵：腐敗の沼と孔雀の尾
+// trash：経験値にだけ効く色（最終ボス戦では出さない）
 const PAVO = [
   { col: '#ff5f7a', name: '攻撃力アップ' },
   { col: '#ffb03d', name: '攻撃速度アップ' },
-  { col: '#ffe85f', name: '経験値 ×1.5' },
+  { col: '#ffe85f', name: '経験値 ×1.5', trash: true },
   { col: '#7fff8a', name: '回復' },
   { col: '#5fd0ff', name: '移動速度アップ' },
-  { col: '#9a7fff', name: '経験値を引き寄せる' },
+  { col: '#9a7fff', name: '経験値を引き寄せる', trash: true },
 ];
 const PUD_R = 70;
 // 孔雀の尾の力が続く秒数
@@ -636,8 +639,9 @@ const FERM = {
       if (s.tailT <= 0) {
         s.tailT = rand(22, 28);
         const a0 = p.moving ? Math.atan2(p.dirY, p.dirX) : rand(TAU);
-        s.zones = PAVO.map((z, i) => {
-          const a = a0 + (i - 2.5) * 0.42;
+        const cols = PAVO.map((z, i) => i).filter((i) => !(h.off && PAVO[i].trash));
+        s.zones = cols.map((i, k) => {
+          const a = a0 + (k - (cols.length - 1) / 2) * 0.42;
           return { x: p.x + Math.cos(a) * 190, y: p.y + Math.sin(a) * 190, i, t: 0, T: 9 };
         });
         g.sideBanner('CAUDA PAVONIS', 'item', '孔雀の尾を拾える');
@@ -890,7 +894,7 @@ const COAG = {
       }
     }
     if (g.timeStopT > 0) return;
-    s.waveT -= dt;
+    if (!h.off) s.waveT -= dt;
     if (s.waveT <= 0) {
       s.waveT = rand(12, 16);
       // 画面の隅まで届く大きさから、自機の少し手前まで縮む

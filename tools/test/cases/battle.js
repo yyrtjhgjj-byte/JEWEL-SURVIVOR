@@ -410,6 +410,29 @@ module.exports = ({ page, say }) => {
     await p.context().close();
   };
 
+  // 雑魚・経験値にだけ効く仕掛けは、道中では出て、最終ボス戦では出ない。ボスや自機に効く仕掛け（hit）は、最終ボス戦でも出る
+  const quiet = async (id) => {
+    const p = await page(`?auto=ruby&god&norender&stage=${id}`, FREEZE);
+    const r = await p.evaluate((id) => {
+      const g = window.__game, h = g.hazards, s = h.s, P = g.player, S = g.stage, seen = {};
+      const LOOK = {
+        coagulatio: () => ({ no: s.waves.length }), carcosa: () => ({ no: s.signs.length, hit: s.stars.length }), space: () => ({ no: s.meteors.length, hit: s.rocks.length + (s.mono ? 1 : 0) }),
+        azathoth: () => ({ no: s.ev && s.ev.trash, hit: s.ev && !s.ev.trash }), fermentatio: () => ({ no: s.zones.some((z) => z.i === 2 || z.i === 5), hit: s.zones.some((z) => z.i === 0) }),
+        sanki: () => { const o = h.around(P.x, P.y, []).find((q) => q.r === 24); if (o && !(o.cd > 0)) o.store = 9; if (o) { const q = [P.x, P.y]; P.x = o.x; P.y = o.y; h.gm.update(h, 1 / 60); [P.x, P.y] = q; } return { no: o && o.cd > 5.9, hit: s.maw }; },
+        solutio: () => { const o = h.inView(P.x, P.y, []).find((q) => q.pool), e = g.enemies.find((q) => q.alive && !q.boss && !q.prop); if (!o || !e || s.tide) return { hit: s.tide }; e.x = o.x; e.y = o.y; s.solvT = 0; h.gm.update(h, 0); return { no: e.solv }; },
+        separatio: () => { const o = h.around(P.x, P.y, []).find((q) => !(q.cd > 0)); if (o) { o.hold = 2; const q = [P.x, P.y]; P.x = o.x; P.y = o.y; h.gm.update(h, 1 / 60); [P.x, P.y] = q; } return { no: o && o.cd > 8.9, hit: s.blades.length }; },
+      }[id];
+      const run = (key, sec) => { const c = seen[key] = { no: 0, hit: 0 }; for (let i = 0; i < sec * 60; i++) { g.modalQueue.length = 0; g.pendingLevels = 0; g.state = 'play'; g.time = Math.min(g.time, 60); g.weapons = []; P.x += Math.cos(i / 90) * 2; P.y += Math.sin(i / 200) * 2; g.update(1 / 60); if (i % 15 === 0 && (key === '道中' || i > 60 * 12)) { const L = LOOK(); if (L.no) c.no++; if (L.hit) c.hit++; } } };
+      g.eventIdx = S.events.length;
+      run('道中', id === 'azathoth' ? 130 : 70);
+      const show0 = h.show;
+      g.runEvent({ type: 'boss', enemy: S.finalBoss });
+      run('ボス戦', id === 'azathoth' ? 130 : 70);
+      return { ...seen, 濃さ: [show0, h.show], ok: seen.道中.no > 0 && seen.ボス戦.no === 0 && (id === 'coagulatio' || seen.ボス戦.hit > 0) && show0 === 1 && h.show === 0 };
+    }, id);
+    say(r.ok, `最終ボス戦では効かない仕掛けを出さない ${id}`, r);
+    await p.context().close();
+  };
   // ボスのあとの曲：中ボスと ENDLESS はステージ曲へ戻し、最終ボスならリザルトまでボスの曲のまま
   const bossSong = async (id, endless) => {
     const p = await page(`?auto=ruby&god&stage=${id}${endless ? '&endless' : ''}`, FREEZE);
@@ -516,6 +539,6 @@ module.exports = ({ page, say }) => {
     () => overlap('wastes', 'ruby,sapphire,garnet,opal'), () => overlap('rlyeh', 'diamond,kyanite,aquamarine,amethyst:evo'), () => overlap('coagulatio', 'emerald,alexandrite,tourmaline,pectolite:evo'),
     limitBreak, () => longBody('magma', 'worm'), () => longBody('coagulatio', 'ouroboros'), () => immune('magma', 'worm'), () => immune('coagulatio', 'ouroboros'), () => immune('void'),
     () => shared('separatio'), () => shared('azathoth'), intended, () => bossOnly('wastes', 'ruby'), () => bossOnly('uzan', 'philos'), () => bossOnly('puchai', 'amber'), stgMode, oneHit, sizes,
-    () => wall(370, 801), () => wall(801, 500), () => finalKill(false), () => finalKill(true), () => bossSong('wastes', false), () => bossSong('wastes', true), training,
+    () => wall(370, 801), () => wall(801, 500), () => finalKill(false), () => finalKill(true), () => bossSong('wastes', false), () => bossSong('wastes', true), ...['coagulatio', 'carcosa', 'space', 'azathoth', 'sanki', 'solutio', 'separatio', 'fermentatio'].map((id) => () => quiet(id)), training,
   ];
 };
