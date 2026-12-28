@@ -17,7 +17,7 @@ import { rollGear, gearLevel, gearCap, gearTotal, gearApply, wornOf } from './ge
 import { ARTIFACT_BY_ID, ARTIFACT_MAX, unlockedArtifacts } from './artifacts.js';
 import { FX } from './fx.js';
 import { rankCoinMul } from './rank.js';
-import { bossStart, intendedPlan, intendedRun, paced, ripeGear, INTENDED_REVIVES, STG_FOE, STG_HP } from './intended.js';
+import { bossStart, intendedPlan, intendedRun, paced, ripeGear, INTENDED_CAP, INTENDED_REVIVES, STG_FOE, STG_HP } from './intended.js';
 const CAM_SCALE = +new URLSearchParams(location.search).get('cam') || 1; // 試し用：?cam=0.8
 import { ELEMENTS, recalcElements, procElement, elementVs, tickElements, elementMove, blindDt, touchMul, onElementHit, onElementKill, updateElements, earthGuard, earthBreak } from './elements.js';
 import { LOGIC, weaponStats, stoneMul, drawArea, bodyOf, oneLimb } from './weapons.js';
@@ -134,6 +134,10 @@ export const CHAOS = 5;
 const CHAOS_BOSS = 2;
 // ボスが生きている間の雑魚の同時出現数と出現ペースの倍率（中ボス・ステージの最終ボス。ボス戦に集中できるように）
 const BOSS_TRASH = 0.5, FINAL_TRASH = 0.2;
+// ボスの体に触れたときの痛さ（攻撃力に掛ける。竜は、竜ごとに決める）。1 倍だと、弾の 2 倍ほどになり、育ちかけでは 1 回で倒れる
+const BOSS_TOUCH = 0.6;
+// ボスの攻撃力の倍率（省くと 1.5）。第3・4章は、時間の伸びが第5章より大きく掛かるぶん、ふつうの育ちで弾 1 つが最大 HP の 3 割を超えないように下げる
+const BOSS_DMG = { 3: 1.2, 4: 1.2 };
 // エリートの HP（同じ時刻の雑魚の何倍か）
 const ELITE_HP = 1.5;
 // 胴（ワーム・ウロボロスの節）に当てたダメージが頭に届く割合
@@ -1303,10 +1307,10 @@ export class Game {
     const cm = this.chaos && !d.prop ? CHAOS : 1;
     const hp = cm * (d.boss ? this.bossHp(type, st, o.mul || 1) * this.heatM.hp
       : d.hp * (d.prop ? 1 : this.hpScale() * (elite ? ELITE_HP * this.trashPower() : o.soft || d.ai === 'thief' ? 1 : this.trashPower())));
-    // 敵の攻撃力（dmg）：雑魚・エリート 2 倍、ボス 1.5 倍（弾・レーザーもこれをもとにする）
+    // 敵の攻撃力（dmg）：雑魚・エリート 2 倍、ボス BOSS_DMG 倍（弾・レーザーもこれをもとにする）
     const e = {
       id: ++this.eid, type, x, y, r: d.r * (elite ? 1.5 : 1), hp, maxHp: hp,
-      speed: d.speed * rand(0.9, 1.1) * (elite ? 0.9 : 1) * this.heatM.speed * (this.hyper ? 1.65 : 1), dmg: d.dmg * (1 + Math.min(this.progress(), 900) / 600) * (this.rushHome ? this.rushHome.dmg * this.heatM.dmg : this.stageDmg) * (d.boss ? 1.5 : 2) * cm, xp: d.xp,
+      speed: d.speed * rand(0.9, 1.1) * (elite ? 0.9 : 1) * this.heatM.speed * (this.hyper ? 1.65 : 1), dmg: d.dmg * (1 + Math.min(this.progress(), 900) / 600) * (this.rushHome ? this.rushHome.dmg * this.heatM.dmg : this.stageDmg) * (d.boss ? BOSS_DMG[st.chapter] || 1.5 : 2) * cm, xp: d.xp,
       vx: 0, vy: 0, flash: 0, flashAt: -1, hitT: {}, alive: true, elite, boss: !!d.boss, prop: !!d.prop, segment: !!d.segment,
       frozenT: 0, slowT: 0, slowMul: 1, anim: rand(10), phase: rand(TAU),
       ai: d.ai || type, spr: d.sprite || type, weave: d.weave, kbk: kbWeight(d, elite),
@@ -1475,7 +1479,7 @@ export class Game {
       }
       // プレイヤーに あたる
       if (!stop && dist < e.r + p.r - 2 && !(e.fade > 0) && e.dmg > 0 && !(e.breakT > 0) && !e.asleep && !harmless(e)) {
-        this.hurtPlayer(e.dmg * touchMul(this, e), { src: 'touch:' + e.type });
+        this.hurtPlayer(e.dmg * touchMul(this, e) * (e.boss && !e.nd ? BOSS_TOUCH : 1), { src: 'touch:' + e.type });
         if (e.ai === 'wisp') { p.slowT = 1.6; p.slowMul = 0.6; }
       }
       // とおすぎたら まえに もってくる
@@ -1962,21 +1966,23 @@ export class Game {
     if (o.wid) { const k = this.stone && WEAPONS[o.wid] ? PHILOS.id : o.wid; this.dmgBy[k] = (this.dmgBy[k] || 0) + dealt; }
     this.totalDmg += dealt;
     if (!o.silent) {
+      // 数字の出る高さ：ボスは顔に重ならないよう、頭の上（data.js の num。体の半径の何倍か）
+      const top = at.y - at.r * (ENEMIES[at.type].num || 1);
       if (o.miracle) {
         this.miracles++;
-        this.fx.text(at.x, at.y - at.r - 18, 'MIRACLE', { size: 18, rainbow: true, life: 0.9, vy: -80 });
-        this.fx.text(at.x, at.y - at.r, dmg, { size: 30, rainbow: true, life: 0.9, crit: true });
+        this.fx.text(at.x, top - 18, 'MIRACLE', { size: 18, rainbow: true, life: 0.9, vy: -80 });
+        this.fx.text(at.x, top, dmg, { size: 30, rainbow: true, life: 0.9, crit: true });
         this.fx.burst(at.x, at.y, 'rainbow', 14, 260, 0.6, 14);
         audio.miracle();
         this.fx.shake(3);
       } else if (crit) {
-        this.fx.text(at.x, at.y - at.r, dmg, { size: 22, color: '#ffd23d', stroke: 'rgba(70,20,0,0.85)', life: 0.7, crit: true });
+        this.fx.text(at.x, top, dmg, { size: 22, color: '#ffd23d', stroke: 'rgba(70,20,0,0.85)', life: 0.7, crit: true });
         audio.crit();
       } else if (!this.stgMode) {
         // 通常ヒットは敵ごとにまとめて表示（数字の洪水を防ぐ）。STG 風モードでは出さない（◆）
         e.dmgAcc = (e.dmgAcc || 0) + dmg;
         if (this.clock - (e.dmgShowT || -1) > 0.3 || e.hp <= 0) {
-          this.fx.text(at.x, at.y - at.r, e.dmgAcc, at.weak ? { size: 20, color: '#ffd24a', life: 0.6 } : { size: 15, color: e.thick < 0.8 ? '#9a9cb0' : '#ece8ff', life: 0.55 });
+          this.fx.text(at.x, top, e.dmgAcc, at.weak ? { size: 20, color: '#ffd24a', life: 0.6 } : { size: 15, color: e.thick < 0.8 ? '#9a9cb0' : '#ece8ff', life: 0.55 });
           e.dmgAcc = 0;
           e.dmgShowT = this.clock;
         }
@@ -2401,7 +2407,8 @@ export class Game {
     if (this.bot) { const k = o.src || 'other'; (this.dmgTaken = this.dmgTaken || {})[k] = (this.dmgTaken[k] || 0) + dmg; }
     dmg = Math.max(1, Math.round((dmg - this.stats.armor) * (1 - Math.min(0.6, this.stats.guard || 0)) / (1 + this.stats.ward) * earthGuard(this)));
     // 百獣のエゾヒグマ：1 発の上限。溶岩などの床は 1 秒に 2 回ほど続くので、上限も 1/4
-    dmg = Math.min(dmg, Math.max(1, Math.floor(p.maxHp * hitCap(this.stats.hitCap) * (o.ignoreIT ? 0.25 : 1))));
+    // INTENDED では、どの 1 発も INTENDED_CAP まで
+    dmg = Math.min(dmg, Math.max(1, Math.floor(p.maxHp * (this.intended ? INTENDED_CAP : hitCap(this.stats.hitCap)) * (o.ignoreIT ? 0.25 : 1))));
     p.hp -= dmg;
     this.hurt += dmg;
     if (!o.ignoreIT) p.iT = 0.45;

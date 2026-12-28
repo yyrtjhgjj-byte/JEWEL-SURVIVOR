@@ -44,11 +44,12 @@ export function ripeGear(st, main) {
   return { level, w: w.map((id) => ({ id, lv: WEAPON_MAX, evo: true, lb })), p: p.map((id) => ({ id, lv: plv })) };
 }
 
-// 敵の攻撃力の倍率（ステージの id → 倍率。省くと 1）。自動プレイ（mid）で倒れる回数が、1 ランに 1 回前後になるように合わせる（INTENDED=1 node tools/measure/stages.js）。
-// distillatio・coagulatio は、自動プレイが避けるのが下手な弾と輪で何度も倒れるので、1 回になるまでは下げない
+// 敵の攻撃力の倍率（ステージの id → 倍率。省くと 1）。1 発の重さをそろえる：弾 1 つで最大 HP の 2 割ほど、予告のある大技で 2〜3 割、どんな 1 発も INTENDED_CAP まで。
+// 倒れる回数（自動プレイで 1 ランに 0〜1 回）だけに合わせると、自動プレイの避けやすい弾幕のボスほど、1 発が極端に重くなる（すき間が自機と同じ幅の扇や輪は、自動なら抜けられても、人は当たる）
+export const INTENDED_CAP = 0.3;
 const HIT = {
-  wastes: 1.4, cavern: 0.85, magma: 0.65, void: 0.65, deep: 0.75, rlyeh: 0.7, lake: 1.1, carcosa: 0.75, space: 0.85, azathoth: 0.7,
-  yushu: 0.65, uzan: 0.7, sanki: 1.1, chuou: 0.5, calcinatio: 0.65, solutio: 1.25, separatio: 0.7, coniunctio: 0.7, fermentatio: 0.85, distillatio: 0.55, coagulatio: 0.4,
+  cavern: 0.85, magma: 0.65, tundra: 0.85, void: 0.65, deep: 0.75, rlyeh: 0.7, lake: 0.8, carcosa: 0.62, space: 0.65, azathoth: 0.7,
+  yushu: 0.68, uzan: 0.75, sanki: 0.68, chuou: 0.6, calcinatio: 0.55, solutio: 0.58, separatio: 0.55, coniunctio: 0.6, fermentatio: 0.62, distillatio: 0.5, coagulatio: 0.42,
   otoshi: 0.7, puchai: 0.9, huisne: 0.65, gnita: 0.55, hesperis: 0.7, izumo: 0.8, hvergelmir: 0.75, patmos: 0.65,
 };
 // 最終ボスの体力の倍率（ブレイクが無いぶん、長くなりすぎるステージだけ）
@@ -62,7 +63,7 @@ export function intendedRun(st, run) {
 // これより早く削ると、そのぶんだけ減り方がゆるやかになる（止まりはしない）。削るのが遅い人には何も掛からない
 const even = (...s) => s.map((t, i) => [1 - (i + 1) / s.length, t]), cut = (E, s) => s.map((t, i) => [E[i], t]);
 const PACE = {
-  emperor: even(26, 26, 26), konton: even(10, 10, 10, 10, 10, 10, 10), homunculus: even(22, 22, 22), piper: [[0, 25]],
+  emperor: even(26, 26, 26), konton: even(10, 10, 10, 10, 10, 10, 10), homunculus: even(22, 22, 22), piper: [[0, 13]],
   leoruber: even(42, 34), leoviridis: even(42, 34), pavo: even(42, 34), ouroboros: [[FORM2, 34], [FORM2 / 2, 26], [0, 26]],
   gehenna: even(38, 32), zmey: even(20, 16, 20), peluda: even(26, 29, 33), fafnir: even(31, 39, 43), ladon: even(21, 33, 31),
   orochi: cut(OROCHI, [18, 18, 18, 22]), nidhogg: cut(NIDHOGG, [30, 27, 28, 28]), draco: cut(DRACO, [27, 28, 28, 30, 26, 41, 28, 34]),

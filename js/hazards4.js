@@ -784,6 +784,7 @@ const DIST = {
     if (s.rainT <= 0) {
       s.rainT = rand(16, 22);
       s.rain = 5;
+      s.dropT = 0.9;
       g.sideBanner('DISTILLATIO', 'swarm', '雫の雨が降る');
       audio.warning();
     }
@@ -794,7 +795,7 @@ const DIST = {
         s.dropT = 0.25;
         let x, y;
         if (Math.random() < 0.4) { x = p.x + (p.moving ? p.dirX * 100 : 0) + rand(-30, 30); y = p.y + (p.moving ? p.dirY * 100 : 0) + rand(-30, 30); } else { const a = rand(TAU), d = rand(40, 280); x = p.x + Math.cos(a) * d; y = p.y + Math.sin(a) * d; }
-        s.drops.push({ x, y, r: rand(50, 70), t: 0, T: 1.2, done: false });
+        s.drops.push({ x, y, r: rand(50, 70), t: 0, T: 1.5, done: false });
       }
     }
     for (const o of s.drops) {

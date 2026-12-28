@@ -303,6 +303,29 @@ module.exports = ({ page, say }) => {
     await p.context().close();
   };
 
+  // INTENDED の 1 発は、どれだけ重い攻撃でも最大 HP の 3 割まで。ボスに触れても、チャームなしで 1 回では倒れない
+  const oneHit = async () => {
+    const p = await page('', FREEZE);
+    const r = await p.evaluate(async () => {
+      const { getApp } = await import('/js/ui.js'), s = window.__save;
+      s.stages.sanki = s.stages.fermentatio = { cleared: true };
+      getApp().startGame('ruby', { stageId: 'sanki', intended: true, bossOnly: true });
+      let g = window.__game; g.noRender = true;
+      const lose = (d) => { const P = g.player; P.iT = 0; P.hp = P.maxHp; g.hurtPlayer(d, { src: 'test' }); return Math.round(((P.maxHp - P.hp) / P.maxHp) * 100); };
+      const out = { 上限: lose(1e6) };
+      await (await import('/tools/measure/growth.mjs')).setGrowth(s, 1.4);
+      getApp().startGame('ruby', { stageId: 'fermentatio' });
+      g = window.__game; g.noRender = true; g.time = 419;
+      const e = g.spawnEnemy('pavo', 900, 0);
+      let worst = 0; const hurt = g.hurtPlayer; g.hurtPlayer = function (d, o) { worst = Math.max(worst, d); return hurt.call(this, d, o); };
+      for (let i = 0; i < 40 && !worst; i++) { g.modalQueue.length = 0; g.state = 'play'; g.weapons = []; g.player.iT = 0; e.x = g.player.x + 20; e.y = g.player.y; e.windup = e.dash = 0; g.update(1 / 60); }
+      out.接触 = lose(worst);
+      return out;
+    });
+    say(r.上限 === 30 && r.接触 > 5 && r.接触 < 100, 'INTENDED の 1 発の上限と、ボスに触れたときの痛さ', r);
+    await p.context().close();
+  };
+
   // 「STG 風モード」：装備なしで針と四角弾だけを撃つ・竜の真下にいなくても四角弾で倒せる・再開しても続く・記録は別・ほかのステージでは効かない
   const stgMode = async () => {
     const p = await page('', FREEZE);
@@ -454,7 +477,7 @@ module.exports = ({ page, say }) => {
     ...['sapphire', 'opal', 'moonstone'].map((id) => () => hurry(id)),
     () => overlap('wastes', 'ruby,sapphire,garnet,opal'), () => overlap('rlyeh', 'diamond,kyanite,aquamarine,amethyst:evo'), () => overlap('coagulatio', 'emerald,alexandrite,tourmaline,pectolite:evo'),
     limitBreak, () => longBody('magma', 'worm'), () => longBody('coagulatio', 'ouroboros'), () => immune('magma', 'worm'), () => immune('coagulatio', 'ouroboros'), () => immune('void'),
-    () => shared('separatio'), () => shared('azathoth'), intended, () => bossOnly('wastes', 'ruby'), () => bossOnly('uzan', 'philos'), () => bossOnly('puchai', 'amber'), stgMode,
+    () => shared('separatio'), () => shared('azathoth'), intended, () => bossOnly('wastes', 'ruby'), () => bossOnly('uzan', 'philos'), () => bossOnly('puchai', 'amber'), stgMode, oneHit,
     () => wall(370, 801), () => wall(801, 500), () => finalKill(false), () => finalKill(true), training,
   ];
 };

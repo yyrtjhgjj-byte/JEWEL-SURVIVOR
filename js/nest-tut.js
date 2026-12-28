@@ -8,6 +8,8 @@ import { ratStops } from './hazards5.js';
 const Q = (s) => document.querySelector(s);
 // tut：0 残り時間と瓦礫 → 1 掘る → 2 開ける → 99 終わり
 export function tutStart(h) {
+  // ボスから始めるときは、道中の話をしない
+  if (h.g.bossOnly) { h.s.tut = 99; return; }
   // 川の竜（箱が 3 つずつ）では、箱のそろえ方だけを初回に話す
   if (h.g.stage.trio) { h.s.tut = 99; h.s.trioTip = !save.seen.trioTip; return; }
   if (h.g.stage.pair) { h.s.tut = 99; h.s.pairTip = !save.seen.pairTip; return; }
