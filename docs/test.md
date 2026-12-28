@@ -55,5 +55,6 @@ node tools/check.js list            # 一覧（何を見るか・いつ回るか
 | `rush=ruby,opal/topaz/7` | BOSS モード（ウェポン／チャーム／始める位置） |
 | `stage=`・`heat=`・`endless`・`hyper`・`hurry`・`chaos`・`intended`（＋`bossonly`・`stgmode`）・`art=grail`・`cam=0.8` | ステージ・モード・秘宝・カメラ |
 | `tips` | 照らす説明を出す（自動のテストでは、付けないと出ない） |
+| `nosave` | セーブに書き残さない |
 
 `window.__game` でゲームを直に動かせる（`addWeapon(id)`・`modalQueue.push({ type: 'level' })`・`startFever()` など）。`window.__save` はセーブ。

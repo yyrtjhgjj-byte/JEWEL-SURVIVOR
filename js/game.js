@@ -40,6 +40,7 @@ import { beginDuel, enterArena, resumeDuel, stepScene, stepArena, drawDuelFloor,
 import { veil, thinOf } from './veil.js';
 import { diagNote, diagQuality } from './diag.js';
 import { watchCuts } from './strip.js';
+import { bossSize, meSize } from './size.js';
 import { save } from './save.js';
 
 // ------------------------------------------------------------------ 空間グリッド
@@ -508,7 +509,7 @@ export class Game {
   get acting() { const w = this.stone; return w ? (w.cur ? [w.cur] : []) : this.weapons; }
   // 描くウェポン。石なら変化先と、その前の変化の残り
   // 自機の体の大きさ（赤い竜と戦っている間だけ小さくなる。draco.js の g.duel.mini）
-  get bodyScale() { return this.duel && this.duel.mini ? 1 - 0.5 * this.duel.mini : 1; }
+  get bodyScale() { return this.duel && this.duel.mini ? 1 - 0.5 * this.duel.mini : meSize(this); }
   // 武器を止めている間（竜の変身など）は、止まった玉などが浮いて残らないように描かない
   get drawn() { if (this.duel && this.duel.hush) return []; const w = this.stone; return w ? w.live : this.weapons; }
   // ウェポン id の状態。石なら、その id に変化したときのもの
@@ -748,6 +749,7 @@ export class Game {
     if (!this.won()) this.time += dt * (this.hurry ? 2 : 1) + this.hazards.skip(dt);
     this.clock += dt;
     const p = this.player;
+    p.r = 12 * meSize(this);
     // スローモーション
     if (this.slowT > 0) {
       this.slowT -= dt / Math.max(0.05, this.timeScale);
@@ -1309,7 +1311,7 @@ export class Game {
       : d.hp * (d.prop ? 1 : this.hpScale() * (elite ? ELITE_HP * this.trashPower() : o.soft || d.ai === 'thief' ? 1 : this.trashPower())));
     // 敵の攻撃力（dmg）：雑魚・エリート 2 倍、ボス BOSS_DMG 倍（弾・レーザーもこれをもとにする）
     const e = {
-      id: ++this.eid, type, x, y, r: d.r * (elite ? 1.5 : 1), hp, maxHp: hp,
+      id: ++this.eid, type, x, y, r: d.r * (elite ? 1.5 : 1) * bossSize(this.stage, d), hp, maxHp: hp,
       speed: d.speed * rand(0.9, 1.1) * (elite ? 0.9 : 1) * this.heatM.speed * (this.hyper ? 1.65 : 1), dmg: d.dmg * (1 + Math.min(this.progress(), 900) / 600) * (this.rushHome ? this.rushHome.dmg * this.heatM.dmg : this.stageDmg) * (d.boss ? BOSS_DMG[st.chapter] || 1.5 : 2) * cm, xp: d.xp,
       vx: 0, vy: 0, flash: 0, flashAt: -1, hitT: {}, alive: true, elite, boss: !!d.boss, prop: !!d.prop, segment: !!d.segment,
       frozenT: 0, slowT: 0, slowMul: 1, anim: rand(10), phase: rand(TAU),
@@ -1360,7 +1362,7 @@ export class Game {
           continue;
         }
         const tr = h.trail;
-        const want = (e.idx + 1) * 24;
+        const want = (e.idx + 1) * 24 * bossSize(this.stage, ENEMIES[e.type]);
         let acc = 0, px = h.x, py = h.y;
         for (let i = tr.length - 1; i >= 0; i--) {
           const q = tr[i];

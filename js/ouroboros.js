@@ -7,6 +7,7 @@ import { ENEMIES } from './data.js';
 import { TAU, rand, chance } from './util.js';
 import { audio } from './audio.js';
 import { DS, girth, bodyLen, drawSerpent, drawSerpentHead } from './serpent.js';
+import { SIZE } from './size.js';
 
 // 節の数、輪にしたときに頭のために空ける分、輪を閉じるときの速さ
 const N = 30, HEAD = 1.6, COIL_V = 560;
@@ -36,7 +37,7 @@ function init(g, e) {
   e.segs = [];
   for (let i = 0; i < N; i++) {
     const s = g.spawnEnemy('ouroseg', e.x, e.y);
-    s.parent = e; s.idx = i; s.dmg = e.dmg * 0.25; s.r = Math.max(10, girth((i + 1) * o.seg, L) * 0.94);
+    s.parent = e; s.idx = i; s.dmg = e.dmg * 0.25; s.r = Math.max(10 * SIZE.boss, girth((i + 1) * o.seg, L) * 0.94 * SIZE.boss);
     e.segs.push(s);
   }
   if (o.form2) {
@@ -354,7 +355,7 @@ export function drawOuroboros(ctx, g, e, glowT, glowK) {
   for (const s of e.segs) if (s.flash > 0) glow.push({ s: (s.idx + 1) * (ringed ? e.ring.step * e.ring.R : o.seg), a: Math.min(1, s.flash / glowT) * glowK });
   if (o.wv >= 0) for (let i = 0; i < 4; i++) if (o.wv - i * 34 > 20) glow.push({ s: o.wv - i * 34, a: 0.8 - i * 0.18 });
   const pad = 40, see = (x, y) => Math.abs(x - g.player.x) < g.viewW / 2 + pad && Math.abs(y - g.player.y) < g.viewH / 2 + pad;
-  const opt = { gild: o.gild, glow, step: ringed || lite ? 2 : 1, see };
+  const opt = { gild: o.gild, glow, step: ringed || lite ? 2 : 1, see, thick: SIZE.boss };
   drawSerpent(ctx, sp, L, opt);
   if (!see(o.x, o.y) && !g.inView(e, 90)) return;
   // 頭：首の先へ。輪のときは、尾が口に入るよう少し内へ向ける
@@ -364,7 +365,8 @@ export function drawOuroboros(ctx, g, e, glowT, glowK) {
   near.tongue = ringed ? 0 : o.tongue;
   near.t = g.clock;
   near.flash = e.flash > 0 ? Math.min(1, e.flash / glowT) * glowK : 0;
-  near.between = ringed && !(o.blend > 0.4) ? () => { const c = Math.floor(76 / DS); drawSerpent(ctx, { x: sp.x.subarray(sp.n - c, sp.n), y: sp.y.subarray(sp.n - c, sp.n), n: c, off: sp.n - c }, L, { gild: o.gild }); } : null;
+  near.between = ringed && !(o.blend > 0.4) ? () => { const c = Math.floor(76 / DS); drawSerpent(ctx, { x: sp.x.subarray(sp.n - c, sp.n), y: sp.y.subarray(sp.n - c, sp.n), n: c, off: sp.n - c }, L, { gild: o.gild, thick: SIZE.boss }); } : null;
+  near.k = SIZE.boss;
   drawSerpentHead(ctx, sp.x[0], sp.y[0], a, near);
 }
 // 倒したあと：輪が自分を呑み込みながら縮む（k は 0〜1）
@@ -372,6 +374,6 @@ export function drawDevour(ctx, f, R, a) {
   if (R < 14) return;
   const V = bodyLen(R), n = Math.max(2, Math.floor(V / DS) + 1), x = new Float32Array(n), y = new Float32Array(n);
   for (let i = 0; i < n; i++) { const b = a - (f.dir * i * DS) / R; x[i] = f.x + Math.cos(b) * R; y[i] = f.y + Math.sin(b) * R; }
-  drawSerpent(ctx, { x, y, n }, f.L, { gild: 1e9 });
-  drawSerpentHead(ctx, x[0], y[0], a + f.dir * (Math.PI / 2 + 0.17), { kind: 'aurum', open: true, k: Math.min(1, 0.3 + R / 110) });
+  drawSerpent(ctx, { x, y, n }, f.L, { gild: 1e9, thick: SIZE.boss });
+  drawSerpentHead(ctx, x[0], y[0], a + f.dir * (Math.PI / 2 + 0.17), { kind: 'aurum', open: true, k: Math.min(1, 0.3 + R / 110) * SIZE.boss });
 }

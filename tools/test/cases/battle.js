@@ -303,6 +303,25 @@ module.exports = ({ page, say }) => {
     await p.context().close();
   };
 
+  // 大きさの倍率（size.js）：自機もボスも、絵と当たりがいっしょに変わる。赤い竜のステージだけは変わらない
+  const sizes = async () => {
+    const p = await page('', FREEZE);
+    const r = await p.evaluate(async () => {
+      const { getApp } = await import('/js/ui.js'), s = window.__save, S = window.__size, keep = { ...S }, out = {};
+      Object.assign(S, { me: 0.5, boss: 0.5, dragon: 0.5 });
+      for (const id of ['carcosa', 'puchai', 'patmos']) {
+        s.stages[id] = { cleared: true };
+        getApp().startGame('ruby', { stageId: id });
+        const g = window.__game; g.noRender = true; g.update(1 / 60);
+        out[id] = [g.player.r, g.bodyScale, g.spawnEnemy(g.stage.finalBoss, 900, 0).r].join();
+      }
+      Object.assign(S, keep);
+      return out;
+    });
+    say(r.carcosa === '6,0.5,33' && r.puchai === '6,0.5,24' && r.patmos === '12,1,48', '自機とボスの大きさの倍率', r);
+    await p.context().close();
+  };
+
   // INTENDED の 1 発は、どれだけ重い攻撃でも最大 HP の 3 割まで。ボスに触れても、チャームなしで 1 回では倒れない
   const oneHit = async () => {
     const p = await page('', FREEZE);
@@ -477,7 +496,7 @@ module.exports = ({ page, say }) => {
     ...['sapphire', 'opal', 'moonstone'].map((id) => () => hurry(id)),
     () => overlap('wastes', 'ruby,sapphire,garnet,opal'), () => overlap('rlyeh', 'diamond,kyanite,aquamarine,amethyst:evo'), () => overlap('coagulatio', 'emerald,alexandrite,tourmaline,pectolite:evo'),
     limitBreak, () => longBody('magma', 'worm'), () => longBody('coagulatio', 'ouroboros'), () => immune('magma', 'worm'), () => immune('coagulatio', 'ouroboros'), () => immune('void'),
-    () => shared('separatio'), () => shared('azathoth'), intended, () => bossOnly('wastes', 'ruby'), () => bossOnly('uzan', 'philos'), () => bossOnly('puchai', 'amber'), stgMode, oneHit,
+    () => shared('separatio'), () => shared('azathoth'), intended, () => bossOnly('wastes', 'ruby'), () => bossOnly('uzan', 'philos'), () => bossOnly('puchai', 'amber'), stgMode, oneHit, sizes,
     () => wall(370, 801), () => wall(801, 500), () => finalKill(false), () => finalKill(true), training,
   ];
 };

@@ -56,7 +56,8 @@ function serve(dir) {
 
 async function check(how, port, A, B) {
   const s = await serve(A);
-  const env = { ...process.env, WEBKIT_DISABLE_COMPOSITING_MODE: '1', LIBGL_ALWAYS_SOFTWARE: '1', WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS: '1', https_proxy: '', http_proxy: '', HTTPS_PROXY: '', HTTP_PROXY: '' };
+  // 描画の部品の作り置きは使わない（別の CPU で作ったものが残っていると、ブラウザごと落ちる）
+  const env = { ...process.env, MESA_SHADER_CACHE_DISABLE: 'true', WEBKIT_DISABLE_COMPOSITING_MODE: '1', LIBGL_ALWAYS_SOFTWARE: '1', WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS: '1', https_proxy: '', http_proxy: '', HTTPS_PROXY: '', HTTP_PROXY: '' };
   kids.push(spawn('xvfb-run', ['-a', '-s', '-screen 0 400x800x24', 'WebKitWebDriver', `--port=${port}`], { stdio: 'ignore', detached: true, env }));
   await sleep(2500);
   const wd = async (m, p, b) => {

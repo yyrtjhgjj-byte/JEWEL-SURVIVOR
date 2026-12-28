@@ -16,6 +16,7 @@ import { vatTip } from './nest-tut.js';
 import { rubble } from './rubble.js';
 import { DRAGON, coinRain, turn, routed, finish, quick, castPlan } from './duel.js';
 import { HOME, BODY, pose, even, tube, risen, headAt, flipFor } from './neck.js';
+import { SIZE } from './size.js';
 
 // 大きさの基準（e.r がこの値のとき、体の絵の幅が BODY）。囲いの低い画面では小さくする
 const R0 = 78, BC = 0.58;
@@ -96,7 +97,7 @@ function sever(g, e, q, L) {
 // ---------------------------------------------------------------- 毎コマ（ブレイク中も動く）
 function setup(g, e) {
   const n = e.nd, A = g.duel.arena, h = A.y1 - A.y0, k = Math.max(0.6, Math.min(1, h / 960)), left = 8 - 2 * (n.lv ?? (n.lv = 0));
-  e.r = Math.round(R0 * k);
+  e.r = Math.round(R0 * k * SIZE.dragon);
   e.x = n.hx = (A.x0 + A.x1) / 2; e.y = n.hy = place(A);
   Object.assign(n, { N: HOME.map((H, i) => ({ i, H, st: 'home', t: 0, ext: 1, ph: i * 1.73, k: 0, g: null, cut: false, cutT: 9 })), G: [], bits: [], S: [], lamps: [], heads: n.heads || [], droop: 0, roar: 0, sword: null, fin: null });
   // 途中から始まるとき：もう落ちている首（外側から）
