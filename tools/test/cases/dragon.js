@@ -129,6 +129,31 @@ module.exports = ({ page, say }) => {
     say(r.倒した && !r.足りない段, `INTENDED の赤い竜は、どの段でも技をひと通り見せる${q}`, r);
     await p.context().close();
   };
+  // ゲヘナ・ドラゴンの火の息：扇のまんなかにいても、予告に気づいて（0.3 秒）横へ動けば、工房なしの足の速さ（1 秒に 150）でも焼かれない。立ち止まっていれば焼かれる
+  const breath = async () => {
+    const p = await page('?auto=ruby&god&norender&stage=otoshi&intended&bossonly', FREEZE);
+    const r = await p.evaluate(() => {
+      const g = window.__game, P = g.player, step = () => { g.modalQueue.length = 0; g.state = 'play'; g.weapons = []; g.update(1 / 60); }, hurt = g.hurtPlayer, out = {};
+      for (let i = 0; i < 2000 && !(g.boss && g.boss.nd && g.boss.nd.mode === 'roam' && !g.duel.cine); i++) { step(); if (g.duel && g.duel.cine) g.duel.cine.tap = true; }
+      const e = g.boss, n = e.nd, A = g.duel.arena;
+      let hits = 0;
+      g.hurtPlayer = () => { hits++; };
+      for (const late of [false, true]) for (const v of [150, 0]) for (const d of [150, 250, 330, 375]) {
+        e.hp = e.maxHp * (late ? 0.4 : 0.9);
+        g.ebullets.length = g.warns.length = 0; Object.assign(n, { mode: 'roam', fan: 99, cd: 0, i: 0 });
+        e.x = n.hx = (A.x0 + A.x1) / 2; e.y = n.hy = A.y0 + 160;
+        const x0 = e.x - 80;
+        P.x = x0; P.y = e.y + d; hits = 0;
+        let dx = 0;
+        for (let i = 0; i < 400; i++) { step(); if (n.mode !== 'breath' && i > 5) break; if (n.mode === 'breath' && n.t > 0.3) dx += v / 60; P.x = x0 + dx; P.y = e.y + d; }
+        (out[v ? '逃げた' : '立っていた'] ||= []).push(hits);
+      }
+      g.hurtPlayer = hurt;
+      return out;
+    });
+    say(r.逃げた.every((x) => !x) && r.立っていた.every((x) => x > 0), '火の息は、気づいて動けば避けられる', r);
+    await p.context().close();
+  };
   // BOSS モードで、ボスを待っている間も描ける（道中の仕掛けが無いので、仕掛けの状態を読むと止まる）
   const wait = async (id) => {
     const p = await page(`?auto=ruby&god&norender&rush=ruby&stage=${id}`, FREEZE);
@@ -138,7 +163,7 @@ module.exports = ({ page, say }) => {
   };
 
   return [
-    heal, () => cycle(''), () => cycle('&stgmode'), ...['otoshi', 'gnita', 'hvergelmir', 'patmos'].map((id) => () => wait(id)),
+    heal, breath, () => cycle(''), () => cycle('&stgmode'), ...['otoshi', 'gnita', 'hvergelmir', 'patmos'].map((id) => () => wait(id)),
     ...['otoshi', 'puchai', 'huisne', 'gnita', 'hesperis', 'izumo', 'hvergelmir', 'patmos'].map((id) => () => firm(id)),
     ...['coagulatio', 'gnita', 'hesperis', 'izumo', 'hvergelmir', 'patmos'].map((id) => () => strips(id)),
     ...['end', 'skip', 'save'].map((how) => () => dragon('puchai', how)), () => dragon('huisne', 'end'),
