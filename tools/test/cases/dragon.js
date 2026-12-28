@@ -111,7 +111,7 @@ module.exports = ({ page, say }) => {
     const r = await p.evaluate(async () => {
       const g = window.__game, seen = [], need = [2, 2, 2, 2, 2, 3, 2, 1];
       let lv = -1, cur = null, lit = -1;
-      for (let i = 0; i < 60 * 600 && !g.cleared; i++) {
+      for (let i = 0; i < 60 * 1000 && !g.cleared; i++) {
         g.modalQueue.length = 0; g.state = 'play'; g.weapons = []; g.update(1 / 60);
         if (i % 600 === 0) await new Promise((f) => setTimeout(f, 1));
         const e = g.boss, n = e && e.nd;

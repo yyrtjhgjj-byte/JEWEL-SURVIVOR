@@ -140,7 +140,7 @@ export function stepStg(g, e, dt) {
 // 当たった分は、竜の最大 HP の割合で、まとめて当てる。dps は真下に居続けたときの 1 秒ぶん
 const SHOT = { gap: 0.085, v: 1350, dx: 7, dps: 0.0038, every: 0.3 };
 // STG 風モード（g.stgMode。INTENDED の「ボスから開始」から選ぶ）◆：ウェポンもチャームも持たず、戦いの始めから終わりまで、針と四角弾を同時に撃ち続ける。
-// 四角弾は左右から出て、竜へひとりでに曲がっていく（どこにいても当たる、最低保証の分）。needle・seek は、それぞれが当たり続けたときに 1 秒で削る割合。
+// 四角弾は左右から出て、竜へひとりでに曲がっていく（どこにいても当たる、最低保証の分）。needle・seek は、それぞれが当たり続けたときに 1 秒で削る割合（竜の体力を増やす前の。intended.js の STG_FOE）。
 // 当て続けても、段ごとの技がひと回りするまでは次へ進まない（intended.js の PACE）。四角弾だけだと 1.4 倍ほどかかる
 const STG = { needle: 0.0042, needleGap: 0.05, seek: 0.003, gap: 0.12, v: [360, 980], side: 13, half: 6.5 };
 // box：当たる範囲 { x, w 半分の幅, y 下の端, cy・r 四角弾の当たる円 }。fire：撃つか（撃ち終わったあとも、飛んでいる弾は進める）
@@ -157,7 +157,7 @@ export function stepShots(g, e, dt, box, fire = true) {
   D.shots = L.filter((b) => b.on);
   if (solo) seek(g, e, dt, box, hit);
   n.dentT = (n.dentT || 0) - dt;
-  if (n.dentT <= 0 && n.dent > 0) { n.dentT = SHOT.every; g.damage(e, e.maxHp * n.dent, { wid: null, fixed: true, pace: true }); n.dent = 0; }
+  if (n.dentT <= 0 && n.dent > 0) { n.dentT = SHOT.every; g.damage(e, (e.maxHp / g.foeHp) * n.dent, { wid: null, fixed: true, pace: true }); n.dent = 0; }
 }
 // 四角弾：初めは外へ開き、時間がたつほど強く竜へ曲がる
 function seek(g, e, dt, box, hit) {
