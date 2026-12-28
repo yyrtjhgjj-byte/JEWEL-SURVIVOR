@@ -11,6 +11,8 @@ import { G5 } from './hazards5.js';
 
 // 章ごとのギミック（kind ごとに init・terrain・update・描画などを持つ）
 const GIMMICKS = { ...G2, ...G3, ...G4, ...G5 };
+// 最終ボスと戦っている間（「ボスから開始」は、始めから終わりまで。倒してからリザルトまでも）
+const lastFight = (g) => g.bossOnly || g.won() || g.enemies.some((e) => e.alive && e.type === g.stage.finalBoss);
 export class Hazards {
   constructor(g, stage) {
     this.g = g;
@@ -25,6 +27,9 @@ export class Hazards {
     this.riftT = 30;
     this.rifts = [];
     this.lavaT = 0;
+    // off ◆：最終ボス戦の間は、ボスにも自機にも効かない仕掛け（雑魚・経験値・コインにだけ効くもの）を出さない。show：その濃さ（1 → 0 と消える）
+    this.off = !!g.bossOnly;
+    this.show = this.off ? 0 : 1;
     this.gm = GIMMICKS[this.kind] || null;
     if (this.gm && this.gm.init) this.gm.init(this);
   }
@@ -163,6 +168,8 @@ export class Hazards {
   update(dt) {
     const g = this.g, p = g.player;
     this.t += dt;
+    this.off = lastFight(g);
+    this.show = Math.max(0, Math.min(1, this.show + (this.off ? -dt : dt)));
     if (this.gm) { this.gm.update(this, dt); return; }
     if (this.kind === 'pillars') {
       this.collide(p, p.r);

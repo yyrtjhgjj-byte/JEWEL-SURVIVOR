@@ -709,7 +709,8 @@ const CARCOSA = {
     }
     // 黄の印：踏むと、周りの雑魚が狂って逃げ惑う（恐怖）
     s.signT -= dt;
-    if (s.signT <= 0 && s.signs.length < 2) {
+    if (h.off) s.signs.length = 0;
+    else if (s.signT <= 0 && s.signs.length < 2) {
       s.signT = 8;
       const a = rand(TAU), d = rand(150, 240);
       s.signs.push({ x: p.x + Math.cos(a) * d, y: p.y + Math.sin(a) * d, r: 34, t: 0 });
@@ -834,7 +835,7 @@ const SPACE = {
       } else if (m.t > m.T) { s.mono = null; s.monoT = 8; }
     }
     // 流れ星：通り道に経験値を落とす
-    s.meteorT -= dt;
+    if (!h.off) s.meteorT -= dt;
     if (s.meteorT <= 0) {
       s.meteorT = rand(14, 20);
       const a = rand(TAU), off = rand(-90, 90), nx = -Math.sin(a), ny = Math.cos(a), R = g.viewR + 80;
@@ -938,13 +939,14 @@ const SPACE = {
 };
 
 // ================================================================ 宇宙の中心：混沌のルーレット（泡は触れるとアイテム）
+// trash：雑魚にだけ効くもの（最終ボス戦では、出番が回ってきても何も起こさない。ほかの出来事を増やすと、難しくなる）
 const CHAOS_EV = [
   { id: 'well', name: 'GRAVITY WELL', text: '引力に引き寄せられる', T: 7 },
   { id: 'items', name: 'ITEM RAIN', text: 'アイテムの雨', T: 4 },
-  { id: 'frenzy', name: 'FRENZY', text: '雑魚たちの狂騒', T: 9 },
+  { id: 'frenzy', trash: true, name: 'FRENZY', text: '雑魚たちの狂騒', T: 9 },
   { id: 'stars', name: 'STARFALL', text: '星の雨が降る', T: 6 },
-  { id: 'still', name: 'STAGNANT TIME', text: '時の淀み', T: 8 },
-  { id: 'flash', name: 'CHAOS FLASH', text: '混沌の閃光', T: 1.8 },
+  { id: 'still', trash: true, name: 'STAGNANT TIME', text: '時の淀み', T: 8 },
+  { id: 'flash', trash: true, name: 'CHAOS FLASH', text: '混沌の閃光', T: 1.8 },
 ];
 const CHAOS = {
   init(h) {
@@ -973,6 +975,7 @@ const CHAOS = {
       do i = Math.floor(Math.random() * CHAOS_EV.length); while (i === s.last);
       s.last = i;
       const E = CHAOS_EV[i];
+      if (h.off && E.trash) return;
       s.ev = { ...E, t: 0 };
       if (E.id === 'well') {
         const a = rand(TAU), d = rand(150, 220);

@@ -368,19 +368,21 @@ const UZAN = {
 
 // ================================================================ 饕餮：大口と鼎
 // 饕餮の鼎（ためた経験値があると中身が光る。吐いたあとの休みの間は暗い）。絵は render.js の鼎（f=2 暗い・f=3 光る）
-function drawCauldron(ctx, o, t) {
+function drawCauldron(ctx, o, t, show) {
   const lit = o.store > 0 && o.cd <= 0;
   if (lit) {
     const full = Math.min(1, o.store / 60);
     ctx.globalCompositeOperation = 'lighter';
-    ctx.globalAlpha = 0.3 + 0.5 * full + Math.sin(t * 5 + o.seed) * 0.1;
+    ctx.globalAlpha = (0.3 + 0.5 * full + Math.sin(t * 5 + o.seed) * 0.1) * show;
     const s = o.r * (1.6 + full);
     ctx.drawImage(softSprite('#ffb84a'), o.x - s, o.y - o.r * 0.4 - s, s * 2, s * 2);
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';
   }
   const spr = enemySprite('kanae', o.r, lit ? 3 : 2);
+  ctx.globalAlpha = show;
   putEnemy(ctx, spr, o.x, o.y);
+  ctx.globalAlpha = 1;
 }
 const MAW_R = 360, MAW_CORE = 50;
 const SANKI = {
@@ -394,7 +396,7 @@ const SANKI = {
     const g = h.g, p = g.player, s = h.s;
     // 鼎：近くの経験値を吸い込んでためる。触れると 1.5 倍にして吐き出し、しばらく休む
     let ate = false;
-    for (const o of h.around(p.x, p.y, h._c || (h._c = []))) {
+    if (!h.off) for (const o of h.around(p.x, p.y, h._c || (h._c = []))) {
       if (o.cd > 0) { o.cd -= dt; continue; }
       for (const pk of g.pickups) {
         if (pk.kind !== 'xp' || pk.vac) continue;
@@ -531,7 +533,7 @@ const SANKI = {
   },
   objects(h, ctx) {
     const p = h.g.player;
-    for (const o of h.inView(p.x, p.y, h._v || (h._v = []))) drawCauldron(ctx, o, h.t);
+    if (h.show > 0) for (const o of h.inView(p.x, p.y, h._v || (h._v = []))) drawCauldron(ctx, o, h.t, h.show);
   },
 };
 
