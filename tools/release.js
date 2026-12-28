@@ -133,15 +133,15 @@ async function ship(msgFile, prFile) {
   }
   say(`マージ ${merged.sha.slice(0, 7)}`);
 
-  // デプロイ。GitHub 側の遅れで落ちることがあるので、1 度だけ新しく起動し直す（失敗した実行のやり直しは、ファイルが 2 つになって必ず落ちる）
-  let done = null, failed = 0;
-  for (let i = 0; !done && i < 120; i++) {
+  // デプロイ。GitHub 側の遅れで落ちることがあるので、間を空けて 4 度まで新しく起動し直す（失敗した実行のやり直しは、ファイルが 2 つになって必ず落ちる）
+  let done = null, failed = 0, tries = 0;
+  for (let i = 0; !done && i < 200; i++) {
     await sleep(5);
     const r = gh(`${repo}/actions/runs?branch=main&head_sha=${merged.sha}&per_page=5`).workflow_runs[0];
     if (!r || r.status !== 'completed' || r.id === failed) continue;
     if (r.conclusion === 'success') done = r;
-    else if (failed) stop(`デプロイが落ちた ${r.html_url}`);
-    else { failed = r.id; run('gh', ['api', '-X', 'POST', `${repo}/actions/workflows/pages.yml/dispatches`, '-f', 'ref=main']); }
+    else if (++tries > 4) stop(`デプロイが落ちた ${r.html_url}`);
+    else { failed = r.id; await sleep(tries * 15); run('gh', ['api', '-X', 'POST', `${repo}/actions/workflows/pages.yml/dispatches`, '-f', 'ref=main']); }
   }
   if (!done) stop('デプロイが終わらない');
   const url = `https://${owner}.github.io/${name}/sw.js`;
