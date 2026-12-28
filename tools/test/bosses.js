@@ -1,5 +1,5 @@
 // 最終ボス：途中で 3 回中断 → 再開しながら倒し、描画でも例外が出ず、リザルトまで行けるか（ENDLESS も）。竜は、BOSS モードの火力でも、体力を削りきったのに倒れずに残らないか
-//@ on: js/enemies.js>void,azathoth,chuou,separatio,distillatio js/ouroboros.js>coagulatio js/serpent.js>coagulatio js/duel.js>dragons js/hazards5.js>dragons js/zmey.js>puchai,finale5 js/peluda.js>huisne,finale5 js/fafnir.js>gnita,finale5 js/ladon.js>hesperis,finale5 js/orochi.js>izumo,finale5 js/neck.js>hesperis,izumo js/nidhogg.js>hvergelmir,finale5 js/nid-scene.js>hvergelmir js/draco*.js>patmos,finale5
+//@ on: js/enemies.js>void,azathoth,chuou,separatio,distillatio js/ouroboros.js>coagulatio js/serpent.js>coagulatio js/duel.js>dragons js/hazards5.js>dragons js/zmey.js>puchai,finale5 js/peluda.js>huisne,finale5 js/fafnir.js>gnita,finale5 js/ladon.js>hesperis,finale5 js/orochi.js>izumo,finale5 js/neck.js>hesperis,izumo js/nidhogg.js>hvergelmir,finale5 js/nid-scene.js>hvergelmir js/draco*.js>patmos,finale5 js/size.js>dragons,void,azathoth,separatio,coagulatio js/stages.js>void,coagulatio
 //@ sec: 60
 // 使い方：node tools/test/bosses.js [ステージの id,… か dragons（第5章の全部と最終ボス連戦）]   （省くと全部。3 分ほど）
 const { launch, open, still, pool, tally } = require('../lib.js');
