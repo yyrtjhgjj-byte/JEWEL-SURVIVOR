@@ -2,7 +2,7 @@
 // 画面の data-nav にカテゴリを書くと、show() のときにメニューが出てそのカテゴリが光る。
 // data-nav の無い画面（ジュエル選択・研磨の本番・リザルトなど）ではメニューを隠す
 // 新しい要素はハブのカード（HUBS）に足す
-import { SHOP, UPPER_SHOP, ENEMIES, shopCost, GACHA10_COST } from './data.js';
+import { SHOP, UPPER_SHOP, upperBefore, ENEMIES, shopCost, GACHA10_COST } from './data.js';
 import { gemIcon, roughIcon, shopIcon, pickaxeIcon, gavelIcon, enemyIcon, warmIcons } from './render.js';
 import { fmt, imgUrl, reuseImgs } from './util.js';
 import { audio } from './audio.js';
@@ -124,7 +124,7 @@ const HUB_BADGES = {
   power: () => ({
     workshop: canBuy(SHOP, save.upgrades, shopCost) ? DOT : '',
     // 賢者の石の精製・★6 のアクセサリーが現れてから、行を一度押すまで NEW
-    masterworks: (philosOpen(save) && !save.seen.philos) || (save.upperShop && sixNew()) ? 'NEW' : save.upperShop && canBuy(UPPER_SHOP.filter((it) => gateOpen(save, it.id)), save.upgrades2 || {}, (it, lv) => it.cost[lv]) ? DOT : '',
+    masterworks: (philosOpen(save) && !save.seen.philos) || (save.upperShop && sixNew()) ? 'NEW' : save.upperShop && canBuy(UPPER_SHOP.filter((it) => gateOpen(save, it.id) && !upperBefore(save, it)), save.upgrades2 || {}, (it, lv) => it.cost[lv]) ? DOT : '',
   }),
   jewel: () => {
     const rough = totalRough();
@@ -153,7 +153,7 @@ const HUBS = {
     const lot = sess.lots[sess.cur];
     const pack = beastIds(save), beasts = pack.filter((id) => beastLevel(id) > 0);
     return [
-      { id: 'polish', f: '原石 → 宝石・練度', en: 'POLISH', jp: '研磨', c: '#e0b8ff', wide: true, icon: img(roughIcon('mystic', ROUGH.mystic.color, 120)), s: `原石 ${rough} 個`, go: () => showAtelier('polish') },
+      { id: 'polish', f: '原石 → 宝石・練度', en: 'POLISH', jp: '研磨', c: '#e0b8ff', wide: true, icon: img(roughIcon('mystic', ROUGH.mystic.color, 120)), s: `原石 ${fmt(rough)} 個`, go: () => showAtelier('polish') },
       { id: 'mining', f: 'コイン → 原石・ジェムダスト', en: 'MINING', jp: '採掘', c: '#c9a36a', icon: img(pickaxeIcon(96)), s: `10 回 ${fmt(GACHA10_COST)} コイン`, go: showGacha },
       { id: 'exchange', f: 'ジェムダスト → 原石', en: 'EXCHANGE', jp: '交換所', c: '#ff9f1c', icon: glyph('✦'), s: `ジェムダスト ${fmt(save.dust || 0)}`, go: () => showExchange() },
       { id: 'auction', f: 'コイン → 宝石・原石', en: 'AUCTION', jp: 'オークション', c: '#ffd24a', icon: img(gavelIcon(96)), s: lot ? `開催中 LOT ${sess.cur + 1} / ${sess.lots.length}` : 'この回は終了', go: () => showAtelier('auction') },

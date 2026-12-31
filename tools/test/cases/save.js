@@ -224,6 +224,15 @@ module.exports = ({ page, say }) => {
     is('値下げの返金（前世で買った）', await join({ ...plain, coins: 5 }, dear), '13700015 360000 1000000');
     is('値下げの返金（どちらでも買った。今の分は全部戻る）', await join(cheap, dear), '15000020 360000 1000000');
     is('値下げの返金（今の人生だけで買った）', await join(cheap, { ...plain, coins: 5 }), '300015 0 1000000');
+    // 採掘の極意を 2 つに分けた：6 段階目からは採掘の奥義になり、払った額は変わらず、返金も起きない。前世の側にあるものも同じ
+    const mine = () => p.evaluate(() => { const s = window.__save, u = s.upgrades2; return [u.mine100, u.mine10m, s.coins, s.shopPaid.upper].join(' '); });
+    const dig = { ...plain, coins: 5, upgrades2: { chestAuto: 1, mine100: 7 }, shopPaid: { front: 0, upper: 33333630000 } };
+    await see(dig);
+    is('採掘の極意の引き継ぎ', await mine(), '5 2 5 33333630000');
+    await again();
+    is('採掘の極意の引き継ぎ（開き直したあと）', await mine(), '5 2 5 33333630000');
+    await join({ ...plain, coins: 5, minePick: [1, 10] }, dig);
+    is('採掘の極意の引き継ぎ（前世で買った）', await mine(), '5 2 10 33333630000');
     await p.context().close();
   };
 

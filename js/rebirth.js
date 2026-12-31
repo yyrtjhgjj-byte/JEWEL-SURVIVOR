@@ -4,7 +4,7 @@
 import { save, defaults, replaceSave, pastLife, writePast, clearPast, persist } from './save.js';
 import { openArts } from './artifacts.js';
 import { rankNeed } from './rank.js';
-import { refundCut } from './data.js';
+import { refundCut, splitMine } from './data.js';
 import { beastPaid, recountBeasts } from './beasts.js';
 import { STAGES, openedBefore } from './stages.js';
 import { mergeGear } from './gear-core.js';
@@ -56,6 +56,7 @@ const paidCoins = (N) => num((N.shopPaid || {}).front) + num((N.shopPaid || {}).
 // 経営・ログインボーナス・設定は人生をまたいで続くので、今の人生のものを使う
 export function mergeLives(P, N) {
   const R = clone(P);
+  splitMine(R);
   refundCut(R);
   R.coins = num(R.coins) + num(N.coins) + paidCoins(N);
   R.totalCoins = num(P.totalCoins) + num(N.totalCoins);
@@ -110,6 +111,7 @@ export function mergeLives(P, N) {
   delete R.gates;
   R.slot = slotMap(P.slot, N.slot);
   R.rank = rankFromXp(rankXp(P.rank) + rankXp(N.rank));
+  if ((N.minePick || []).length) R.minePick = clone(N.minePick);
   R.lastBackup = Math.max(num(P.lastBackup), num(N.lastBackup));
   for (const k of ['biz', 'login', 'settings']) { const v = N[k] === undefined ? P[k] : N[k]; R[k] = v === undefined ? undefined : clone(v); }
   // 伝説の宝石：進んでいる方を残し、もう片方に払った分は戻す（コインはコインへ、会社の資金で払った分は会社へ）

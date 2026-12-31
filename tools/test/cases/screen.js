@@ -134,7 +134,26 @@ module.exports = ({ page, say }) => {
     await p.context().close();
   };
 
+  // 採掘：3 行だけを出して、ほかは畳む。出す行は、選ぶまではコインに合わせて決まり、選んだら残る。いちばん大きい回数まで掘れる
+  const mining = async () => {
+    const p = await page(''), out = [];
+    const rows = () => p.evaluate(() => [...document.querySelectorAll('.gacha-screen .mrow')].filter((x) => x.offsetHeight).map((x) => x.querySelector('b').textContent).join(''));
+    const open = async (o) => { await p.evaluate(async (o) => { Object.assign(window.__save, o); window.__save.seen.tips = { mining: true }; document.querySelectorAll('#screens > *').forEach((x) => x.remove()); (await import('/js/ui.js')).showGacha(); }, o); return rows(); };
+    const tap = async (q) => { await p.click(q); await p.waitForTimeout(420); };
+    out.push(await open({ coins: 1000, upgrades2: {} }), await open({ coins: 30000, upgrades2: { mine100: 3 } }), await open({ coins: 2e12, upgrades2: { mine100: 5, mine10m: 4 } }));
+    await tap('#gmore'); out.push(await rows()); await tap('#gmore');
+    // 4 つ目は選べない。1 つ外してから選ぶ
+    await tap('#gpick'); await tap('.mine-pick [data-n="1"]'); out.push(await p.evaluate(() => document.querySelector('.mine-cnt').textContent + document.querySelectorAll('.mine-pick .on').length));
+    await tap('.mine-pick [data-n="1000000000"]'); await tap('.mine-pick [data-n="1000000"]'); await tap('[data-ok]'); out.push(await rows());
+    await p.reload(); await p.waitForFunction(() => window.__save); out.push(await open({}));
+    say(out.join(' ') === '×1×10 ×10×100×1K ×100M×1B×10B ×100M×1B×10B×1×10×100×1K×10K×100K×1M×10M 3 / 33 ×1M×100M×10B ×1M×100M×10B', '採掘の行（畳む・選ぶ・残る）', out);
+    const r = await p.evaluate(async () => { const s = window.__save, a = [s.coins, s.stats.gacha]; Object.assign(s, { rough: {}, dust: 0 }); document.querySelector('#g10000000000').click(); const R = s.rough; return { コイン: a[0] - s.coins, 回数: s.stats.gacha - a[1], 秘石: R.mystic / 1e10, 大原石: R.large / 1e10, 原石: R.rough / 1e10, 欠片: R.shard / 1e10, 整数: Object.values(R).every(Number.isSafeInteger) }; });
+    const near = (v, w) => Math.abs(v / w - 1) < 0.001;
+    say(r.コイン === 1.35e12 && r.回数 === 1e10 && r.整数 && near(r.秘石, 0.05 + 0.95 * 0.03) && near(r.大原石, 0.095) && near(r.原石, 0.95 * 0.27) && near(r.欠片, 0.95 * 0.6 * 2), '10B 連の中身', r);
+    await p.context().close();
+  };
+
   return [
-    stick, doubleTap, sheetTwice, notices,
+    stick, doubleTap, sheetTwice, notices, mining,
   ];
 };

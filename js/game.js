@@ -2421,9 +2421,11 @@ export class Game {
     if (this.won()) return; // 最終ボス撃破後、クリア画面までは被弾しない
     if (this.bot) { const k = o.src || 'other'; (this.dmgTaken = this.dmgTaken || {})[k] = (this.dmgTaken[k] || 0) + dmg; }
     dmg = Math.max(1, Math.round((dmg - this.stats.armor) * (1 - Math.min(0.6, this.stats.guard || 0)) / (1 + this.stats.ward) * earthGuard(this)));
-    // 百獣のエゾヒグマ：1 発の上限。溶岩などの床は 1 秒に 2 回ほど続くので、上限も 1/4
+    // 百獣のエゾヒグマ：1 発の上限。溶岩などの床は 1 秒に 2 回ほど続くので、上限も 1/4。
+    // 賢者の石では、命を半分吸われる前の最大 HP で数える（吸われたあとの HP で数えると、倒れるまでの回数がほかの石と同じになり、半分にした意味がない）
     // INTENDED では、どの 1 発も INTENDED_CAP まで
-    dmg = Math.min(dmg, Math.max(1, Math.floor(p.maxHp * (this.intended ? INTENDED_CAP : hitCap(this.stats.hitCap)) * (o.ignoreIT ? 0.25 : 1))));
+    const cap = this.intended ? p.maxHp * INTENDED_CAP : (p.maxHp / (1 - this.hpEaten)) * hitCap(this.stats.hitCap);
+    dmg = Math.min(dmg, Math.max(1, Math.floor(cap * (o.ignoreIT ? 0.25 : 1))));
     p.hp -= dmg;
     this.hurt += dmg;
     if (!o.ignoreIT) p.iT = 0.45;

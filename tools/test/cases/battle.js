@@ -339,9 +339,12 @@ module.exports = ({ page, say }) => {
       let worst = 0; const hurt = g.hurtPlayer; g.hurtPlayer = function (d, o) { worst = Math.max(worst, d); return hurt.call(this, d, o); };
       for (let i = 0; i < 40 && !worst; i++) { g.modalQueue.length = 0; g.state = 'play'; g.weapons = []; g.player.iT = 0; e.x = g.player.x + 20; e.y = g.player.y; e.windup = e.dash = 0; g.update(1 / 60); }
       out.接触 = lose(worst);
+      // 百獣（エゾヒグマ）の 1 発の上限：賢者の石では、命を半分吸われる前の最大 HP で数えるので、割合が 2 倍になる
+      s.beasts = { rhodochrosite: 1000 }; s.unlocked.philos = true;
+      out.百獣 = ['ruby', 'philos'].map((id) => { getApp().startGame(id, { stageId: 'fermentatio' }); g = window.__game; g.noRender = true; return lose(1e9); });
       return out;
     });
-    say(r.上限 === 30 && r.接触 > 5 && r.接触 < 100, 'INTENDED の 1 発の上限と、ボスに触れたときの痛さ', r);
+    say(r.上限 === 30 && r.接触 > 5 && r.接触 < 100 && r.百獣[0] === 42 && Math.abs(r.百獣[1] - 84) <= 2, '1 発の上限（INTENDED・百獣・賢者の石）と、ボスに触れたときの痛さ', r);
     await p.context().close();
   };
 

@@ -317,7 +317,7 @@ const BASE = here(), DIR = process.argv[2], T = tally(), ok = (name, v, note) =>
     await p.waitForSelector('.sht-over.on .mrow'); await p.waitForTimeout(600);
     await shot(p, 'wish');
     ok('祈願：ヘルプに載る（★6 はまだ出さない）', await words() === 'true,truefalse' && !await p.evaluate(() => /★6/.test(document.querySelector('.bsheet').textContent)), await words());
-    ok('祈願：足りない回数は押せない', await p.evaluate(() => [...document.querySelectorAll('.mrow')].map((b) => +b.disabled).join() === '0,0,1'));
+    ok('祈願：足りない回数は押せない', await p.evaluate(() => [...document.querySelectorAll('.mrow')].map((b) => +b.disabled).join() === '0,0,1,1'));
     await p.click('.mrow[data-n="1"]');
     const a = await st(p), L = a.gear.list.slice(3);
     ok('祈願：払った分が減り、★3 以上が 10 個（うち 1 個は★5）入る', a.coins === 5e8 && L.length === 10 && L.every((x) => x.r >= 3 && x.r <= 5) && L.some((x) => x.r === 5), `${a.coins}　${L.map((x) => x.r).join('')}`);
@@ -327,8 +327,8 @@ const BASE = here(), DIR = process.argv[2], T = tally(), ok = (name, v, note) =>
     for (let i = 0; i < 60 && !await p.evaluate(() => document.querySelector('#gwall').dataset.end); i++) { await p.evaluate(() => { const s = document.querySelector('.gw-show:not(.out)'); if (s) s.click(); else if (!document.querySelector('.gw-card.open')) document.querySelector('#gwall').click(); }); await p.waitForTimeout(250); }
     await p.click('#gwall'); await p.waitForTimeout(700);
     ok('祈願：鑑定のあと、続けて引ける', await p.evaluate(() => !document.querySelector('.gw-rev, .gw-offer') && document.querySelector('#coinpill span').textContent === '500,000,000' && [...document.querySelectorAll('.mrow')].every((b) => b.disabled) && document.querySelector('#gwn').textContent === '13 / 300'));
-    // 抽選：★3 より下は出ない。10 回は★5 以上、100 回は★6 を必ず含む（★6 を解放するまでは出ない）
-    ok('祈願：抽選の中身', await p.evaluate(async () => { const { WISH, wishRoll } = await import('/js/gear-core.js'); for (const cap of [5, 6]) for (const b of WISH.pulls) for (let i = 0; i < 300; i++) { const L = wishRoll(['ruby'], b, 1e4, cap), top = Math.max(...L.map((x) => x.r)); if (L.length !== b.n || L.some((x) => x.r < 3 || x.r > cap) || (b.sure && top < Math.min(cap, b.sure))) return false; } return true; }));
+    // 抽選：★3 より下は出ない。10 回は★5 以上、100 回は★6 を 1 個、1000 回は★6 を 10 個必ず含む（★6 を解放するまでは出ない）
+    ok('祈願：抽選の中身', await p.evaluate(async () => { const { WISH, wishRoll } = await import('/js/gear-core.js'); for (const cap of [5, 6]) for (const b of WISH.pulls) for (let i = 0; i < 300 / Math.max(1, b.n / 100); i++) { const L = wishRoll(['ruby'], b, 1e4, cap); if (L.length !== b.n || L.some((x) => x.r < 3 || x.r > cap) || (b.sure && L.filter((x) => x.r >= Math.min(cap, b.sure)).length < (b.k || 1))) return false; } return true; }));
     await p.close();
   };
   await Promise.all([run(), calc(), win(), wish(), reveal()]);

@@ -7,7 +7,7 @@ import { save, persist, loadIssue, onSaveFail, pastLife } from './save.js';
 import { openArts } from './artifacts.js';
 import { isBiz2, fromOld, runBoost } from './biz.js';
 import { checkPast } from './rebirth.js';
-import { ACHIEVEMENTS, CHAR_IDS, GEMS, ENEMIES, SHOP, UPPER_SHOP, shopCost, refundCut } from './data.js';
+import { ACHIEVEMENTS, CHAR_IDS, GEMS, ENEMIES, SHOP, UPPER_SHOP, shopCost, refundCut, splitMine } from './data.js';
 import { openByGem } from './atelier.js';
 import { addGear, revealGear } from './gear.js';
 import { loseHalf } from './gear-core.js';
@@ -587,6 +587,7 @@ function migrateSave() {
   }
   // OFF にできるのは最大まで上げた強化だけ。あとから最大 Lv を増やした強化（採掘の極意）が OFF のままだと戻せないので、ON にする
   for (const it of UPPER_SHOP) if ((save.upgrades2Off || {})[it.id] && ((save.upgrades2 || {})[it.id] || 0) < it.max) delete save.upgrades2Off[it.id];
+  if (splitMine(save)) persist();
   const cut = refundCut(save);
   if (cut) {
     refunds.push(['上位工房の値下げに伴い返金', `+${cut.toLocaleString()} コイン`, 'MASTERWORKS']);

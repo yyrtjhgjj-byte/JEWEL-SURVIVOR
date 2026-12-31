@@ -516,7 +516,7 @@ function gemDetail(id) {
   if (!has) next.push('研磨して入手すると練度 1');
   else {
     if (rec.best < GRADES.length - 1) next.push(`品質 ${GRADES[rec.best + 1].id} 以上で練度 +1`);
-    if (nm) next.push(`研磨数 ${nm} で練度 +1（現在 ${rec.n}）`);
+    if (nm) next.push(`研磨数 ${fmt(nm)} で練度 +1（現在 ${fmt(rec.n)}）`);
   }
   const ov = el(`<div class="screen dim at-over">
     <div class="panel gem-detail" style="--c:${gemColor(id)}">
@@ -531,8 +531,8 @@ function gemDetail(id) {
       ${has && hasRaw(id) ? `<div class="rrow2"><span>見た目</span>${facePick(id)}</div>` : ''}
       <div class="rrow2"><span>最高品質</span><b>${has ? gradeBadge(rec.best) : '—'}</b></div>
       <div class="rrow2"><span>最大カラット</span><b>${has ? rec.ct.toFixed(2) + ' ct' : '—'}</b></div>
-      <div class="rrow2"><span>所持数</span><b>${jewelStock(id)}</b></div>
-      <div class="rrow2"><span>研磨数</span><b>${has ? rec.n : 0}</b></div>
+      <div class="rrow2"><span>所持数</span><b>${fmt(jewelStock(id))}</b></div>
+      <div class="rrow2"><span>研磨数</span><b>${fmt(has ? rec.n : 0)}</b></div>
       <div class="rrow2"><span>練度</span><b>${m} / ${MASTERY_MAX} ${pips(m)}</b></div>
       <div class="rrow2"><span>ボーナス</span><b>${m ? gemBonusText(id, m) : '—'}</b></div>
       <div class="gd-next">${next.length ? next.join('<br>') : '練度は最大です'}</div>
@@ -574,7 +574,7 @@ function renderBeasts(box) {
       <img src="${beastIcon(id, 96)}">
       <span class="bn">${BEASTS[id].name}</span>
       <span class="bl">${lv ? `Lv ${lv}` : '未召喚'}</span>
-      <span class="bh"><img src="${gemIcon(id, 32)}">${n}</span>
+      <span class="bh"><img src="${gemIcon(id, 32)}">${fmt(n)}</span>
       ${ready ? `<b class="mn-badge">${lv ? '強化' : '召喚'}</b>` : ''}
     </button>`);
     cell.onclick = () => { audio.tap(); beastDetail(id); };

@@ -62,11 +62,11 @@ export function rollGear(gems, level, cap = 5, o = {}, rng = Math.random) {
 // ★6 が出るようになる値段（上位工房。条件を満たすまで行そのものを出さない。ユーザーの指定）
 export const GEAR6_COST = 500000000;
 // 祈願（泉にコインを投げるガチャ。画面は gear.js）：★low 以上だけが出る。出やすさは、いちばん高い HEAT の宝箱と同じ（泉の恵みも効く）。
-// n 回数、cost 値段（まとめるほど安い）、sure そのうち 1 個はこのレア度以上に確定（残りはふつうに引く）。
+// n 回数、cost 値段（まとめるほど安い）、sure そのうち k 個（省くと 1 個）はこのレア度以上に確定（残りはふつうに引く）。
 // 値段は、育ちきった人が HEAT の上限で遊んだとき、1 ランのコインで、そのランで手に入る数と同じくらい引ける額
-export const WISH = { heat: 99999, low: 3, pulls: [{ n: 1, cost: 1e9 }, { n: 10, cost: 9e9, sure: 5 }, { n: 100, cost: 85e9, sure: 6 }] };
+export const WISH = { heat: 99999, low: 3, pulls: [{ n: 1, cost: 1e9 }, { n: 10, cost: 9e9, sure: 5 }, { n: 100, cost: 85e9, sure: 6 }, { n: 1000, cost: 800e9, sure: 6, k: 10 }] };
 export const wishOdds = (well, cap) => gearOdds(gearLevel(WISH.heat, 1, well), cap, WISH.low);
-export const wishRoll = (gems, b, well, cap, rng) => Array.from({ length: b.n }, (_, i) => rollGear(gems, gearLevel(WISH.heat, 1, well), cap, { low: i || !b.sure ? WISH.low : Math.min(b.sure, cap) }, rng));
+export const wishRoll = (gems, b, well, cap, rng) => Array.from({ length: b.n }, (_, i) => rollGear(gems, gearLevel(WISH.heat, 1, well), cap, { low: b.sure && i < (b.k || 1) ? Math.min(b.sure, cap) : WISH.low }, rng));
 // 着けている分の合計。gem：使っているジュエル。同じ宝石のものは、効果が少しだけ増える（共鳴）
 export const RESONANCE = 1.1;
 export function gearTotal(items, gem) {

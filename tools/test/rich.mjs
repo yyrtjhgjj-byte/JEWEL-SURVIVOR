@@ -1,21 +1,23 @@
 // 育ったセーブ：ほとんどの画面・印・一覧が中身つきで出るところまで遊んだ状態（点検が、ブラウザの中で読み込んで使う）
-//   shop：工房（1 で全部最大、0 で未強化、-1 で最大の 1 つ手前）、upper：上位工房が全部最大、poor：コインとダストが少ない
+// 数は、10B 連を掘った人の大きさにしてある（桁があふれないかを見る）。poor は、コイン・原石・宝石が少ない
+//   shop：工房（1 で全部最大、0 で未強化、-1 で最大の 1 つ手前）、upper：上位工房が全部最大
 export async function rich(s, { shop = 1, upper = false, poor = false } = {}) {
   const [{ todayStr }, D, A, { STAGES }, C, B, L] = await Promise.all(['util', 'data', 'atelier', 'stages', 'gear-core', 'biz', 'artifacts'].map((f) => import(`/js/${f}.js`)));
   const all = (ids, v = true) => Object.fromEntries(ids.map((id) => [id, typeof v === 'function' ? v(id) : v]));
   const now = Date.now(), gems = Object.keys(D.GEMS);
   Object.assign(s, {
-    login: { last: todayStr(), days: 12 }, coins: poor ? 30000 : 123456789, totalCoins: 6e8, dust: poor ? 250 : 422406,
-    rough: { shard: 300, rough: 300, large: 200, mystic: 120 },
+    login: { last: todayStr(), days: 12 }, coins: poor ? 30000 : 9876543210987, totalCoins: 3e13, dust: poor ? 250 : 98765432109,
+    rough: poor ? { shard: 300, rough: 300, large: 200, mystic: 120 } : { shard: 11987654321, rough: 2687654321, large: 987654321, mystic: 787654321 },
     stages: all(STAGES.map((x) => x.id), () => ({ cleared: true, heat: 5, best: 420 })), chaosOpen: true, chaosRec: { wastes: { cleared: true, best: 420 } }, bossRush: { wastes: 7, finale1: 3 },
     unlocked: all(D.CHAR_IDS), upgrades: all(D.SHOP.map((x) => x.id)), upgrades2: {}, upperShop: shop === 1 || upper,
-    jewels: all(A.COLLECTION_IDS, () => ({ n: 40, best: 4, ct: 6.1, have: 90 })), beasts: { ruby: 2, sapphire: 1 },
+    jewels: all(A.COLLECTION_IDS, () => (poor ? { n: 40, best: 4, ct: 6.1, have: 90 } : { n: 9876543210, best: 4, ct: 14.72, have: 8987654321 })), beasts: { ruby: 2, sapphire: 1 },
     achievements: all(D.ACHIEVEMENTS.filter((_, i) => i % 2).map((a) => a.id)), kills: all(Object.keys(D.ENEMIES), 50),
-    stats: { runs: 80, kills: 200000, clears: 60, gacha: 300, polished: 500, polishSS: 12, runCoins: 3200000 }, best: { time: 900, kills: 5000, level: 60, damage: 9e8, coins: 80000 }, rank: { lv: 20, xp: 100 },
+    stats: poor ? { runs: 80, kills: 200000, clears: 60, gacha: 300, polished: 500, polishSS: 12, runCoins: 3200000 } : { runs: 880, kills: 9876543, clears: 660, gacha: 98765432109, polished: 187654321098, polishSS: 120, runCoins: 28765432109876 },
+    best: { time: 900, kills: 17029, level: 393, damage: 326761897169387, coins: 987654321098 }, rank: { lv: poor ? 20 : 3341, xp: 100 },
   });
   for (const it of D.SHOP) s.upgrades[it.id] = shop === 1 ? it.max : shop ? Math.max(0, it.max - 1) : 0;
   if (upper) for (const it of D.UPPER_SHOP) s.upgrades2[it.id] = it.max;
-  Object.assign(s.seen, { weapons: all(D.WEAPON_IDS), evos: all(D.WEAPON_IDS), passives: all(D.PASSIVE_IDS), enemies: all(Object.keys(D.ENEMIES)), polishTut: true, arts: all(L.ARTIFACTS.map((a) => a.id)) });
+  Object.assign(s.seen, { weapons: all(D.WEAPON_IDS), evos: all(D.WEAPON_IDS), passives: all(D.PASSIVE_IDS), enemies: all(Object.keys(D.ENEMIES)), polishTut: true, arts: all(L.ARTIFACTS.map((a) => a.id)), wish: true, six: true });
   // アクセサリー：60 個（★1〜6）を持ち、3 つ着けている
   s.gear = { n: 60, list: Array.from({ length: 60 }, (_, i) => ({ ...C.rollGear([gems[(i * 7) % gems.length]], 0, 6, { slot: C.GEAR_SLOTS[i % 3], rank: 1 + (i * 5) % 6 }), i: i + 1 })), on: { ring: 58, neck: 59, ear: 60 }, five: { ring: 12, neck: 11, ear: 10 }, six: true, seen: {}, well: 123456, auto: 0 };
   s.opened = { ...s.opened, wish: true };

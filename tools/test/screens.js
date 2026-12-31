@@ -10,13 +10,14 @@ const hub = (h, id) => `(async()=>{(await import('/js/menu.js')).showHub('${h}')
 const then = (first, sel) => `(async()=>{await ${first};await new Promise((r)=>setTimeout(r,400));document.querySelector('${sel}').click();})()`;
 const home = (id) => `(async()=>{window.__save.homeBag=['${id}'];(await import('/js/ui.js')).showTitle();})()`;
 const BIZ = `(async()=>{(await import('/js/ui.js')).showTitle();document.querySelector('#mnav [data-c="biz"]').click();await new Promise((r)=>setTimeout(r,400));document.querySelector('.sht-over [data-close]')?.click();await new Promise((r)=>setTimeout(r,300));})()`;
+const MINE = `(async()=>{Object.assign(window.__save.upgrades2,{mine100:5,mine10m:4});(await import('/js/ui.js')).showGacha();})()`;
 const BACK = `document.querySelector('.screen:not(.hub-screen) #back')?.click()`;
 
 // 画面：名前・開き方・その中で 1 つずつ押すもの [セレクター, 押したあとに閉じる]。taps.js も使う
 const SCREENS = [
   ['home', home('ruby')],
   ['hub-power', js('menu', 'showHub', 'power')], ['hub-jewel', js('menu', 'showHub', 'jewel')], ['hub-archive', js('menu', 'showHub', 'archive')], ['hub-more', js('menu', 'showHub', 'more')],
-  ['shop', js('ui', 'showShop', false)], ['upper', js('ui', 'showShop', true)], ['exchange', hub('jewel', 'exchange')], ['polish', js('atelier-ui', 'showAtelier', 'polish')], ['mining', hub('jewel', 'mining')],
+  ['shop', js('ui', 'showShop', false)], ['upper', js('ui', 'showShop', true)], ['exchange', hub('jewel', 'exchange')], ['polish', js('atelier-ui', 'showAtelier', 'polish')], ['mining', hub('jewel', 'mining')], ['mining-all', then(MINE, '#gmore')], ['mining-pick', then(MINE, '#gpick')],
   ['auction', js('atelier-ui', 'showAtelier', 'auction'), ['.tabs.sub button']],
   ['collection', js('atelier-ui', 'showAtelier', 'collection'), ['.coll-cell:not(.none)', `document.querySelector('.at-over')?.remove()`]],
   ['beasts', js('atelier-ui', 'showAtelier', 'beasts')], ['slot', hub('jewel', 'slot')], ['legends', hub('jewel', 'legends')],
@@ -156,6 +157,8 @@ if (require.main === module) (async () => {
       await p.evaluate(() => document.querySelector('.chest-screen')?.click()); await wait(600); await say('chest-open');
       await p.evaluate(() => { document.querySelector('.chest-screen')?.remove(); window.__game.state = 'play'; document.querySelector('#pausebtn').click(); });
       await wait(700); await say('pause');
+      // リザルトのコインは、HEAT の上限で遊んだときの桁で見る
+      await p.evaluate(() => { window.__game.coins = 1.4e12; });
       for (let i = 0; i < 2; i++) { await p.evaluate(() => [...document.querySelectorAll('button')].find((x) => /リタイア|もう一度で確定/.test(x.textContent) && x.offsetParent)?.click()); await wait(500); }
       await wait(3500); await say('result');
     } else {

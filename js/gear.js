@@ -228,7 +228,7 @@ async function fling(node, im, side, r, loud, coin = false) {
 function wishSheet(node, done) {
   const g = gearState(), cap = g.six ? 6 : 5;
   openSheet(`<div class="sht-head gw-wh"><div class="sht-name">祈願</div>${coinPill()}</div>
-    <div class="sht-body"><div class="mine-rows">${WISH.pulls.map((b, i) => `<button class="mrow" data-n="${i}" ${save.coins < b.cost ? 'disabled' : ''}><b>×${b.n}</b><span>${b.sure && b.sure <= cap ? `★${b.sure}${b.sure < cap ? ' 以上' : ''}が 1 個確定` : ''}</span><em><div><i class="coin-ico"></i>${kmb(b.cost)}</div>${b.n > 1 ? `<small>${Math.round((1 - b.cost / (WISH.pulls[0].cost * b.n)) * 100)}% OFF</small>` : ''}</em></button>`).join('')}</div>
+    <div class="sht-body"><div class="mine-rows">${WISH.pulls.map((b, i) => `<button class="mrow" data-n="${i}" ${save.coins < b.cost ? 'disabled' : ''}><b>×${kmb(b.n)}</b><span>${b.sure && b.sure <= cap ? `★${b.sure}${b.sure < cap ? ' 以上' : ''}が ${b.k || 1} 個確定` : ''}</span><em><div><i class="coin-ico"></i>${kmb(b.cost)}</div>${b.n > 1 ? `<small>${Math.round((1 - b.cost / (WISH.pulls[0].cost * b.n)) * 100)}% OFF</small>` : ''}</em></button>`).join('')}</div>
       <div class="gw-odds">${wishOdds(g.well, cap).map((p, i) => (p ? `<span class="r${i + 1}">★${i + 1}<b>${(p * 100).toFixed(1)}%</b></span>` : '')).reverse().join('')}</div></div>
     <div class="sht-acts"><button class="btn" data-close>閉じる</button></div>`, (sh, close) => {
     sh.addEventListener('click', async (e) => {

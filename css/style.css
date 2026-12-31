@@ -507,7 +507,8 @@ button { font-family: inherit; cursor: pointer; color: inherit; }
 .rrow .new { font-size: 9px; letter-spacing: 0.15em; padding: 1px 5px; margin-left: 6px; vertical-align: middle; }
 /* 低い画面では表を詰めて、獲得コインが下のボタンに隠れないようにする */
 @media (max-height: 700px) { .result-head { margin-top: 2px; } .rrow { padding: 5px 2px; } .rrow b { font-size: 17px; } }
-.rcoins { display: flex; align-items: center; gap: 10px; font-size: 38px; font-weight: 700; text-shadow: none; color: #f8de8e; }
+/* --n は字の数（results が入れる）。桁が多いときは、画面の幅に収まるまで小さくする */
+.rcoins { display: flex; align-items: center; gap: 10px; font-size: min(38px, calc((100vw - 76px) / (var(--n, 8) * 0.6))); font-weight: 700; text-shadow: none; color: #f8de8e; }
 /* 名前と数字を上の段、棒は下の段に横いっぱい（数字の桁が増えても棒の長さがそろう） */
 .dmgrow { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; grid-template-areas: 'ic dn num' 'ic bar bar'; align-items: center; column-gap: 8px; margin: 7px 0; font-family: var(--font-jp); font-size: 12px; }
 .dmgrow img { grid-area: ic; width: 28px; height: 28px; }
@@ -560,6 +561,7 @@ button { font-family: inherit; cursor: pointer; color: inherit; }
 .gs-n { font: 700 22px/1 var(--font-mono); letter-spacing: -0.03em; color: var(--rc); white-space: nowrap; }
 .gs-n.wide { font-size: 16px; letter-spacing: -0.05em; }
 .gs-n.huge { font-size: 13.5px; letter-spacing: -0.05em; }
+.gs-n.vast { font-size: 11px; letter-spacing: -0.06em; }
 .gs-total { font-size: 10.5px; line-height: 1.3; color: var(--muted); word-break: keep-all; }
 .gs-sum { font-family: var(--font-jp); font-size: 12px; color: var(--muted); }
 @media (max-width: 350px) {
@@ -568,6 +570,7 @@ button { font-family: inherit; cursor: pointer; color: inherit; }
   .gs-pile .gcard img { width: 28px; height: 28px; }
   .gs-n.wide { font-size: 14px; }
   .gs-n.huge { font-size: 12px; }
+  .gs-n.vast { font-size: 10px; }
   .gs-total { font-size: 10px; }
 }
 .gstack.in { animation: cardIn 0.45s cubic-bezier(.2,1.3,.4,1) both; }
@@ -990,8 +993,8 @@ button { font-family: inherit; cursor: pointer; color: inherit; }
 }
 .pfoot > .btn { width: 100%; }
 .exch-head small { font-family: var(--font-jp); color: var(--muted); letter-spacing: 0; margin-left: 4px; }
-.dustv { font-family: var(--font-jp); font-size: 12px; color: var(--muted); letter-spacing: 0; }
-.dustv b { font: 700 17px var(--font-mono); color: #cfe6ff; margin-left: 4px; }
+.dustv { display: grid; justify-items: end; gap: 4px; font: 11px/1 var(--font-jp); color: var(--muted); letter-spacing: 0; }
+.dustv b { font: 700 16px/1 var(--font-mono); color: #cfe6ff; }
 #xl { width: 100%; max-width: 520px; }
 /* ユーザーランク：板を画面の真ん中に置く */
 .rank-screen .rank-plate { margin: auto; }
@@ -3028,6 +3031,17 @@ html.lite .sl-marquee::before, html.lite .sl-marquee::after { animation: none; }
 .mrow:active:not(:disabled) { background: color-mix(in srgb, var(--acc) 18%, transparent); }
 .mrow:disabled { cursor: default; }
 .mrow:disabled > * { opacity: 0.35; }
+/* 選んだ回数の下：「ほかの回数」を押すと、その下に残りが開く。右は、出しておく回数を選ぶ */
+.mine-fold { display: grid; grid-template-columns: 1fr auto; border-top: 1px solid rgba(255, 255, 255, 0.08); }
+.mine-fold button { display: flex; align-items: center; gap: 9px; min-height: 46px; padding: 0 24px; border: 0; background: none; color: #aab0c4; font: 600 13px/1 var(--font-jp); cursor: pointer; }
+.mine-fold button:active { background: color-mix(in srgb, var(--acc) 18%, transparent); }
+.mine-fold #gmore::after { content: ''; width: 6px; height: 6px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: translateY(-2px) rotate(45deg); transition: transform 0.2s; }
+.mine-fold #gmore[aria-expanded="true"]::after { transform: translateY(2px) rotate(-135deg); }
+.mine-fold #gpick { border-left: 1px solid rgba(255, 255, 255, 0.08); color: color-mix(in srgb, var(--acc) 70%, #fff); }
+.mine-rest { border-top: 1px solid rgba(255, 255, 255, 0.08); }
+.mine-pick { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.mine-pick .chip { min-height: 46px; padding: 0 4px; justify-content: center; font: 600 15px/1 var(--font-mono); }
+.mine-cnt { margin-left: auto; font: 600 14px/1 var(--font-mono); color: color-mix(in srgb, var(--acc) 70%, #fff); }
 .gacha-screen .dust-btn { width: 100%; max-width: 520px; padding: 10px 12px; }
 .gacha-screen .odds { width: 100%; max-width: 520px; padding: 7px 10px; line-height: 1.55; font-size: 10.5px; }
 .gcard { box-shadow: none; }
