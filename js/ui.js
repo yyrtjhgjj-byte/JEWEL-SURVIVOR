@@ -9,7 +9,7 @@ import { diagCrashes, diagLaunches, diagNotes, clearDiag, diagNote, diagNow } fr
 import { ARTIFACTS, ARTIFACT_BY_ID, artifactUnlocked, unlockedArtifacts, artifactByAch, artNew, artSeen } from './artifacts.js';
 import { STAGES, STAGE_BY_ID, TUT_STAGE, HEAT_MAX, HEAT_FULL, heatTop, heatMods, runPower, CHAPTERS, enemyChapter, FINALE_STAGES, stageTag, rushStep, gateOpen, gateText, beastIds, philosOpen, chaosOpen as chaosDone } from './stages.js';
 import { playUnlocks, hasUnlocks, unlocking } from './unlock.js';
-import { fmt, fmtTime, pick, todayStr, setHTML, imgUrl, manOku } from './util.js';
+import { fmt, fmtTime, pick, todayStr, setHTML, imgUrl, kmb } from './util.js';
 import { ELEMENTS, elemOf, elementMul } from './elements.js';
 import { rankClass, rankNeed, rankCoinMul, rankState } from './rank.js';
 import { lootList, lootOf, lootImg } from './loot.js';
@@ -1290,6 +1290,8 @@ export function showShop(upper = false) {
     refreshCoinPill();
     return true;
   };
+  // 上位工房の値段はどれもきりがよいので、短く書く
+  const price = (n) => (upper ? kmb(n) : fmt(n));
   // 行の右のボタン（買う・MAX ON／OFF）
   const btnHTML = (it, lv) => {
     const max = lv >= it.max;
@@ -1297,8 +1299,7 @@ export function showShop(upper = false) {
     if (max) return `<button class="lbtn max ${upOff[it.id] ? 'off' : ''}" data-act>${upOff[it.id] ? 'OFF' : 'MAX ON'}</button>`;
     if (shut(it)) return '<button class="lbtn gold" disabled>🔒</button>';
     const cost = costOf(it, lv);
-    // 10 億からは短く書く（桁を全部出すと、名前がつぶれる。シートには全部出す）
-    return `<button class="lbtn gold" data-act ${save.coins < cost ? 'disabled' : ''}>${coinIco}${cost >= 1e9 ? manOku(cost) : fmt(cost)}</button>`;
+    return `<button class="lbtn gold" data-act ${save.coins < cost ? 'disabled' : ''}>${coinIco}${price(cost)}</button>`;
   };
   // 行を押すと、くわしい中身をシートで出す
   const detail = (it) => {
@@ -1309,7 +1310,7 @@ export function showShop(upper = false) {
           ${max ? '' : `<div class="sht-kv"><span>次のレベル</span><b class="up">${it.tl ? it.tl[lv] : shopEffect(it, lv + 1)}</b></div>`}
           ${it.max > 1 && !it.tl ? `<div class="sht-note">1 レベルごとに ${it.t}</div>` : ''}</div>
         <div class="sht-acts">${max && !upper ? '' : shut(it) ? `<button class="btn big primary" disabled>${gateText(it.id)}</button>` : max ? `<button class="btn big primary" data-sact>${upOff[it.id] ? 'ON にする' : 'OFF にする'}</button>`
-          : `<button class="btn big primary" data-sact ${save.coins < cost ? 'disabled' : ''}>強化<span class="sht-cost">${coinIco}${fmt(cost)}</span></button>`}
+          : `<button class="btn big primary" data-sact ${save.coins < cost ? 'disabled' : ''}>強化<span class="sht-cost">${coinIco}${price(cost)}</span></button>`}
           <button class="btn" data-close>閉じる</button></div>`;
     };
     openSheet(body(), (sh) => {
@@ -1328,7 +1329,7 @@ export function showShop(upper = false) {
         <img class="lr-ico" src="${gemIcon(PHILOS.id, 72)}" alt="">
         <div class="lr-mid"><div class="lr-line"><b class="lr-name">賢者の石の精製</b>${save.seen.philos ? '' : NEW}</div>
           <div class="lr-line"><span class="lr-val">${stoneGot() ? GEMS[PHILOS.id].jp : '初期ウェポン石を精製'}</span></div></div>
-        ${stoneGot() ? '<span class="lbtn max">精製済</span>' : `<button class="lbtn gold" ${save.coins < PHILOS.cost ? 'disabled' : ''}>${coinIco}${fmt(PHILOS.cost)}</button>`}</div>`;
+        ${stoneGot() ? '<span class="lbtn max">精製済</span>' : `<button class="lbtn gold" ${save.coins < PHILOS.cost ? 'disabled' : ''}>${coinIco}${price(PHILOS.cost)}</button>`}</div>`;
   };
   // ★6 のアクセサリー：★5 を一定の数手に入れるまで行そのものを出さない（1 回きり。返金・実績・最大の数には入らない）
   const six = gearState();
@@ -1336,12 +1337,12 @@ export function showShop(upper = false) {
         <img class="lr-ico" src="${imgUrl('img/gear/ring_ruby_gold.webp')}" alt="">
         <div class="lr-mid"><div class="lr-line"><b class="lr-name">★6 アクセサリー</b>${six.six || save.seen.gear6 ? '' : NEW}</div>
           <div class="lr-line"><span class="lr-val">宝箱から★6 が出るようになる</span></div></div>
-        ${six.six ? '<span class="lbtn max">解放済</span>' : `<button class="lbtn gold" ${save.coins < GEAR6_COST ? 'disabled' : ''}>${coinIco}${fmt(GEAR6_COST)}</button>`}</div>`);
+        ${six.six ? '<span class="lbtn max">解放済</span>' : `<button class="lbtn gold" ${save.coins < GEAR6_COST ? 'disabled' : ''}>${coinIco}${price(GEAR6_COST)}</button>`}</div>`);
   const sixSheet = () => {
     if (!save.seen.gear6) { save.seen.gear6 = true; persist(); render(); refreshNav(); }
     openSheet(`<div class="sht-head"><img class="sht-ico" src="${imgUrl('img/gear/ring_ruby_gold.webp')}" alt=""><div><div class="sht-name">★6 アクセサリー</div><div class="sht-sub">宝箱から★6 が出るようになる</div></div></div>
       <div class="sht-body"><div class="sht-kv"><span>効果の数</span><b>5 つ</b></div><div class="sht-note">全額返金の対象外</div></div>
-      <div class="sht-acts">${six.six ? '' : `<button class="btn big primary" data-sact ${save.coins < GEAR6_COST ? 'disabled' : ''}>解放<span class="sht-cost">${coinIco}${fmt(GEAR6_COST)}</span></button>`}
+      <div class="sht-acts">${six.six ? '' : `<button class="btn big primary" data-sact ${save.coins < GEAR6_COST ? 'disabled' : ''}>解放<span class="sht-cost">${coinIco}${price(GEAR6_COST)}</span></button>`}
         <button class="btn" data-close>閉じる</button></div>`, (sh, close) => {
       sh.addEventListener('click', (e) => {
         const b = e.target.closest('[data-sact]');
@@ -1363,7 +1364,7 @@ export function showShop(upper = false) {
     openSheet(`<div class="sht-head"><img class="sht-ico" src="${gemIcon(PHILOS.id, 96)}" alt=""><div><div class="sht-name">賢者の石の精製</div><div class="sht-sub">${G.en}</div></div></div>
       <div class="sht-body"><div class="sht-kv"><span>初期ウェポン石</span><b>${G.jp}</b></div>
         <div class="sht-note">全額返金の対象外</div></div>
-      <div class="sht-acts">${got ? '' : `<button class="btn big primary" data-sact ${save.coins < PHILOS.cost ? 'disabled' : ''}>精製<span class="sht-cost">${coinIco}${fmt(PHILOS.cost)}</span></button>`}
+      <div class="sht-acts">${got ? '' : `<button class="btn big primary" data-sact ${save.coins < PHILOS.cost ? 'disabled' : ''}>精製<span class="sht-cost">${coinIco}${price(PHILOS.cost)}</span></button>`}
         <button class="btn" data-close>閉じる</button></div>`, (sh, close) => {
       sh.addEventListener('click', (e) => {
         const b = e.target.closest('[data-sact]');
@@ -1425,13 +1426,13 @@ function burst(node, color, at) {
 }
 export function showGacha() {
   // 掘る回数：下の行ほど深く掘る
-  const pulls = [{ n: 1, cost: GACHA_COST, t: '' }, { n: 10, cost: GACHA10_COST, t: '大原石以上 1 枠確定' }, ...GACHA_BULK.filter((b) => upperLv('mine100') >= b.lv).map((b) => ({ ...b, t: `秘石 ${manOku(b.ur, '個以上確定')}` }))];
+  const pulls = [{ n: 1, cost: GACHA_COST, t: '' }, { n: 10, cost: GACHA10_COST, t: '大原石以上 1 枠確定' }, ...GACHA_BULK.filter((b) => upperLv('mine100') >= b.lv).map((b) => ({ ...b, t: `秘石 ${kmb(b.ur)} 個以上確定` }))];
   const node = el(`
     <div class="screen gacha-screen" data-nav="jewel">
       ${topbar('MINING', '採掘', undefined, 'mining')}
       <div class="mine-stage"><div class="altar" id="altar"><div class="ring"></div><div class="ring r2"></div><img class="core" src="${pickaxeIcon(160)}"></div>
         <div id="gres" class="center-col"></div></div>
-      <div class="mine-rows" id="gbtns">${pulls.map((b) => `<button class="mrow" id="g${b.n}" data-n="${b.n}"><b>×${manOku(b.n)}</b><span>${b.t}</span><em><div>${coinIco}${fmt(b.cost)}</div>${b.n > 1 ? `<small>${Math.round((1 - b.cost / (GACHA_COST * b.n)) * 100)}% OFF</small>` : ''}</em></button>`).join('')}</div>
+      <div class="mine-rows" id="gbtns">${pulls.map((b) => `<button class="mrow" id="g${b.n}" data-n="${b.n}"><b>×${kmb(b.n)}</b><span>${b.t}</span><em><div>${coinIco}${kmb(b.cost)}</div>${b.n > 1 ? `<small>${Math.round((1 - b.cost / (GACHA_COST * b.n)) * 100)}% OFF</small>` : ''}</em></button>`).join('')}</div>
       <button class="btn dust-btn" id="gex" ${gateOpen(save, 'exchange') ? '' : 'disabled'}>EXCHANGE<span class="sub">${gateOpen(save, 'exchange') ? '交換所' : gateText('exchange')} ／ ジェムダスト <b id="dustn">${fmt(save.dust || 0)}</b></span></button>
       <div class="odds"><span class="nw">UR 3%：秘石</span> ／ <span class="nw">SSR 10%：大原石</span> ／ <span class="nw">SR 27%：原石</span> ／ <span class="nw">R 60%：原石の欠片 ×2</span></div>
     </div>`);
@@ -1520,7 +1521,7 @@ async function gachaStacks(box, groups, pulls) {
     return s;
   });
   const dust = groups.reduce((a, g) => a + g.dust, 0);
-  box.appendChild(el(`<div class="gs-sum">${manOku(pulls, '連')} ／ ジェムダスト +${fmt(dust)}</div>`));
+  box.appendChild(el(`<div class="gs-sum">${kmb(pulls)} 連 ／ ジェムダスト +${fmt(dust)}</div>`));
   for (let i = groups.length - 1; i >= 0; i--) {
     const s = nodes[i], g = groups[i];
     s.style.visibility = '';

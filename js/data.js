@@ -805,7 +805,7 @@ export const UPPER_SHOP = [
   { id: 'chestAuto', name: '宝箱の自動回収', max: 1, cost: [300000], per: { chestAuto: 1 }, t: '盤面の宝箱を自動で引き寄せ' },
   // ここから下はラン外の強化（採掘・研磨工房）。効果は ui.js ／ atelier-ui.js で upperLv を見て切り替える
   // tl：レベルごとに中身が違う強化の、1 レベルずつの説明
-  { id: 'mine100', name: '採掘の極意', max: 7, cost: [30000, 300000, 3000000, 30000000, 300000000, 3000000000, 30000000000], per: {}, t: '採掘 100 連解放（秘石 5 確定）', tl: ['採掘 100 連解放（秘石 5 確定）', '採掘 1000 連解放（秘石 50 確定）', '採掘 10000 連解放（秘石 500 確定）', '採掘 10 万連解放', '採掘 100 万連解放', '採掘 1000 万連解放', '採掘 1 億連解放'] },
+  { id: 'mine100', name: '採掘の極意', max: 7, cost: [30000, 300000, 3000000, 30000000, 300000000, 3000000000, 30000000000], per: {}, t: '採掘 100 連解放（秘石 5 確定）', tl: ['採掘 100 連解放（秘石 5 確定）', '採掘 1K 連解放（秘石 50 確定）', '採掘 10K 連解放（秘石 500 確定）', '採掘 100K 連解放', '採掘 1M 連解放', '採掘 10M 連解放', '採掘 100M 連解放'] },
   { id: 'blackAuction', name: '裏オークション', max: 1, cost: [50000], per: {}, t: '高品質の裏オークション解放' },
 ];
 
@@ -921,9 +921,9 @@ export const ACHIEVEMENTS = [
   { id: 'combo100', m: 0, name: 'コンボ・アーティスト', t: '100 COMBO を達成', check: (r) => r.maxCombo >= 100 },
   { id: 'combo300', m: 1, name: 'コンボ・マエストロ', t: '300 COMBO を達成', check: (r) => r.maxCombo >= 300 },
   // ダメージ
-  { id: 'dmg1m', m: 0, name: 'ミリオン', t: '1回のプレイで100万ダメージ', check: (r) => r.damage >= 1e6 },
-  { id: 'dmg10m', m: 1, name: 'テンミリオン', t: '1回のプレイで1000万ダメージ', check: (r) => r.damage >= 1e7 },
-  { id: 'dmg100m', m: 2, name: 'ハンドレッド・ミリオン', t: '1回のプレイで1億ダメージ', check: (r) => r.damage >= 1e8 },
+  { id: 'dmg1m', m: 0, name: 'ミリオン', t: '1回のプレイで1Mダメージ', check: (r) => r.damage >= 1e6 },
+  { id: 'dmg10m', m: 1, name: 'テンミリオン', t: '1回のプレイで10Mダメージ', check: (r) => r.damage >= 1e7 },
+  { id: 'dmg100m', m: 2, name: 'ハンドレッド・ミリオン', t: '1回のプレイで100Mダメージ', check: (r) => r.damage >= 1e8 },
   // 戦い方
   { id: 'miracle', m: 0, name: 'ミラクル', t: 'オパールの奇跡を発生させる', check: (r) => r.miracles >= 1 },
   { id: 'miracle10', m: 1, name: 'ミラクル・ワーカー', t: '1回のプレイで奇跡を10回', check: (r) => r.miracles >= 10 },
@@ -936,7 +936,7 @@ export const ACHIEVEMENTS = [
   // コイン
   { id: 'coin500', m: 1, name: 'リッチ', t: '1回のプレイでコイン500枚', unlock: 'amber', check: (r) => r.coins >= 500 },
   { id: 'coin3000', m: 1, name: 'ゴールドラッシュ', t: '1回のプレイでコイン3000枚', check: (r) => r.coins >= 3000 },
-  { id: 'rich1m', m: 2, meta: true, name: 'ミリオネア', t: '累計でコインを100万枚獲得', check: (r, s) => s.totalCoins >= 1e6 },
+  { id: 'rich1m', m: 2, meta: true, name: 'ミリオネア', t: '累計でコインを1M枚獲得', check: (r, s) => s.totalCoins >= 1e6 },
   // 研磨工房（meta: ラン以外のタイミングでも判定する）
   { id: 'polish1', m: 0, meta: true, name: 'ファースト・カット', t: '原石を研磨する', check: (r, s) => s.stats.polished >= 1 },
   { id: 'polish100', m: 1, meta: true, name: '研磨職人', t: '原石を100個研磨する', check: (r, s) => s.stats.polished >= 100 },
@@ -1009,7 +1009,7 @@ export const ACHIEVEMENTS = [
   { id: 'bizRank3', m: 1, meta: true, name: 'ジュエル・マーチャント', t: '企業ランク「宝石商」到達', check: (r, s) => !!bizOf(s) && bizOf(s).rank >= 3 },
   { id: 'bizRank5', m: 2, meta: true, name: 'トレーディング・ハウス', t: '企業ランク「宝石商社」到達', check: (r, s) => !!bizOf(s) && bizOf(s).rank >= 5 },
   { id: 'bizRank7', m: 3, meta: true, name: 'ジュエル・ダイナスティ', t: '企業ランク「宝石財閥」到達', coins: 20000, check: (r, s) => !!bizOf(s) && bizOf(s).rank >= 7 },
-  { id: 'bizDiv100k', m: 2, meta: true, name: 'シェアホルダー', t: '経営の配当で累計10万コインを受取', check: (r, s) => !!bizOf(s) && bizOf(s).divTotal >= 1e5 },
+  { id: 'bizDiv100k', m: 2, meta: true, name: 'シェアホルダー', t: '経営の配当で累計100Kコインを受取', check: (r, s) => !!bizOf(s) && bizOf(s).divTotal >= 1e5 },
   // やり込み
   { id: 'allchars', m: 2, meta: true, name: 'オールスター', t: 'すべてのジュエルを解放する', check: (r, s) => CHAR_IDS.every((id) => s.unlocked[id]) },
   { id: 'rank5', m: 0, meta: true, name: 'アクリル・ハート', t: 'ユーザーランク5到達', check: (r, s) => s.rank && s.rank.lv >= 5 },

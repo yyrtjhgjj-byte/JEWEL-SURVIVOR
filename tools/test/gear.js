@@ -204,12 +204,13 @@ const BASE = here(), DIR = process.argv[2], T = tally(), ok = (name, v, note) =>
     ok('転生の合流', m.on === 'topaz,opal' && m.n === 6 && m.ids === '1,4,6' && m.five === '{"ring":3,"neck":1}' && m.well === 15 && m.six && m.back === 500000000 && m.only === 2 && !m.none, JSON.stringify(m));
     await p.close();
   };
-  // 竜を倒すと 3 個追加。マイセットの保存・着替え・編集・削除と、泉に落ちないこと・合流
+  // 竜を倒すと、HEAT の桁の分だけ多く追加（HEAT 1000 で 6 個）。マイセットの保存・着替え・編集・削除と、泉に落ちないこと・合流
   const win = async () => {
     const p = await open();
     const nest = await p.evaluate(async () => (await import('/js/stages.js')).STAGES[26].id);
-    await p.goto(`${BASE}/?auto=ruby&god&stage=${nest}`);
+    await p.goto(`${BASE}/?auto=ruby&god&stage=${nest}&heat=1000`);
     await p.waitForFunction(() => window.__game && window.__game.state === 'play');
+    ok('討伐ボーナスの個数', await p.evaluate(async () => { const { winGear } = await import('/js/gear-core.js'); return [0, 9, 10, 99, 100, 999, 1000, 9999, 10000, 99999].map(winGear).join('') === '3344556677'; }));
     await openBoxes(p, 4);
     // たまたまレベルアップの画面が開いていると、竜の場面が進まない（ふつうのランでは、画面が開いている間は竜が来ない）。閉じてから呼ぶ
     await p.evaluate(() => { const g = window.__game; g.gainXp = () => {}; g.modalQueue.length = 0; g.curModal = null; g.state = 'play'; document.querySelectorAll('#screens > *').forEach((x) => x.remove()); g.autoPick = true; g.startDuel(); });
@@ -217,11 +218,11 @@ const BASE = here(), DIR = process.argv[2], T = tally(), ok = (name, v, note) =>
     await p.evaluate(() => window.__game.damage(window.__game.boss, 1e15, { fixed: true }));
     await p.waitForTimeout(1100);
     await shot(p, 'spoils');
-    ok('倒した竜からケースが 3 つ飛び出す', await p.evaluate(() => window.__game.gearGot.length === 7 && window.__game.hazards.s.cases.length > 0));
+    ok('倒した竜からケースが 6 つ飛び出す', await p.evaluate(() => window.__game.gearGot.length === 10 && window.__game.hazards.s.cases.length > 0));
     await p.waitForSelector('.gw-rev', { timeout: 15000 });
     await p.waitForTimeout(900);
     await shot(p, 'winrev');
-    ok('討伐ボーナスの表示と、全部手に入ること', await p.evaluate(() => /\+3/.test(document.querySelector('.gw-rt em').textContent) && window.__save.gear.list.length === 7));
+    ok('討伐ボーナスの表示と、全部手に入ること', await p.evaluate(() => /\+6/.test(document.querySelector('.gw-rt em').textContent) && window.__save.gear.list.length === 10));
     // タブの解放の演出は run() で見るので、ここでは出さない
     await p.evaluate(async () => { window.__save.unlockQ = []; (await import('/js/save.js')).persist(); });
     await p.goto(BASE + '/');

@@ -79,8 +79,11 @@ export const FIVE_NEED = 40;
 export const fiveDone = (G) => GEAR_SLOTS.reduce((a, s) => a + (((G || {}).five || {})[s] || 0), 0) >= FIVE_NEED;
 // 着けているもの。G：save.gear（まだ無ければ undefined）
 export const wornOf = (G) => (G && Array.isArray(G.list) ? GEAR_SLOTS.map((s) => G.list.find((x) => x.i === (G.on || {})[s])).filter(Boolean) : []);
-// 第5章の竜の討伐（ユーザーの指定）：倒すと WIN_GEAR 個もらえる。倒せずに終わると（死亡・リタイア・中断の精算）、そのランで手に入れた分の半分（端数は残す）を失う
-export const WIN_GEAR = 3;
+// 第5章の竜の討伐（ユーザーの指定）：倒すと winGear(HEAT) 個もらえる（HEAT 0〜9 で WIN_GEAR 個、桁が 1 つ増えるごとに 1 個多い）。この分は、1 個につき WIN_ROLLS 回引いて良いほうになる。
+// 倒せずに終わると（死亡・リタイア・中断の精算）、そのランで手に入れた分の半分（端数は残す）を失う
+export const WIN_GEAR = 3, WIN_ROLLS = 2;
+export const winGear = (heat) => WIN_GEAR + String(Math.floor(heat)).length - 1;
+export const bestGear = (n, roll) => Array.from({ length: n }, roll).reduce((a, b) => (b.r > a.r ? b : a));
 export function loseHalf(items, rng = Math.random) {
   const pool = items.slice(), lost = [];
   while (lost.length < Math.floor(items.length / 2)) lost.push(pool.splice(Math.floor(rng() * pool.length), 1)[0]);

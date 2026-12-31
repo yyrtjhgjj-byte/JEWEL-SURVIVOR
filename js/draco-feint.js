@@ -33,7 +33,7 @@ export function feint(g, e, next) {
   if (!g.rush) g.dropPickup('rough', x, y, tier);
   for (const k of g.pickups.slice(had)) k.fake = true;
   g.bossShower(e);
-  if (g.hazards.s && g.hazards.s.cases && !g.rush) for (let i = 0; i < 3; i++) { const a = Math.PI / 2 + (i - 1) * 0.9; g.hazards.s.cases.push({ x0: x, y0: y, x1: x + Math.cos(a) * 120, y1: y + Math.sin(a) * 96, x, y, t: -0.12 * i, r: pick([1, 2, 2, 3]) }); }
+  if (g.hazards.gm && g.hazards.gm.spoils && !g.rush) g.hazards.gm.spoils(g.hazards, e, true);
   if (short) audio.stopBgm();
   g.dropShots();
   e.y = y - AWAY;

@@ -13,7 +13,7 @@ import { Hazards } from './hazards.js';
 import { collectionStats, eliteDrop, bossDrop, upgradeTier, ROUGH } from './atelier.js';
 import { beastStats, hitCap } from './beasts.js';
 import { LEGEND_DMG, legendsDone } from './legends-data.js';
-import { rollGear, gearLevel, gearCap, gearTotal, gearApply, wornOf } from './gear-core.js';
+import { rollGear, bestGear, gearLevel, gearCap, gearTotal, gearApply, wornOf } from './gear-core.js';
 import { ARTIFACT_BY_ID, ARTIFACT_MAX, unlockedArtifacts } from './artifacts.js';
 import { FX } from './fx.js';
 import { rankCoinMul } from './rank.js';
@@ -633,10 +633,15 @@ export class Game {
     this.viewR = Math.hypot(this.viewW, this.viewH) / 2;
   }
 
-  // アクセサリーを 1 つ手に入れる（中身はここで決まり、リザルトまで見せない）。成績を残さないランでは何も出ない
-  gainGear() {
+  // アクセサリーを 1 つ引く（n 回引いて、いちばん良いもの）
+  drawGear(n = 1) {
+    const G = save.gear || {}, lv = gearLevel(this.heat, this.stats.luck, G.well || 0), cap = gearCap(this.heat, !!G.six), gems = Object.keys(GEMS);
+    return bestGear(n, () => rollGear(gems, lv, cap));
+  }
+  // 1 つ手に入れる（中身はここで決まり、リザルトまで見せない）。成績を残さないランでは何も出ない
+  gainGear(n) {
     if (this.free) return null;
-    const G = save.gear || {}, it = rollGear(Object.keys(GEMS), gearLevel(this.heat, this.stats.luck, G.well || 0), gearCap(this.heat, !!G.six));
+    const it = this.drawGear(n);
     this.gearGot.push(it);
     return it;
   }
