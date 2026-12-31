@@ -791,6 +791,38 @@ Object.assign(ICON, {
     gemlet(ctx, 20, 30, 6, '#b8a8e0', '#ffffff', '#4a3a7a', 6);
     star(ctx, -32, -6, 3); star(ctx, 34, -10, 2.6, '#ffd6f5'); star(ctx, 0, -40, 3.4, '#ffe39a');
   },
+  // 採掘の奥義：岩盤を割って潜る大きなドリルと、裂け目からあふれる原石
+  mine10m(ctx) {
+    halo(ctx, 0, 6, 46, 'rgba(200,140,255,0.32)');
+    // 割れた岩盤の光
+    glow(ctx, '#d9a6ff', 12);
+    ctx.strokeStyle = '#e9ccff'; ctx.lineWidth = 2; ctx.lineJoin = 'round';
+    for (const P of [[[0, 30], [-12, 26], [-19, 33], [-34, 28]], [[0, 30], [11, 34], [20, 27], [34, 32]], [[0, 30], [3, 40], [-4, 44]]]) { ctx.beginPath(); P.forEach(([x, y], i) => ctx[i ? 'lineTo' : 'moveTo'](x, y)); ctx.stroke(); }
+    noGlow(ctx);
+    // 刃：下へ細くなる円すい。らせんの溝を斜めに彫る
+    const w = (y) => 21 * (1 - (y + 16) / 48);
+    ctx.save();
+    ctx.beginPath(); ctx.moveTo(-21, -16); ctx.lineTo(21, -16); ctx.lineTo(0, 32); ctx.closePath();
+    ctx.fillStyle = lin(ctx, -21, 0, 21, 0, [[0, '#5c6a84'], [0.32, '#f4f8ff'], [0.55, '#aab6cc'], [1, '#39435a']]);
+    glow(ctx, '#e6f0ff', 6); ctx.fill(); noGlow(ctx);
+    ctx.clip();
+    for (let y = -20; y < 30; y += 10) {
+      ctx.strokeStyle = 'rgba(28,34,52,0.85)'; ctx.lineWidth = 3.4;
+      ctx.beginPath(); ctx.moveTo(-w(y) - 3, y + 9); ctx.quadraticCurveTo(0, y + 10, w(y) + 3, y - 3); ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,255,255,0.75)'; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.moveTo(-w(y) - 3, y + 11.4); ctx.quadraticCurveTo(0, y + 12.4, w(y) + 3, y - 0.6); ctx.stroke();
+    }
+    ctx.restore();
+    // 金の胴と、動力の石
+    glow(ctx, '#ffd24a', 8);
+    ctx.fillStyle = GOLD(ctx, -26, 26); ctx.beginPath(); ctx.roundRect(-26, -24, 52, 9, 3); ctx.fill();
+    ctx.fillStyle = GOLD(ctx, -18, 18); ctx.beginPath(); ctx.roundRect(-18, -40, 36, 17, 4); ctx.fill();
+    noGlow(ctx);
+    gemlet(ctx, 0, -31.5, 6.5, '#c78bff', '#ffffff', '#5a2a9c', 6);
+    gemlet(ctx, -27, 18, 7, '#ffd6f5', '#ffffff', '#9c5a8a', 6);
+    gemlet(ctx, 27, 16, 8, '#e0b8ff', '#ffffff', '#6a3a9c', 6);
+    star(ctx, -33, -8, 3); star(ctx, 35, -12, 2.6, '#ffd6f5'); star(ctx, 22, 40, 2.4, '#ffe39a');
+  },
   // 宝箱の自動回収：金の磁石に引き寄せられて飛んでくる宝箱
   chestAuto(ctx) {
     halo(ctx, 0, 4, 46, 'rgba(255,200,90,0.32)');

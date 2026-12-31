@@ -14,10 +14,10 @@ const TOOLS = ([CLICKABLE, SKIPS]) => {
   const kids = () => [...document.querySelectorAll('#screens > *')];
   const name = (e) => e.className.replace(/\b(has-nav|redraw|on)\b/g, '').replace(/\s+/g, ' ').trim() + '|' + ((e.querySelector('.topbar h2, .hub-head h1, .gd-name, .zname, .sht-name, .exch-head, .sht-t b') || {}).textContent || '').trim();
   const state = () => { const k = kids().filter((e) => !(e.matches('.sht-over') && !e.classList.contains('on'))); return { base: k.find((e) => !e.matches('.dim')), over: k.filter((e) => e.matches('.dim')) }; };
-  // 出てくる動き：透明・ずれた所から始まる、1 回だけの動き（採掘の結果のカードは、順に出す演出なので見ない）
+  // 出てくる動き：透明・ずれた所から始まる、1 回だけの動き（採掘の結果のカードは順に出す演出、#notice は操作の結果の知らせなので見ない）
   const ENTER = /In$|Fade$|^titleIn|^rvPop|^warpIn/;
   let anims = [];
-  document.addEventListener('animationstart', (e) => { if (ENTER.test(e.animationName) && !e.target.closest('#toasts, #mnav, .gcard, .gstack')) anims.push([e.animationName, e.target]); }, true);
+  document.addEventListener('animationstart', (e) => { if (ENTER.test(e.animationName) && !e.target.closest('#toasts, #notice, #mnav, .gcard, .gstack')) anims.push([e.animationName, e.target]); }, true);
   const list = (top) => [...top.querySelectorAll(CLICKABLE)].filter((e) => e.offsetParent && !e.disabled && !e.closest('#mnav'));
   const label = (e) => (e.id ? '#' + e.id + ' ' : '') + (e.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 24);
   const isClose = (e) => e.matches('#back, #ok, #xok, #hback, [data-close], .ov-x, .iconbtn') || /^(閉じる|‹|✕|×|やめる)$/.test((e.textContent || '').trim());

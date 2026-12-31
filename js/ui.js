@@ -1,6 +1,6 @@
 // 画面：タイトルからリザルトまで・ラン中の計器・知らせ・シート
 import {
-  ACH_GROUPS, PHILOS, charUnlockText, GEMS, WEAPONS, WEAPON_IDS, WEAPON_MAX, PASSIVES, PASSIVE_IDS, MAX_WEAPONS, MAX_CHARMS, CHARACTERS, CHAR_IDS, ENEMIES, SHOP, UPPER_SHOP, shopCost,
+  ACH_GROUPS, PHILOS, charUnlockText, GEMS, WEAPONS, WEAPON_IDS, WEAPON_MAX, PASSIVES, PASSIVE_IDS, MAX_WEAPONS, MAX_CHARMS, CHARACTERS, CHAR_IDS, ENEMIES, SHOP, UPPER_SHOP, upperBefore, shopCost,
   ACHIEVEMENTS, GACHA_COST, GACHA10_COST, GACHA_BULK, gachaPull, gachaBulk, EXCHANGE, LIMIT_BREAK, charmLbText, charmLbMax,
 } from './data.js';
 import { gemIcon, chestIcon, coinIcon, roughIcon, artifactIcon, enemyImg, setEnemyImg, fillEnemyIcons, shopIcon, pickaxeIcon, warmIcons } from './render.js';
@@ -1234,8 +1234,9 @@ export function showShop(upper = false) {
   const upOff = save.upgrades2Off; // ON／OFF は上位工房だけ
   const ITEMS = upper ? UPPER_SHOP : SHOP; // 上位工房は専用の強化（data.js の UPPER_SHOP）
   const costOf = (it, lv) => (upper ? it.cost[lv] : shopCost(it, lv));
-  // 上位工房の一部は、先のステージをクリアしてから買える（stages.js の GATES）
-  const shut = (it) => upper && !gateOpen(save, it.id) && !up[it.id];
+  // 上位工房の一部は、先のステージをクリアしてから（stages.js の GATES）、または前の強化を最大まで上げてから（data.js の after）買える
+  const shut = (it) => upper && !up[it.id] && (!gateOpen(save, it.id) || !!upperBefore(save, it));
+  const shutText = (it) => (gateOpen(save, it.id) ? `${upperBefore(save, it).name}を最大にすると解放` : gateText(it.id));
   checkUpperShop();
   const node = el(`
     <div class="screen" data-nav="power">
@@ -1309,7 +1310,7 @@ export function showShop(upper = false) {
         <div class="sht-body"><div class="sht-kv"><span>現在の効果</span><b>${shopEffect(it, lv)}</b></div>
           ${max ? '' : `<div class="sht-kv"><span>次のレベル</span><b class="up">${it.tl ? it.tl[lv] : shopEffect(it, lv + 1)}</b></div>`}
           ${it.max > 1 && !it.tl ? `<div class="sht-note">1 レベルごとに ${it.t}</div>` : ''}</div>
-        <div class="sht-acts">${max && !upper ? '' : shut(it) ? `<button class="btn big primary" disabled>${gateText(it.id)}</button>` : max ? `<button class="btn big primary" data-sact>${upOff[it.id] ? 'ON にする' : 'OFF にする'}</button>`
+        <div class="sht-acts">${max && !upper ? '' : shut(it) ? `<button class="btn big primary" disabled>${shutText(it)}</button>` : max ? `<button class="btn big primary" data-sact>${upOff[it.id] ? 'ON にする' : 'OFF にする'}</button>`
           : `<button class="btn big primary" data-sact ${save.coins < cost ? 'disabled' : ''}>強化<span class="sht-cost">${coinIco}${price(cost)}</span></button>`}
           <button class="btn" data-close>閉じる</button></div>`;
     };
@@ -1389,7 +1390,7 @@ export function showShop(upper = false) {
       return `<div class="lrow ${upper && lv >= it.max && upOff[it.id] ? 'off' : ''}" data-id="${it.id}" role="button" tabindex="0">
         <img class="lr-ico" src="${shopIcon(it.id, 72)}" alt="">
         <div class="lr-mid"><div class="lr-line"><b class="lr-name">${it.name}</b>${lvPips(lv, it.max)}</div>
-          <div class="lr-line"><span class="lr-val">${shut(it) ? gateText(it.id) : shopEffectNext(it, lv)}</span></div></div>
+          <div class="lr-line"><span class="lr-val">${shut(it) ? shutText(it) : shopEffectNext(it, lv)}</span></div></div>
         ${btnHTML(it, lv)}</div>`;
     }).join('') + stoneRow() + sixRow());
     fitLine(list, '.lr-name', 10.5);
@@ -1424,15 +1425,54 @@ function burst(node, color, at) {
   node.appendChild(b);
   setTimeout(() => b.remove(), 900);
 }
+// 掘る回数の行は MINE_ROWS 個だけを出し、ほかは畳む（ユーザーの指定）。出すものは編集のシートで選ぶ（save.minePick）。
+// まだ選んでいなければ、開いたときのコインで掘れるいちばん大きい回数と、その 1 つ先まで
+const MINE_ROWS = 3;
+function minePicks(pulls) {
+  const own = pulls.filter((b) => Array.isArray(save.minePick) && save.minePick.includes(b.n)).slice(0, MINE_ROWS);
+  if (own.length) return own;
+  const top = pulls.reduce((a, b, i) => (save.coins >= b.cost ? i : a), 0), end = Math.max(MINE_ROWS, Math.min(pulls.length, top + 2));
+  return pulls.slice(Math.max(0, end - MINE_ROWS), end);
+}
+// 出す回数を選ぶシート
+function minePickSheet(pulls, done) {
+  let on = minePicks(pulls).map((b) => b.n);
+  openSheet('', (sh, close) => {
+    const draw = () => setHTML(sh, `<div class="sht-head"><div class="sht-name">表示する回数</div><b class="mine-cnt">${on.length} / ${MINE_ROWS}</b></div>
+      <div class="sht-body mine-pick">${pulls.map((b) => `<button class="chip ${on.includes(b.n) ? 'on' : ''}" data-n="${b.n}">×${kmb(b.n)}</button>`).join('')}</div>
+      <div class="sht-acts"><div class="gw-two rev"><button class="btn" data-close>キャンセル</button><button class="btn primary" data-ok ${on.length ? '' : 'disabled'}>保存</button></div></div>`);
+    draw();
+    sh.addEventListener('click', (e) => {
+      const b = e.target.closest('button');
+      if (!b || b.disabled) return;
+      if (b.dataset.n) {
+        const n = +b.dataset.n;
+        audio.tap();
+        if (on.includes(n)) on = on.filter((x) => x !== n);
+        else if (on.length < MINE_ROWS) on = [...on, n];
+        else { notice('採掘', `選べるのは ${MINE_ROWS} つまでです`); return; }
+        draw();
+      } else if (b.dataset.ok !== undefined) { save.minePick = pulls.map((x) => x.n).filter((n) => on.includes(n)); audio.select(); persist(); close(); done(); }
+    });
+  });
+}
+// 「ほかの回数」を開いているか（交換所などから戻ったときも、そのままにする）
+let mineOpen = false;
 export function showGacha() {
   // 掘る回数：下の行ほど深く掘る
-  const pulls = [{ n: 1, cost: GACHA_COST, t: '' }, { n: 10, cost: GACHA10_COST, t: '大原石以上 1 枠確定' }, ...GACHA_BULK.filter((b) => upperLv('mine100') >= b.lv).map((b) => ({ ...b, t: `秘石 ${kmb(b.ur)} 個以上確定` }))];
+  const pulls = [{ n: 1, cost: GACHA_COST, t: '' }, { n: 10, cost: GACHA10_COST, t: '大原石以上 1 枠確定' }, ...GACHA_BULK.filter((b) => upperLv(b.up) >= b.lv).map((b) => ({ ...b, t: `秘石 ${kmb(b.ur)} 個以上確定` }))];
+  const row = (b) => `<button class="mrow" id="g${b.n}" data-n="${b.n}"><b>×${kmb(b.n)}</b><span>${b.t}</span><em><div>${coinIco}${kmb(b.cost)}</div>${b.n > 1 ? `<small>${Math.round((1 - b.cost / (GACHA_COST * b.n)) * 100)}% OFF</small>` : ''}</em></button>`;
+  // 選んだ回数の下に、ほかの回数を畳んでおく（開いても、上の行の場所は動かない）
+  const rowsHTML = () => {
+    const on = pulls.length > MINE_ROWS ? minePicks(pulls) : pulls, rest = pulls.filter((b) => !on.includes(b));
+    return on.map(row).join('') + (rest.length ? `<div class="mine-fold"><button id="gmore" aria-expanded="${mineOpen}">ほかの回数</button><button id="gpick">編集</button></div><div class="mine-rest" ${mineOpen ? '' : 'hidden'}>${rest.map(row).join('')}</div>` : '');
+  };
   const node = el(`
     <div class="screen gacha-screen" data-nav="jewel">
       ${topbar('MINING', '採掘', undefined, 'mining')}
       <div class="mine-stage"><div class="altar" id="altar"><div class="ring"></div><div class="ring r2"></div><img class="core" src="${pickaxeIcon(160)}"></div>
         <div id="gres" class="center-col"></div></div>
-      <div class="mine-rows" id="gbtns">${pulls.map((b) => `<button class="mrow" id="g${b.n}" data-n="${b.n}"><b>×${kmb(b.n)}</b><span>${b.t}</span><em><div>${coinIco}${kmb(b.cost)}</div>${b.n > 1 ? `<small>${Math.round((1 - b.cost / (GACHA_COST * b.n)) * 100)}% OFF</small>` : ''}</em></button>`).join('')}</div>
+      <div class="mine-rows" id="gbtns">${rowsHTML()}</div>
       <button class="btn dust-btn" id="gex" ${gateOpen(save, 'exchange') ? '' : 'disabled'}>EXCHANGE<span class="sub">${gateOpen(save, 'exchange') ? '交換所' : gateText('exchange')} ／ ジェムダスト <b id="dustn">${fmt(save.dust || 0)}</b></span></button>
       <div class="odds"><span class="nw">UR 3%：秘石</span> ／ <span class="nw">SSR 10%：大原石</span> ／ <span class="nw">SR 27%：原石</span> ／ <span class="nw">R 60%：原石の欠片 ×2</span></div>
     </div>`);
@@ -1446,7 +1486,6 @@ export function showGacha() {
     $('#dustn', node).textContent = fmt(save.dust || 0);
   };
   $('#gex', node).onclick = () => { audio.tap(); showExchange(showGacha); };
-  upd();
   const run = async (n) => {
     const cost = pulls.find((b) => b.n === n).cost;
     if (save.coins < cost) return;
@@ -1459,6 +1498,7 @@ export function showGacha() {
     persist();
     refreshCoinPill();
     btns.style.visibility = 'hidden';
+    node.scrollTo({ top: 0, behavior: 'smooth' });
     const res = $('#gres', node);
     res.innerHTML = '';
     altar.classList.remove('hidden', 'burst');
@@ -1503,7 +1543,13 @@ export function showGacha() {
     getApp().checkMetaAchievements && getApp().checkMetaAchievements();
     refreshCoinPill();
   };
-  for (const b of pulls) $(`#g${b.n}`, node).onclick = () => run(b.n);
+  btns.addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.dataset.n) run(+b.dataset.n);
+    else if (b.id === 'gmore') { audio.tap(); mineOpen = !mineOpen; b.setAttribute('aria-expanded', mineOpen); $('.mine-rest', btns).hidden = !mineOpen; } else { audio.tap(); minePickSheet(pulls, () => { setHTML(btns, rowsHTML()); upd(); }); }
+  });
+  upd();
 }
 
 // 100 連からの結果：レア度ごとに 1 つの山に重ねて、手に入った原石の数を数え上げる（低いレア度から順に）
@@ -1515,7 +1561,7 @@ async function gachaStacks(box, groups, pulls) {
     const s = el(`<div class="gstack r-${g.rank}">
       <div class="gs-pile"><i class="ghost"></i><i class="ghost"></i>
         <div class="gcard r-${g.rank}"><span class="rarbadge r-${g.rank}">${g.rank}</span><img src="${roughIcon(g.tier, R.color, 72)}"></div></div>
-      <div class="gs-side"><span class="gs-name">${R.name}</span><b class="gs-n ${g.n >= 1e6 ? 'huge' : g.n >= 1e4 ? 'wide' : ''}">×0</b><small class="gs-total">ダスト<wbr> +${fmt(g.dust)}</small></div>
+      <div class="gs-side"><span class="gs-name">${R.name}</span><b class="gs-n ${g.n >= 1e9 ? 'vast' : g.n >= 1e6 ? 'huge' : g.n >= 1e4 ? 'wide' : ''}">×0</b><small class="gs-total">ダスト<wbr> +${fmt(g.dust)}</small></div>
     </div>`);
     s.style.visibility = 'hidden';
     wrap.appendChild(s);
@@ -3043,7 +3089,7 @@ export function results(res, cleared, extra) {
         ${extra.firstClear ? `<div class="hint" style="margin-top:6px;color:#ffe39a">${firstGains(res.stageId, extra).map((t, i, a) => `<span class="nw">${t}${i < a.length - 1 ? ' ／' : ''}</span>`).join(' ')}</div>` : ''}
       </div>
       <div class="panel" id="rows"></div>
-      <div class="rcoins">${coinIco}<span id="rc">+0</span></div>
+      <div class="rcoins" style="--n:${fmt(extra.coinsEarned || 0).length + 1}">${coinIco}<span id="rc">+0</span></div>
       ${extra.rankUp ? `<div class="rrank" id="rrank" style="--rk:${rankColor(extra.rankUp.from.lv)}"><span class="rk-l">RANK <b id="rkl">${extra.rankUp.from.lv}</b></span><div class="rk-bar"><i style="width:${(extra.rankUp.from.xp / rankNeed(extra.rankUp.from.lv)) * 100}%"></i></div><span class="rk-e">+${fmt(extra.rankUp.exp)} EXP</span></div>` : ''}
       ${roughResultHTML(res.roughGot)}
       <div class="panel newach hidden" id="ach"></div>
