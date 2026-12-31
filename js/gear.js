@@ -440,18 +440,19 @@ export function gearSheet(it) {
 // 手に入れたものがケースに入って並び、レア度の低い順に開く。★5 からは 1 つずつ大きく見せる（showcase）。
 // MANY を超えたら★の高いものだけを並べ、残りは数で見せる。大きく見せるのは SHOW_MAX 個まで
 const MANY = 15, SHOW_MAX = 3;
-const caseImg = (n) => `<img class="cs c${n}" src="${imgUrl(`img/gear/case_${n}.webp`)}" alt="">`;
-// got：{ items 手に入れたもの, sunk 泉に落ちたもの, lost 失ったもの, win 竜を倒してもらった数 }（main.js の settleRun）
+// n：0 閉じた・1 開いた。fine：竜を倒してもらった分は、飾り金具の付いたケース（ユーザーが選んだ絵）
+const caseImg = (n, fine) => `<img class="cs c${n}" src="${imgUrl(`img/gear/${fine ? 'fine' : 'case'}_${n}.webp`)}" alt="">`;
+// got：{ items 手に入れたもの, sunk 泉に落ちたもの, lost 失ったもの, win 竜を倒してもらった数（items の終わりの win 個） }（main.js の settleRun）
 export function revealGear(got, done = () => {}) {
   const { items, sunk = [], win = 0 } = got;
   if (got.lost && got.lost.length) return loseGear(got, done);
-  const lost = new Set(sunk.map((x) => x.i)), many = items.length > MANY;
+  const lost = new Set(sunk.map((x) => x.i)), many = items.length > MANY, fine = new Set(items.slice(items.length - win).map((x) => x.i));
   const top = many ? items.slice().sort((a, b) => b.r - a.r).slice(0, MANY) : items.slice().sort((a, b) => a.r - b.r);
   const count = [6, 5, 4, 3, 2, 1].map((r) => [r, items.filter((x) => x.r === r).length]).filter(([, n]) => n);
   const big = new Set(top.filter((x) => x.r >= 5).sort((a, b) => b.r - a.r).slice(0, SHOW_MAX).map((x) => x.i));
   const ov = el(`<div class="screen dim at-over gw-rev"><div class="gw-rt"><b>鑑定</b><span>${fmt(items.length)} 個</span>${win ? `<em>討伐ボーナス +${win}</em>` : ''}</div>
     ${many ? `<div class="gw-counts">${count.map(([r, n]) => `<div class="r${r}">${stars(r)}<b>×${fmt(n)}</b></div>`).join('')}</div>` : ''}
-    <div class="gw-cards n${Math.min(9, top.length)}">${top.map((it, i) => `<button class="gw-card r${it.r}" data-c="${i}" style="--i:${i}">${caseImg(0)}<i class="seam"></i>${caseImg(1)}<i class="beam"></i><span class="ft">${pic(it)}${stars(it.r)}<small>${GEMS[it.g].jp}</small></span></button>`).join('')}</div>
+    <div class="gw-cards n${Math.min(9, top.length)}">${top.map((it, i) => `<button class="gw-card r${it.r}" data-c="${i}" style="--i:${i}">${caseImg(0, fine.has(it.i))}<i class="seam"></i>${caseImg(1, fine.has(it.i))}<i class="beam"></i><span class="ft">${pic(it)}${stars(it.r)}<small>${GEMS[it.g].jp}</small></span></button>`).join('')}</div>
     <div class="gw-sunk"></div><button class="btn big primary" id="gwall">まとめて鑑定</button></div>`);
   $('#screens').appendChild(ov);
   const cards = [...ov.querySelectorAll('.gw-card')], go = $('#gwall', ov), shut = (c) => !c.classList.contains('open');
@@ -467,7 +468,7 @@ export function revealGear(got, done = () => {}) {
   const open = async (c, quiet) => {
     if (!shut(c)) return;
     const it = top[+c.dataset.c];
-    if (!quiet && big.has(it.i)) { c.classList.add('away'); await showcase(ov, it); c.classList.remove('away'); if (!ov.isConnected) return; }
+    if (!quiet && big.has(it.i)) { c.classList.add('away'); await showcase(ov, it, fine.has(it.i)); c.classList.remove('away'); if (!ov.isConnected) return; }
     c.classList.add('open');
     if (quiet) c.classList.add('still');
     else { audio.cardFlip(it.r); if (it.r === 4) { audio.select(); haptic(); } }
@@ -515,11 +516,11 @@ function loseGear(got, done) {
 export const gearStrip = (items) => el(`<div class="gw-strip"><span class="gw-sl">アクセサリー<b>×${fmt(items.length)}</b></span><span class="gw-sc">${items.slice().sort((a, b) => a.r - b.r).slice(-8).map((it) => `<i class="r${it.r}">${pic(it)}</i>`).join('')}</span></div>`);
 // 1 つを大きく見せる：ケースが震えて光が漏れ → 開いて光の筋と菱形の破片 → 石が浮かび、★が 1 つずつ刻まれ、効果を数え上げる。
 // 途中で押すと最後まで飛ばし、見せ終わってから押すと閉じる
-function showcase(ov, it) {
+function showcase(ov, it, fine) {
   return new Promise((resolve) => {
     const six = it.r >= 6, mine = gearTotal([it], save.selected);
     const s = el(`<div class="gw-show r${it.r} ${six ? 'six' : ''}"><i class="ry"></i><i class="glow"></i>
-      <div class="gw-big">${caseImg(0)}<i class="seam"></i>${caseImg(1)}<i class="beam"></i><i class="pop"></i><span class="it">${pic(it)}<i class="glint" style="--m:url('${new URL(gearImg(it), document.baseURI).href}')"></i></span></div>
+      <div class="gw-big">${caseImg(0, fine)}<i class="seam"></i>${caseImg(1, fine)}<i class="beam"></i><i class="pop"></i><span class="it">${pic(it)}<i class="glint" style="--m:url('${new URL(gearImg(it), document.baseURI).href}')"></i></span></div>
       <div class="gw-st">${'<b>★</b>'.repeat(it.r)}</div><div class="gw-nm">${gearName(it)}</div>
       <div class="gw-ls">${it.fx.map(([k]) => `<div><span>${GEAR_FX[k].t}</span><b data-k="${k}">+0.0%</b></div>`).join('')}</div><div class="gw-tap">画面を押すと次へ</div></div>`);
     ov.appendChild(s);

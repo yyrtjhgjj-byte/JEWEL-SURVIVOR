@@ -489,6 +489,7 @@ function rays(z) {
 }
 // アクセサリーのケース：箱を開けると飛び出して、自機へ飛んでくる。中身は見せず、合わせ目から漏れる光と★の数だけでレア度がわかる（鑑定はリザルト）。at は★の数を出す所（[列, 行]。続けて届いても重ならないように）
 const CASE = { hop: 0.42, fly: 0.42, w: 46 };
+// 絵：0 ふつうのケース、1 竜を倒してもらった分（飾り金具つき）
 let casePic = null;
 function dropCase(h, b) {
   // 頭の上は中身のリールが出るので、左右の下へ交互に飛び出す
@@ -508,7 +509,7 @@ function moveCases(h, dt) {
     if (q < 1) continue;
     c.gone = true;
     const col = GEAR_COLORS[c.r - 1];
-    g.fx.text(p.x + c.at[0] * 62, p.y + 44 + c.at[1] * 20, '★'.repeat(c.r), { color: col, size: 15 + c.r, life: 1.1, vy: -14, pri: true });
+    g.fx.text(p.x + c.at[0] * 62, p.y + 44 + c.at[1] * 20, '★'.repeat(c.r), { color: col, size: (c.at[0] ? 9 : 15) + c.r, life: 1.1, vy: -14, pri: true });
     g.fx.ring(p.x, p.y, 8, 40 + c.r * 16, 0.4, col, 3 + c.r * 0.5);
     if (c.r >= 4) g.fx.burst(p.x, p.y, col, 8 + c.r * 5, 260, 0.6, 10);
     if (c.r >= 5) audio.capsule(c.r - 2);
@@ -524,7 +525,8 @@ function drawCases(h, ctx) {
     ctx.drawImage(softSprite(col), c.x - w * 0.95, c.y - w * 0.95, w * 1.9, w * 1.9);
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';
-    if (casePic && casePic.naturalWidth) ctx.drawImage(casePic, c.x - w / 2, c.y - hh / 2, w, hh);
+    const im = casePic && casePic[c.fine ? 1 : 0];
+    if (im && im.naturalWidth) ctx.drawImage(im, c.x - w / 2, c.y - hh / 2, w, hh);
     // 合わせ目から漏れる光
     ctx.fillStyle = col;
     ctx.fillRect(c.x - w * 0.34, y - 1.5, w * 0.68, 3);
@@ -579,7 +581,7 @@ const NEST = {
     h.s = { skip: 0, rate: 0, opens: 0, boxes: [], cases: [], reels: [], reel: null, dig: null, wait: false, fly: null, sec: 999, dug: new Set(), tut: 99, aim: null, slot: { got: [], left: 0, num: 0, add: 0, up: 9, gap: 0, t: 9, hit: null }, setNo: 0, curse: 0, tattle: 0, guards: [], pools: [], stars: [], due: 0, lat: null };
     // 七つの地の並び：[ずらす数, 段ごとのずれ]。どの瓦礫も、まわりの瓦礫とは違う地になる
     if (h.g.stage.lands) h.s.lat = [randi(0, 6), pick([3, 4])];
-    if (!casePic) { casePic = new Image(); casePic.src = imgUrl('img/gear/case_0.webp'); }
+    if (!casePic) casePic = ['case_0', 'fine_0'].map((id) => { const im = new Image(); im.src = imgUrl(`img/gear/${id}.webp`); return im; });
     tutStart(h);
   },
   terrain(h, r, ox, oy, c) {
@@ -608,7 +610,7 @@ const NEST = {
       const it = fake ? g.drawGear(WIN_ROLLS) : g.gainGear(WIN_ROLLS), a = Math.PI / 2 + (i - (n - 1) / 2) * gap;
       if (!it) return;
       if (!fake) g.gearWin++;
-      h.s.cases.push({ x0: e.x, y0: e.y, x1: e.x + Math.cos(a) * 120, y1: e.y + Math.sin(a) * 96, x: e.x, y: e.y, t: -0.14 * i, r: it.r, at: n > 4 ? [i % 2 ? 1 : -1, i >> 1] : [0, i] });
+      h.s.cases.push({ x0: e.x, y0: e.y, x1: e.x + Math.cos(a) * 120, y1: e.y + Math.sin(a) * 96, x: e.x, y: e.y, t: -0.14 * i, r: it.r, fine: true, at: n > 4 ? [i % 2 ? 1 : -1, i >> 1] : [0, i] });
     }
   },
   // 途中保存：開けた数・掘った瓦礫・まだ開けていない箱（戻ったら自機のそばに置く。竜が来たあとは、持っていかれたので残さない）・まだ決まっていない中身
