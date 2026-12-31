@@ -2,12 +2,13 @@
 import { GEAR_SLOTS, GEAR_SLOT_NAME, GEAR_FX, GEAR_MAX, RESONANCE, gearLevel, gearOdds, gearTotal, wornOf, trimGear, fiveDone, wellGain, gearVal, gearSorter, gearMatch, filterCount, viewDefault, SET_MAX, setIds, sameOn, WISH, wishOdds, wishRoll } from './gear-core.js';
 import { GEMS } from './data.js';
 import { save, persist } from './save.js';
-import { gateOpen } from './stages.js';
+import { gateOpen, stageTag } from './stages.js';
 import { fmt, setHTML, imgUrl, kmb } from './util.js';
 import { gemIcon } from './render.js';
 import { audio } from './audio.js';
 import { getApp, show, el, $, topbar, coinPill, openSheet, haptic, wait, showTitle } from './ui.js';
 import { pageTip } from './tips.js';
+import { PICKS, pickPlace, pickAll, tryOut } from './gear-pick.js';
 
 // セーブ：n 次の番号（手に入れた数）、top 手に入れた最高のレア度、tossed 泉に投げた・落ちた数、list 持ち物、on 着けているもの（部位 → 番号）、well 泉の恵み、auto 自動で泉へ落とすレア度の上限、five 部位ごとの★5 の入手数、sets マイセット、seen 部位ごとに見た最後の番号（NEW の印）、v 一覧の並べ替えと絞り込み
 export function gearState() {
@@ -102,7 +103,7 @@ function setSheet(done) {
       const now = nowOn(), full = g.sets.length >= SET_MAX, none = !Object.keys(now).length;
       setHTML(sh, `<div class="sht-head"><div class="sht-name">マイセット</div></div>
         <div class="sht-body gs-list">${g.sets.map((x, i) => `<div class="gs-row ${sameOn(x.on, now) ? 'on' : ''}"><button class="gs-go" data-go="${i}"><b>${esc(x.t)}${sameOn(x.on, now) ? '<em>着用中</em>' : ''}</b>${setPics(x.on)}</button><button class="chip" data-ed="${i}">編集</button></div>`).join('') || '<div class="gw-none">まだありません</div>'}</div>
-        <div class="sht-acts"><button class="btn big primary gs-add" data-add ${full || none ? 'disabled' : ''}>${full ? `保存できるのは ${SET_MAX} 個まで` : none ? 'アクセサリーを着けていません' : '今のアクセサリーを保存'}</button></div>`);
+        <div class="sht-acts"><button class="btn" data-auto ${g.list.length ? '' : 'disabled'}>おまかせ編成</button><button class="btn big primary gs-add" data-add ${full || none ? 'disabled' : ''}>${full ? `保存できるのは ${SET_MAX} 個まで` : none ? 'アクセサリーを着けていません' : '今のアクセサリーを保存'}</button></div>`);
     };
     draw();
     sh.addEventListener('click', (e) => {
@@ -113,7 +114,45 @@ function setSheet(done) {
         const x = g.sets[+D.go];
         g.on = Object.fromEntries(Object.entries(x.on).filter(([, i]) => byId(i)));
         audio.select(); haptic(); persist(); metaAch(); close(); done();
-      } else if (D.ed !== undefined) { audio.tap(); nameSheet(+D.ed, draw); } else if (D.add !== undefined) { audio.tap(); nameSheet(-1, draw); }
+      } else if (D.ed !== undefined) { audio.tap(); nameSheet(+D.ed, draw); } else if (D.add !== undefined) { audio.tap(); nameSheet(-1, draw); } else if (D.auto !== undefined) { audio.tap(); close(); pickSheet(done); }
+    });
+  });
+}
+// おまかせ編成（中身は gear-pick.js）：重視するものごとの 3 つを並べ、押すと着替える。数字は、いまの装備と比べたもの（着けている組は、その値だけ）。
+// 攻撃は、試し斬りが終わるまで進み具合を出しておく
+const PICK_NAME = { atk: '攻撃重視', life: '生存重視', coin: 'コイン重視', luck: '幸運重視' };
+function pickSheet(done) {
+  const g = gearState(), now = wornGear(), { stage, heat } = pickPlace(), R = {};
+  const times = (r) => { const k = r.z / r.a; return `<strong class="${k >= 1.005 ? '' : 'eq'}">×${k < 10 ? k.toFixed(1) : fmt(Math.round(k))}</strong>`; };
+  const VAL = {
+    atk: (r) => `ボスを倒す速さ${times(r)}`, coin: (r) => `コイン${times(r)}`,
+    life: (r, same) => `倒れるまで<strong class="${r.z > r.a && r.a < 100 ? '' : 'eq'}">${same || r.a >= 100 ? '' : `<u>${r.a} → </u>`}${r.z < 100 ? r.z : 100} 発${r.z < 100 ? '' : '以上'}</strong>`,
+    luck: (r, same) => `幸運<strong class="${r.z > r.a ? '' : 'eq'}">${same ? '' : `<u>+${Math.round(r.a * 100)} → </u>`}+${Math.round(r.z * 100)}%</strong>`,
+  };
+  openSheet(`<div class="sht-head"><div><div class="sht-name">おまかせ編成</div><div class="sht-sub gp-at"><span>${GEMS[save.selected].jp}</span><span>${stageTag(stage)}</span>${heat ? `<span>HEAT ${heat}</span>` : ''}</div></div></div>
+    <div class="sht-body gs-list" id="gplist"></div><div class="sht-acts"><button class="btn" data-close>閉じる</button></div>`, (sh, close) => {
+    const wait = (a, n) => `<i class="gp-bar" style="--p:${n ? a / n : 0}"></i>`;
+    const draw = (a = 0, n = 0) => setHTML($('#gplist', sh), PICKS.map((k) => {
+      const r = R[k], same = r && sameOn(r.on, nowOn());
+      return `<button class="gs-row gp-row ${same ? 'on' : ''}" data-k="${k}" ${r ? '' : 'disabled'}><b>${PICK_NAME[k]}${same ? '<em>着用中</em>' : ''}</b>${setPics(r ? r.on : {})}<span class="gp-v">${r ? VAL[k](r, same) : k === 'atk' ? `試し斬り中${wait(a, n)}` : ''}</span></button>`;
+    }).join(''));
+    draw();
+    // シートが上がりきってから計算を始め、閉じ始めたらすぐにやめる（どちらの動きも止めないように）
+    const alive = () => sh.parentNode.classList.contains('on');
+    setTimeout(async () => {
+      if (!alive()) return;
+      const all = pickAll(g.list, now);
+      Object.assign(R, { life: all.life, coin: all.coin, luck: all.luck });
+      const r = await tryOut(all.atk, (a, n) => { if (!alive()) return false; draw(a, n); return true; });
+      if (!r || !alive()) return;
+      R.atk = r;
+      draw(); audio.select();
+    }, 260);
+    sh.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-k]'), r = b && R[b.dataset.k];
+      if (!r) return;
+      g.on = { ...r.on };
+      audio.select(); haptic(); persist(); metaAch(); close(); done();
     });
   });
 }

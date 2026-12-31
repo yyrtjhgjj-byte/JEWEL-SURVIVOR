@@ -1,5 +1,5 @@
-// アクセサリー：箱を開けた数だけ手に入るか・途中保存と再開・鑑定・討伐の成否での増減・解放の演出・ステータスへの掛かり方・転生の合流・マイセット・祈願
-//@ on: js/gear.js js/gear-core.js js/hazards5.js js/main.js
+// アクセサリー：箱を開けた数だけ手に入るか・途中保存と再開・鑑定・討伐の成否での増減・解放の演出・ステータスへの掛かり方・転生の合流・マイセット・おまかせ編成・祈願
+//@ on: js/gear.js js/gear-core.js js/gear-pick.js js/hazards5.js js/main.js
 //@ sec: 45
 // 使い方：node tools/test/gear.js [画像を残すフォルダ]
 const fs = require('fs'), path = require('path');
@@ -294,6 +294,48 @@ const BASE = here(), DIR = process.argv[2], T = tally(), ok = (name, v, note) =>
     ok('自動で泉へ入れる上限に★4', await p.evaluate(async () => { const G = await import('/js/gear.js'), C = await import('/js/gear-core.js'); G.showGearList(''); document.querySelector('[data-auto="4"]').click(); const n = window.__save.gear.list.length, x = G.addGear([4, 5].map((k) => C.rollGear(['ruby'], 0, 5, { rank: k }))); return window.__save.gear.auto === 4 && x.sunk.length === 1 && window.__save.gear.list.length === n + 1; }));
     await p.close();
   };
+  // おまかせ編成：答えの決まっている持ち物で、4 つの組み方が正解を選ぶか。裏でゲームを動かしたあとに、何も変わっていないか。押すと着替わるか
+  const auto = async () => {
+    const p = await open();
+    const R = await p.evaluate(async () => {
+      const P = await import('/js/gear-pick.js'), C = await import('/js/gear-core.js'), { audio } = await import('/js/audio.js'), { isRed, setRed } = await import('/js/red.js'), s = window.__save, rnd = Math.random, ready = audio.ready;
+      // 部位ごとに、順番に：役に立たないもの・生存・獲得コインだけ・幸運だけ・コインと幸運（稼ぎはこれがいちばん）・攻撃・クリティカルを上限の先まで
+      const FX = [[['growth', 0.3]], [['maxHp', 0.5], ['taken', 0.15]], [['greed', 0.5]], [['luck', 0.45]], [['greed', 0.4], ['luck', 0.4]], [['critDmg', 0.5], ['might', 0.2]], [['crit', 0.3]]];
+      const set = (n) => ({ ring: n, neck: 10 + n, ear: 20 + n }), on = (r) => JSON.stringify(r.on);
+      s.gear = { n: 27, list: C.GEAR_SLOTS.flatMap((k, j) => FX.map((fx, i) => ({ i: j * 10 + i + 1, s: k, g: 'opal', m: 'gold', r: 5, fx }))), on: {}, sets: [], five: {}, seen: {}, well: 0, auto: 0 };
+      s.unlockQ = []; s.seen.weapons = {}; s.seen.tips = new Proxy({}, { get: () => true }); s.selected = 'ruby'; s.selectedStage = 'wastes'; s.upgrades = { crit: 5 };
+      setRed(true);
+      // 比べるのは、間を空けずに動かした分だけ（起動してすぐは、実績の判定などがセーブに書く）
+      const was = JSON.stringify(s), all = P.pickAll(s.gear.list, []), [one, two] = [0, 1].map(() => P.trial(set(6))), clean = [JSON.stringify(s) === was, Math.random === rnd, audio.ready === ready, !Object.hasOwn(audio, 'throttle'), isRed()].join();
+      setRed(false);
+      const atk = await P.tryOut(all.atk, () => true), stop = await P.tryOut(all.atk, (a) => a < 2);
+      const out = { atk: on(atk), life: on(all.life), coin: on(all.coin), luck: on(all.luck), faster: atk.z, last: all.life.z > all.life.a, same: one === two, stop: stop === null, clean };
+      // 着けているものがいちばん良ければ、いまのまま。空いている部位があれば、効き目がなくても埋める
+      const L = s.gear.list, best = [6, 16, 26].map((i) => L.find((x) => x.i === i)), junk = L.filter((x) => x.i % 10 === 1);
+      out.keep = (await P.tryOut(P.pickAll(L, best).atk, () => true)).z; out.fill = on(await P.tryOut(P.pickAll(junk, []).atk, () => true)) + on(P.pickAll(junk, []).luck);
+      // どの 1 発も百獣の上限に当たる HEAT では、耐久を上げても変わらないので、生存も火力で選ぶ
+      Object.assign(s, { selectedStage: 'azathoth', heatSels: { azathoth: 99999 } }); s.stages.azathoth.heat = 99999; s.beasts = { ...s.beasts, rhodochrosite: 100 };
+      out.cap = on(P.pickAll(L, []).life);
+      // 賢者の石でも同じ組
+      s.unlocked.philos = true; s.selected = 'philos'; s.selectedStage = 'wastes'; out.stone = on(await P.tryOut(P.pickAll(L, []).atk, () => true)); s.selected = 'ruby';
+      window.__want = [6, 2, 5, 4].map(set);
+      return { ...out, want: window.__want.map((x) => JSON.stringify(x)), junk: JSON.stringify(set(1)).repeat(2) };
+    });
+    ok('おまかせ編成：4 つの組み方', [R.atk, R.life, R.coin, R.luck].join() === R.want.join() && R.faster > 1.2 && R.last, `${R.atk} ${R.life} ${R.coin} ${R.luck} ×${R.faster}`);
+    ok('おまかせ編成：賢者の石・上限に当たる HEAT', R.stone === R.want[0] && R.cap === R.want[0], `${R.stone} ${R.cap}`);
+    ok('おまかせ編成：毎回同じ結果で、途中でやめられる', R.same && R.stop);
+    ok('おまかせ編成：セーブ・乱数・音・攻撃の色は元のまま', R.clean === 'true,true,true,true,true', R.clean);
+    ok('おまかせ編成：いまの組がいちばんならそのまま、空いた部位は埋める', R.keep === 1 && R.fill === R.junk, `${R.keep} ${R.fill}`);
+    await p.evaluate(async () => { const U = await import('/js/ui.js'); window.__save.gear.on = {}; U.clearScreens(); (await import('/js/gear.js')).showGear(); });
+    const go = async () => { for (const q of ['#gwsets', '[data-auto]']) { await p.click(q); await p.waitForTimeout(650); } await p.waitForSelector('.gp-row[data-k="atk"]:not(:disabled)', { timeout: 20000 }); await p.waitForTimeout(200); };
+    await go(); await shot(p, 'auto');
+    ok('おまかせ編成：4 つ並ぶ', await p.evaluate(() => [...document.querySelectorAll('.gp-row')].map((x) => `${x.querySelector('b').firstChild.data}${x.querySelectorAll('img').length}`).join() === '攻撃重視3,生存重視3,コイン重視3,幸運重視3'));
+    await p.click('.gp-row[data-k="coin"]'); await p.waitForTimeout(650);
+    ok('おまかせ編成：押すと着替える', await p.evaluate(() => !document.querySelector('.sht-over') && JSON.stringify(window.__save.gear.on) === JSON.stringify(window.__want[2]) && document.querySelectorAll('.gw-slot img').length === 3) && JSON.stringify((await st(p)).gear.on) === R.want[2]);
+    await go();
+    ok('おまかせ編成：着けている組に印', await p.evaluate(() => [...document.querySelectorAll('.gp-row.on')].map((x) => x.dataset.k + x.querySelector('em').textContent).join() === 'coin着用中'));
+    await p.close();
+  };
   // 祈願：HEAT 1000 までは名前もボタンも出ない → 起動したときに演出 → 払った分だけ減り、★3 以上が数だけ入り、確定の分が付く → 鑑定のあと続けて引ける
   const wish = async () => {
     const p = await open();
@@ -331,7 +373,7 @@ const BASE = here(), DIR = process.argv[2], T = tally(), ok = (name, v, note) =>
     ok('祈願：抽選の中身', await p.evaluate(async () => { const { WISH, wishRoll } = await import('/js/gear-core.js'); for (const cap of [5, 6]) for (const b of WISH.pulls) for (let i = 0; i < 300 / Math.max(1, b.n / 100); i++) { const L = wishRoll(['ruby'], b, 1e4, cap); if (L.length !== b.n || L.some((x) => x.r < 3 || x.r > cap) || (b.sure && L.filter((x) => x.r >= Math.min(cap, b.sure)).length < (b.k || 1))) return false; } return true; }));
     await p.close();
   };
-  await Promise.all([run(), calc(), win(), wish(), reveal()]);
+  await Promise.all([run(), calc(), win(), wish(), reveal(), auto()]);
   await b.close();
   T.end();
 })();

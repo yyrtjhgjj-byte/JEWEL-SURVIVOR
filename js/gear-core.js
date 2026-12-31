@@ -103,6 +103,14 @@ export function gearApply(s, t) {
   if (t.cooldown) s.cooldown *= 1 - t.cooldown;
   if (t.taken) s.guard = 1 - (1 - (s.guard || 0)) * (1 - t.taken);
 }
+// ステータスの上限。超えた分を合わせて返す（攻撃力に変わる）。攻撃範囲の上限は、秘宝で波打つので game.js の applyArea が見る
+export function gearCaps(s) {
+  let over = 0;
+  if (s.cooldown < 0.35) { over += 0.35 - s.cooldown; s.cooldown = 0.35; }
+  if (s.guard > 0.6) { over += s.guard - 0.6; s.guard = 0.6; }
+  if (s.crit > 1) { over += s.crit - 1; s.crit = 1; }
+  return over;
+}
 // レア度の色（style.css の .r1〜.r6 と同じ）
 export const GEAR_COLORS = ['#8d93a8', '#6fdca0', '#6fb8ff', '#c38bff', '#f0c252', '#ff5d68'];
 // 2 つの人生のアクセサリーを合わせる（転生の合流）。N の番号は P の続きに振り直す。着けているものと画面の設定は N を優先。

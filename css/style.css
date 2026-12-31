@@ -3473,6 +3473,17 @@ html.lite .sl-marquee::before, html.lite .sl-marquee::after { animation: none; }
 .gs-go em { flex: none; padding: 3px 6px; background: #fff; color: #0b0c12; font: 700 10px/1 var(--font-jp); }
 .gs-row > .chip { align-self: center; margin-right: 10px; }
 .gs-pics { display: flex; gap: 6px; }
+/* おまかせ編成：1 行に、名前・3 つの絵・いまの装備と比べた数字 */
+.gp-at { display: flex; flex-wrap: wrap; gap: 4px 11px; margin-top: 8px; }
+.gp-row { grid-template-columns: auto minmax(0, 1fr); gap: 9px 12px; width: 100%; padding: 11px 12px; color: #fff; text-align: left; font: inherit; }
+.gp-row:active:not(:disabled) { background: rgba(255,255,255,0.06); }
+.gp-row > b { grid-column: 1 / -1; display: flex; align-items: center; gap: 9px; font: 700 15px/1.2 var(--font-jp); }
+.gp-row em { padding: 3px 6px; background: #fff; color: #0b0c12; font: 700 10px/1 var(--font-jp); }
+.gp-v { display: grid; align-content: center; justify-items: end; gap: 7px; min-width: 0; font: 500 11.5px/1 var(--font-jp); color: #aab0c4; white-space: nowrap; }
+.gp-v strong { font: 700 19px/1 var(--font-mono); letter-spacing: -0.03em; color: #7be0a4; }
+.gp-v strong.eq { color: #8b91a5; }
+.gp-v u { text-decoration: none; font-size: 14px; color: #8b91a5; }
+.gp-bar { width: 92px; height: 3px; margin: 8px 0; background: linear-gradient(90deg, var(--acc) calc(var(--p) * 100%), rgba(255,255,255,0.12) 0); }
 .gs-pics i { width: 52px; height: 52px; display: grid; place-items: center; border: 1px solid color-mix(in srgb, var(--rc) 55%, #1a1d28); background: color-mix(in srgb, var(--rc) 8%, #0a0b11); }
 .gs-pics i.no { border: 1px dashed var(--line2); background: none; }
 .gs-pics img { width: 92%; }
