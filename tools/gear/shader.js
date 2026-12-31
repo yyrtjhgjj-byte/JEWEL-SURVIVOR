@@ -70,27 +70,28 @@ vec2 map(vec3 p) {
   near(r, d);
   return r;
 }`,
-  // 首飾り：鎖の輪に、バチカン（通し輪）で下げる
+  // 首飾り：鎖の輪を、首に掛けた線（uLoop の表。shape.js の drape）に沿って並べ、バチカン（通し輪）で石を下げる
   neck: `
 float link(vec3 q, float odd) { if (odd > 0.5) q.yz = q.zy; float h = length(vec2(max(abs(q.x) - 0.026, 0.0), q.y)) - 0.03; return length(vec2(h, q.z)) - 0.0125; }
-uniform vec4 uCh;
+// uCh：鎖の面を後ろへ倒す角度・鎖の太さ・バチカンの大きさ・バチカンの高さ。uLp：表の半分の広さ・真ん中の高さ・一周の長さ
+uniform sampler2D uLoop; uniform vec4 uCh; uniform vec3 uLp;
 vec2 map(vec3 p) {
   vec2 r = stone(p, 0);
-  // 鎖の輪は、上へ行くほど後ろへ倒す（奥行きが出て、輪の全体が絵に収まる）
-  vec3 c = p - vec3(0.0, uCh.w + 0.045, 0.0); c.yz *= rot(-uCh.x); c.y -= uCh.y;
-  float rr = length(c.xy), tube = length(vec2(rr - uCh.y, c.z)) - 0.05;
+  float C = cos(uCh.x), S = sin(uCh.x), k = uCh.y, m = uCh.z;
+  vec3 b = (p - vec3(0.0, uCh.w, 0.0)) / m, c = (b - vec3(0.0, 0.045, 0.0)) * m; c = vec3(c.x, c.y * C - c.z * S, c.y * S + c.z * C);
+  vec2 u = (c.xy - vec2(0.0, uLp.y)) / (2.0 * uLp.x) + 0.5, e = clamp(u, 0.003, 0.997); vec4 v = texture(uLoop, e);
+  float tube = length(vec2(abs(v.x) + length(u - e) * 2.0 * uLp.x, c.z)) - 0.05 * k;
   if (tube > 0.06) near(r, tube);
   else {
-    float N = uCh.z, a = atan(c.x, -c.y) / (2.0 * PI) * N, id = floor(a + 0.5), d = 9.0;
-    for (int i = -1; i <= 1; i++) { float j = id + float(i), t = (a - j) / N * 2.0 * PI; d = min(d, link(vec3(sin(t) * rr, cos(t) * rr - uCh.y, c.z), mod(abs(j), 2.0))); }
-    near(r, d);
+    float N = floor(uLp.z / (0.18 * k) + 0.5) * 2.0, a = atan(v.a, v.b) / (2.0 * PI) * N, id = floor(a + 0.5), d = 9.0;
+    for (int i = -1; i <= 1; i++) { float j = id + float(i); d = min(d, link(vec3((a - j) / N * uLp.z, v.x, c.z) / k, mod(abs(j), 2.0))); }
+    near(r, d * k);
   }
-  // バチカン：上がすぼまった平たい輪。前に小さなダイヤの台
-  vec3 b = p - vec3(0.0, uCh.w, 0.0); float wz = 0.052 * (1.0 - 0.45 * smoothstep(-0.1, 0.13, b.y));
-  float e = length(vec2(b.y * 0.72, b.z)) - 0.072;
-  near(r, length(max(abs(vec2(e, b.x)) - vec2(0.004, wz), 0.0)) - 0.014);
+  // バチカン：上がすぼまった平たい輪
+  float wz = 0.052 * (1.0 - 0.45 * smoothstep(-0.1, 0.13, b.y)), f = length(vec2(b.y * 0.72, b.z)) - 0.072;
+  near(r, (length(max(abs(vec2(f, b.x)) - vec2(0.004, wz), 0.0)) - 0.014) * m);
   // 台座の上の小さな輪
-  vec3 h = p - vec3(0.0, uCh.w - 0.135, 0.0); near(r, length(vec2(length(h.xy) - 0.038, h.z)) - 0.015);
+  vec3 h = b + vec3(0.0, 0.135, 0.0); near(r, (length(vec2(length(h.xy) - 0.038, h.z)) - 0.015) * m);
   return r;
 }`,
   // 耳飾り：2 つ 1 組。耳に通す針金の先に小さなダイヤ、その下に石
@@ -117,7 +118,7 @@ vec2 map(vec3 p) {
 const MAIN = `
 vec3 nrm(vec3 p) { vec2 e = vec2(0.0009, -0.0009); return normalize(e.xyy * map(p + e.xyy).x + e.yyx * map(p + e.yyx).x + e.yxy * map(p + e.yxy).x + e.xxx * map(p + e.xxx).x); }
 // skip：石をすり抜けて、奥の金属まで進む（石は別に描いて重ねる）
-vec2 march(vec3 ro, vec3 rd, bool skip) { float t = 0.0; for (int i = 0; i < 170; i++) { vec3 p = ro + rd * t; vec2 h = map(p); if (skip && h.y > 1.5) { h.x = max(h.x, 0.006); } if (h.x < 0.0005) return vec2(t, h.y); t += h.x * 0.86; if (t > 14.0) break; } return vec2(-1.0); }
+vec2 march(vec3 ro, vec3 rd, bool skip) { float t = 0.0; for (int i = 0; i < 170; i++) { vec3 p = ro + rd * t; vec2 h = map(p); if (skip && h.y > 1.5) { h.x = max(h.x, 0.006); } if (h.x < 0.0005) return vec2(t, h.y); t += h.x * 0.86; if (t > FAR) break; } return vec2(-1.0); }
 vec3 ggx(vec3 n, float ro) { float a = ro * ro, u = rnd(), th = atan(a * sqrt(u / max(1e-5, 1.0 - u))), ph = rnd() * 2.0 * PI; vec3 t = normalize(abs(n.y) < 0.9 ? cross(n, vec3(0, 1, 0)) : cross(n, vec3(1, 0, 0))), b = cross(n, t); return normalize(n * cos(th) + (t * cos(ph) + b * sin(ph)) * sin(th)); }
 // 石の表面までの長さ（石の形そのもの。爪が手前かどうかを決める）
 float gemHit(vec3 ro, vec3 rd) {
@@ -154,4 +155,5 @@ void main() {
   }
   o0 = vec4(min(Lg, vec3(7.0)), 1.0); o1 = vec4(min(Ls, vec3(7.0)), front);
 }`;
-export const fragOf = (kind, OX) => HEAD + SETTING(OX) + KINDS[kind] + MAIN;
+// far：カメラからの、描く限り
+export const fragOf = (kind, OX, far) => `${HEAD}\n#define FAR ${far.toFixed(1)}\n${SETTING(OX)}${KINDS[kind]}${MAIN}`;

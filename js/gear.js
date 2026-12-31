@@ -76,14 +76,18 @@ const sumSheet = () => {
     <div class="sht-acts"><button class="btn" data-close>閉じる</button></div>`);
 };
 
-// 入口の台への載せ方：[倍率, 上下のずれ（枠の高さの %）, 宝石]。絵は宝石ごとに広さが違うので、首飾りの鎖・耳飾りの金具・指輪の輪の
-// 大きさと場所がそろうように直す（値は tools/bake.js seat が出す）。先頭の行が、載っていない宝石の分
+// 入口の台への載せ方：[倍率, 上下のずれ（枠の高さの %）, 宝石]。絵は宝石ごとに広さが違うので、耳飾りの金具・指輪の輪の
+// 大きさと場所がそろうように直す（値は tools/bake.js seat が出す）。先頭の行が、載っていない宝石の分。
+// 首飾りは、首に掛けた姿の絵（worn_…）を別に持ち、どの宝石でも同じ枠に描いてある
 const SEAT = {
   ring: [[1, -14.4, 'labradorite opal amber angelite rhodochrosite moonstone jasper nephrite coral prase turquoise obsidian pectolite'], [1, -16.4, 'emerald kyanite aquamarine tourmaline peridot citrine'], [0.98, -15.4, 'garnet diamond alexandrite topaz redberyl'], [0.96, -14.4, 'ruby sapphire amethyst'], [1.04, -16.4, 'milkyquartz coal'], [0.94, -13.5, 'iolite titanite'], [1.06, -17.3, 'granite'], [1.26, -27, 'malachite']],
-  neck: [[1, 0, 'ruby sapphire labradorite opal amber kyanite tourmaline moonstone jasper granite coal turquoise obsidian pectolite amethyst'], [0.93, -3.5, 'angelite rhodochrosite nephrite milkyquartz coral prase malachite'], [0.97, -1.4, 'emerald aquamarine peridot citrine'], [0.89, -5.5, 'garnet alexandrite redberyl'], [0.91, -4.1, 'diamond topaz'], [0.94, -2.8, 'iolite'], [0.84, -7.6, 'titanite']],
   ear: [[1, -3.6, 'labradorite opal amber moonstone jasper turquoise obsidian pectolite'], [1.04, -8, 'angelite rhodochrosite nephrite coral prase malachite'], [0.94, -4.5, 'emerald aquamarine peridot citrine'], [0.94, -5.4, 'ruby sapphire amethyst'], [0.98, -11.9, 'garnet alexandrite redberyl'], [0.98, -10, 'diamond topaz'], [0.9, -3.6, 'kyanite tourmaline'], [1.02, -3.7, 'granite coal'], [1.04, -8.3, 'milkyquartz'], [0.98, -5.7, 'iolite'], [1.02, -12, 'titanite']],
 };
-const seated = (it) => { const [k, y] = SEAT[it.s].find((x) => x[2].split(' ').includes(it.g)) || SEAT[it.s][0]; return `<span class="gw-set"><i><img src="${gearImg(it)}" alt="" style="transform:translateY(${y}%) scale(${k})"></i></span>`; };
+const seated = (it) => {
+  if (it.s === 'neck') return `<span class="gw-set"><i><img src="${gearImg({ ...it, s: 'worn' })}" alt=""></i></span>`;
+  const [k, y] = SEAT[it.s].find((x) => x[2].split(' ').includes(it.g)) || SEAT[it.s][0];
+  return `<span class="gw-set"><i><img src="${gearImg(it)}" alt="" style="transform:translateY(${y}%) scale(${k})"></i></span>`;
+};
 
 // ---------------------------------------------------------------- マイセット
 const esc = (s) => String(s || '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -437,8 +441,8 @@ export function gearSheet(it) {
 }
 
 // ---------------------------------------------------------------- 鑑定
-// 手に入れたものがケースに入って並び、レア度の低い順に開く。★5 からは 1 つずつ大きく見せる（showcase）。
-// MANY を超えたら★の高いものだけを並べ、残りは数で見せる。大きく見せるのは SHOW_MAX 個まで
+// 手に入れたものがケースに入って、レア度の高い順に並ぶ。開くのは低いほうから。MANY を超えたら★の高いものだけを並べ、残りは数で見せる。
+// 大きく見せる（showcase）のは、その回でいちばん高いレア度のものだけ（★5 から。SHOW_MAX 個まで）
 const MANY = 15, SHOW_MAX = 3;
 // n：0 閉じた・1 開いた。fine：竜を倒してもらった分は、飾り金具の付いたケース（ユーザーが選んだ絵）
 const caseImg = (n, fine) => `<img class="cs c${n}" src="${imgUrl(`img/gear/${fine ? 'fine' : 'case'}_${n}.webp`)}" alt="">`;
@@ -447,9 +451,9 @@ export function revealGear(got, done = () => {}) {
   const { items, sunk = [], win = 0 } = got;
   if (got.lost && got.lost.length) return loseGear(got, done);
   const lost = new Set(sunk.map((x) => x.i)), many = items.length > MANY, fine = new Set(items.slice(items.length - win).map((x) => x.i));
-  const top = many ? items.slice().sort((a, b) => b.r - a.r).slice(0, MANY) : items.slice().sort((a, b) => a.r - b.r);
+  const top = items.slice().sort((a, b) => b.r - a.r).slice(0, MANY), best = top.length ? top[0].r : 0;
   const count = [6, 5, 4, 3, 2, 1].map((r) => [r, items.filter((x) => x.r === r).length]).filter(([, n]) => n);
-  const big = new Set(top.filter((x) => x.r >= 5).sort((a, b) => b.r - a.r).slice(0, SHOW_MAX).map((x) => x.i));
+  const big = new Set(best >= 5 ? top.filter((x) => x.r === best).slice(0, SHOW_MAX).map((x) => x.i) : []);
   const ov = el(`<div class="screen dim at-over gw-rev"><div class="gw-rt"><b>鑑定</b><span>${fmt(items.length)} 個</span>${win ? `<em>討伐ボーナス +${win}</em>` : ''}</div>
     ${many ? `<div class="gw-counts">${count.map(([r, n]) => `<div class="r${r}">${stars(r)}<b>×${fmt(n)}</b></div>`).join('')}</div>` : ''}
     <div class="gw-cards n${Math.min(9, top.length)}">${top.map((it, i) => `<button class="gw-card r${it.r}" data-c="${i}" style="--i:${i}">${caseImg(0, fine.has(it.i))}<i class="seam"></i>${caseImg(1, fine.has(it.i))}<i class="beam"></i><span class="ft">${pic(it)}${stars(it.r)}<small>${GEMS[it.g].jp}</small></span></button>`).join('')}</div>
@@ -471,7 +475,7 @@ export function revealGear(got, done = () => {}) {
     if (!quiet && big.has(it.i)) { c.classList.add('away'); await showcase(ov, it, fine.has(it.i)); c.classList.remove('away'); if (!ov.isConnected) return; }
     c.classList.add('open');
     if (quiet) c.classList.add('still');
-    else { audio.cardFlip(it.r); if (it.r === 4) { audio.select(); haptic(); } }
+    else { audio.cardFlip(it.r); if (it.r === 4 || (it.r > 4 && !big.has(it.i))) { audio.select(); haptic(); } }
   };
   end();
   ov.addEventListener('click', async (e) => {
@@ -485,8 +489,7 @@ export function revealGear(got, done = () => {}) {
     if (busy) { skip = true; return; }
     busy = true;
     go.textContent = 'スキップ';
-    const L = cards.filter(shut).sort((a, b) => top[+a.dataset.c].r - top[+b.dataset.c].r);
-    for (const x of L) { if (!skip) await wait(top[+x.dataset.c].r >= 5 ? 420 : 170); if (!ov.isConnected) return; await open(x, skip); }
+    for (const x of cards.filter(shut).reverse()) { if (!skip) await wait(big.has(top[+x.dataset.c].i) ? 420 : 170); if (!ov.isConnected) return; await open(x, skip); }
     busy = false;
     if (!skip) await wait(350);
     end();
@@ -497,6 +500,7 @@ export function revealGear(got, done = () => {}) {
 function loseGear(got, done) {
   const { items, lost } = got, n = items.length + lost.length, all = [...items.map((x) => [x, 0]), ...lost.map((x) => [x, 1])].sort(() => Math.random() - 0.5).slice(0, MANY);
   if (!all.some((x) => x[1])) all[0] = [lost[0], 1];
+  all.sort((a, b) => b[0].r - a[0].r);
   const ov = el(`<div class="screen dim at-over gw-rev"><div class="gw-rt"><b>討伐失敗</b><span>${fmt(n)} 個</span></div>
     <div class="gw-cards n${Math.min(9, all.length)}">${all.map(([it, x], i) => `<div class="gw-card r${it.r} ${x ? 'drop' : ''}" style="--i:${i}">${caseImg(0)}<i class="seam"></i></div>`).join('')}</div>
     <div class="gw-sunk"></div><button class="btn big primary" id="gwgo" disabled>鑑定へ</button></div>`);
@@ -513,7 +517,7 @@ function loseGear(got, done) {
   return ov;
 }
 // リザルトの帯：鑑定した中身の絵が並ぶ（多いときは★の高い 8 個）
-export const gearStrip = (items) => el(`<div class="gw-strip"><span class="gw-sl">アクセサリー<b>×${fmt(items.length)}</b></span><span class="gw-sc">${items.slice().sort((a, b) => a.r - b.r).slice(-8).map((it) => `<i class="r${it.r}">${pic(it)}</i>`).join('')}</span></div>`);
+export const gearStrip = (items) => el(`<div class="gw-strip"><span class="gw-sl">アクセサリー<b>×${fmt(items.length)}</b></span><span class="gw-sc">${items.slice().sort((a, b) => b.r - a.r).slice(0, 8).map((it) => `<i class="r${it.r}">${pic(it)}</i>`).join('')}</span></div>`);
 // 1 つを大きく見せる：ケースが震えて光が漏れ → 開いて光の筋と菱形の破片 → 石が浮かび、★が 1 つずつ刻まれ、効果を数え上げる。
 // 途中で押すと最後まで飛ばし、見せ終わってから押すと閉じる
 function showcase(ov, it, fine) {

@@ -1488,8 +1488,9 @@ export function showGacha() {
     } else {
       const wrap = el('<div class="gacha-result"></div>');
       res.appendChild(wrap);
-      for (let i = 0; i < results.length; i++) {
-        const c = el(gachaCardHTML(results[i], false));
+      const L = results.slice().sort((a, b) => rankNum(b.rank) - rankNum(a.rank));
+      for (let i = 0; i < L.length; i++) {
+        const c = el(gachaCardHTML(L[i], false));
         c.style.animationDelay = i * 0.1 + 's';
         wrap.appendChild(c);
         setTimeout(() => audio.cardFlip(i % 6), i * 100);

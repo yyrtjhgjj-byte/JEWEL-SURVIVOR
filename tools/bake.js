@@ -3,7 +3,7 @@
 //   node tools/bake.js beast [ruby…]                         百獣（tools/beast-art.js・beast-shapes.js）
 //   node tools/bake.js boss  [kyuki,zmey…]                   ボス（tools/boss/）
 //   node tools/bake.js loot  [crown…]                        戦利品（tools/loot/。1 つ 1〜4 分）
-//   node tools/bake.js gear  [ring,neck,ear|hall|case|fine] [ruby…]   アクセサリー（tools/gear/。全部で 30 分。hall は入口の画面、case は鑑定のケース、fine は竜の撃破ボーナスのケース。SPP で重ねる枚数）
+//   node tools/bake.js gear  [ring,neck,worn,ear|hall|case|fine] [ruby…]   アクセサリー（tools/gear/。全部で 30 分。neck は寄り、worn は胸像に掛けた首飾り。hall は入口の画面、case は鑑定のケース、fine は竜の撃破ボーナスのケース。SPP で重ねる枚数）
 //   node tools/bake.js seat                                  アクセサリーの入口の画面で、品物を台に載せる値（js/gear.js の SEAT に写す。宝石を足したとき）
 //   node tools/bake.js spots                                 竜の絵の上の、口や尾の位置（js/zmey.js などの SPOT に写す。絵の姿勢を変えたとき）
 //   node tools/bake.js sheet 出力.png enemy|artifact|shop|gem [slime,bat:1,boss1@#b8401f] [列数] [マスの大きさ]   一覧を 1 枚の画像に（敵は 名前:コマ@色）
@@ -46,12 +46,12 @@ const JOB = {
   async gear(b) {
     const first = await page(b, 'gear'), PROPS = { case: [['case_0', 400, 0.94], ['case_1', 400, 0.94]], fine: [['fine_0', 400, 0.94], ['fine_1', 400, 0.94]], hall: [['hall', 960, 1 / 0.66]] }[a];
     if (!PROPS) {
-      const jobs = pick(await first.evaluate(() => window.ids), c).flatMap((g) => pick(['ring', 'neck', 'ear'], a).map((k) => [k, g])), pages = [first];
+      const jobs = pick(await first.evaluate(() => window.ids), c).flatMap((g) => pick(['ring', 'neck', 'worn', 'ear'], a).map((k) => [k, g])), pages = [first];
       return pool(jobs, 2, ([k, g], w) => timed(`${k}_${g}`, async () => {
-        const p = (pages[w] ||= await page(b, 'gear'));
-        await p.evaluate(([k, g]) => window.begin(k, g, 320), [k, g]);
+        const p = (pages[w] ||= await page(b, 'gear')), S = k === 'worn' ? 200 : 320;
+        await p.evaluate((x) => window.begin(...x), [k, g, S]);
         for (let n = 0; n < +(process.env.SPP || 40); n += 4) await p.evaluate(() => window.add(4));
-        const out = await p.evaluate(() => window.finish(320));
+        const out = await p.evaluate((s) => window.finish(s), S);
         return Object.keys(out).map((m) => save('gear', `${k}_${g}_${m}`, out[m])).join('・');
       }));
     }
@@ -75,7 +75,7 @@ const JOB = {
   },
   async spots(b) { for (const [k, v] of Object.entries(await (await page(b, 'boss')).evaluate(() => window.spots()))) console.log(k, JSON.stringify(v)); },
   async seat(b) {
-    const REF = { ring: [1.024, [0, 0.36, 0]], neck: [1.434, [0, 0.22, 0]], ear: [1, [0, 0.02, 0]] };
+    const REF = { ring: [1.024, [0, 0.36, 0]], ear: [1, [0, 0.02, 0]] };
     console.log((await Promise.all(Object.entries(REF).map(async ([k, [ref, tgt]]) => (await page(b, 'gear')).evaluate((x) => window.seat(...x), [k, ref, tgt])))).join('\n'));
   },
   async sheet(b) {

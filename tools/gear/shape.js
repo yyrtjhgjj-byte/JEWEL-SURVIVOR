@@ -69,12 +69,27 @@ export function claws(st) {
   const ext = [[1, 1], [-1, 1], [-1, -1], [1, -1]];
   return ext.map(([x, y]) => { let best = null; for (let k = 0; k < 720; k++) { const e = st.at(k / 720), v = e.p[0] * x + e.p[1] * y; if (!best || v > best.v) best = { v, p: [0, 0], s: 0 }; } const m = []; for (let k = 0; k < 720; k++) { const e = st.at(k / 720); if (e.p[0] * x + e.p[1] * y > best.v - 0.02) m.push(e.p); } const p = [m.reduce((s, q) => s + q[0], 0) / m.length, m.reduce((s, q) => s + q[1], 0) / m.length], l = Math.hypot(...p); return [...p, (x / Math.SQRT2 + p[0] / l) / 2, (y / Math.SQRT2 + p[1] / l) / 2]; });
 }
-// 輪郭までの距離（外が正）と、縁に沿った位置を 1 枚の表にする（シェーダーが引く）
+// 首飾りの鎖の線：首に掛けて、下の先で石に引かれた形。先（0, 0）から向きを少しずつ起こし、残りは首のまわりの円。
+// 寸法は石の台座と同じ単位で、石と鎖の比がそのまま縮尺になる（首の幅に対して、枠の幅が 3 割ほど）
+export function drape() {
+  const A = 34 * D2R, B = 62 * D2R, P = [[0, 0]], go = (t, d) => { const [x, y] = P[P.length - 1]; P.push([x + Math.cos(t) * d, y + Math.sin(t) * d]); };
+  for (let i = 0; i < 8; i++) go((A * (i + 0.5)) / 8, (0.12 * A) / 8);
+  for (let i = 0; i < 66; i++) go(A + ((B - A) * (i + 0.5)) / 66, 0.05);
+  const R = P[P.length - 1][0] / Math.sin(B), S = (Math.PI - B) / 80;
+  for (let i = 0; i < 80; i++) go(B + S * (i + 0.5), 2 * R * Math.sin(S / 2));
+  const V = [...P, ...P.slice(1, -1).reverse().map(([x, y]) => [-x, y])], L = [0];
+  V.forEach((p, i) => { const q = V[(i + 1) % V.length]; L.push(L[i] + Math.hypot(q[0] - p[0], q[1] - p[1])); });
+  return { V, L, per: L[V.length], ox: 3.5, oy: 3 };
+}
+// 首に掛けた絵（img/gear/worn_…）の枠：鎖の下の先から見た真ん中の高さ・半分の広さ。u は、この 1 が胸像（hall.js の BUST）でいくつか。
+// 枠の上の端は、鎖が首の横へ回って見えなくなる所
+export const WORN = { mid: 0.205, half: 2.62, u: 0.344 };
+// 輪郭までの距離（外が正）と、縁に沿った位置を 1 枚の表にする（シェーダーが引く）。ox は表の半分の広さ、oy は真ん中の高さ
 export const OX = 2.2;
-export function outlineTex(st, N = 176) {
+export function outlineTex(st, N = 176, ox = OX, oy = 0) {
   const a = new Float32Array(N * N * 4), V = st.V, n = V.length;
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
-    const p = [((x + 0.5) / N * 2 - 1) * OX, ((y + 0.5) / N * 2 - 1) * OX]; let d = 1e9, t = 0, inside = true;
+    const p = [((x + 0.5) / N * 2 - 1) * ox, ((y + 0.5) / N * 2 - 1) * ox + oy]; let d = 1e9, t = 0, inside = true;
     for (let i = 0; i < n; i++) {
       const q = V[i], r = V[(i + 1) % n], ex = r[0] - q[0], ey = r[1] - q[1], wx = p[0] - q[0], wy = p[1] - q[1], l2 = ex * ex + ey * ey, k = Math.max(0, Math.min(1, (wx * ex + wy * ey) / l2)), dd = Math.hypot(wx - ex * k, wy - ey * k);
       if (dd < d) { d = dd; t = (st.L[i] + k * Math.sqrt(l2)) / st.per; }
