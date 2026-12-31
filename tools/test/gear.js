@@ -1,4 +1,4 @@
-// アクセサリー：箱を開けた数だけ手に入るか・途中保存と再開・鑑定・討伐の成否での増減・解放の演出・ステータスへの掛かり方・転生の合流・マイセット
+// アクセサリー：箱を開けた数だけ手に入るか・途中保存と再開・鑑定・討伐の成否での増減・解放の演出・ステータスへの掛かり方・転生の合流・マイセット・祈願
 //@ on: js/gear.js js/gear-core.js js/hazards5.js js/main.js
 //@ sec: 45
 // 使い方：node tools/test/gear.js [画像を残すフォルダ]
@@ -211,7 +211,8 @@ const BASE = here(), DIR = process.argv[2], T = tally(), ok = (name, v, note) =>
     await p.goto(`${BASE}/?auto=ruby&god&stage=${nest}`);
     await p.waitForFunction(() => window.__game && window.__game.state === 'play');
     await openBoxes(p, 4);
-    await p.evaluate(() => { const g = window.__game; g.autoPick = true; g.startDuel(); });
+    // たまたまレベルアップの画面が開いていると、竜の場面が進まない（ふつうのランでは、画面が開いている間は竜が来ない）。閉じてから呼ぶ
+    await p.evaluate(() => { const g = window.__game; g.gainXp = () => {}; g.modalQueue.length = 0; g.curModal = null; g.state = 'play'; document.querySelectorAll('#screens > *').forEach((x) => x.remove()); g.autoPick = true; g.startDuel(); });
     await p.waitForFunction(() => { const g = window.__game; g.modalQueue.length = 0; return g.duel && !g.duel.cine && g.state === 'play'; }, null, { timeout: 20000 });
     await p.evaluate(() => window.__game.damage(window.__game.boss, 1e15, { fixed: true }));
     await p.waitForTimeout(1100);
@@ -263,7 +264,44 @@ const BASE = here(), DIR = process.argv[2], T = tally(), ok = (name, v, note) =>
     ok('自動で泉へ入れる上限に★4', await p.evaluate(async () => { const G = await import('/js/gear.js'), C = await import('/js/gear-core.js'); G.showGearList(''); document.querySelector('[data-auto="4"]').click(); const n = window.__save.gear.list.length, x = G.addGear([4, 5].map((k) => C.rollGear(['ruby'], 0, 5, { rank: k }))); return window.__save.gear.auto === 4 && x.sunk.length === 1 && window.__save.gear.list.length === n + 1; }));
     await p.close();
   };
-  await Promise.all([run(), calc(), win()]);
+  // 祈願：HEAT 1000 までは名前もボタンも出ない → 起動したときに演出 → 払った分だけ減り、★3 以上が数だけ入り、確定の分が付く → 鑑定のあと続けて引ける
+  const wish = async () => {
+    const p = await open();
+    const set = (heat, coins, six) => p.evaluate(async ([heat, coins, six]) => {
+      const C = await import('/js/gear-core.js'), s = window.__save;
+      s.gear = { n: 3, list: [1, 2, 3].map((i) => ({ ...C.rollGear(['ruby'], 0, 2, { slot: C.GEAR_SLOTS[i % 3], rank: 2 }), i })), on: {}, five: {}, seen: {}, well: 0, auto: 0, top: 2, tossed: 0, ...(six ? { six: true } : {}) };
+      s.stages.wastes.heat = heat; s.coins = coins; s.seen.tips = { gear: true };
+      (await import('/js/save.js')).persist();
+    }, [heat, coins, six]);
+    const words = () => p.evaluate(async () => { const H = await import('/js/howto.js'); return [H.helpTopicHTML('accessory'), H.helpTopicHTML('stages')].map((t) => /祈願/.test(t)).join() + /★6/.test(H.helpTopicHTML('accessory')); });
+    await set(999, 95e8);
+    await p.goto(BASE + '/'); await p.waitForFunction(() => window.__save); await p.waitForTimeout(700);
+    await p.evaluate(async () => (await import('/js/gear.js')).showGear());
+    ok('祈願：HEAT 1000 をクリアするまで出ない', !await p.$('#gwwish') && await words() === 'false,falsefalse' && !(await st(p)).q.includes('wish'), await words());
+    await set(1000, 95e8);
+    await p.goto(BASE + '/'); await p.waitForFunction(() => window.__save);
+    await p.waitForSelector('.ul-txt.r', { timeout: 12000 });
+    await shot(p, 'wish-unlock');
+    ok('祈願：起動したときに解放の演出', await p.evaluate(() => document.querySelector('.ul-name').textContent === '祈願'));
+    await p.click('.ul [data-r="go"]');
+    await p.waitForSelector('.sht-over.on .mrow'); await p.waitForTimeout(600);
+    await shot(p, 'wish');
+    ok('祈願：ヘルプに載る（★6 はまだ出さない）', await words() === 'true,truefalse' && !await p.evaluate(() => /★6/.test(document.querySelector('.bsheet').textContent)), await words());
+    ok('祈願：足りない回数は押せない', await p.evaluate(() => [...document.querySelectorAll('.mrow')].map((b) => +b.disabled).join() === '0,0,1'));
+    await p.click('.mrow[data-n="1"]');
+    const a = await st(p), L = a.gear.list.slice(3);
+    ok('祈願：払った分が減り、★3 以上が 10 個（うち 1 個は★5）入る', a.coins === 5e8 && L.length === 10 && L.every((x) => x.r >= 3 && x.r <= 5) && L.some((x) => x.r === 5), `${a.coins}　${L.map((x) => x.r).join('')}`);
+    await p.waitForTimeout(500);
+    ok('祈願：見せている間は、ほかの画面へ移れない', await p.evaluate(() => { const r = document.querySelector('#nav-home, #mnav button').getBoundingClientRect(); return !!document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2).closest('.gw-offer'); }));
+    await p.waitForSelector('.gw-rev', { timeout: 9000 });
+    for (let i = 0; i < 60 && !await p.evaluate(() => document.querySelector('#gwall').dataset.end); i++) { await p.evaluate(() => { const s = document.querySelector('.gw-show:not(.out)'); if (s) s.click(); else if (!document.querySelector('.gw-card.open')) document.querySelector('#gwall').click(); }); await p.waitForTimeout(250); }
+    await p.click('#gwall'); await p.waitForTimeout(700);
+    ok('祈願：鑑定のあと、続けて引ける', await p.evaluate(() => !document.querySelector('.gw-rev, .gw-offer') && document.querySelector('#coinpill span').textContent === '500,000,000' && [...document.querySelectorAll('.mrow')].every((b) => b.disabled) && document.querySelector('#gwn').textContent === '13 / 300'));
+    // 抽選：★3 より下は出ない。10 回は★5 以上、100 回は★6 を必ず含む（★6 を解放するまでは出ない）
+    ok('祈願：抽選の中身', await p.evaluate(async () => { const { WISH, wishRoll } = await import('/js/gear-core.js'); for (const cap of [5, 6]) for (const b of WISH.pulls) for (let i = 0; i < 300; i++) { const L = wishRoll(['ruby'], b, 1e4, cap), top = Math.max(...L.map((x) => x.r)); if (L.length !== b.n || L.some((x) => x.r < 3 || x.r > cap) || (b.sure && top < Math.min(cap, b.sure))) return false; } return true; }));
+    await p.close();
+  };
+  await Promise.all([run(), calc(), win(), wish()]);
   await b.close();
   T.end();
 })();

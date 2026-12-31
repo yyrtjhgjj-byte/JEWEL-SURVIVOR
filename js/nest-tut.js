@@ -10,7 +10,7 @@ const Q = (s) => document.querySelector(s);
 export function tutStart(h) {
   // ボスから始めるときは、道中の話をしない
   if (h.g.bossOnly) { h.s.tut = 99; return; }
-  // 川の竜（箱が 3 つずつ）では、箱のそろえ方だけを初回に話す
+  // 川の竜（箱が 3 つずつ）では、スロットの回し方だけを初回に話す
   if (h.g.stage.trio) { h.s.tut = 99; h.s.trioTip = !save.seen.trioTip; return; }
   if (h.g.stage.pair) { h.s.tut = 99; h.s.pairTip = !save.seen.pairTip; return; }
   if (h.g.stage.curse) { h.s.tut = 99; h.s.curseTip = !save.seen.curseTip; return; }
@@ -59,7 +59,7 @@ export function tutStep(h, dt) {
     save.seen.trioTip = true;
     // 3 つの箱と、上の秒数がちょうど入る枠
     const at = s.boxes.slice(-3).map((b) => toScreen(g, b.x, b.y, 0)), z = g.zoom, x0 = Math.min(...at.map((q) => q.x)) - 38 * z, x1 = Math.max(...at.map((q) => q.x)) + 38 * z, y0 = Math.min(...at.map((q) => q.y)) - 54 * z, y1 = Math.max(...at.map((q) => q.y)) + 34 * z;
-    tip(g, { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }, '3 つの宝箱', '<p>開けるかどうかは 1 つずつ選べる。</p><p>同じ 3 つの中身が <b>2 つそろう</b>と、その中身を<b>もう 1 回</b>もらえる。<b>3 つそろう</b>と <b>JACKPOT</b>。</p>', '開ける');
+    tip(g, { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }, '3 つの宝箱', '<p>1 つ開けるごとに、スロットが <b>1 回</b>まわる。枠の右の数字は、残りの回数。</p><p>同じ中身が <b>2 つそろう</b>と<b class="nw">もう 1 回</b>、<b>3 つそろう</b>と <b>JACKPOT</b>。</p>', '開ける');
     return;
   }
   if (s.pairTip) {

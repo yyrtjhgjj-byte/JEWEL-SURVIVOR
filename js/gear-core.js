@@ -42,16 +42,16 @@ export const gearLevel = (heat, luck = 1, well = 0) => Math.log10(1 + heat) + LU
 // やり込むほど上が開くので、最大の強さは削らない（ユーザーの希望）
 export const GEAR_GATE = [[0, 2], [10, 3], [100, 4], [1000, 5]];
 export const gearCap = (heat, six = false) => { const r = GEAR_GATE.filter(([h]) => heat >= h).pop()[1]; return r === 5 && six ? 6 : r; };
-// レア度ごとの確率。cap：出るレア度の上限
-export function gearOdds(level, cap = 5) {
-  const w = GEAR_RANKS.map((r, i) => (i >= cap ? 0 : r.w * STEP ** (i * level))), sum = w.reduce((a, b) => a + b, 0);
+// レア度ごとの確率。cap・low：出るレア度の上限と下限
+export function gearOdds(level, cap = 5, low = 1) {
+  const w = GEAR_RANKS.map((r, i) => (i >= cap || i + 1 < low ? 0 : r.w * STEP ** (i * level))), sum = w.reduce((a, b) => a + b, 0);
   return w.map((x) => x / sum);
 }
-// 1 個を作る。o：{ slot, metal, rank } で決め打ち（省くと抽選）
+// 1 個を作る。o：{ slot, metal, rank } で決め打ち（省くと抽選）、low は出るレア度の下限
 export function rollGear(gems, level, cap = 5, o = {}, rng = Math.random) {
   const pick = (a) => a[Math.min(a.length - 1, Math.floor(rng() * a.length))];
   let r = o.rank ? o.rank - 1 : 0;
-  if (!o.rank) { const p = gearOdds(level, cap); let x = rng(); while (r < 5 && (x -= p[r]) >= 0) r++; while (r > 0 && !p[r]) r--; }
+  if (!o.rank) { const p = gearOdds(level, cap, o.low); let x = rng(); while (r < 5 && (x -= p[r]) >= 0) r++; while (r > 0 && !p[r]) r--; }
   const R = GEAR_RANKS[r], ids = FX_IDS.slice(), fx = [];
   for (let i = 0; i < R.n; i++) {
     const id = ids.splice(Math.floor(rng() * ids.length), 1)[0];
@@ -61,6 +61,12 @@ export function rollGear(gems, level, cap = 5, o = {}, rng = Math.random) {
 }
 // ★6 が出るようになる値段（上位工房。条件を満たすまで行そのものを出さない。ユーザーの指定）
 export const GEAR6_COST = 500000000;
+// 祈願（泉にコインを投げるガチャ。画面は gear.js）：★low 以上だけが出る。出やすさは、いちばん高い HEAT の宝箱と同じ（泉の恵みも効く）。
+// n 回数、cost 値段（まとめるほど安い）、sure そのうち 1 個はこのレア度以上に確定（残りはふつうに引く）。
+// 値段は、育ちきった人が HEAT の上限で遊んだとき、1 ランのコインで、そのランで手に入る数と同じくらい引ける額
+export const WISH = { heat: 99999, low: 3, pulls: [{ n: 1, cost: 1e9 }, { n: 10, cost: 9e9, sure: 5 }, { n: 100, cost: 85e9, sure: 6 }] };
+export const wishOdds = (well, cap) => gearOdds(gearLevel(WISH.heat, 1, well), cap, WISH.low);
+export const wishRoll = (gems, b, well, cap, rng) => Array.from({ length: b.n }, (_, i) => rollGear(gems, gearLevel(WISH.heat, 1, well), cap, { low: i || !b.sure ? WISH.low : Math.min(b.sure, cap) }, rng));
 // 着けている分の合計。gem：使っているジュエル。同じ宝石のものは、効果が少しだけ増える（共鳴）
 export const RESONANCE = 1.1;
 export function gearTotal(items, gem) {

@@ -18,6 +18,7 @@ export async function rich(s, { shop = 1, upper = false, poor = false } = {}) {
   Object.assign(s.seen, { weapons: all(D.WEAPON_IDS), evos: all(D.WEAPON_IDS), passives: all(D.PASSIVE_IDS), enemies: all(Object.keys(D.ENEMIES)), polishTut: true, arts: all(L.ARTIFACTS.map((a) => a.id)) });
   // アクセサリー：60 個（★1〜6）を持ち、3 つ着けている
   s.gear = { n: 60, list: Array.from({ length: 60 }, (_, i) => ({ ...C.rollGear([gems[(i * 7) % gems.length]], 0, 6, { slot: C.GEAR_SLOTS[i % 3], rank: 1 + (i * 5) % 6 }), i: i + 1 })), on: { ring: 58, neck: 59, ear: 60 }, five: { ring: 12, neck: 11, ear: 10 }, six: true, seen: {}, well: 123456, auto: 0 };
+  s.opened = { ...s.opened, wish: true };
   // 経営：鉱山 12・直営店 3。名石（磨いた石と原石）・宝物庫・来客・留守中のまとめが出る
   const st = B.newBiz2(now - 6 * 3600e3);
   Object.assign(st, { rank: 4, stars: 12, starBest: 12, cash: 1e15, total: 2e14, run: 5e13 });

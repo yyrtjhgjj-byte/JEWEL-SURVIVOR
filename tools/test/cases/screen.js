@@ -124,7 +124,7 @@ module.exports = ({ page, say }) => {
     await top('統合', '前世と統合しました');
     // バックアップの読み込み
     await ui('showSettings', 'back', false, 'sec-backup');
-    const file = await p.evaluate(() => JSON.stringify(window.__save));
+    const file = await p.evaluate(async () => (await import('/js/save.js')).exportSave());
     const input = await p.$('input[type=file]');
     await input.setInputFiles({ name: 'b.json', mimeType: 'application/json', buffer: Buffer.from(file) });
     await top('バックアップの読み込み', 'バックアップを読み込みました');

@@ -2701,8 +2701,8 @@ function chestTiles(items, merge = items.length > 5) {
   return tiles;
 }
 
-// 金の宝箱（お通しの竜）の中身を、自機の上に小さく出す
-export function lootLines(g, items) {
+// 金の宝箱（お通しの竜）の中身を、自機の上に小さく出す。up は自機からの高さ
+export function lootLines(g, items, up = 116) {
   const p = g.player;
   const tiles = chestTiles(items, true);
   // 進化を先に。多いとき（CHAOS）は 5 行までにして、残りは数だけ出す
@@ -2714,7 +2714,7 @@ export function lootLines(g, items) {
     return { str: `${name} ${itemLabel(g, c)}`, color: c.type === 'evo' ? '#fff' : c.type === 'lb' || c.type === 'plb' ? RAR_TEXT.R : RAR_TEXT.N, rainbow: c.type === 'evo' };
   });
   if (more) lines.push({ str: `ほか ${more} 件の強化`, color: RAR_TEXT.N });
-  lines.forEach((l, i) => g.fx.text(p.x, p.y - 116 - (lines.length - 1 - i) * 15, l.str, { size: 12, color: l.color, rainbow: l.rainbow, life: 1.7, vy: -30, pri: true }));
+  lines.forEach((l, i) => g.fx.text(p.x, p.y - up - (lines.length - 1 - i) * 15, l.str, { size: 12, color: l.color, rainbow: l.rainbow, life: 1.7, vy: -30, pri: true }));
   for (const e of items.filter((c) => c.type === 'evo')) evolveQuiet(g, g.getWeapon(e.id), false);
 }
 // 残り時間が飛ぶとき：時計の横に、飛んだ秒数を出す

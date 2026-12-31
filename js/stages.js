@@ -1,7 +1,7 @@
 // ステージ：定義・出現表・敵の強さ（RUN）・ヒート・飛び級・解放の条件（GATES）・最終ボス連戦
 // waves: [開始秒, 出現する敵, 同時出現上限, 1秒あたりの出現数]
 import { canBeast, BEASTS, BEAST_IDS } from './beasts.js';
-import { fiveDone } from './gear-core.js';
+import { fiveDone, GEAR_GATE } from './gear-core.js';
 
 // 最終ボスを倒してからリザルトが出るまでの秒数 ◆。赤い竜の偽の撃破（draco-feint.js）も、これに合わせてだます
 export const CLEAR_WAIT = 5;
@@ -601,11 +601,13 @@ export function runPower(st, heat) {
 // 画面・モード・上位工房の一部を少しずつ開く：何番のステージをクリアすると開くか（表の順に、遊び方とリザルトにも出る）。
 // ステージのクリアでないものは { t: 条件の文, ok: 開いているか }
 // hide：開くまで、画面のどこにも名前や置き場所を出さない（hidden で見る）。beasts2（あとから足した百獣）は全ステージをクリアしたあとのお楽しみ（ユーザーの指定）
+// wish（アクセサリーのガチャ）は、アクセサリーの★5 が出始める HEAT から
 export const allCleared = (s) => STAGES.every((st) => clearedNo(s, st.no));
-export const GATES = { mining: 1, exchange: 1, train: 1, boss: 2, auction: 3, biz: 4, masterworks: 5, beasts: { t: '研磨を沢山行う', ok: (s) => canBeast(s, allCleared(s)) }, beasts2: { t: '全ステージをクリアする', ok: (s) => allCleared(s) && canBeast(s, true), hide: true }, slot: 8, blackAuction: 10, hurry: 11, hyper: 11, endless: 11, legends: 12, mine100: 14 };
+const WISH_HEAT = GEAR_GATE.find(([, r]) => r === 5)[0];
+export const GATES = { mining: 1, exchange: 1, train: 1, boss: 2, auction: 3, biz: 4, masterworks: 5, beasts: { t: '研磨を沢山行う', ok: (s) => canBeast(s, allCleared(s)) }, beasts2: { t: '全ステージをクリアする', ok: (s) => allCleared(s) && canBeast(s, true), hide: true }, slot: 8, blackAuction: 10, hurry: 11, hyper: 11, endless: 11, legends: 12, mine100: 14, wish: { t: `HEAT ${WISH_HEAT} でステージをクリアする`, ok: (s) => ((s.gear || {}).n || 0) > 0 && Object.values(s.stages || {}).some((r) => (r.heat || 0) >= WISH_HEAT), hide: true } };
 export const GATE_NAME = {
   mining: '採掘', exchange: '交換所', train: 'トレーニング', boss: 'BOSS モード', auction: 'オークション', hurry: 'HURRY', biz: '経営', masterworks: '上位工房', beasts: '百獣', beasts2: '新しい百獣',
-  hyper: 'HYPER', slot: 'ジュエル・スロット', endless: 'ENDLESS', blackAuction: '裏オークション', legends: '伝説の宝石', mine100: '採掘 100 連',
+  hyper: 'HYPER', slot: 'ジュエル・スロット', endless: 'ENDLESS', blackAuction: '裏オークション', legends: '伝説の宝石', mine100: '採掘 100 連', wish: 'アクセサリーの祈願',
 };
 export const gateText = (id) => GATES[id].t || `STAGE ${GATES[id]} をクリアで解放`;
 const clearedNo = (s, no) => !!((s.stages || {})[STAGES[no - 1].id] || {}).cleared;
@@ -642,7 +644,7 @@ export const chaosOpen = (save) => save.chaosOpen || (save.chaosOpen = clearedNo
 
 // 開いたときに、置き場所まで連れて行って見せるもの（js/unlock.js。見せるかどうかはユーザーが 1 つずつ決めた）。並びは見せる順。
 // GATES に無いもの：heat（最初のクリアの 1 回だけ）・chaos・philos・gear（アクセサリーを初めて手に入れたとき）・gear6（★6 の解放が上位工房に現れたとき）
-export const UNLOCK_SHOW = ['heat', 'hurry', 'hyper', 'endless', 'chaos', 'mining', 'exchange', 'auction', 'slot', 'legends', 'beasts', 'beasts2', 'masterworks', 'philos', 'biz', 'gear', 'gear6'];
+export const UNLOCK_SHOW = ['heat', 'hurry', 'hyper', 'endless', 'chaos', 'mining', 'exchange', 'auction', 'slot', 'legends', 'beasts', 'beasts2', 'masterworks', 'philos', 'biz', 'gear', 'gear6', 'wish'];
 const SHOW_OK = { gear6: (s) => fiveDone(s.gear) && gateOpen(s, 'masterworks'), gear: (s) => !!s.gear && s.gear.n > 0, heat: (s) => STAGES.some((st) => clearedNo(s, st.no)), chaos: chaosOpen, philos: philosOpen };
 export const showable = (save) => UNLOCK_SHOW.filter((id) => (SHOW_OK[id] ? SHOW_OK[id](save) : gateOpen(save, id)));
 

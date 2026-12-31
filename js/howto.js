@@ -9,10 +9,10 @@ import { hasRaw } from './gem-gl.js';
 import { ROUGH } from './atelier.js';
 import { beastIcon, BEAST_BULK, BEAST_COST, BEAST_STAGE } from './beasts.js';
 import { BREAK_TIME, RUSH_GAP, THIEF_LIFE } from './game.js';
-import { GATES, GATE_NAME, HEAT_MAX, HEAT_JUMP, RUSH_JUMP, hidden } from './stages.js';
+import { GATES, GATE_NAME, HEAT_MAX, HEAT_JUMP, RUSH_JUMP, hidden, gateOpen } from './stages.js';
 import { save } from './save.js';
 import { SLOT_RIG, jpOdds } from './slot-core.js';
-import { GEAR_MAX, GEAR_GATE, WIN_GEAR } from './gear-core.js';
+import { GEAR_MAX, GEAR_GATE, WIN_GEAR, WISH } from './gear-core.js';
 import { imgUrl, manOku } from './util.js';
 
 // レア度・品質の色の並び（良い順）。遊び方とレベルアップ画面で使う
@@ -20,7 +20,7 @@ export const RARITY_ORDER = `<span class="rar-order"><b class="prism-text">虹</
 
 // 解放の順（stages.js の GATES）：同じステージで開くものは 1 行にまとめる。ステージのクリアでないものは文にする
 const gateRows = () => [...new Set(Object.values(GATES))].filter((g) => !g.t).map((no) => [null, `STAGE ${no}`, Object.keys(GATES).filter((id) => GATES[id] === no).map((id) => GATE_NAME[id]).join('・')]);
-const gateOthers = () => Object.keys(GATES).filter((id) => GATES[id].t && !hidden(save, id)).map((id) => `${GATE_NAME[id]}は${GATES[id].t}と開きます。`).join('');
+const gateOthers = () => Object.keys(GATES).filter((id) => GATES[id].t && !hidden(save, id)).map((id) => `${GATE_NAME[id]}は、${GATES[id].t}と開きます。`).join('');
 
 // 属性ごとの効果と、その属性の宝石
 function elementList() {
@@ -85,10 +85,12 @@ export function flowMapHTML() {
 }
 
 // 項目の中身。part は { id, h, p（文）, steps（手順）, rows（[絵, 名前, 説明]）, list（短い箇条）, html } を上から順に出す
-// 絵や数値を使うので、初めて開いたときに作る
-let topics = null;
+// 絵や数値を使うので、初めて開いたときに作る。開くまで見せないもの（祈願・★6）の様子が変わったら作り直す
+let topics = null, made = '';
 export function helpTopics() {
-  if (topics) return topics;
+  const wish = gateOpen(save, 'wish'), six = !!(save.gear || {}).six;
+  if (topics && made === `${wish}${six}`) return topics;
+  made = `${wish}${six}`;
   topics = {
     basics: {
       en: 'BASICS', jp: '基本', icon: () => gemIcon('ruby'),
@@ -203,7 +205,7 @@ export function helpTopics() {
         { h: '章構成', p: '第1章（1〜5）・第2章（6〜11）・第3章（12〜15）・第4章（16〜22）・第5章（23〜）。STAGE 2〜6 の初クリアで新規ジュエルを解放。' },
         { h: '画面とモードの解放', p: `下のステージをクリアすると開きます。${gateOthers()}`, rows: gateRows() },
         { h: 'ギミック', p: '常設地形と予告付きの大型イベントで構成されます。危険ギミックは円・線で予告され、敵味方双方に影響します。' },
-        { id: 'count', h: '第5章：カウントダウン', p: '時計が残り時間になります。瓦礫の上に約 2 秒とどまると金の宝箱が出現。開けると強化・進化などをランダムで獲得し、代わりに残り時間が減ります（開けるたびに増加）。箱が 3 つ並んで出るステージでは、同じ 3 つの中身が 2 つそろうともう 1 回、3 つそろうと JACKPOT。中身の見えた箱が 2 つ出るステージでは、開けられるのは片方だけです。呪いの宝箱が出るステージでは、中身が 2 倍になる代わりに、開けるたびにボスが強くなります。黄金の林檎が出るステージでは、取ると番人が噛みついてきます。避けると、同じ木にもっと良い実がなります。酒樽が出るステージでは、こぼれた酒に雑魚が集まって酔いつぶれ、剣でまとめて斬られます。リスが箱をくわえて逃げるステージでは、追いかけて触れると箱が開き、捕まえた数だけボス戦で大鷲が加勢します。箱を開けると星が 7 つ落ちてくるステージでは、消える前に拾った数だけ強化され、7 つ全部拾うと JACKPOT。0 になるとボスとの一対一（雑魚なし・画面内の囲いの中）。ボスを倒すとアクセサリーを 3 個追加で獲得。倒せずに終わると（リタイアも含む）、そのランで手に入れたアクセサリーの半分をランダムに失います。ENDLESS は選べません。' },
+        { id: 'count', h: '第5章：カウントダウン', p: '時計が残り時間になります。瓦礫の上に約 2 秒とどまると金の宝箱が出現。開けると強化・進化などをランダムで獲得し、代わりに残り時間が減ります（開けるたびに増加）。箱が 3 つ並んで出るステージでは、開けた数だけスロットがまわります。3 つの枠のうち 2 つそろうともう 1 回、3 つそろうと JACKPOT。枠の右の数字は、残りの回数です。中身の見えた箱が 2 つ出るステージでは、開けられるのは片方だけです。呪いの宝箱が出るステージでは、中身が 2 倍になる代わりに、開けるたびにボスが強くなります。黄金の林檎が出るステージでは、取ると番人が噛みついてきます。避けると、同じ木にもっと良い実がなります。酒樽が出るステージでは、こぼれた酒に雑魚が集まって酔いつぶれ、剣でまとめて斬られます。リスが箱をくわえて逃げるステージでは、追いかけて触れると箱が開き、捕まえた数だけボス戦で大鷲が加勢します。箱を開けると星が 7 つ落ちてくるステージでは、消える前に拾った数だけ強化され、7 つ全部拾うと JACKPOT。0 になると残った宝箱は消えて、ボスとの一対一（雑魚なし・画面内の囲いの中）。ボスを倒すとアクセサリーを 3 個追加で獲得。倒せずに終わると（リタイアも含む）、そのランで手に入れたアクセサリーの半分をランダムに失います。ENDLESS は選べません。' },
         { h: 'モード', rows: [
           [null, 'HEAT', `難易度 0〜${HEAT_MAX}（ステージ別保存）。上げるほど敵強化＋コイン増加。クリアすると次の HEAT を選べます。`],
           [null, 'ENDLESS', 'クリア済みステージで選択可。最終ボス撃破後も継続（撃破時点でクリア記録）。'],
@@ -383,6 +385,7 @@ export function helpTopics() {
         { h: '手に入れ方', p: `第5章の金の宝箱を開けるたびに 1 個手に入ります。竜を倒すと ${WIN_GEAR} 個追加。倒せずに終わると（リタイアも含む）、そのランで手に入れた分の半分をランダムに失います。` },
         { h: '効果', p: '同じ効果は 3 つの分を足して、ステータスに掛けます。使っているジュエルと同じ宝石なら、効果が少し増えます。金と銀は見た目だけの違いです。' },
         { h: 'レア度', p: `★が多いほど効果の数と値が大きくなります。HEAT が高いほど良いものが出やすくなります。出るレア度は HEAT で決まり、${GEAR_GATE.map(([h, r]) => `HEAT ${h}${h ? ' から' : ' '}は★${r}`).join('、')} までです。幸運のステータスと泉の恵みでも、良いものが出やすくなります。` },
+        ...(wish ? [{ h: '祈願', p: `コインを泉に投げて、★${WISH.low} 以上のアクセサリーを手に入れます。まとめると安くなり、${WISH.pulls.filter((b) => b.sure && b.sure <= (six ? 6 : 5)).map((b) => `${b.n} 回なら★${b.sure}${six && b.sure < 6 ? ' 以上' : ''}`).join('、')} が 1 個確定します。出やすさは HEAT や幸運では変わらず、泉の恵みが多いほど、良いものが出やすくなります。` }] : []),
         { h: 'マイセット', p: '着けている 3 つを、名前を付けて保存できます。一覧からセットを選ぶと、まとめて着替えます。' },
         { h: '泉', p: `要らないアクセサリーを投げると、良いものが少しずつ出やすくなります。レア度の高いものほど効きます。着けているもの・鍵をかけたもの・マイセットに入っているものは投げられません。${GEAR_MAX} 個を超えた分は、レア度の低いものから泉に落ちます。` },
       ],

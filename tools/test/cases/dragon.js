@@ -31,6 +31,69 @@ module.exports = ({ page, say }) => {
     await p.context().close();
   };
 
+  // 残り時間が 0 になったあとは、掘ることも開けることもできない（開けた分の中身が決まるまで竜が待つので、開け続けると、いくらでも手に入る）。箱と瓦礫に飛びつき続けて確かめる
+  const late = async (stage) => {
+    const p = await page(`?auto=ruby&god&norender&stage=${stage}`, FREEZE);
+    const r = await p.evaluate(async () => {
+      const g = window.__game, h = g.hazards, s = h.s, P = g.player;
+      s.tut = 99; s.trioTip = s.pairTip = s.curseTip = s.stealTip = s.sakeTip = s.rataTip = s.starTip = false;
+      let zero = null, t0 = 0;
+      g.time = g.stageTime - 24;
+      for (let i = 0; i < 60 * 60 && !g.duel; i++) {
+        let to = s.boxes.find((x) => x.land && x.take === undefined && x.wash === undefined), bd = Infinity;
+        if (!s.boxes.length) for (const o of h.around(P.x, P.y, [])) if (o.kind === 'rub' && !o.done) { const d = Math.hypot(o.x - P.x, o.y - P.y); if (d < bd) { bd = d; to = o; } }
+        if (to) { P.x = to.x; P.y = to.y; } else if (!s.boxes.length) P.x += 20;
+        g.modalQueue.length = g.pendingLevels = 0; g.state = 'play'; g.update(1 / 60);
+        if (s.wait && !zero) { zero = [s.opens, g.gearGot.length]; t0 = g.clock; }
+        if (i % 300 === 0) await new Promise((f) => setTimeout(f, 0));
+      }
+      return { 竜が来た: !!g.duel, 待った秒: +(g.clock - t0).toFixed(1), '0 のとき': zero, 終わり: [s.opens, g.gearGot.length] };
+    });
+    say(r.竜が来た && r['0 のとき'][0] > 0 && String(r['0 のとき']) === String(r.終わり) && r.待った秒 < 14, `残り時間が 0 になったら、もう開けられない（${stage}）`, r);
+    await p.context().close();
+  };
+
+  // 川の竜のスロット：箱 1 つで 1 回まわり、枠が左から埋まる。2 つそろうと残りが 1 増え、3 つそろうと JACKPOT。途中保存でも、枠と残りの数が変わらない（v453 までの保存も読める）
+  const slot = async () => {
+    const p = await page('?auto=ruby&god&norender&stage=puchai', FREEZE);
+    const r = await p.evaluate(async () => {
+      let g = window.__game, s = g.hazards.s;
+      const out = {}, { getApp } = await import('/js/ui.js');
+      const step = () => { g.modalQueue.length = g.pendingLevels = 0; g.state = 'play'; g.update(1 / 60); };
+      const open = (n) => { for (let i = 0; i < n; i++) g.hazards.gm.open(g.hazards, { x: g.player.x, y: g.player.y - 60 }); };
+      // ids の順に止める。止まるたびに [枠の中身, 残り] を書く
+      const play = (ids) => {
+        const L = []; let was = null;
+        for (let i = 0; i < 60 * 40 && (s.slot.left || s.reel); i++) {
+          step();
+          const R = s.reel;
+          if (R && !R.f) { R.f = true; const id = ids.shift(); if (id) { R.id = id; R.list[R.list.length - 1] = id; } }
+          if (R && R.done && R !== was) { was = R; L.push(`${s.slot.got.join('+')}/${s.slot.left}`); }
+        }
+        return L.join(' ');
+      };
+      const reopen = (old) => {
+        const res = JSON.parse(JSON.stringify({ ...g.results(), resume: g.snapshot() }));
+        if (old) { delete res.resume.gm.slot; Object.assign(res.resume.gm, old); }
+        getApp().startGame(res.charId, { stageId: res.stageId, heat: 0, resume: res.resume });
+        g = window.__game; s = g.hazards.s;
+      };
+      s.tut = 99; s.trioTip = false; step();
+      open(3); step(); out.開けた = [s.slot.left, s.slot.num];
+      out.ばらばら = play(['coin', 'up3', 'lv3']);
+      open(3); out.二つ = play(['coin', 'coin', 'up3', 'lv3']);
+      open(2); out.三つ = play(['lv3', 'lv3', 'up6']); out.進化 = g.weapons.every((w) => w.evolved);
+      open(2); for (let i = 0; i < 45; i++) step();
+      const now = () => JSON.stringify([s.slot.got, s.slot.left + s.reels.length + (s.reel && !s.reel.done ? 1 : 0)]);
+      const a = now(); reopen(); out.保存 = [a, now()];
+      reopen({ sets: [[1, ['up3', 'coin', 'lv3']], [2, ['fever']]], reels: [['coin', 2]] }); out.前の版 = now();
+      return out;
+    });
+    const good = { 開けた: [3, 3], ばらばら: 'coin/2 coin+up3/1 coin+up3+lv3/0', 二つ: 'coin/2 coin+coin/2 coin+coin+up3/1 lv3/0', 三つ: 'lv3+lv3/2 lv3+lv3+lv3/1 up6/0', 進化: true, 前の版: '[["fever"],1]' };
+    say(Object.keys(good).every((k) => String(r[k]) === String(good[k])) && r.保存[0] === r.保存[1], '川の竜のスロット', r);
+    await p.context().close();
+  };
+
   // 体や首を、大きな絵の一部を切り出しながら貼っていないか（iPhone では 1 枚ごとに重く、画質が下がる。初めて現れた 1 コマに集まるのも、メモリの山になる）。戦いを最後の段まで進めながら、1 コマの枚数を数える
   const strips = async (stage) => {
     const p = await page(`?auto=ruby&god&norender&stage=${stage}`, FREEZE);
@@ -181,9 +244,10 @@ module.exports = ({ page, say }) => {
   };
 
   return [
-    heal, breath, () => feint(false), () => feint(true), () => cycle(''), () => cycle('&stgmode'), ...['otoshi', 'gnita', 'hvergelmir', 'patmos'].map((id) => () => wait(id)),
+    slot, heal, breath, () => feint(false), () => feint(true), () => cycle(''), () => cycle('&stgmode'), ...['otoshi', 'gnita', 'hvergelmir', 'patmos'].map((id) => () => wait(id)),
     ...['otoshi', 'puchai', 'huisne', 'gnita', 'hesperis', 'izumo', 'hvergelmir', 'patmos'].map((id) => () => firm(id)),
     ...['coagulatio', 'gnita', 'hesperis', 'izumo', 'hvergelmir', 'patmos'].map((id) => () => strips(id)),
+    ...['otoshi', 'puchai', 'huisne', 'gnita', 'hesperis', 'izumo', 'hvergelmir', 'patmos'].map((id) => () => late(id)),
     ...['end', 'skip', 'save'].map((how) => () => dragon('puchai', how)), () => dragon('huisne', 'end'),
     ...['gnita', 'hesperis', 'izumo', 'hvergelmir', 'patmos'].flatMap((id) => ['end', 'save'].map((how) => () => dragon(id, how))),
   ];
