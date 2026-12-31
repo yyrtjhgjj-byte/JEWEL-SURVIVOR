@@ -391,7 +391,8 @@ function settleRun(res, cleared) {
   for (const [t, n] of Object.entries(res.roughGot || {})) save.rough[t] = (save.rough[t] || 0) + n;
   // アクセサリー：ここで持ち物に入れて、鑑定はリザルトで見せる。竜を倒せなかったときは、手に入れた分の半分を失う
   const got = res.gear || [], { kept, lost } = cleared ? { kept: got, lost: [] } : loseHalf(got);
-  const gear = kept.length ? { items: kept, lost, win: res.gearWin || 0, ...addGear(kept) } : null;
+  // won：そのうち、竜を倒してもらった分（赤い竜の第 2 形態で倒れると、偽の撃破でもらった分も失う）
+  const gear = kept.length ? { items: kept, lost, won: new Set(got.slice(got.length - (res.gearWin || 0))), cleared, ...addGear(kept) } : null;
   refreshLot();
   const newBest = {};
   // 全体の最高記録（記録の画面）は、CHAOS と INTENDED では更新しない（装備も敵の強さも別物なので）

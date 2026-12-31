@@ -3545,6 +3545,8 @@ html.lite .sl-marquee::before, html.lite .sl-marquee::after { animation: none; }
 @keyframes gwDark { 0% { filter: none; } 30% { filter: brightness(1.7); } 45% { filter: brightness(0.5); } 100% { filter: brightness(0.2); } }
 .hint.gear-risk { color: #ff7d86; }
 .gw-sunk { min-height: 18px; font: 500 12px var(--font-jp); color: var(--muted); }
+/* 低い画面（375×667）：カード 4 段（15 枚）が収まるように、余白を詰める */
+@media (max-height: 700px) { .gw-rev { gap: 8px; padding: 14px 16px; } .gw-cards { max-height: 68vh; } }
 .gw-rev :is(#gwall, #gwgo) { width: min(320px, 100%); box-shadow: none; }
 /* リザルトの帯：鑑定した中身 */
 .gw-strip { position: relative; flex-shrink: 0; display: flex; align-items: center; gap: 10px; width: min(420px, 100%); min-height: 54px; padding: 6px 12px; border: 1px solid var(--line); }

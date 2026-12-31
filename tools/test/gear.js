@@ -153,18 +153,24 @@ const BASE = here(), DIR = process.argv[2], T = tally(), ok = (name, v, note) =>
     const nest = await p.evaluate(async () => (await import('/js/stages.js')).STAGES[23].id);
     await p.goto(`${BASE}/?auto=ruby&god&stage=${nest}`);
     await p.waitForFunction(() => window.__game && window.__game.state === 'play');
+    // 箱から 3 個、竜から 3 個（赤い竜の偽の撃破でもらって、そのあと倒れたとき）
     await openBoxes(p, 3);
-    await p.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+    const orig = await p.evaluate(() => { const g = window.__game; g.hazards.gm.spoils(g.hazards, { x: g.player.x, y: g.player.y - 90 }); window.dispatchEvent(new Event('pagehide')); return g.gearGot; });
     await p.goto(BASE + '/');
     await p.waitForSelector('#rs-end', { timeout: 40000 });
     await p.click('#rs-end');
     await p.waitForTimeout(900);
     ok('精算だけのときも鑑定が開く', !!await p.$('.gw-rev'));
     const a = await st(p);
-    ok('精算だけでも 1 回だけ入る（3 個のうち 1 個を失う）', a.gear && a.gear.list.length === 2 && !a.pend);
+    ok('精算だけでも 1 回だけ入る（6 個のうち 3 個を失う）', a.gear && a.gear.list.length === 3 && !a.pend);
+    // 竜からもらった分は、失ったあとも飾り金具のケース。倒せていないので、討伐ボーナスとは書かない
+    const same = (x, y) => JSON.stringify([x.s, x.g, x.m, x.r, x.fx]) === JSON.stringify([y.s, y.g, y.m, y.r, y.fx]), kept = a.gear.list.filter((x) => orig.slice(3).some((y) => same(x, y))).length, fine = () => p.evaluate(() => [...document.querySelectorAll('.gw-card .c0')].filter((x) => /\/fine_/.test(x.src)).length);
+    const all = await fine();
+    await p.waitForSelector('#gwgo:not([disabled])', { timeout: 8000 }); await p.click('#gwgo'); await p.waitForTimeout(300);
+    ok('倒せなかったとき：竜からもらった分のケース', all === 3 && await fine() === kept && !await p.$('.gw-rt em'), `${all} ${await fine()} ${kept}`);
     await p.goto(BASE + '/');
     await p.waitForTimeout(900);
-    ok('読み込み直しても増えない', (await st(p)).gear.list.length === 2);
+    ok('読み込み直しても増えない', (await st(p)).gear.list.length === 3);
     // ステータス：着ける前と後の比
     const R = await p.evaluate(async () => {
       const C = await import('/js/gear-core.js'), { Game } = await import('/js/game.js'), { STAGES } = await import('/js/stages.js');

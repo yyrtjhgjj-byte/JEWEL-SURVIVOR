@@ -485,17 +485,17 @@ export function gearSheet(it) {
 const MANY = 15, SHOW_MAX = 3;
 // n：0 閉じた・1 開いた。fine：竜を倒してもらった分は、飾り金具の付いたケース（ユーザーが選んだ絵）
 const caseImg = (n, fine) => `<img class="cs c${n}" src="${imgUrl(`img/gear/${fine ? 'fine' : 'case'}_${n}.webp`)}" alt="">`;
-// got：{ items 手に入れたもの, sunk 泉に落ちたもの, lost 失ったもの, win 竜を倒してもらった数（items の終わりの win 個） }（main.js の settleRun）
+// got：{ items 手に入れたもの, sunk 泉に落ちたもの, lost 失ったもの, won 竜を倒してもらった分, cleared 倒せたか }（main.js の settleRun）
 export function revealGear(got, done = () => {}) {
-  const { items, sunk = [], win = 0 } = got;
+  const { items, sunk = [], won = new Set() } = got;
   if (got.lost && got.lost.length) return loseGear(got, done);
-  const lost = new Set(sunk.map((x) => x.i)), many = items.length > MANY, fine = new Set(items.slice(items.length - win).map((x) => x.i));
+  const lost = new Set(sunk.map((x) => x.i)), many = items.length > MANY;
   const top = items.slice().sort((a, b) => b.r - a.r).slice(0, MANY), best = top.length ? top[0].r : 0;
   const count = [6, 5, 4, 3, 2, 1].map((r) => [r, items.filter((x) => x.r === r).length]).filter(([, n]) => n);
   const big = new Set(best >= 5 ? top.filter((x) => x.r === best).slice(0, SHOW_MAX).map((x) => x.i) : []);
-  const ov = el(`<div class="screen dim at-over gw-rev"><div class="gw-rt"><b>鑑定</b><span>${fmt(items.length)} 個</span>${win ? `<em>討伐ボーナス +${win}</em>` : ''}</div>
+  const ov = el(`<div class="screen dim at-over gw-rev"><div class="gw-rt"><b>鑑定</b><span>${fmt(items.length)} 個</span>${got.cleared && won.size ? `<em>討伐ボーナス +${won.size}</em>` : ''}</div>
     ${many ? `<div class="gw-counts">${count.map(([r, n]) => `<div class="r${r}">${stars(r)}<b>×${fmt(n)}</b></div>`).join('')}</div>` : ''}
-    <div class="gw-cards n${Math.min(9, top.length)}">${top.map((it, i) => `<button class="gw-card r${it.r}" data-c="${i}" style="--i:${i}">${caseImg(0, fine.has(it.i))}<i class="seam"></i>${caseImg(1, fine.has(it.i))}<i class="beam"></i><span class="ft">${pic(it)}${stars(it.r)}<small>${GEMS[it.g].jp}</small></span></button>`).join('')}</div>
+    <div class="gw-cards n${Math.min(9, top.length)}">${top.map((it, i) => `<button class="gw-card r${it.r}" data-c="${i}" style="--i:${i}">${caseImg(0, won.has(it))}<i class="seam"></i>${caseImg(1, won.has(it))}<i class="beam"></i><span class="ft">${pic(it)}${stars(it.r)}<small>${GEMS[it.g].jp}</small></span></button>`).join('')}</div>
     <div class="gw-sunk"></div><button class="btn big primary" id="gwall">まとめて鑑定</button></div>`);
   $('#screens').appendChild(ov);
   const cards = [...ov.querySelectorAll('.gw-card')], go = $('#gwall', ov), shut = (c) => !c.classList.contains('open');
@@ -511,7 +511,7 @@ export function revealGear(got, done = () => {}) {
   const open = async (c, quiet) => {
     if (!shut(c)) return;
     const it = top[+c.dataset.c];
-    if (!quiet && big.has(it.i)) { c.classList.add('away'); await showcase(ov, it, fine.has(it.i)); c.classList.remove('away'); if (!ov.isConnected) return; }
+    if (!quiet && big.has(it.i)) { c.classList.add('away'); await showcase(ov, it, won.has(it)); c.classList.remove('away'); if (!ov.isConnected) return; }
     c.classList.add('open');
     if (quiet) c.classList.add('still');
     else { audio.cardFlip(it.r); if (it.r === 4 || (it.r > 4 && !big.has(it.i))) { audio.select(); haptic(); } }
@@ -537,11 +537,11 @@ export function revealGear(got, done = () => {}) {
 }
 // 竜を倒せなかったとき：並んだケースのうち、失う分が 1 つずつ崩れて落ちる。終わったら残りの鑑定へ
 function loseGear(got, done) {
-  const { items, lost } = got, n = items.length + lost.length, all = [...items.map((x) => [x, 0]), ...lost.map((x) => [x, 1])].sort(() => Math.random() - 0.5).slice(0, MANY);
+  const { items, lost, won } = got, n = items.length + lost.length, all = [...items.map((x) => [x, 0]), ...lost.map((x) => [x, 1])].sort(() => Math.random() - 0.5).slice(0, MANY);
   if (!all.some((x) => x[1])) all[0] = [lost[0], 1];
   all.sort((a, b) => b[0].r - a[0].r);
   const ov = el(`<div class="screen dim at-over gw-rev"><div class="gw-rt"><b>討伐失敗</b><span>${fmt(n)} 個</span></div>
-    <div class="gw-cards n${Math.min(9, all.length)}">${all.map(([it, x], i) => `<div class="gw-card r${it.r} ${x ? 'drop' : ''}" style="--i:${i}">${caseImg(0)}<i class="seam"></i></div>`).join('')}</div>
+    <div class="gw-cards n${Math.min(9, all.length)}">${all.map(([it, x], i) => `<div class="gw-card r${it.r} ${x ? 'drop' : ''}" style="--i:${i}">${caseImg(0, won.has(it))}<i class="seam"></i></div>`).join('')}</div>
     <div class="gw-sunk"></div><button class="btn big primary" id="gwgo" disabled>鑑定へ</button></div>`);
   $('#screens').appendChild(ov);
   const go = $('#gwgo', ov);
