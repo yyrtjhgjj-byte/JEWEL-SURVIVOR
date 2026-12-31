@@ -45,7 +45,7 @@ const KIT = {
       raw: () => { const r = cur.read(), u = new Uint8Array(r.a.buffer); let s = ''; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode(...u.subarray(i, i + 32768)); return { b: btoa(s), n: r.n }; },
       mix: ({ b, n }) => { more.push({ a: new Float32Array(Uint8Array.from(atob(b), (c) => c.charCodeAt(0)).buffer), n }); },
       propDone: () => { const r = cur.read(); for (const m of more) { for (let i = 0; i < r.a.length; i++) r.a[i] += m.a[i]; r.n += m.n; } return L.image(r, 0.92); },
-      // 入口の画面で品物を台に載せる値（js/gear.js の SEAT）。ref は基準の絵の広さ（gear/hall.js の seat と同じ）
+      // 入口の画面で品物を台に載せる値（js/gear.js の SEAT。首飾りは worn の枠がそろっているので要らない）。ref は基準の絵の広さ（gear/hall.js の seat と同じ）
       seat: async (kind, ref, tgt) => {
         const out = {}, D = Math.PI / 180, x = canvas(320).getContext('2d', { willReadFrequently: true });
         for (const g of window.ids) {
@@ -55,8 +55,6 @@ const KIT = {
           let up = 0;
           // 指輪：輪の真ん中を絵の真ん中へ（見下ろし 53 度・横 26 度）
           if (kind === 'ring') up = -Math.sin(53 * D) * Math.sin(26 * D) * t[0] + Math.cos(53 * D) * t[1] - Math.sin(53 * D) * Math.cos(26 * D) * t[2];
-          // 首飾り：鎖の上の端をそろえる
-          if (kind === 'neck') up = (ref - half) / 1.035;
           // 耳飾り：金具の上の端をそろえる
           if (kind === 'ear') {
             const im = new Image(); im.src = `/img/gear/ear_${g}_gold.webp`; await im.decode();

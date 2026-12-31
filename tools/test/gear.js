@@ -2,7 +2,8 @@
 //@ on: js/gear.js js/gear-core.js js/hazards5.js js/main.js
 //@ sec: 45
 // 使い方：node tools/test/gear.js [画像を残すフォルダ]
-const { here, hear, launch, tally } = require('../lib.js');
+const fs = require('fs'), path = require('path');
+const { ROOT, here, hear, launch, tally } = require('../lib.js');
 const BASE = here(), DIR = process.argv[2], T = tally(), ok = (name, v, note) => T.ok(name, v, note);
 (async () => {
   const b = await launch('fast');
@@ -204,6 +205,29 @@ const BASE = here(), DIR = process.argv[2], T = tally(), ok = (name, v, note) =>
     ok('転生の合流', m.on === 'topaz,opal' && m.n === 6 && m.ids === '1,4,6' && m.five === '{"ring":3,"neck":1}' && m.well === 15 && m.six && m.back === 500000000 && m.only === 2 && !m.none, JSON.stringify(m));
     await p.close();
   };
+  // 鑑定：レア度の高い順に並び、低いほうから開く。大きく見せるのは、いちばん高いレア度のものだけ（★5 から、3 個まで）
+  const reveal = async () => {
+    const p = await open(), out = [];
+    for (const ranks of [[5, 3, 6, 4, 5, 2], [5, 4, 5, 5, 3, 5, 5], [4, 1, 3]]) {
+      await p.evaluate(async (ranks) => {
+        const { revealGear } = await import('/js/gear.js'), { rollGear } = await import('/js/gear-core.js'), S = document.querySelector('#screens');
+        const rank = (n) => n.className.match(/\br(\d)/)[1], R = window.__rev = { big: '', opened: '' };
+        revealGear({ items: ranks.map((r, i) => ({ ...rollGear(['ruby'], 0, 6, { rank: r }), i: 900 + i })) });
+        R.order = [...S.querySelectorAll('.gw-card')].map(rank).join('');
+        if (window.__obs) window.__obs.disconnect();
+        window.__obs = new MutationObserver((L) => { for (const m of L) { for (const n of m.addedNodes) if (n.classList && n.classList.contains('gw-show')) R.big += rank(n); if (m.type === 'attributes' && m.target.matches('.gw-card.open') && !m.target.__o) { m.target.__o = 1; R.opened += rank(m.target); } } });
+        window.__obs.observe(S, { childList: true, subtree: true, attributeFilter: ['class'] });
+      }, ranks);
+      await p.click('#gwall');
+      await p.waitForFunction(() => { const s = document.querySelector('.gw-show:not(.out)'); if (s) s.click(); return document.querySelector('#gwall').dataset.end; }, null, { timeout: 20000, polling: 100 });
+      out.push(await p.evaluate(() => { const R = window.__rev; document.querySelector('#gwall').click(); return `${R.order}・${R.opened}・${R.big}`; }));
+    }
+    ok('鑑定の並び・開く順・大きく見せるもの', out.join(' ') === '655432・234556・6 5555543・3455555・555 431・134・', out.join(' '));
+    // どの宝石にも、4 種類の絵が金と銀でそろっている（首飾りは、寄りの neck と、胸像に掛けた worn）
+    const { GEMS } = await p.evaluate(async () => ({ GEMS: Object.keys((await import('/js/data.js')).GEMS) })), none = GEMS.flatMap((g) => ['ring', 'neck', 'worn', 'ear'].flatMap((s) => ['gold', 'silver'].map((m) => `${s}_${g}_${m}`))).filter((f) => !fs.existsSync(path.join(ROOT, 'img/gear', `${f}.webp`)));
+    ok('アクセサリーの絵がそろっている', GEMS.length > 30 && !none.length, none.join());
+    await p.close();
+  };
   // 竜を倒すと、HEAT の桁の分だけ多く追加（HEAT 1000 で 6 個）。マイセットの保存・着替え・編集・削除と、泉に落ちないこと・合流
   const win = async () => {
     const p = await open();
@@ -224,7 +248,7 @@ const BASE = here(), DIR = process.argv[2], T = tally(), ok = (name, v, note) =>
     await shot(p, 'winrev');
     ok('討伐ボーナスの表示と、全部手に入ること', await p.evaluate(() => /\+6/.test(document.querySelector('.gw-rt em').textContent) && window.__save.gear.list.length === 10));
     ok('ボーナスの分だけ、飾り金具のケース', await p.evaluate(() => {
-      const L = window.__save.gear.list, top = L.slice().sort((a, b) => a.r - b.r), bonus = L.slice(-6), C = [...document.querySelectorAll('.gw-card')];
+      const L = window.__save.gear.list, top = L.slice().sort((a, b) => b.r - a.r), bonus = L.slice(-6), C = [...document.querySelectorAll('.gw-card')];
       return C.length === 10 && C.every((c, i) => { const name = bonus.includes(top[i]) ? 'fine' : 'case', m = [...c.querySelectorAll('.cs')]; return m.every((x, n) => x.src.includes(`/${name}_${n}.webp`) && x.complete && x.naturalWidth === 400); });
     }));
     // タブの解放の演出は run() で見るので、ここでは出さない
@@ -248,6 +272,7 @@ const BASE = here(), DIR = process.argv[2], T = tally(), ok = (name, v, note) =>
     await p.evaluate(() => { window.__save.gear.on = { ring: 4, neck: 5 }; });
     await tap('.sht-over .ov-x'); await tap('#gwsets'); await tap('[data-add]'); await tap('[data-ok]'); await tap('[data-go="0"]');
     ok('マイセット：まとめて着替える', (await sets()).startsWith('[{"ring":1,"neck":2,"ear":3},[') && await p.evaluate(() => window.__save.gear.sets[1].t === 'セット 2' && document.querySelectorAll('.gw-slot img').length === 3));
+    ok('胸像の首飾りは、首に掛けた姿の絵', await p.evaluate(() => /\/worn_/.test(document.querySelector('.gw-slot.neck img').src) && ![...document.querySelectorAll('.gw-slot:not(.neck) img')].some((x) => /\/worn_/.test(x.src))));
     await tap('#gwsets'); await tap('[data-go="1"]');
     ok('マイセット：空けた部位は外れる', (await sets()).startsWith('[{"ring":4,"neck":5},['));
     ok('マイセットに入っているものは泉に落ちない', await p.evaluate(async () => {
@@ -306,7 +331,7 @@ const BASE = here(), DIR = process.argv[2], T = tally(), ok = (name, v, note) =>
     ok('祈願：抽選の中身', await p.evaluate(async () => { const { WISH, wishRoll } = await import('/js/gear-core.js'); for (const cap of [5, 6]) for (const b of WISH.pulls) for (let i = 0; i < 300; i++) { const L = wishRoll(['ruby'], b, 1e4, cap), top = Math.max(...L.map((x) => x.r)); if (L.length !== b.n || L.some((x) => x.r < 3 || x.r > cap) || (b.sure && top < Math.min(cap, b.sure))) return false; } return true; }));
     await p.close();
   };
-  await Promise.all([run(), calc(), win(), wish()]);
+  await Promise.all([run(), calc(), win(), wish(), reveal()]);
   await b.close();
   T.end();
 })();

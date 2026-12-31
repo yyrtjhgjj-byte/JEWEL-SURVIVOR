@@ -3,6 +3,7 @@
 // 台座の上と前の面の、画面での位置は SPOTS（js/gear.js の置き場所と同じ値にする。tools/bake.html の window.spots で確かめる）
 import { COMMON, TENTS } from '../loot/shader.js';
 import { WELL_GEO, WELL_TOOLS } from './well.js';
+import { WORN } from './shape.js';
 export const HALL = { cam: [0, 7.9, 10.6], tgt: [0, 0.1, 0.0], fov: 0.262, spp: 160, w: 0.66 };
 // 台座：[x, z, 高さ]。首飾りは泉の奥、指輪は左前、耳飾りは右前
 const PEDS = { neck: [0, -2.2, 0.92], ring: [-1.12, 1.92, 0.62], ear: [1.12, 1.92, 0.62] };
@@ -19,7 +20,7 @@ function frame(k, elev, fwd) {
   return { b: [x, h + BH, z], o: [x, h + BH, z + fwd], r: [1, 0, 0], v: [0, Math.cos(e), -Math.sin(e)], n: [0, Math.sin(e), Math.cos(e)] };
 }
 // 胸像と板は、面（n）が見る人へ向く。クッションは、上の面（v）が手前へ 14 度下がる。slit は切れ目に直角な向き（指輪の絵の輪と、画面での傾きがそろう角度）
-const BUST = { ...frame('neck', 26, 0.1), u: 0.32, neck: 2.62 }, CARD = { ...frame('ear', 36, 0.17), u: 0.29, rail: 2.08 }, PAD = { ...frame('ring', -14, 0), u: 0.345, top: 0.135, lift: 0.24 };
+const BUST = { ...frame('neck', 26, 0.1), u: 0.32, neck: 2.32 }, CARD = { ...frame('ear', 36, 0.17), u: 0.29, rail: 2.08 }, PAD = { ...frame('ring', -14, 0), u: 0.345, top: 0.135, lift: 0.24 };
 { const a = Math.atan2(HALL.cam[0] - PEDS.ring[0], HALL.cam[2] - PEDS.ring[1]) - 30 * D2R; PAD.slit = [Math.sin(a), Math.cos(a)]; }
 // 画面での位置（% 。左から・上から）
 export function spots() {
@@ -30,7 +31,7 @@ export function spots() {
   for (const [k, [x, z, h]] of Object.entries(PEDS)) o[k] = { top: at([x, h, z]), face: at([x, h * 0.5, z + PW]), l: at([x - PW, h, z + PW])[0], r: at([x + PW, h, z + PW])[0], foot: at([x, 0, z + PW])[1], back: at([x, h, z - PW])[1], front: at([x, h, z + PW])[1] };
   // 品物の絵の置き場所：基準の絵（広さ half）の真ん中（%）と、箱の幅に対する幅（%）。css/style.css の .gw-set と同じ値にする
   const place = (F, y, z, half) => { const p = F.o.map((c, i) => c + F.v[i] * y + F.n[i] * z), a = at(p), b = at(p.map((c, i) => c + F.r[i] * half * F.u)); return { at: a, w: +((b[0] - a[0]) * 2).toFixed(2) }; };
-  o.seat = { neck: place(BUST, (BUST.neck + 0.44 - 1.434 / 1.035) * BUST.u, 0.42 * BUST.u, 1.434), ear: place(CARD, (CARD.rail + 0.05 - 0.95) * CARD.u, 0.04, 1), ring: place(PAD, PAD.top + PAD.lift * PAD.u, 0, 1.024) };
+  o.seat = { neck: place(BUST, (BUST.neck - WORN.half * WORN.u) * BUST.u, 0.42 * BUST.u, WORN.half * WORN.u), ear: place(CARD, (CARD.rail + 0.05 - 0.95) * CARD.u, 0.04, 1), ring: place(PAD, PAD.top + PAD.lift * PAD.u, 0, 1.024) };
   o.well = { l: at([-1.2, 0.2, 0])[0], r: at([1.2, 0.2, 0])[0], t: at([0, 0.4, -1.15])[1], b: at([0, 0, 1.2])[1], water: at([0, 0.27, 0.35]) };
   return o;
 }

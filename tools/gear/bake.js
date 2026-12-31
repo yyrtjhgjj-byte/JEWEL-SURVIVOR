@@ -1,16 +1,16 @@
 // アクセサリーの絵の書き出し（tools/bake.html から使う）。金属（shader.js）と石（js/gem-gl.js）を重ねて、金と銀の 2 枚にする
 import { bakeCanvas, GEM_LOOK } from '../../js/gem-gl.js';
 import { fragOf } from './shader.js';
-import { stoneOf, claws, outlineTex, OX, add, sub, dot, cross, norm } from './shape.js';
+import { stoneOf, claws, outlineTex, drape, WORN, OX, add, sub, dot, cross, norm } from './shape.js';
 const VS = '#version 300 es\nin vec2 a; void main() { gl_Position = vec4(a, 0.0, 1.0); }';
 const D2R = Math.PI / 180, SPAN = 1.36;
 const cv = document.createElement('canvas'), gl = cv.getContext('webgl2');
 gl.getExtension('EXT_color_buffer_float'); gl.getExtension('EXT_float_blend');
-const progs = {}, CELLS = 64, quads = gl.createBuffer();
+const progs = {}, CELLS = 64, quads = gl.createBuffer(), LOOP = drape();
 function prog(kind) {
   if (progs[kind]) return progs[kind];
   const p = gl.createProgram();
-  for (const [t, s] of [[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, fragOf(kind, OX)]]) { const h = gl.createShader(t); gl.shaderSource(h, s); gl.compileShader(h); if (!gl.getShaderParameter(h, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(h)); gl.attachShader(p, h); }
+  for (const [t, s] of [[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, fragOf(kind === 'worn' ? 'neck' : kind, OX, kind === 'worn' ? 34 : 14)]]) { const h = gl.createShader(t); gl.shaderSource(h, s); gl.compileShader(h); if (!gl.getShaderParameter(h, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(h)); gl.attachShader(p, h); }
   gl.bindAttribLocation(p, 0, 'a');
   gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
   return (progs[kind] = p);
@@ -38,12 +38,15 @@ const LAYOUT = {
     const el = 53 * D2R, az = 26 * D2R;
     return { G: [G], M, dir: [Math.cos(el) * Math.sin(az), Math.sin(el), Math.cos(el) * Math.cos(az)], tgt: [0.0, 0.36, 0], half: 1.3 };
   },
-  neck(st, sty) {
-    const ex = sty === 2 ? 0.4 : sty === 1 ? 0.2 : 0.1, s = Math.min(1.62 / (st.top - st.bot + 2 * ex), 0.72 / (st.w + ex)), f = face(-13, 9), cy = -0.42, top = cy + (st.top + ex) * s * 0.985, bail = top + 0.165, Rc = 0.66;
-    const M = [], G = { c: [0, cy, 0], s, f };
+  // 首飾り：寄りの絵（一覧・鑑定）は、石を枠の下にそろえ、鎖が上へ抜けて消える。首に掛けた絵（worn。入口の胸像）は、鎖がどの宝石でも同じ場所に来る
+  neck(st, sty, worn) {
+    const ex = sty === 2 ? 0.4 : sty === 1 ? 0.2 : 0.1, s = Math.min(1.62 / (st.top - st.bot + 2 * ex), 0.72 / (st.w + ex)), f = face(-13, 9), cy = -0.42;
+    const m = 1.55, bail = cy + (st.top + ex) * s * 0.985 + 0.03 + 0.135 * m, M = [], G = { c: [0, cy, 0], s, f };
     if (sty === 2) { const N = Math.floor((st.per * 1.22) / 0.262 + 0.5); for (let k = 0; k < N; k++) { const e = st.at(k / N), q = [e.p[0] + e.n[0] * 0.235, e.p[1] + e.n[1] * 0.235, -0.1]; M.push({ c: f.reduce((a, v, i) => add(a, v, q[i] * s), G.c), r: 0.118 * s, n: f[2] }); } }
-    return { G: [G], M, dir: [0, 0.03, 1], tgt: [0, 0.22, 0], half: 1.36, ch: [0.98, Rc, 46, bail] };
+    const cam = worn ? { tgt: [0, bail + 0.045 * m + WORN.mid, 0], half: WORN.half, dist: 26 } : { tgt: [0, cy + (st.bot - ex) * s + 1.58, 0], half: 1.65, fade: 0.17 };
+    return { G: [G], M, dir: [0, 0.03, 1], ...cam, still: true, ch: [0.5, 1.75, m, bail], loop: LOOP };
   },
+  worn: (st, sty) => LAYOUT.neck(st, sty, true),
   ear(st, sty) {
     const M = [], G = [], cy = -0.62, ex = sty === 1 ? 0.2 : 0.1, s = Math.min(1.12 / (st.top - st.bot + 2 * ex), 0.47 / (st.w + ex)), up = cy + (st.top + ex) * s, stud = up + 0.2;
     for (const side of [-1, 1]) { const f = face(side * 16 - 4, 5), x = side * 0.56; G.push({ c: [x, cy, 0], s, f }); M.push({ c: add([x, stud, 0], f[2], 0.015), r: 0.092, n: f[2], f }); }
@@ -51,11 +54,12 @@ const LAYOUT = {
   },
 };
 export function start(kind, id, W, fit = null) {
-  const st = stoneOf(id), g = GEM_LOOK[id], sty = st.cab || ['jet', 'tumble', 'milk'].includes(g.mode) ? 1 : kind === 'neck' && SMOOTH.includes(g.cut) ? 2 : 0;
-  const L = LAYOUT[kind](st, sty), dist = 9, p = prog(kind);
+  const st = stoneOf(id), g = GEM_LOOK[id], sty = st.cab || ['jet', 'tumble', 'milk'].includes(g.mode) ? 1 : ['neck', 'worn'].includes(kind) && SMOOTH.includes(g.cut) ? 2 : 0;
+  const L = LAYOUT[kind](st, sty), dist = L.dist || 9, p = prog(kind);
   if (!fit) {
-    // 小さく描いて、全体がちょうど収まるようにカメラを合わせる。もう 1 度小さく描いて、金属が写るマスだけを本番で描く
-    let q = start(kind, id, 96, { tgt: L.tgt, half: 1.9 }); q.add(2); fit = q.box();
+    // 小さく描いて、全体がちょうど収まるようにカメラを合わせる（still は、決めた枠のまま）。もう 1 度小さく描いて、金属が写るマスだけを本番で描く
+    let q;
+    if (L.still) fit = { tgt: L.tgt, half: L.half }; else { q = start(kind, id, 96, { tgt: L.tgt, half: 1.9 }); q.add(2); fit = q.box(); }
     q = start(kind, id, CELLS, fit); q.add(4); fit.cells = q.cells();
   }
   const dir = norm(L.dir), cam = add(fit.tgt, dir, dist), fov = fit.half / dist;
@@ -76,6 +80,7 @@ export function start(kind, id, W, fit = null) {
   gl.uniformMatrix3fv(U('uGR'), false, new Float32Array(L.G.flatMap((x) => [0, 1, 2].flatMap((c) => x.f.map((v) => v[c])))));
   gl.uniform1i(U('uNM'), L.M.length); if (L.M.length) { gl.uniform4fv(U('uM'), new Float32Array(L.M.flatMap((m) => [...m.c, m.r]))); gl.uniform3fv(U('uMn'), new Float32Array(L.M.flatMap((m) => m.n))); }
   if (L.ch) gl.uniform4fv(U('uCh'), L.ch);
+  if (L.loop) { const l = L.loop, t = (l.tex ||= outlineTex(l, 320, l.ox, l.oy)); A.push(tex(4, gl.RGBA16F, gl.RGBA, gl.FLOAT, t.N, t.N, t.a, gl.LINEAR)); gl.uniform1i(U('uLoop'), 4); gl.uniform3f(U('uLp'), l.ox, l.oy, l.per); }
   const gem = gemLayer(id, st, L, cam, fov, W);
   gl.uniform3fv(U('uGemC'), gem.color);
   // 描く四角（マス）。省くと全面
@@ -102,7 +107,7 @@ export function start(kind, id, W, fit = null) {
     finish() {
       const [a, b] = [0, 1].map((k) => { const d = new Float32Array(W * W * 4); gl.readBuffer(gl.COLOR_ATTACHMENT0 + k); gl.readPixels(0, 0, W, W, gl.RGBA, gl.FLOAT, d); return d; });
       free();
-      return { gold: compose(a, a, b, n, W, gem.c), silver: compose(b, a, b, n, W, gem.c) };
+      return { gold: compose(a, a, b, n, W, gem.c, L.fade), silver: compose(b, a, b, n, W, gem.c, L.fade) };
     },
   };
 }
@@ -132,7 +137,8 @@ function gemLayer(id, st, L, cam, fov, W) {
   }
   return { c, color: main };
 }
-function compose(rgb, a, b, n, W, gem) {
+// fade：上の端を、この高さの割合で薄くして消す
+function compose(rgb, a, b, n, W, gem, fade) {
   // rgb は金か銀の色の和。a.w は金属に当たった数、b.w はそのうち石より手前の数
   const layer = (front) => {
     const c = document.createElement('canvas'); c.width = c.height = W; const x = c.getContext('2d'), im = x.createImageData(W, W);
@@ -148,5 +154,6 @@ function compose(rgb, a, b, n, W, gem) {
   const g = document.createElement('canvas'); g.width = g.height = W; const y = g.getContext('2d');
   y.filter = `blur(${(W * 0.008).toFixed(1)}px) brightness(0)`; y.globalAlpha = 0.55; y.drawImage(front, 0, W * 0.006); y.filter = 'none'; y.globalAlpha = 1; y.globalCompositeOperation = 'destination-in'; y.drawImage(gem, 0, 0);
   x.drawImage(gem, 0, 0); x.drawImage(g, 0, 0); x.drawImage(front, 0, 0);
+  if (fade) { const t = x.createLinearGradient(0, 0, 0, W * fade); t.addColorStop(0, '#000'); t.addColorStop(1, 'transparent'); x.globalCompositeOperation = 'destination-out'; x.fillStyle = t; x.fillRect(0, 0, W, W * fade); }
   return back;
 }
