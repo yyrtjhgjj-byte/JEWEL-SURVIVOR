@@ -29,10 +29,11 @@ const KIT = {
     await document.fonts.load("700 20px 'Space Grotesk'");
   },
   async gear() {
-    const { start } = await import('./gear/bake.js'), { HALL, hallFrag, spots } = await import('./gear/hall.js'), { CASE, caseFrag } = await import('./gear/case.js');
-    const { OBJS } = await import('./loot/shader.js'), L = await import('./loot/bake.js'), { GEMS } = await import('../js/data.js');
-    // 石のない絵：入口の画面の広間と、鑑定のケース（閉じた・開いた）
-    Object.assign(OBJS, { hall: { ...HALL, frag: hallFrag }, case_0: { ...CASE, frag: caseFrag(false) }, case_1: { ...CASE, frag: caseFrag(true) } });
+    const { start } = await import('./gear/bake.js'), { HALL, hallFrag, spots } = await import('./gear/hall.js'), { CASE, caseFrag } = await import('./gear/case.js'), { fineMap } = await import('./gear/fine.js');
+    const { OBJS } = await import('./loot/shader.js'), { TEX } = await import('./loot/tex.js'), L = await import('./loot/bake.js'), { GEMS } = await import('../js/data.js');
+    // 石のない絵：入口の画面の広間と、鑑定のケース（閉じた・開いた。fine は竜の撃破ボーナスの分）
+    TEX.fine = fineMap;
+    Object.assign(OBJS, { hall: { ...HALL, frag: hallFrag }, case_0: { ...CASE, frag: caseFrag(false) }, case_1: { ...CASE, frag: caseFrag(true) }, fine_0: { ...CASE, tex: 'fine', frag: caseFrag(false, true) }, fine_1: { ...CASE, tex: 'fine', frag: caseFrag(true, true) } });
     let cur;
     const more = [];
     Object.assign(window, {

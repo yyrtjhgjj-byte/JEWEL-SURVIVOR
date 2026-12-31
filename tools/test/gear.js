@@ -223,6 +223,10 @@ const BASE = here(), DIR = process.argv[2], T = tally(), ok = (name, v, note) =>
     await p.waitForTimeout(900);
     await shot(p, 'winrev');
     ok('討伐ボーナスの表示と、全部手に入ること', await p.evaluate(() => /\+6/.test(document.querySelector('.gw-rt em').textContent) && window.__save.gear.list.length === 10));
+    ok('ボーナスの分だけ、飾り金具のケース', await p.evaluate(() => {
+      const L = window.__save.gear.list, top = L.slice().sort((a, b) => a.r - b.r), bonus = L.slice(-6), C = [...document.querySelectorAll('.gw-card')];
+      return C.length === 10 && C.every((c, i) => { const name = bonus.includes(top[i]) ? 'fine' : 'case', m = [...c.querySelectorAll('.cs')]; return m.every((x, n) => x.src.includes(`/${name}_${n}.webp`) && x.complete && x.naturalWidth === 400); });
+    }));
     // タブの解放の演出は run() で見るので、ここでは出さない
     await p.evaluate(async () => { window.__save.unlockQ = []; (await import('/js/save.js')).persist(); });
     await p.goto(BASE + '/');

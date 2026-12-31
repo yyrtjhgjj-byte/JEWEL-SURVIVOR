@@ -76,4 +76,5 @@
 ## 戦利品とアクセサリー（`tools/loot/`・`tools/gear/`）
 
 - 形（距離の関数）と材質を書いて光線追跡する。金属は、明るい幕を強くすると白っぽく平板になるので、暗い帯を残す。
+- 鑑定のケースは `tools/gear/case.js`。竜の撃破ボーナスの分は、同じ箱に飾りだけを足す（浮き彫りの地図は `fine.js`。`node tools/bake.js gear fine`）。
 - アクセサリーは、石を宝石のアイコンと同じ計算で、金属だけを `tools/gear/shader.js` で描いて重ねる。宝石を足したら `bake.js gear all <id>` と `seat`（入口の画面で台に載せる値）。
