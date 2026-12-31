@@ -1,11 +1,12 @@
-// アクセサリー（指輪・首飾り・耳飾り）の画面：3 つの枠と真ん中の泉（入口）、一覧（着替え・泉に投げる）、鑑定。中身の計算は gear-core.js
-import { GEAR_SLOTS, GEAR_SLOT_NAME, GEAR_FX, GEAR_MAX, RESONANCE, gearLevel, gearOdds, gearTotal, wornOf, trimGear, fiveDone, wellGain, gearVal, gearSorter, gearMatch, filterCount, viewDefault, SET_MAX, setIds, sameOn } from './gear-core.js';
+// アクセサリー（指輪・首飾り・耳飾り）の画面：3 つの枠と真ん中の泉（入口）、一覧（着替え・泉に投げる）、祈願（ガチャ）、鑑定。中身の計算は gear-core.js
+import { GEAR_SLOTS, GEAR_SLOT_NAME, GEAR_FX, GEAR_MAX, RESONANCE, gearLevel, gearOdds, gearTotal, wornOf, trimGear, fiveDone, wellGain, gearVal, gearSorter, gearMatch, filterCount, viewDefault, SET_MAX, setIds, sameOn, WISH, wishOdds, wishRoll } from './gear-core.js';
 import { GEMS } from './data.js';
 import { save, persist } from './save.js';
-import { fmt, setHTML, imgUrl } from './util.js';
+import { gateOpen } from './stages.js';
+import { fmt, setHTML, imgUrl, manOku } from './util.js';
 import { gemIcon } from './render.js';
 import { audio } from './audio.js';
-import { getApp, show, el, $, topbar, openSheet, haptic, wait, showTitle } from './ui.js';
+import { getApp, show, el, $, topbar, coinPill, openSheet, haptic, wait, showTitle } from './ui.js';
 import { pageTip } from './tips.js';
 
 // セーブ：n 次の番号（手に入れた数）、top 手に入れた最高のレア度、tossed 泉に投げた・落ちた数、list 持ち物、on 着けているもの（部位 → 番号）、well 泉の恵み、auto 自動で泉へ落とすレア度の上限、five 部位ごとの★5 の入手数、sets マイセット、seen 部位ごとに見た最後の番号（NEW の印）、v 一覧の並べ替えと絞り込み
@@ -152,7 +153,7 @@ function nameSheet(at, done) {
   });
 }
 
-// 入口：3 つの枠と真ん中の泉だけ（ユーザーの指定）。右上にマイセット。枠を押すと着けるものの一覧へ、泉を押すと捨てるものの一覧へ移る。
+// 入口：3 つの枠と真ん中の泉だけ（ユーザーの指定）。左上に祈願、右上にマイセット。枠を押すと着けるものの一覧へ、泉を押すと捨てるものの一覧へ移る。
 // toss は、一覧で選んだ、これから泉に落ちるもの
 export function showGear(toss = null) {
   const g = gearState();
@@ -164,38 +165,26 @@ export function showGear(toss = null) {
         ${GEAR_SLOTS.map((s) => `<button class="gw-slot ${s}" data-slot="${s}"></button>`).join('')}
         <div class="gw-mid"><span class="gw-bless" id="gwbless"></span><button class="chip" id="gwsum">ボーナス ›</button></div>
       </div>
-      <button class="chip gw-sets" id="gwsets">マイセット ›</button>
+      ${gateOpen(save, 'wish') ? '<button class="chip gw-wish" id="gwwish">祈願 ›</button>' : ''}<button class="chip gw-sets" id="gwsets">マイセット ›</button>
       <div class="gw-fx" id="gwfx"></div>
     </div>
   </div>`);
   show(node);
   $('#back', node).onclick = () => { audio.tap(); showTitle(); };
-  $('#gwn', node).innerHTML = `<b>${g.list.length}</b> / ${GEAR_MAX}`;
   // swap：マイセットで着替えたとき、品物が台に載る動きを付ける
   const seatAll = (swap) => { for (const s of GEAR_SLOTS) {
     const it = byId(g.on[s]), b = $(`.gw-slot.${s}`, node);
     b.className = `gw-slot ${s} ${it ? `r${it.r}` : 'none'} ${swap ? 'swap' : ''}`;
     b.innerHTML = `${it ? `<i class="ray"></i>${seated(it)}` : ''}<span class="pl">${it ? stars(it.r) : GEAR_SLOT_NAME[s]}</span>${gearFresh(s) ? '<b class="mn-badge">NEW</b>' : ''}`;
   } };
-  seatAll();
-  $('#gwbless', node).innerHTML = `泉の恵み<b>×${blessing().toFixed(3)}</b>`;
-  // 弧を描いて飛び、水に落ちると輪が広がる
+  const fill = () => { $('#gwn', node).innerHTML = `<b>${g.list.length}</b> / ${GEAR_MAX}`; $('#gwbless', node).innerHTML = `泉の恵み<b>×${blessing().toFixed(3)}</b>`; seatAll(); };
+  fill();
   const throwIn = async (items) => {
     await new Promise((r) => requestAnimationFrame(() => r()));
-    const W = $('#gwpool', node).getBoundingClientRect(), S = $('#gwstage', node).getBoundingClientRect(), fx = $('#gwfx', node), one = items.length === 1;
+    const one = items.length === 1;
     await Promise.all(items.slice(0, 16).map(async (it, k) => {
       await wait((one ? 120 : 200) + k * 55);
-      if (!node.isConnected) return;
-      const side = k % 2 ? 1 : -1, a = Math.random() * 6.28, d = 0.12 + 0.2 * Math.random();
-      const tx = W.left - S.left + W.width * (0.5 + d * Math.cos(a)), ty = W.top - S.top + W.height * (0.55 + 0.18 * Math.sin(a));
-      const x0 = S.width * (0.5 + (one ? 0 : side * 0.42)), y0 = S.height * 1.1;
-      const im = el(`<img class="gw-fly" src="${gearImg(it)}" alt="">`);
-      fx.appendChild(im);
-      const N = 14, up = 70 + 40 * Math.random(), K = Array.from({ length: N + 1 }, (_, i) => { const t = i / N; return { transform: `translate(${(x0 + (tx - x0) * t).toFixed(1)}px, ${(y0 + (ty - y0) * t - up * 4 * t * (1 - t)).toFixed(1)}px) translate(-50%, -50%) rotate(${(t * 300 * side).toFixed(0)}deg) scale(${(1 - 0.45 * t).toFixed(2)})`, opacity: 1 }; });
-      await im.animate([...K, { transform: `${K[N].transform} scale(0.6)`, opacity: 0 }], { duration: 620, easing: 'linear' }).finished.catch(() => {});
-      im.remove();
-      if (k < 6) audio.splash();
-      ripple(fx, tx, ty, it.r);
+      if (node.isConnected) await fling(node, el(`<img class="gw-fly" src="${gearImg(it)}" alt="">`), one ? 0 : k % 2 ? 1 : -1, it.r, k < 6);
     }));
     haptic();
     const b = $('#gwbless', node);
@@ -207,10 +196,62 @@ export function showGear(toss = null) {
     if (t.dataset.slot) { audio.tap(); showGearList(t.dataset.slot); }
     else if (t.id === 'gwpool') { audio.tap(); showGearList(''); }
     else if (t.id === 'gwsum') { audio.tap(); sumSheet(); } else if (t.id === 'gwsets') { audio.tap(); setSheet(() => seatAll(true)); }
+    else if (t.id === 'gwwish') { audio.tap(); wishSheet(node, fill); }
   });
   if (toss && toss.length) throwIn(toss);
   pageTip(node, 'gear');
   return node;
+}
+
+// im を、下から弧を描いて泉へ飛ばす。水に落ちると、レア度 r の色の輪が広がる。side は左右どちらから（0 は真ん中）、coin はコインの回り方
+async function fling(node, im, side, r, loud, coin = false) {
+  const W = $('#gwpool', node).getBoundingClientRect(), S = $('#gwstage', node).getBoundingClientRect(), fx = $('#gwfx', node);
+  const a = Math.random() * 6.28, d = 0.12 + 0.2 * Math.random(), x0 = S.width * (0.5 + side * 0.42), y0 = S.height * 1.1;
+  const tx = W.left - S.left + W.width * (0.5 + d * Math.cos(a)), ty = W.top - S.top + W.height * (0.55 + 0.18 * Math.sin(a));
+  const N = 14, up = 70 + 40 * Math.random(), turn = (t) => (coin ? `rotate(${(side * 24).toFixed(0)}deg) rotateY(${(t * 900).toFixed(0)}deg)` : `rotate(${(t * 300 * (side || -1)).toFixed(0)}deg)`);
+  const K = Array.from({ length: N + 1 }, (_, i) => { const t = i / N; return { transform: `translate(${(x0 + (tx - x0) * t).toFixed(1)}px, ${(y0 + (ty - y0) * t - up * 4 * t * (1 - t)).toFixed(1)}px) translate(-50%, -50%) ${turn(t)} scale(${(1 - 0.45 * t).toFixed(2)})`, opacity: 1 }; });
+  fx.appendChild(im);
+  await im.animate([...K, { transform: `${K[N].transform} scale(0.6)`, opacity: 0 }], { duration: 620, easing: 'linear' }).finished.catch(() => {});
+  im.remove();
+  if (!node.isConnected) return;
+  if (loud) audio.splash();
+  ripple(fx, tx, ty, r);
+}
+
+// ---------------------------------------------------------------- 祈願
+// 泉にコインを投げると、アクセサリーが浮かんでくるガチャ（ユーザーの希望：コインの使い道）。開くまでは、ボタンも名前も出さない（stages.js の GATES の wish）。
+// 払ったところで中身を決めて持ち物に入れ、絵はあとから見せる（途中で落ちても、払っただけにならない）。done は、入口の数と台座の書き直し
+function wishSheet(node, done) {
+  const g = gearState(), cap = g.six ? 6 : 5;
+  openSheet(`<div class="sht-head gw-wh"><div class="sht-name">祈願</div>${coinPill()}</div>
+    <div class="sht-body"><div class="mine-rows">${WISH.pulls.map((b, i) => `<button class="mrow" data-n="${i}" ${save.coins < b.cost ? 'disabled' : ''}><b>×${b.n}</b><span>${b.sure && b.sure <= cap ? `★${b.sure}${b.sure < cap ? ' 以上' : ''}が 1 個確定` : ''}</span><em><div><i class="coin-ico"></i>${manOku(b.cost)}</div>${b.n > 1 ? `<small>${Math.round((1 - b.cost / (WISH.pulls[0].cost * b.n)) * 100)}% OFF</small>` : ''}</em></button>`).join('')}</div>
+      <div class="gw-odds">${wishOdds(g.well, cap).map((p, i) => (p ? `<span class="r${i + 1}">★${i + 1}<b>${(p * 100).toFixed(1)}%</b></span>` : '')).reverse().join('')}</div></div>
+    <div class="sht-acts"><button class="btn" data-close>閉じる</button></div>`, (sh, close) => {
+    sh.addEventListener('click', async (e) => {
+      const t = e.target.closest('[data-n]'), b = t && WISH.pulls[+t.dataset.n];
+      if (!b || save.coins < b.cost) return;
+      save.coins -= b.cost;
+      const items = wishRoll(Object.keys(GEMS), b, g.well, cap), got = addGear(items);
+      audio.select(); haptic(); close();
+      await offer(node, b.n, Math.max(...items.map((x) => x.r)));
+      revealGear({ items, ...got }, () => { metaAch(); done(); wishSheet(node, done); });
+    });
+  });
+}
+// コインが次々に泉へ落ちると、水が、いちばん高いレア度 r の色に光って、光の柱が立つ。押すと飛ばす
+async function offer(node, n, r) {
+  const fx = $('#gwfx', node), W = $('#gwpool', node).getBoundingClientRect(), S = $('#gwstage', node).getBoundingClientRect(), many = Math.min(n, 30), gap = many > 10 ? 26 : 60;
+  // 終わるまで、下の画面を押せないようにする
+  const cover = el('<div class="screen gw-offer"></div>'), light = el(`<div class="gw-light r${r}" style="left:${(W.left - S.left + W.width / 2).toFixed(1)}px;top:${(W.top - S.top + W.height * 0.55).toFixed(1)}px;--w:${W.width.toFixed(0)}px;--h:${(W.top - S.top + W.height * 0.55).toFixed(0)}px"><i class="wt"></i><i class="pl"></i></div>`);
+  let skip = false;
+  const T = async (ms) => { const t0 = performance.now(); while (!skip && performance.now() - t0 < ms) await wait(16); };
+  $('#screens').appendChild(cover);
+  cover.addEventListener('click', () => { skip = true; });
+  await T(160);
+  for (let k = 0; k < many && !skip; k++) { fling(node, el('<i class="gw-coin"></i>'), n === 1 ? 0 : (k % 2 ? 1 : -1) * (0.25 + 0.75 * Math.random()), 5, k % 3 === 0 && k < 18, true); await T(gap); }
+  await T(520);
+  if (!skip) { fx.appendChild(light); audio.capsule(r - 2); haptic(); await T(r >= 5 ? 1300 : 900); }
+  cover.remove(); light.remove();
 }
 
 // ---------------------------------------------------------------- 一覧（着替えと、泉に投げるもの選び）

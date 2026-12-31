@@ -196,7 +196,7 @@ const hooks = {
   banner: (t, k, s, sec) => UI.banner(t, k, s, sec),
   bossBar: (e) => UI.bossBar(e),
   duel: (k) => UI.duelHud(k),
-  lootLines: (g, items) => UI.lootLines(g, items),
+  lootLines: (g, items, up) => UI.lootLines(g, items, up),
   skipPop: (n) => UI.skipPop(n),
   fever: (on, quiet) => UI.feverUI(on, quiet),
   coinPop: () => UI.coinPop(),
@@ -404,7 +404,7 @@ function settleRun(res, cleared) {
   // このクリアで開いた画面の名前（リザルトに出す）
   noteOpened(save);
   const opened = shut.filter((id) => gateOpen(save, id)).map((id) => GATE_NAME[id]).join('・');
-  if (!DEBUG.bot) { queueUnlocks(showable(save).filter((id) => !had.includes(id))); noteSix(); }
+  if (!DEBUG.bot) { queueUnlocks(showable(save).filter((id) => !had.includes(id))); noteLate(); }
   const rankUp = DEBUG.bot ? null : addRankExp(runExp(res, cleared)); // ユーザーランクの経験値
   const newAch = checkAchievements(res.bossOnly ? null : res, false);
   persist();
@@ -504,12 +504,12 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'Escape' || e.code === 'KeyP') document.getElementById('pausebtn').click();
 });
 
-// ★6 の解放の演出は、条件を満たしたあとに 1 回だけ（満たしているのにまだ見せていないセーブには、起動のときに見せる）
-function noteSix() {
-  if (save.seen.six || !showable(save).includes('gear6')) return false;
-  save.seen.six = true;
-  if (!save.seen.gear6 && !save.gear.six) queueUnlocks(['gear6']);
-  return true;
+// ★6 の解放と祈願の演出は、条件を満たしたあとに 1 回だけ（満たしているのにまだ見せていないセーブには、起動のときに見せる）
+function noteLate() {
+  const has = showable(save), six = !save.seen.six && has.includes('gear6'), wish = !save.seen.wish && has.includes('wish');
+  if (six) { save.seen.six = true; if (!save.seen.gear6 && !save.gear.six) queueUnlocks(['gear6']); }
+  if (wish) { save.seen.wish = true; queueUnlocks(['wish']); }
+  return six || wish;
 }
 // 旧バージョンのセーブの移行。起動時と、バックアップの読み込み時に行う。工房の返金額（上位工房の入れ替えの分）を返す
 function migrateSave() {
@@ -689,7 +689,7 @@ function migrateSave() {
   // 宝石を持っているジュエルは使えるようにする（研磨で解放できるようになる前に手に入れた分）
   if (CHAR_IDS.filter((id) => save.jewels[id] && save.jewels[id].n && openByGem(id)).length) persist();
   if (noteOpened(save).length) persist();
-  if (!DEBUG.autostart && noteSix()) persist();
+  if (!DEBUG.autostart && noteLate()) persist();
   return refunds;
 }
 checkPast(); // 転生・合流の途中で落ちていたら続きをする

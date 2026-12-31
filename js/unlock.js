@@ -7,6 +7,7 @@ import { STAGES, GATE_NAME, UNLOCK_SHOW, showable } from './stages.js';
 import { CHAOS } from './game.js';
 import { el, $, haptic, showTitle, showShop, showStageSelect } from './ui.js';
 import { showHub, NAV } from './menu.js';
+import { showGear } from './gear.js';
 
 // cat：差し色にするカテゴリ（menu.js の NAV）／ at：その場所を開く ／ f：できること（ハブのカードは、カードの文を使う）／ stay：開く先がない（その画面で切り替えるだけ）
 // el：その場所を開いたあとの、目当ての要素 ／ with：同じ画面で隣り合っていて、一緒に見せるものの印
@@ -43,6 +44,7 @@ const PLACES = {
   gear6: { cat: 'gear', name: '★6 アクセサリー', f: '上位工房に追加', el: (id) => $(`.lrow[data-id="${id}"]`), at: () => showShop(true) },
   biz: { cat: 'biz', f: '鉱山と店を広げて、留守の間も稼ぐ', el: () => $('#nav-biz'), at: () => showTitle() },
   gear: { cat: 'gear', name: 'アクセサリー', f: '指輪・首飾り・耳飾りを着けて強くなる', el: () => $('#nav-gear'), at: () => showTitle() },
+  wish: { cat: 'gear', name: '祈願', f: 'コインでアクセサリーを手に入れる', el: () => $('#gwwish'), at: () => showGear() },
 };
 const nameOf = (id) => PLACES[id].name || GATE_NAME[id];
 

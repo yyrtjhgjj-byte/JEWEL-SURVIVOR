@@ -72,7 +72,7 @@ module.exports = ({ page, say }) => {
       await p.waitForFunction(() => window.__save);
       return open();
     };
-    const all = await p.evaluate(async () => Object.keys((await import('/js/stages.js')).GATES).filter((id) => id !== 'beasts2').join(' '));
+    const all = await p.evaluate(async () => Object.keys((await import('/js/stages.js')).GATES).filter((id) => !['beasts2', 'wish'].includes(id)).join(' '));
     const vet = old({ stats: { ...base.stats, runs: 300 }, stages: done(22), upperShop: true, biz, coins: 5e6, slot: { pool: 765432100, spins: 90, jp: 2, free: 5, freeBet: 10000 } });
     const slot = () => p.evaluate(async () => { const s = (await import('/js/slot.js')).slotState(); return [s.pool, s.spins, s.jp, s.free].join(' '); });
     const is = (name, got, want) => say(got === want, `画面の解放：${name}`, got === want ? got || 'なし' : { 今: got, 正: want });

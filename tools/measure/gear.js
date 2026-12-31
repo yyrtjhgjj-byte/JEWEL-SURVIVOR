@@ -1,4 +1,4 @@
-// アクセサリーの出やすさと、集めたときの強さを数える（ブラウザ不要）
+// アクセサリーの出やすさ（宝箱・祈願）と、集めたときの強さを数える（ブラウザ不要）
 // 使い方：node tools/measure/gear.js [1 ランの箱の数（既定 7）]
 const fs = require('fs'), path = require('path');
 (async () => {
@@ -8,6 +8,7 @@ const fs = require('fs'), path = require('path');
   for (const h of [0, 10, 100, 1000, 3000, 10000, 99999]) { const p = G.gearOdds(G.gearLevel(h), G.gearCap(h, true)); console.log(`HEAT ${String(h).padStart(5)}　` + p.map((x, i) => `★${i + 1} ${pc(x)}`).join('　') + (p[4] ? `　★5 まで ${(1 / p[4] / PER).toFixed(1)} ラン・★6 まで ${Math.round(1 / p[5] / PER)} ラン` : '')); }
   const up = (l) => G.gearOdds(l)[4] / G.gearOdds(G.gearLevel(3000))[4];
   console.log('HEAT 3000 での★5 の出やすさ　幸運：' + [1.5, 2, 3, 5].map((l) => `+${(l - 1) * 100}% で ×${up(G.gearLevel(3000, l)).toFixed(2)}`).join('・') + '　泉：' + [1e2, 1e3, 1e4, 1e5, 1e6].map((w) => `${w.toLocaleString()} で ×${up(G.gearLevel(3000, 1, w)).toFixed(2)}`).join('・'));
+  for (const w of [1e3, 1e5]) console.log(`祈願（恵み ${w.toLocaleString()}）　` + G.wishOdds(w, 6).map((x, i) => (x ? `★${i + 1} ${pc(x)}` : '')).filter(Boolean).join('　') + '　★6 が 1 個出るまで：' + G.WISH.pulls.map((b) => { let n = 0; const T = Math.ceil(30000 / b.n); for (let t = 0; t < T; t++) n += G.wishRoll(gems, b, w, 6).filter((x) => x.r === 6).length; return `×${b.n} で ${Math.round((b.cost * T) / n / 1e8)} 億`; }).join('・'));
   // 集めた中から、火力がいちばん高くなる 3 つを選ぶ
   const fire = (t) => { const v = (k) => 1 + (t[k] || 0); return (v('might') * v('critDmg') * v('crit') * v('area') ** 0.5 * v('duration') ** 0.3) / Math.max(0.3, 1 - (t.cooldown || 0)); };
   for (const h of [0, 10, 100, 3000]) {

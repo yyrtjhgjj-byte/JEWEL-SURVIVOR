@@ -28,7 +28,7 @@ const SCREENS = [
 // 上の画面から開くもの・上の画面の違う様子
 const MORE = [
   ['home-alexandrite', home('alexandrite')], ['home-rhodochrosite', home('rhodochrosite')],
-  ['shop-sheet', then(js('ui', 'showShop', false), '.lrow')], ['ach-sheet', then(js('ui', 'showZukan', 'trophy'), '.arow')], ['gear-sheet', then(js('gear', 'showGear'), '#gwsum')], ['gear-help', js('ui', 'openHelp', 'accessory')],
+  ['shop-sheet', then(js('ui', 'showShop', false), '.lrow')], ['ach-sheet', then(js('ui', 'showZukan', 'trophy'), '.arow')], ['gear-sheet', then(js('gear', 'showGear'), '#gwsum')], ['gear-wish', then(js('gear', 'showGear'), '#gwwish')], ['gear-help', js('ui', 'openHelp', 'accessory')],
   ['auction-after', `(async()=>{(await import('/js/atelier-ui.js')).showAtelier('auction');for(let i=0;i<2;i++){await new Promise((r)=>setTimeout(r,300));document.querySelector('#auc-pass')?.click();}})()`],
   ['biz-find', then(BIZ, '.bx-pin:not(.vip)')], ['biz-vip', then(BIZ, '.bx-pin.vip')], ['biz-partner', then(then(BIZ, '.bx-tabs [data-tab="mines"]'), '.bx-fac')],
   ['stage-options', then(js('ui', 'showStageSelect'), '#stg-opt-btn')], ['stage-stg', then(`(async()=>{const s=window.__save;s.intended=s.intendedBoss=s.intendedStg=true;s.stages.patmos={cleared:true};s.selectedStage='patmos';s.intendedRec={patmos:{cleared:true,fast:420,boss:true,stg:true}};(await import('/js/ui.js')).showStageSelect();setTimeout(()=>{s.intended=s.intendedStg=false;},1500);})()`, '#stg-opt-btn')], ['stage-intended', then(`(async()=>{window.__save.intended=window.__save.intendedBoss=true;window.__save.intendedRec={wastes:{cleared:true,best:420,boss:true}};(await import('/js/ui.js')).showStageSelect();setTimeout(()=>{window.__save.intended=false;},1500);})()`, '#stg-opt-btn')],
