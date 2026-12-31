@@ -1,5 +1,5 @@
 // アクセサリーの出やすさ（宝箱・祈願）と、集めたときの強さを数える（ブラウザ不要）
-// 使い方：node tools/measure/gear.js [1 ランの箱の数（既定 7）]
+// 使い方：node tools/measure/gear.js [1 ランで開ける宝箱の数（既定 7。竜を倒した分は別に足す）]
 const fs = require('fs'), path = require('path');
 (async () => {
   const G = await import('data:text/javascript,' + encodeURIComponent(fs.readFileSync(path.join(__dirname, '../../js/gear-core.js'), 'utf8')));
@@ -17,8 +17,8 @@ const fs = require('fs'), path = require('path');
     for (let t = 0; t < T; t++) {
       const best = { ring: [], neck: [], ear: [] }, got = { ring: 0, neck: 0, ear: 0 }; let w = 0, done = 0, run = 0;
       marks.forEach((m, i) => {
-        for (; run < m; run++) for (let k = 0; k < PER; k++) {
-          const it = G.rollGear(gems, G.gearLevel(h, 1, w), G.gearCap(h, !!done)); w += G.wellGain([it]);
+        for (; run < m; run++) for (let k = 0; k < PER + G.winGear(h); k++) {
+          const it = G.bestGear(k < PER ? 1 : G.WIN_ROLLS, () => G.rollGear(gems, G.gearLevel(h, 1, w), G.gearCap(h, !!done))); w += G.wellGain([it]);
           if (it.r === 5) { got[it.s]++; if (!done && Math.min(got.ring, got.neck, got.ear) >= 10) done = run + 1; }
           const b = best[it.s]; b.push(it); b.sort((x, y) => fire(G.gearTotal([y])) - fire(G.gearTotal([x]))); b.length = Math.min(b.length, 6);
         }

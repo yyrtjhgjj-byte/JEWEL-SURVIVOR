@@ -225,7 +225,7 @@ module.exports = ({ page, say }) => {
     await p.context().close();
   };
 
-  // 赤い竜の偽の撃破：一度見たセーブでも、本物と同じだけ待たせる（曲も本物ならリザルトが出る時刻まで止めない）。BOSS モードはすぐ
+  // 赤い竜の偽の撃破：一度見たセーブでも、本物と同じだけ待たせる（曲も本物ならリザルトが出る時刻まで止めない）。飛び出すケースの数も本物と同じで、手には入らない。BOSS モードはすぐ
   const feint = async (rush) => {
     const p = await page(`?auto=ruby&god&norender&stage=patmos${rush ? '&rush=ruby' : '&intended&bossonly'}`, FREEZE);
     const r = await p.evaluate(async (rush) => {
@@ -235,9 +235,10 @@ module.exports = ({ page, say }) => {
       for (let i = 0; i < 60 * 90 && !g.feint; i++) { step(); const e = g.boss; if (i % 10 === 0 && e && !(e.invulnT > 0)) g.damage(e, e.maxHp * 0.3, { fixed: true }); }
       const F = g.feint, at = [];
       if (!F) return { 偽の撃破: false };
+      const { winGear } = await import('/js/gear-core.js'), box = rush || (g.hazards.s.cases.length === winGear(g.heat) && !g.gearGot.length);
       audio.stopBgm = function () { at.push(+F.t.toFixed(1)); return stop.call(this); };
       for (let i = 0; i < 60 * 40 && g.feint; i++) step();
-      return { 待ち: +F.t.toFixed(1), 曲が止まる: at[0], ok: rush ? F.t < 2 : F.t > CLEAR_WAIT + 2 && Math.abs(at[0] - CLEAR_WAIT) < 0.15 };
+      return { 待ち: +F.t.toFixed(1), 曲が止まる: at[0], ケースの数: box, ok: rush ? F.t < 2 : box && F.t > CLEAR_WAIT + 2 && Math.abs(at[0] - CLEAR_WAIT) < 0.15 };
     }, rush);
     say(r.ok, `赤い竜の偽の撃破${rush ? '（BOSS モード）' : ''}`, r);
     await p.context().close();

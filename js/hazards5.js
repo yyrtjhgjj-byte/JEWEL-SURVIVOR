@@ -2,7 +2,7 @@
 // nest（お通しの竜）：3 分のカウントダウン。瓦礫の上にとどまると金の宝箱が出て、開けると中身は運しだい、代わりに残り時間が飛ぶ。
 // 0 になると竜が来て、一対一になる（duel.js）
 import { TAU, rand, randi, pick, weightedPick, imgUrl } from './util.js';
-import { GEAR_COLORS, WIN_GEAR } from './gear-core.js';
+import { GEAR_COLORS, WIN_ROLLS, winGear } from './gear-core.js';
 import { spriteOf, bakedArt, softSprite, starSprite } from './render.js';
 import { audio } from './audio.js';
 import { paintGoldBox, paintTaru, inBeam, minions } from './gimmick-kit.js';
@@ -487,13 +487,13 @@ function rays(z) {
     for (let i = 0; i < 12; i++) { const a = (i / 12) * TAU, w = i % 2 ? 0.05 : 0.11; x.beginPath(); x.moveTo(0, 0); x.arc(0, 0, i % 2 ? 56 : 76, a - w, a + w); x.closePath(); x.fill(); }
   });
 }
-// アクセサリーのケース：箱を開けると飛び出して、自機へ飛んでくる。中身は見せず、合わせ目から漏れる光と★の数だけでレア度がわかる（鑑定はリザルト）
+// アクセサリーのケース：箱を開けると飛び出して、自機へ飛んでくる。中身は見せず、合わせ目から漏れる光と★の数だけでレア度がわかる（鑑定はリザルト）。at は★の数を出す所（[列, 行]。続けて届いても重ならないように）
 const CASE = { hop: 0.42, fly: 0.42, w: 46 };
 let casePic = null;
 function dropCase(h, b) {
   // 頭の上は中身のリールが出るので、左右の下へ交互に飛び出す
   const it = h.g.gainGear(), side = h.s.opens % 2 ? 1 : -1;
-  if (it) h.s.cases.push({ x0: b.x, y0: b.y - 14, x1: b.x + side * rand(66, 84), y1: b.y + rand(14, 30), x: b.x, y: b.y, t: -h.s.cases.length * 0.06, r: it.r });
+  if (it) h.s.cases.push({ x0: b.x, y0: b.y - 14, x1: b.x + side * rand(66, 84), y1: b.y + rand(14, 30), x: b.x, y: b.y, t: -h.s.cases.length * 0.06, r: it.r, at: [0, h.s.cases.length] });
 }
 function moveCases(h, dt) {
   const g = h.g, s = h.s, p = g.player;
@@ -508,7 +508,7 @@ function moveCases(h, dt) {
     if (q < 1) continue;
     c.gone = true;
     const col = GEAR_COLORS[c.r - 1];
-    g.fx.text(p.x, p.y + 44, '★'.repeat(c.r), { color: col, size: 15 + c.r, life: 1.1, vy: -14, pri: true });
+    g.fx.text(p.x + c.at[0] * 62, p.y + 44 + c.at[1] * 20, '★'.repeat(c.r), { color: col, size: 15 + c.r, life: 1.1, vy: -14, pri: true });
     g.fx.ring(p.x, p.y, 8, 40 + c.r * 16, 0.4, col, 3 + c.r * 0.5);
     if (c.r >= 4) g.fx.burst(p.x, p.y, col, 8 + c.r * 5, 260, 0.6, 10);
     if (c.r >= 5) audio.capsule(c.r - 2);
@@ -601,13 +601,14 @@ const NEST = {
     moveBoxes(h, dt);
     if (over) { s.boxes.length = s.cases.length = s.stars.length = 0; s.fly = null; }
   },
-  // 竜を倒した：体からケースが飛び出す
-  spoils(h, e) {
-    for (let i = 0; i < WIN_GEAR; i++) {
-      const it = h.g.gainGear(), a = Math.PI / 2 + (i - (WIN_GEAR - 1) / 2) * 0.9;
+  // 竜を倒した：体からケースが飛び出す。fake：赤い竜の偽の撃破（draco-feint.js）。同じ数だけ出すが、手に入らない
+  spoils(h, e, fake) {
+    const g = h.g, n = winGear(g.heat), gap = Math.min(0.9, 5.2 / n);
+    for (let i = 0; i < n; i++) {
+      const it = fake ? g.drawGear(WIN_ROLLS) : g.gainGear(WIN_ROLLS), a = Math.PI / 2 + (i - (n - 1) / 2) * gap;
       if (!it) return;
-      h.g.gearWin++;
-      h.s.cases.push({ x0: e.x, y0: e.y, x1: e.x + Math.cos(a) * 120, y1: e.y + Math.sin(a) * 96, x: e.x, y: e.y, t: -0.12 * i, r: it.r });
+      if (!fake) g.gearWin++;
+      h.s.cases.push({ x0: e.x, y0: e.y, x1: e.x + Math.cos(a) * 120, y1: e.y + Math.sin(a) * 96, x: e.x, y: e.y, t: -0.14 * i, r: it.r, at: n > 4 ? [i % 2 ? 1 : -1, i >> 1] : [0, i] });
     }
   },
   // 途中保存：開けた数・掘った瓦礫・まだ開けていない箱（戻ったら自機のそばに置く。竜が来たあとは、持っていかれたので残さない）・まだ決まっていない中身

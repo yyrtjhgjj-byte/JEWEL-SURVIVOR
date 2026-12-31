@@ -22,8 +22,8 @@ export function fmt(n) {
   return n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 }
 
-// 採掘の回数など、きりのよい大きな数：1000・1万・100万・1億。u：続ける言葉（数字で終わるときだけ、間を空ける）
-export const manOku = (n, u = '') => (n >= 1e8 ? `${n / 1e8}億${u}` : n >= 1e4 ? `${n / 1e4}万${u}` : `${n}${u && ` ${u}`}`);
+// 値段や採掘の回数など、きりのよい大きな数：300・2.7K・25.5K・1M・16.5B（万・億は、コインの 3 桁区切りと並べると読みにくい。ユーザーの指定）
+export const kmb = (n) => { const i = n < 1e3 ? 0 : Math.min(4, Math.floor(Math.log10(n) / 3 + 1e-9)); return `${+(n / 1000 ** i).toFixed(2)}${['', 'K', 'M', 'B', 'T'][i]}`; };
 // ダメージ数字は「ドパ」っぽく K / M / B / T 表記もする
 export function fmtShort(n) {
   n = Math.floor(n);
