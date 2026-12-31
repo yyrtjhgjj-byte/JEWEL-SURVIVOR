@@ -461,6 +461,8 @@ hide(WEAPONS, {
   evo: { mul: 1, name: 'マグヌム・オプス', desc: '3秒ごとに、進化したウェポンのどれかに変化する' },
 });
 export const WEAPON_MAX = 8;
+// クリティカルのダメージの倍率（critDmg はこれに掛かる）
+export const CRIT_MUL = 2.5;
 // 攻撃範囲の上限（キャラ・工房・チャーム・秘宝などの合計と、武器ごとのリミットブレイクを掛けた値）。超えた分は攻撃力に変える（game.js の computeStats）
 export const AREA_CAP = 2;
 // 弾が飛ぶ速さの上限（px/秒）。弾速はリミットブレイクでいくらでも重なるので、これが無いと 1〜2 コマで画面の外へ出て見えなくなる

@@ -1,6 +1,6 @@
 // ゲーム本体：出現・当たり判定・ダメージ・ボスの戦い・フィーバー・経験値・アイテム・BOSS モード・トレーニング・描画・途中保存（snapshot / restore）
 import {
-  GEMS, WEAPONS, WEAPON_IDS, WEAPON_MAX, PHILOS, AREA_CAP, SHOT_VMAX, shotFull, cdFull, areaEff, PASSIVES, PASSIVE_IDS, MAX_WEAPONS, MAX_CHARMS, BASE_STATS, CHARACTERS, ENEMIES, SHOP, UPPER_SHOP, LIMIT_BREAK,
+  GEMS, WEAPONS, WEAPON_IDS, WEAPON_MAX, PHILOS, AREA_CAP, CRIT_MUL, SHOT_VMAX, shotFull, cdFull, areaEff, PASSIVES, PASSIVE_IDS, MAX_WEAPONS, MAX_CHARMS, BASE_STATS, CHARACTERS, ENEMIES, SHOP, UPPER_SHOP, LIMIT_BREAK,
   charmLbMax, charmLbPer,
 } from './data.js';
 import { TAU, rand, randi, pick, chance, weightedPick, mix, ease } from './util.js';
@@ -13,7 +13,7 @@ import { Hazards } from './hazards.js';
 import { collectionStats, eliteDrop, bossDrop, upgradeTier, ROUGH } from './atelier.js';
 import { beastStats, hitCap } from './beasts.js';
 import { LEGEND_DMG, legendsDone } from './legends-data.js';
-import { rollGear, bestGear, gearLevel, gearCap, gearTotal, gearApply, wornOf } from './gear-core.js';
+import { rollGear, bestGear, gearLevel, gearCap, gearCaps, gearTotal, gearApply, wornOf } from './gear-core.js';
 import { ARTIFACT_BY_ID, ARTIFACT_MAX, unlockedArtifacts } from './artifacts.js';
 import { FX } from './fx.js';
 import { rankCoinMul } from './rank.js';
@@ -473,10 +473,9 @@ export class Game {
     gearApply(s, gear);
     recalcElements(this);
     // 上限を超えた分は攻撃力（ラン中の枠）に変える。攻撃範囲の上限（AREA_CAP）は、範囲のインフレと、描画が重くなって古い iPhone で落ちるのを防ぐため
-    let over = 0;
-    if (s.cooldown < 0.35) { over += 0.35 - s.cooldown; s.cooldown = 0.35; }
-    if (s.guard > 0.6) { over += s.guard - 0.6; s.guard = 0.6; }
-    if (s.crit > 1) { over += s.crit - 1; s.crit = 1; }
+    // capIn・areaIn は、上限を通す前の値（おまかせ編成が、着けたときの値を計算し直すのに使う）
+    s.capIn = { cooldown: s.cooldown, guard: s.guard, crit: s.crit };
+    const over = gearCaps(s);
     s.areaIn = s.area;
     s.overIn = over;
     s.mightIn = s.might;
@@ -1911,7 +1910,7 @@ export class Game {
     if (fixed) dmg = amount;
     // オブシディアンの攻撃はクリティカル率 -10%（一撃が重い代わり）
     const crit = !fixed && (o.forceCrit || (!o.dot && chance(this.stats.crit + ev.crit - (o.wid === 'obsidian' ? 0.1 : 0))));
-    if (crit) dmg *= 2.5 * (1 + (this.stats.critDmg || 0)); // クリティカルは 2.5 倍（critDmg で上乗せ）
+    if (crit) dmg *= CRIT_MUL * (1 + (this.stats.critDmg || 0));
     if (this.trainStat && !o.dot) { this.trainStat.hits++; if (crit) this.trainStat.crits++; }
     if (!fixed) dmg *= rand(0.92, 1.08);
     dmg = Math.max(1, Math.round(dmg));
@@ -2415,17 +2414,22 @@ export class Game {
     this.healedTotal += p.hp - before;
   }
 
+  // 攻撃 dmg を受けたときに減る HP（軽減と、1 発の上限を通したあと）。floor：溶岩などの床
+  cut(dmg, floor) {
+    const p = this.player, s = this.stats;
+    dmg = Math.max(1, Math.round((dmg - s.armor) * (1 - Math.min(0.6, s.guard || 0)) / (1 + s.ward) * earthGuard(this)));
+    // 百獣のエゾヒグマ：1 発の上限。床は 1 秒に 2 回ほど続くので、上限も 1/4。
+    // 賢者の石では、命を半分吸われる前の最大 HP で数える（吸われたあとの HP で数えると、倒れるまでの回数がほかの石と同じになり、半分にした意味がない）
+    // INTENDED では、どの 1 発も INTENDED_CAP まで
+    const cap = this.intended ? p.maxHp * INTENDED_CAP : (p.maxHp / (1 - this.hpEaten)) * hitCap(s.hitCap);
+    return Math.min(dmg, Math.max(1, Math.floor(cap * (floor ? 0.25 : 1))));
+  }
   hurtPlayer(dmg, o = {}) {
     const p = this.player;
     if ((p.iT > 0 && !o.ignoreIT) || p.reviveT > 0 || this.god || this.state !== 'play') return;
     if (this.won()) return; // 最終ボス撃破後、クリア画面までは被弾しない
     if (this.bot) { const k = o.src || 'other'; (this.dmgTaken = this.dmgTaken || {})[k] = (this.dmgTaken[k] || 0) + dmg; }
-    dmg = Math.max(1, Math.round((dmg - this.stats.armor) * (1 - Math.min(0.6, this.stats.guard || 0)) / (1 + this.stats.ward) * earthGuard(this)));
-    // 百獣のエゾヒグマ：1 発の上限。溶岩などの床は 1 秒に 2 回ほど続くので、上限も 1/4。
-    // 賢者の石では、命を半分吸われる前の最大 HP で数える（吸われたあとの HP で数えると、倒れるまでの回数がほかの石と同じになり、半分にした意味がない）
-    // INTENDED では、どの 1 発も INTENDED_CAP まで
-    const cap = this.intended ? p.maxHp * INTENDED_CAP : (p.maxHp / (1 - this.hpEaten)) * hitCap(this.stats.hitCap);
-    dmg = Math.min(dmg, Math.max(1, Math.floor(cap * (o.ignoreIT ? 0.25 : 1))));
+    dmg = this.cut(dmg, o.ignoreIT);
     p.hp -= dmg;
     this.hurt += dmg;
     if (!o.ignoreIT) p.iT = 0.45;
