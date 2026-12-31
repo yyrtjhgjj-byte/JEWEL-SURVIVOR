@@ -340,7 +340,7 @@ export class Game {
     this.evolvedCount = 0;
     this.bosses = 0;
     this.gearGot = []; // 手に入れたアクセサリー（リザルトで鑑定する）
-    this.gearWin = 0; // そのうち、竜を倒してもらった数
+    this.gearWin = 0; // そのうち、竜を倒してもらった数（いつも終わりの gearWin 個）
     this.miracles = 0;
     this.killsByType = {};
     this.timeScale = 1;
@@ -632,15 +632,10 @@ export class Game {
     this.viewR = Math.hypot(this.viewW, this.viewH) / 2;
   }
 
-  // アクセサリーを 1 つ引く（n 回引いて、いちばん良いもの）
-  drawGear(n = 1) {
-    const G = save.gear || {}, lv = gearLevel(this.heat, this.stats.luck, G.well || 0), cap = gearCap(this.heat, !!G.six), gems = Object.keys(GEMS);
-    return bestGear(n, () => rollGear(gems, lv, cap));
-  }
-  // 1 つ手に入れる（中身はここで決まり、リザルトまで見せない）。成績を残さないランでは何も出ない
-  gainGear(n) {
+  // アクセサリーを 1 つ手に入れる（n 回引いて、いちばん良いもの。中身はここで決まり、リザルトまで見せない）。成績を残さないランでは何も出ない
+  gainGear(n = 1) {
     if (this.free) return null;
-    const it = this.drawGear(n);
+    const G = save.gear || {}, lv = gearLevel(this.heat, this.stats.luck, G.well || 0), cap = gearCap(this.heat, !!G.six), gems = Object.keys(GEMS), it = bestGear(n, () => rollGear(gems, lv, cap));
     this.gearGot.push(it);
     return it;
   }
@@ -2589,7 +2584,7 @@ export class Game {
         break;
       case 'rough': {
         const R = ROUGH[pk.value];
-        if (!pk.fake) this.roughGot[pk.value]++;
+        this.roughGot[pk.value]++;
         audio.chestOpen();
         this.fx.burst(p.x, p.y, R.color, 14, 160, 0.6, 10);
         this.fx.text(p.x, p.y - 30, R.name + ' 入手', { size: 15, color: R.color, stroke: 'rgba(0,0,0,0.7)', life: 1.1 });
@@ -2947,7 +2942,7 @@ export class Game {
       weapons: this.weapons.map((w) => ({ id: w.id, level: w.level, evolved: w.evolved, lb: w.lb, lbN: w.lbN, ...(w.live ? { bag: stoneBag(w) } : {}) })),
       passives: this.passives.map((x) => ({ id: x.id, level: x.level, lbN: x.lbN })),
       arts: [...this.arts], revives: this.revives, revBuff: this.revBuff, rerolls: this.rerolls, skips: this.skips, banishes: this.banishes, banished: [...this.banished], spent: [...this.spent], autoPick: this.autoPick,
-      roughGot: { ...this.roughGot }, gearGot: this.gearGot.map((x) => ({ ...x })), healedTotal: this.healedTotal, moved: this.moved, charmed: this.charmed || 0, milestoneIdx: this.milestoneIdx,
+      roughGot: { ...this.roughGot }, gearGot: this.gearGot.map((x) => ({ ...x })), gearWin: this.gearWin, healedTotal: this.healedTotal, moved: this.moved, charmed: this.charmed || 0, milestoneIdx: this.milestoneIdx,
       hp: p.hp, modals: modals.map((m) => ({ type: m.type, big: !!m.big, ...(m.plus ? { plus: m.plus } : {}), ...(m.pick ? { pick: m.pick } : {}) })),
       nextEndlessBoss: this.nextEndlessBoss, nextEndlessEvent: this.nextEndlessEvent, lodestoneNext: this.lodestoneNext, hopeNext: this.hopeNext,
       endlessBoss: this.endlessBoss || null, cleared: this.cleared, hurt: this.hurt, rushKills: this.rushKills, rushNextT: this.rushNextT, rushFrom: this.rushFrom, rushDone: this.rushDone, rushSkip: this.rushSkip, rushSlow: this.rushSlow, finalT: this.finalT, finalPace: this.finalPace,
@@ -2956,7 +2951,7 @@ export class Game {
   }
   restore(s) {
     const S = ['level', 'xp', 'kills', 'coins', 'totalDmg', 'maxCombo', 'feverGauge', 'feverNeed', 'fevers', 'evolvedCount', 'bosses', 'miracles', 'revBuff', 'rerolls', 'skips', 'banishes',
-      'healedTotal', 'moved', 'charmed', 'milestoneIdx', 'nextEndlessBoss', 'nextEndlessEvent', 'lodestoneNext', 'hopeNext', 'endlessBoss', 'hurt', 'rushKills', 'rushNextT', 'rushFrom', 'rushDone', 'rushSkip', 'rushSlow', 'finalT', 'finalPace', 'autoPick'];
+      'healedTotal', 'moved', 'charmed', 'milestoneIdx', 'nextEndlessBoss', 'nextEndlessEvent', 'lodestoneNext', 'hopeNext', 'endlessBoss', 'hurt', 'rushKills', 'rushNextT', 'rushFrom', 'rushDone', 'rushSkip', 'rushSlow', 'finalT', 'finalPace', 'autoPick', 'gearWin'];
     this.weapons = [];
     for (const x of s.weapons) {
       const w = this.addWeapon(x.id);

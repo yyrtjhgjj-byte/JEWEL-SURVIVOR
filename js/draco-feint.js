@@ -3,7 +3,8 @@
 // 閃光・スロー・紙吹雪・コインと経験値・アクセサリーのケース・「BOSS DEFEATED」（game.js の bossDefeated と同じ関数）。ボスの曲は流れ続ける
 // → 本物ならリザルトが出る時刻（CLEAR_WAIT）に曲だけが止まり、文字が出たまま、何も起きない → 倒した所に火の粉が立ちはじめる → 文字が砕けて変身（draco-scene.js）。
 // 何回目でもだます ◆。BOSS モード・ENDLESS・自動プレイだけは、待たせずにすぐ砕ける（short）。
-// 偽物の間は g.feint があり、won() が真になる（時計が止まり、被弾せず、敵も出ない）。出した経験値・原石・ケースは飾りで、手に入らない（コインだけ本物）
+// 偽物の間は g.feint があり、won() が真になる（時計が止まり、被弾せず、敵も出ない）。
+// コイン・原石・アクセサリーは本物で、全部手に入る ◆。経験値だけは飾り（レベルアップの画面が出ると、そこで偽物とわかる）
 import { rand, pick } from './util.js';
 import { audio } from './audio.js';
 import { bossDrop, upgradeTier } from './atelier.js';
@@ -29,19 +30,20 @@ export function feint(g, e, next) {
   // 文字は時間で消えるので、消えない写しに替える
   const box = document.getElementById('banners'), word = box && box.lastElementChild ? box.lastElementChild.cloneNode(true) : null;
   if (word) box.lastElementChild.replaceWith(word);
-  const tier = upgradeTier(bossDrop(true, g.heat), g.stage.no, g.heat, g.stats.roughUp), had = g.pickups.length;
-  if (!g.rush) g.dropPickup('rough', x, y, tier);
-  for (const k of g.pickups.slice(had)) k.fake = true;
+  // もらえるのは 1 回だけ。この場面の途中で中断すると、再開は第 1 形態の終わりからで、もう一度ここを通る（gearWin は途中保存に残る）
+  if (!g.rush && !g.gearWin) {
+    g.dropPickup('rough', x, y, upgradeTier(bossDrop(true, g.heat), g.stage.no, g.heat, g.stats.roughUp));
+    g.hazards.gm.spoils(g.hazards, e);
+  }
   g.bossShower(e);
-  if (g.hazards.gm && g.hazards.gm.spoils && !g.rush) g.hazards.gm.spoils(g.hazards, e, true);
   if (short) audio.stopBgm();
   g.dropShots();
   e.y = y - AWAY;
 
-  // 飾りを片づけて、変身へ
+  // 拾い残しを入れて片づけ、変身へ
   const end = () => {
-    for (const k of g.pickups) if (k.kind === 'coin') g.coins += g.coinValue(k.value);
-    g.pickups = g.pickups.filter((k) => k.kind !== 'xp' && k.kind !== 'coin' && !k.fake);
+    for (const k of g.pickups) if (k.kind === 'coin') g.coins += g.coinValue(k.value); else if (k.kind === 'rough') g.roughGot[k.value]++;
+    g.pickups = g.pickups.filter((k) => !['xp', 'coin', 'rough'].includes(k.kind));
     if (g.hazards.s && g.hazards.s.cases) g.hazards.s.cases.length = 0;
     g.feint = null; g.slowT = 0; g.timeScale = 1; d.mini = 0; d.show = null;
     Object.assign(n, { mode: 'roam', lift: 0 }); e.x = x; e.y = y;

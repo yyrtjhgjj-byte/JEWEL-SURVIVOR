@@ -88,9 +88,10 @@ export function flowMapHTML() {
 // 絵や数値を使うので、初めて開いたときに作る。開くまで見せないもの（祈願・★6）の様子が変わったら作り直す
 let topics = null, made = '';
 export function helpTopics() {
-  const wish = gateOpen(save, 'wish'), six = !!(save.gear || {}).six;
-  if (topics && made === `${wish}${six}`) return topics;
-  made = `${wish}${six}`;
+  // twice：赤い竜を倒したか（偽の撃破の分ももらえることは、倒すまで書かない）
+  const wish = gateOpen(save, 'wish'), six = !!(save.gear || {}).six, twice = !!(save.stages.patmos || {}).cleared, key = `${wish}${six}${twice}`;
+  if (topics && made === key) return topics;
+  made = key;
   topics = {
     basics: {
       en: 'BASICS', jp: '基本', icon: () => gemIcon('ruby'),
@@ -383,7 +384,7 @@ export function helpTopics() {
       en: 'ACCESSORY', jp: 'アクセサリー', icon: () => imgUrl('img/gear/ring_diamond_gold.webp'),
       lead: '金の宝箱から手に入る指輪・首飾り・耳飾りを、1 つずつ着けて強くなります。',
       parts: [
-        { h: '手に入れ方', p: `第5章の金の宝箱を開けるたびに 1 個手に入ります。竜を倒すと、HEAT に応じて ${WIN_GEAR}〜${winGear(HEAT_MAX)} 個追加（HEAT の桁が 1 つ増えるごとに 1 個多い）。追加の分は、宝箱より良いものが出やすくなっています。倒せずに終わると（リタイアも含む）、そのランで手に入れた分の半分をランダムに失います。` },
+        { h: '手に入れ方', p: `第5章の金の宝箱を開けるたびに 1 個手に入ります。竜を倒すと、HEAT に応じて ${WIN_GEAR}〜${winGear(HEAT_MAX)} 個追加（HEAT の桁が 1 つ増えるごとに 1 個多い）。${twice ? 'STAGE 30 では、これを 2 回分もらえます。' : ''}追加の分は、宝箱より良いものが出やすくなっています。倒せずに終わると（リタイアも含む）、そのランで手に入れた分の半分をランダムに失います。` },
         { h: '効果', p: '同じ効果は 3 つの分を足して、ステータスに掛けます。使っているジュエルと同じ宝石なら、効果が少し増えます。金と銀は見た目だけの違いです。' },
         { h: 'レア度', p: `★が多いほど効果の数と値が大きくなります。HEAT が高いほど良いものが出やすくなります。出るレア度は HEAT で決まり、${GEAR_GATE.map(([h, r]) => `HEAT ${h}${h ? ' から' : ' '}は★${r}`).join('、')} までです。幸運のステータスと泉の恵みでも、良いものが出やすくなります。` },
         ...(wish ? [{ h: '祈願', p: `コインを泉に投げて、★${WISH.low} 以上のアクセサリーを手に入れます。まとめると安くなり、${WISH.pulls.filter((b) => b.sure && b.sure <= (six ? 6 : 5)).map((b) => `${kmb(b.n)} 回なら★${b.sure}${six && b.sure < 6 ? ' 以上' : ''}が ${b.k || 1} 個`).join('、')}確定します。出やすさは HEAT や幸運では変わらず、泉の恵みが多いほど、良いものが出やすくなります。` }] : []),

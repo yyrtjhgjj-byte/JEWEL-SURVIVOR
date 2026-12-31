@@ -225,20 +225,32 @@ module.exports = ({ page, say }) => {
     await p.context().close();
   };
 
-  // 赤い竜の偽の撃破：一度見たセーブでも、本物と同じだけ待たせる（曲も本物ならリザルトが出る時刻まで止めない）。飛び出すケースの数も本物と同じで、手には入らない。BOSS モードはすぐ
+  // 赤い竜の偽の撃破：一度見たセーブでも、本物と同じだけ待たせる（曲も、本物ならリザルトが出る時刻まで止めない）。原石とアクセサリーは本物の撃破と同じ数だけ手に入り、経験値は入らない。
+  // 途中で中断してもう一度ここを通っても、もらえるのは 1 回だけ。そのあと本当に倒すと、もう 1 回分。BOSS モードはすぐ変身して、何も出ない
   const feint = async (rush) => {
-    const p = await page(`?auto=ruby&god&norender&stage=patmos${rush ? '&rush=ruby' : '&intended&bossonly'}`, FREEZE);
+    const p = await page(`?auto=ruby&god&norender&stage=patmos${rush ? '&rush=ruby' : '&heat=1000'}`, FREEZE);
     const r = await p.evaluate(async (rush) => {
-      const g = window.__game, { audio } = await import('/js/audio.js'), { CLEAR_WAIT } = await import('/js/stages.js'), stop = audio.stopBgm;
-      window.__save.seen.dracoFeint = window.__save.seen.dracoScene = true;
-      const step = () => { g.modalQueue.length = 0; g.state = 'play'; g.weapons = []; g.update(1 / 60); };
-      for (let i = 0; i < 60 * 90 && !g.feint; i++) { step(); const e = g.boss; if (i % 10 === 0 && e && !(e.invulnT > 0)) g.damage(e, e.maxHp * 0.3, { fixed: true }); }
-      const F = g.feint, at = [];
-      if (!F) return { 偽の撃破: false };
-      const { winGear } = await import('/js/gear-core.js'), box = rush || (g.hazards.s.cases.length === winGear(g.heat) && !g.gearGot.length);
+      let g = window.__game;
+      const { audio } = await import('/js/audio.js'), { CLEAR_WAIT } = await import('/js/stages.js'), { winGear } = await import('/js/gear-core.js'), { getApp } = await import('/js/ui.js'), stop = audio.stopBgm, n = winGear(1000);
+      window.__save.seen.dracoFeint = window.__save.seen.dracoScene = window.__save.seen.nestTut = true;
+      const step = () => { g.modalQueue.length = g.pendingLevels = 0; g.state = 'play'; g.weapons = []; if (g.duel && g.duel.cine) g.duel.cine.tap = true; g.update(1 / 60); };
+      const until = (ok, sec) => { for (let i = 0; i < 60 * sec && !ok(); i++) { step(); const e = g.boss; if (i % 10 === 0 && e && !(e.invulnT > 0)) g.damage(e, e.maxHp * 0.3, { fixed: true }); } return !!ok(); };
+      const rough = () => Object.values(g.roughGot).reduce((a, b) => a + b, 0) + g.pickups.filter((k) => k.kind === 'rough').length, bag = () => [g.gearGot.length, g.gearWin, ((g.hazards.s || {}).cases || []).length].join();
+      if (!rush) { g.time = g.stageTime; g.startDuel(); }
+      if (!until(() => g.feint, 90)) return { 偽の撃破: false };
+      const F = g.feint, at = [], xp = [g.level, g.xp].join(), out = { もらう: bag() }, res = JSON.parse(JSON.stringify({ ...g.results(), resume: g.snapshot() }));
       audio.stopBgm = function () { at.push(+F.t.toFixed(1)); return stop.call(this); };
       for (let i = 0; i < 60 * 40 && g.feint; i++) step();
-      return { 待ち: +F.t.toFixed(1), 曲が止まる: at[0], ケースの数: box, ok: rush ? F.t < 2 : box && F.t > CLEAR_WAIT + 2 && Math.abs(at[0] - CLEAR_WAIT) < 0.15 };
+      audio.stopBgm = stop;
+      Object.assign(out, { 待ち: +F.t.toFixed(1), 曲が止まる: at[0], 原石: rough(), 経験値: [g.level, g.xp].join() === xp ? 0 : 1, 残った原石: g.pickups.filter((k) => k.kind === 'rough').length });
+      if (rush) return { ...out, ok: out.もらう === '0,0,0' && !out.原石 && F.t < 2 };
+      // だまされている途中で中断 → 再開 → もう一度だまされる → 本当に倒す
+      getApp().startGame(res.charId, { stageId: res.stageId, heat: res.heat, resume: res.resume });
+      g = window.__game;
+      const was = rough();
+      out.もう一度 = until(() => g.feint, 90) && `${bag()},${rough() - was}`;
+      out.倒した = until(() => g.cleared, 400) && bag();
+      return { ...out, ok: out.もらう === `${n},${n},${n}` && out.原石 === 1 && !out.残った原石 && !out.経験値 && F.t > CLEAR_WAIT + 2 && Math.abs(at[0] - CLEAR_WAIT) < 0.15 && out.もう一度 === `${n},${n},0,0` && out.倒した === `${2 * n},${2 * n},${n}` };
     }, rush);
     say(r.ok, `赤い竜の偽の撃破${rush ? '（BOSS モード）' : ''}`, r);
     await p.context().close();

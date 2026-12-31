@@ -603,13 +603,13 @@ const NEST = {
     moveBoxes(h, dt);
     if (over) { s.boxes.length = s.cases.length = s.stars.length = 0; s.fly = null; }
   },
-  // 竜を倒した：体からケースが飛び出す。fake：赤い竜の偽の撃破（draco-feint.js）。同じ数だけ出すが、手に入らない
-  spoils(h, e, fake) {
+  // 竜を倒した：体からケースが飛び出す（赤い竜は、偽の撃破 draco-feint.js でも）
+  spoils(h, e) {
     const g = h.g, n = winGear(g.heat), gap = Math.min(0.9, 5.2 / n);
     for (let i = 0; i < n; i++) {
-      const it = fake ? g.drawGear(WIN_ROLLS) : g.gainGear(WIN_ROLLS), a = Math.PI / 2 + (i - (n - 1) / 2) * gap;
+      const it = g.gainGear(WIN_ROLLS), a = Math.PI / 2 + (i - (n - 1) / 2) * gap;
       if (!it) return;
-      if (!fake) g.gearWin++;
+      g.gearWin++;
       h.s.cases.push({ x0: e.x, y0: e.y, x1: e.x + Math.cos(a) * 120, y1: e.y + Math.sin(a) * 96, x: e.x, y: e.y, t: -0.14 * i, r: it.r, fine: true, at: n > 4 ? [i % 2 ? 1 : -1, i >> 1] : [0, i] });
     }
   },
