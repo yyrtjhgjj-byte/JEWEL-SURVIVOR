@@ -19,6 +19,10 @@ const tone = (x) => { x = Math.max(0, x); const v = (x * (2.51 * x + 0.03)) / (x
 // 横 yaw・縦 pitch（度）に向けた石の座標（右・上・正面）
 const face = (yaw, pitch) => { const y = yaw * D2R, p = pitch * D2R, n = [Math.sin(y) * Math.cos(p), Math.sin(p), Math.cos(y) * Math.cos(p)], r = norm(cross([0, 1, 0], n)); return [r, cross(n, r), n]; };
 const SMOOTH = ['oval', 'cushion', 'brilliant', 'brilliantDeep'];
+// 段のカット：横を向くと、真ん中の線の片側から光が抜けて暗い板に見えるので、首飾りでは横に振らず、アイコンと同じだけ傾ける
+const STEPS = ['step', 'stepDeep', 'baguette'];
+// 指輪は斜めから見るので光が戻りにくい。アイコンの明るさだと暗く沈む石の明るさ
+const RING_EXP = { aquamarine: 0.8 };
 
 // 見る角度で光る石：指輪の傾きだと光が消えるので、照明だけを回す（[横, 縦, 石を台座の中で回す角度]。度）。首飾り・耳飾りは、アイコンと同じ当たり方にする
 const SHEEN = { labradorite: [22, -95, 0], moonstone: [20, -60, 0], obsidian: [42, 15, 180] };
@@ -40,7 +44,7 @@ const LAYOUT = {
   },
   // 首飾り：寄りの絵（一覧・鑑定）は、石を枠の下にそろえ、鎖が上へ抜けて消える。首に掛けた絵（worn。入口の胸像）は、鎖がどの宝石でも同じ場所に来る
   neck(st, sty, worn) {
-    const ex = sty === 2 ? 0.4 : sty === 1 ? 0.2 : 0.1, s = Math.min(1.62 / (st.top - st.bot + 2 * ex), 0.72 / (st.w + ex)), f = face(-13, 9), cy = -0.42;
+    const ex = sty === 2 ? 0.4 : sty === 1 ? 0.2 : 0.1, s = Math.min(1.62 / (st.top - st.bot + 2 * ex), 0.72 / (st.w + ex)), f = STEPS.includes(GEM_LOOK[st.id].cut) ? face(0, 12) : face(-13, 9), cy = -0.42;
     const m = 1.55, bail = cy + (st.top + ex) * s * 0.985 + 0.03 + 0.135 * m, M = [], G = { c: [0, cy, 0], s, f };
     if (sty === 2) { const N = Math.floor((st.per * 1.22) / 0.262 + 0.5); for (let k = 0; k < N; k++) { const e = st.at(k / N), q = [e.p[0] + e.n[0] * 0.235, e.p[1] + e.n[1] * 0.235, -0.1]; M.push({ c: f.reduce((a, v, i) => add(a, v, q[i] * s), G.c), r: 0.118 * s, n: f[2] }); } }
     const cam = worn ? { tgt: [0, bail + 0.045 * m + WORN.mid, 0], half: WORN.half, dist: 26 } : { tgt: [0, cy + (st.bot - ex) * s + 1.58, 0], half: 1.65, fade: 0.17 };
@@ -125,7 +129,7 @@ function gemLayer(id, st, L, cam, fov, W) {
     put.push({ gid, z, X, Y, half: px(s * SPAN), o: { mat, persp: s / Math.hypot(...d), ...k } });
   };
   const sh = SHEEN[id], ring = L.G.length === 1 && !L.ch;
-  for (const g of L.G) { one(id, g.c, g.s, g.f, st.spin + (sh ? sh[2] * D2R : 0), {}); if (sh) { const o = put[put.length - 1].o; o.light = ring ? turnLight(sh[0], sh[1]) : asIcon(o.mat); } }
+  for (const g of L.G) { one(id, g.c, g.s, g.f, st.spin + (sh ? sh[2] * D2R : 0), ring && RING_EXP[id] ? { exp: RING_EXP[id] } : {}); if (sh) { const o = put[put.length - 1].o; o.light = ring ? turnLight(sh[0], sh[1]) : asIcon(o.mat); } }
   for (const m of L.M) { const f2 = m.n, r = m.f ? m.f[0] : norm(Math.abs(f2[1]) > 0.9 || !m.f ? cross(Math.abs(f2[2]) < 0.9 ? [0, 0, -1] : [0, 1, 0], f2) : cross([0, 1, 0], f2)); one('diamond', m.c, m.r, m.f || [r, cross(f2, r), f2], 0, { exp: 1.7 }); }
   put.sort((a, b) => b.z - a.z);
   const main = [];

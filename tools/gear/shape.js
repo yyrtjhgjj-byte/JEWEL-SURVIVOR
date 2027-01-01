@@ -1,7 +1,6 @@
 // 装備品（指輪・首飾り・耳飾り）の絵：石の輪郭と、台座・小さなダイヤの置き場所。shader.js（金属の形）と同じ寸法を使う
-import { CUTS, GEM_LOOK } from '../../js/gem-gl.js';
+import { CUTS, GEM_LOOK, PORTRAIT } from '../../js/gem-gl.js';
 const D2R = Math.PI / 180, TAU = Math.PI * 2;
-const PORTRAIT = ['oval', 'step', 'baguette', 'cabOval'];
 export const sub = (a, b) => a.map((v, i) => v - b[i]), add = (a, b, k = 1) => a.map((v, i) => v + b[i] * k);
 export const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 export const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
@@ -56,7 +55,7 @@ export function stoneOf(id) {
 // 爪の向き（度）。角のある石は角に、しずく形・三角は先にも付ける
 function clawAngles(id) {
   const c = GEM_LOOK[id].cut;
-  if (c === 'step' || c === 'baguette' || c === 'asscher' || c === 'tablet') return 'corner';
+  if (c.startsWith('step') || c === 'baguette' || c === 'asscher' || c === 'tablet') return 'corner';
   if (c === 'pear') return [90, 205, 335, 20, 160];
   if (c === 'trillion') return [90, 210, 330];
   if (c === 'cushion') return [45, 135, 225, 315];
