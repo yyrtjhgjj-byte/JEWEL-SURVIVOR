@@ -129,9 +129,9 @@ module.exports = ({ page, say }) => {
     await p.context().close();
   };
 
-  // 透明な宝石のカット（伝説は実物の寸法を守り、賢者の石は八面体なので見ない）。面の数が図面どおりか（切れ端の面が残ると増える）と、底から光が抜ける広さ。
+  // 透明な宝石のカット（賢者の石は八面体なので見ない）。面の数が図面・資料どおりか（切れ端の面が残ると増える）と、底から光が抜ける広さ。
   // 底が浅いと、光が跳ね返らずに抜けて真ん中が真っ暗になる。アイコンと同じ向きから見た線を石に入れ、最初に当たる裏の面で抜ける割合を数える
-  const FACES = { brilliant: [33, 24], brilliantDeep: [33, 24], oval: [33, 24], cushion: [33, 24], pear: [33, 24], trillion: [25, 19], step: [25, 28], stepDeep: [25, 28], baguette: [13, 16] }, LEAK = 20;
+  const FACES = { brilliant: [33, 24], brilliantDeep: [33, 24], oval: [33, 24], cushion: [33, 24], pear: [33, 24], trillion: [25, 19], step: [25, 28], stepDeep: [25, 28], baguette: [13, 16], lgKoh: [33, 33], lgRegent: [33, 25], lgHope: [33, 27], lgCullinan: [37, 37], lgSunrise: [33, 41], lgPink: [41, 24] }, LEAK = 20;
   const cuts = async () => {
     const p = await page('');
     const r = await p.evaluate(async () => {
@@ -160,14 +160,14 @@ module.exports = ({ page, say }) => {
         return Math.round((lost / all) * 100);
       };
       for (const [id, g] of Object.entries(GEM_LOOK)) {
-        if (g.mode !== 'trace' || g.stand || id.startsWith('lg_')) continue;
+        if (g.mode !== 'trace' || g.stand) continue;
         const P = CUTS[g.cut](), on = P.filter((p) => area(P, p) > 1e-6);
         out[id] = { cut: g.cut, 表: on.filter((p) => p[2] > 1e-6).length, 裏: on.filter((p) => p[2] < -1e-6).length, 抜ける: leak(P, g.ior, g.spin0 ?? 90) };
       }
       return out;
     });
     const bad = Object.entries(r).filter(([, g]) => String([g.表, g.裏]) !== String(FACES[g.cut]) || g.抜ける > LEAK);
-    say(Object.keys(r).length > 10 && !bad.length, '宝石のカットの面の数と、底から抜ける光', bad.length ? Object.fromEntries(bad) : Object.entries(r).map(([id, g]) => `${id} ${g.抜ける}%`));
+    say(Object.keys(r).length > 20 && !bad.length, '宝石のカットの面の数と、底から抜ける光', bad.length ? Object.fromEntries(bad) : Object.entries(r).map(([id, g]) => `${id} ${g.抜ける}%`));
     await p.context().close();
   };
 
