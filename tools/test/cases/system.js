@@ -1,4 +1,4 @@
-// 仕組みの点検：コマ送り・画質の自動調整・音源が止まったとき
+// 仕組みの点検：コマ送り・画質の自動調整・音源が止まったとき・宝石のカットの割り方
 const { still } = require('../../lib.js');
 // hz は画面の更新の回数（低電力モードは 30）、load は 1 コマの処理にかかる時間（ミリ秒。t はランの秒数、q は今の画質 0〜2）
 // low：画質が下がっていた秒数、max：いちばん下がった段階、end：終わりの段階、n：上げ下げの回数
@@ -129,8 +129,50 @@ module.exports = ({ page, say }) => {
     await p.context().close();
   };
 
+  // 透明な宝石のカット（伝説は実物の寸法を守り、賢者の石は八面体なので見ない）。面の数が図面どおりか（切れ端の面が残ると増える）と、底から光が抜ける広さ。
+  // 底が浅いと、光が跳ね返らずに抜けて真ん中が真っ暗になる。アイコンと同じ向きから見た線を石に入れ、最初に当たる裏の面で抜ける割合を数える
+  const FACES = { brilliant: [33, 24], brilliantDeep: [33, 24], oval: [33, 24], cushion: [33, 24], pear: [33, 24], trillion: [25, 19], step: [25, 28], stepDeep: [25, 28], baguette: [13, 16] }, LEAK = 20;
+  const cuts = async () => {
+    const p = await page('');
+    const r = await p.evaluate(async () => {
+      const { GEM_LOOK, CUTS } = await import('/js/gem-gl.js'), N = [0, 1, 2], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], out = {};
+      // 平面の上に置いた大きな四角を、ほかの平面で切っていって残った広さ（0 なら表に出ていない面）
+      const area = (P, p) => {
+        const u = Math.abs(p[2]) < 0.9 ? [-p[1], p[0], 0] : [0, -p[2], p[1]], l = Math.hypot(...u), v = cross(p, u);
+        let q = [[-9, -9], [9, -9], [9, 9], [-9, 9]].map(([x, y]) => N.map((k) => p[k] * p[3] + (u[k] * x + v[k] * y) / l));
+        for (const c of P) if (c !== p) q = q.flatMap((s, k) => { const e = q[(k + 1) % q.length], a = dot(c, s) - c[3], b = dot(c, e) - c[3], o = a <= 1e-9 ? [s] : []; if (a * b < -1e-18) o.push(s.map((x, m) => x + ((e[m] - x) * a) / (a - b))); return o; });
+        return q.length < 3 ? 0 : Math.hypot(...q.slice(2).map((s, k) => cross(q[k + 1].map((x, m) => x - q[0][m]), s.map((x, m) => x - q[0][m]))).reduce((a, b) => a.map((x, m) => x + b[m]))) / 2;
+      };
+      const leak = (P, n, spin) => {
+        const t = (12 * Math.PI) / 180, s = (spin * Math.PI) / 180, ct = Math.cos(t), st = Math.sin(t), cs = Math.cos(s), ss = Math.sin(s), R = [[cs, ss * ct, ss * st], [-ss, cs * ct, cs * st], [0, -st, ct]];
+        let all = 0, lost = 0;
+        for (let i = 0; i < 6400; i++) {
+          const w = [((i % 80) - 39.5) / 40, (Math.floor(i / 80) - 39.5) / 40], o = R.map((k) => k[0] * w[0] * 1.3 + k[1] * w[1] * 1.3 + k[2] * 9), d = R.map((k) => -k[2]);
+          let a = -1e9, b = 1e9, f = null;
+          for (const p of P) { const c = dot(p, d), h = p[3] - dot(p, o); if (Math.abs(c) < 1e-9) { if (h < 0) a = 1e9; } else if (c < 0) { if (h / c > a) { a = h / c; f = p; } } else b = Math.min(b, h / c); }
+          if (a >= b) continue;
+          all++;
+          const c = -dot(f, d), q = c / n - Math.sqrt(1 - (1 - c * c) / n / n), r = N.map((k) => d[k] / n + q * f[k]), x = N.map((k) => o[k] + d[k] * a + r[k] * 1e-7);
+          let near = 1e9, g = null;
+          for (const p of P) { const e = dot(p, r), h = (p[3] - dot(p, x)) / e; if (e > 1e-9 && h < near) { near = h; g = p; } }
+          if (g[2] < 0 && (1 - dot(g, r) ** 2) * n * n < 1) lost++;
+        }
+        return Math.round((lost / all) * 100);
+      };
+      for (const [id, g] of Object.entries(GEM_LOOK)) {
+        if (g.mode !== 'trace' || g.stand || id.startsWith('lg_')) continue;
+        const P = CUTS[g.cut](), on = P.filter((p) => area(P, p) > 1e-6);
+        out[id] = { cut: g.cut, 表: on.filter((p) => p[2] > 1e-6).length, 裏: on.filter((p) => p[2] < -1e-6).length, 抜ける: leak(P, g.ior, g.spin0 ?? 90) };
+      }
+      return out;
+    });
+    const bad = Object.entries(r).filter(([, g]) => String([g.表, g.裏]) !== String(FACES[g.cut]) || g.抜ける > LEAK);
+    say(Object.keys(r).length > 10 && !bad.length, '宝石のカットの面の数と、底から抜ける光', bad.length ? Object.fromEntries(bad) : Object.entries(r).map(([id, g]) => `${id} ${g.抜ける}%`));
+    await p.context().close();
+  };
+
   return [
-    hitch, () => pace('60 回', 60, false, 0, /^1+$/), () => pace('60 回・丸めと揺れ', 60, true, 2, /^1+$/), () => pace('30 回・丸めと揺れ', 30, true, 2, /^2+$/), () => pace('120 回', 120, false, 0, /^0?(10)+1?$/),
+    hitch, cuts, () => pace('60 回', 60, false, 0, /^1+$/), () => pace('60 回・丸めと揺れ', 60, true, 2, /^1+$/), () => pace('30 回・丸めと揺れ', 30, true, 2, /^2+$/), () => pace('120 回', 120, false, 0, /^0?(10)+1?$/),
     () => pace('低負荷・60 回・丸めと揺れ', 60, true, 2, /^0?(20)+2?$/, true), () => pace('低負荷・30 回・丸めと揺れ', 30, true, 2, /^2+$/, true), soundStop, quality,
   ];
 };

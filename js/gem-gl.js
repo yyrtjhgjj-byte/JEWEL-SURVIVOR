@@ -50,8 +50,8 @@ export const GEM_LOOK = {
   alexandrite: T('cushion', 1.75, 0.015, [0.08, 0.85, 0.4], 1.25, { pleo: [0.85, 0.2, 0.5], env: 'alex', shift: [{ t: [0.2, 0.33, 0.44], pleo: [0.6, 0.17, 0.42] }, { t: [0.56, 0.08, 0.3], pleo: [0.5, 0.1, 0.26] }] }),
   redberyl: T('cushion', 1.57, 0.014, [0.95, 0.12, 0.24], 1.05),
   emerald: T('step', 1.58, 0.014, [0.1, 0.8, 0.38], 1.1),
-  aquamarine: T('step', 1.58, 0.014, [0.55, 0.86, 0.99], 1.35, { exp: 0.8, fire: 1 }),
-  citrine: T('step', 1.55, 0.013, [1.0, 0.62, 0.1], 0.9),
+  aquamarine: T('step', 1.58, 0.014, [0.55, 0.86, 0.99], 1.35, { exp: 0.5, fire: 1 }),
+  citrine: T('stepDeep', 1.55, 0.013, [1.0, 0.62, 0.1], 0.9),
   peridot: T('step', 1.67, 0.02, [0.6, 0.92, 0.12], 1.0),
   iolite: T('pear', 1.54, 0.017, [0.26, 0.24, 0.93], 1.8, { pleo: [0.56, 0.52, 0.76], spin0: 180 }),
   kyanite: T('baguette', 1.72, 0.02, [0.12, 0.32, 0.95], 1.1),
@@ -213,18 +213,28 @@ function meetCut(at, o) {
 // 円を 8 等分したメインの向きと、ラウンド（pav は底の角度）
 const EIGHT = [0, 45, 90, 135, 180, 225, 270, 315];
 const round = (pav) => meetCut(OUT.round(), { mains: EIGHT, ta: 0.56, ch: 0.44 * Math.tan(34.5 * D2R), pd: Math.tan(pav * D2R), low: 0.77 });
-function stepCut(o = {}) {
-  const a = o.a || 1, b = o.b || 0.72, c = o.corner == null ? 0.22 : o.corner, g = 0.025;
+// 段のカット（エメラルドカットとバゲット）。a・b 長さと幅の半分、corner 角を落とす深さ、crownT 表の段の角度、
+// pavT・pavIn 裏の段の角度と、段の始まり（縁から。幅の半分を 1 とした割合）。
+// 本物の図面と同じに、角の面は 3 段目の終わり（meet）でちょうど 1 点に消し、底は長い辺と短い辺の 4 枚だけにする（途中で消すと、底に切れ端の面が残る）。
+// 底の角度は、光が跳ね返る角度（sin が 1 ÷ 屈折率 になる角度）より立てる。浅いと光が底から抜けて、揺れたときに真ん中が真っ暗になる
+function stepCut(o) {
+  const { a, b, corner: c } = o, g = 0.025, meet = c > 0 ? c / (Math.SQRT2 - 1) / b : 0.66;
   const edges = [[1, 0, a], [-1, 0, a], [0, 1, b], [0, -1, b]];
   if (c > 0) { const s = Math.SQRT1_2, h = (a + b - c * Math.SQRT2) * s; edges.push([s, s, h], [-s, s, h], [s, -s, h], [-s, -s, h]); }
-  const unit = Math.min(a, b), cT = o.crownT || [52, 40, 28], cIn = [0, 0.1, 0.2, 0.3], pT = o.pavT || [58, 50, 42, 36], pIn = [0, 0.16, 0.32, 0.5];
+  const cT = o.crownT || [52, 40, 28], cIn = [0, 0.1, 0.2, 0.3], pT = o.pavT || [54, 49, 44, 40], pIn = o.pavIn || [0, 0.36 * meet, 0.69 * meet, meet];
   const zs = [0]; let z = 0;
-  for (let j = 0; j < cT.length; j++) { z += (cIn[j + 1] - cIn[j]) * unit * Math.tan(cT[j] * D2R); zs.push(z); }
+  for (let j = 0; j < cT.length; j++) { z += (cIn[j + 1] - cIn[j]) * b * Math.tan(cT[j] * D2R); zs.push(z); }
   const P = [[0, 0, 1, zs[cT.length]]];
   for (const [mx, my, h] of edges) {
-    for (let j = 0; j < cT.length; j++) { const th = cT[j] * D2R, s = h - cIn[j] * unit; P.push(plane(Math.sin(th) * mx, Math.sin(th) * my, Math.cos(th), s * mx, s * my, zs[j])); }
+    for (let j = 0; j < cT.length; j++) { const th = cT[j] * D2R, s = h - cIn[j] * b; P.push(plane(Math.sin(th) * mx, Math.sin(th) * my, Math.cos(th), s * mx, s * my, zs[j])); }
     let zp = -g;
-    for (let j = 0; j < pT.length; j++) { const be = pT[j] * D2R, s = h - pIn[j] * unit; P.push(plane(Math.sin(be) * mx, Math.sin(be) * my, -Math.cos(be), s * mx, s * my, zp)); if (j + 1 < pIn.length) zp -= (pIn[j + 1] - pIn[j]) * unit * Math.tan(be); }
+    for (let j = 0; j < pT.length; j++) {
+      // 角の面がなくなった段（同じ点を通るだけの平面を足すと、計算の誤差で髪の毛ほどの面が出る）
+      if (mx && my && pIn[j] >= meet) break;
+      const be = pT[j] * D2R, s = h - pIn[j] * b;
+      P.push(plane(Math.sin(be) * mx, Math.sin(be) * my, -Math.cos(be), s * mx, s * my, zp));
+      if (j + 1 < pIn.length) zp -= (pIn[j + 1] - pIn[j]) * b * Math.tan(be);
+    }
     P.push([mx, my, 0, h]);
   }
   return P;
@@ -288,7 +298,8 @@ function bevelCut(a, b, c, rows) {
 }
 export const CUTS = {
   point, lump, octa,
-  asscher: () => stepCut({ a: 0.9, b: 0.88, corner: 0.3 }),
+  // ミルキークオーツの形。乳白色で、底から抜ける光は見えないので、選んだ見た目のまま
+  asscher: () => stepCut({ a: 0.9, b: 0.88, corner: 0.3, pavT: [58, 50, 42, 36], pavIn: [0, 0.16, 0.32, 0.5] }),
   checker: () => checkerCut(OUT.cushion(1, 0.78, 2), 0.78, 0.62, 0.3),
   tablet: () => bevelCut(0.98, 0.76, 0.27, [[56, 0.2], [30, 0.17]]),
   brilliant: () => round(41.4), brilliantDeep: () => round(43.8),
@@ -296,7 +307,8 @@ export const CUTS = {
   cushion: () => meetCut(OUT.cushion(0.95, 0.86, 2.7), { mains: EIGHT, ta: 0.56, ch: 0.28, pd: 0.91, low: 0.77 }),
   pear: () => meetCut(OUT.drop(0.64, 1.18, 0.24), { oy: 0.24, mains: [-90, -40, 0, 45, 90, 135, 180, 220], halves: [-74, -19, 22.5, 67.5, 112.5, 157.5, 199, 254], ta: 0.56, ch: 0.17, pd: 0.7 }),
   trillion: () => meetCut(OUT.trillion(0.6, 3.6, 0.12), { oy: 0.12, mains: [-90, -30, 30, 90, 150, 210], halves: [-83, 23, 37, 143, 157, 263], ta: [0.6, 0.68], ch: 0.22, pd: 0.62, cu: 0.05, low: 0.82 }),
-  step: () => stepCut({ a: 1, b: 0.74, corner: 0.2 }), baguette: () => stepCut({ a: 1, b: 0.52, corner: 0, crownT: [46, 34, 22], pavT: [58, 50, 42, 36] }),
+  step: () => stepCut({ a: 1, b: 0.74, corner: 0.2 }), stepDeep: () => stepCut({ a: 1, b: 0.74, corner: 0.2, pavT: [56, 51, 46, 41.5] }),
+  baguette: () => stepCut({ a: 1, b: 0.52, corner: 0, crownT: [46, 34, 22] }),
   // 伝説の宝石：実物の縦横の比（Wikipedia の寸法）に合わせる
   // コ・イ・ヌール 36.0×31.9×13.04mm（66 面。底の先のまわりにもスターが 8 枚）、リージェント 30.5×28.9×20.3mm、
   // ホープ 25.6×21.78×12.0mm（60 面。底に 2 枚多い）、カリナン I 58.9×45.4×27.7mm（74 面。先は小さく切ってある）、
@@ -316,7 +328,7 @@ export const CUTS = {
   lgSunrise: () => meetCut(OUT.cushion(1, 0.853, 2.6), { mains: EIGHT, ta: 0.58, ch: 0.29, pd: 0.846, bottom: [[0.8, -0.36, 12], [0.5, -0.68, 12], [0, -0.896, 12]] }),
   lgPink: () => meetCut(OUT.cushion(1, 0.766, 2.1), { mains: EIGHT, ch: 0.27, pd: 0.696, low: 0.8, top: [[0.87, 0.13, 16], [0.7, 0.235, 16], [0.6, 0.27, 8]] }),
 };
-const PORTRAIT = ['oval', 'step', 'baguette', 'cabOval'];
+export const PORTRAIT = ['oval', 'step', 'stepDeep', 'baguette', 'cabOval'];
 const sigmaOf = (rgb, d) => rgb.map((c) => -Math.log(Math.max(1e-4, c)) * d);
 // 変色する石（shift）の、描き始めて sec 秒の色（[uSig, uPleo]）。SHIFT_PER 秒で昼の光 → 電球の光 → 昼の光と 1 周し、SHIFT_SW 秒かけて移る。
 // 石全体の色を変え、間は光の吸われ方でつなぐ（2 つの絵を重ねて混ぜると茶色く濁る）
