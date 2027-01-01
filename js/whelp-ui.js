@@ -12,7 +12,7 @@ import { CALLS } from './call.js';
 import { whelpAt, needOf, grown, whelpState, eggReady, SLOT2 } from './whelp.js';
 import { foodOf, showFood } from './whelp-food.js';
 import { TRICKS, trickIcon } from './whelp-shots.js';
-import { whelpPic, whelpColor, drawEgg, MOUTH } from './whelp-art.js';
+import { whelpPic, whelpColor, drawEgg, drawPet, MOUTH } from './whelp-art.js';
 
 const wait = (ms) => new Promise((ok) => setTimeout(ok, ms)), metaAch = () => getApp().checkMetaAchievements();
 // 鳴き声・からの割れる音（k 何回目か）・吐き出す音
@@ -36,11 +36,13 @@ export function showLearned(id, done) {
   return close;
 }
 
-// ホームに置く姿：卵か、子竜。まだ条件を満たしていなければ null。gem はホームの宝石
+// ホームに置く姿：卵か、子竜。まだ条件を満たしていなければ null。gem はホームの宝石。
+// 宝石はホームを開くたびに替わるので、1 枚を使い回す（宝石ごとにためると、数だけメモリが増える）。表示に近い大きさで描く（大きい絵を縮めると、ふちがぎざぎざになる）
+let homePic = null;
 export function homeWhelp(gem) {
   if (!eggReady(save)) return null;
-  const lv = (save.whelp || {}).lv, c = lv ? whelpPic(0, gem, whelpAt(lv).look, 400) : document.createElement('canvas'), b = el(`<button class="th-whelp ${lv ? '' : 'egg'}" aria-label="${lv ? '子竜' : '竜の卵'}"></button>`);
-  if (!lv) { c.width = c.height = 400; drawEgg(c, gem, 0); }
+  const lv = (save.whelp || {}).lv, c = homePic ||= document.createElement('canvas'), b = el(`<button class="th-whelp ${lv ? '' : 'egg'}" aria-label="${lv ? '子竜' : '竜の卵'}"></button>`);
+  if (lv) drawPet(c, 360, 0, gem, whelpAt(lv).look); else { c.width = c.height = 360; drawEgg(c, gem, 0); }
   b.append(c);
   b.onclick = () => { audio.unlock(); audio.tap(); showWhelp(); };
   return b;

@@ -297,7 +297,11 @@ const BASE = here(), DIR = process.argv[2], T = tally(), ok = (name, v, note) =>
     await tap('#gwsets'); await tap('[data-ed="0"]'); await tap('[data-swap]', 150); await tap('[data-ok]'); await tap('[data-ed="1"]'); await tap('[data-del]', 150); await tap('[data-del]');
     ok('マイセット：入れ替えと削除', await sets() === '[{"ring":4,"neck":5},[{"t":"<b>周回","on":{"ring":4,"neck":5}}]]', await sets());
     // 自動で泉へ：★4 まで
-    ok('自動で泉へ入れる上限に★4', await p.evaluate(async () => { const G = await import('/js/gear.js'), C = await import('/js/gear-core.js'); G.showGearList(''); document.querySelector('[data-auto="4"]').click(); const n = window.__save.gear.list.length, x = G.addGear([4, 5].map((k) => C.rollGear(['ruby'], 0, 5, { rank: k }))); return window.__save.gear.auto === 4 && x.sunk.length === 1 && window.__save.gear.list.length === n + 1; }));
+    // レア度を選ぶ部品には、手に入れたことのあるレア度までを並べる。自動で泉へ落とせるのは★5 まで
+    const ranks = (top) => p.evaluate(async (top) => { const G = await import('/js/gear.js'), C = await import('/js/gear-core.js'), g = window.__save.gear; g.top = 0; g.auto = 0; G.addGear([C.rollGear(['ruby'], 9, 6, { rank: top })]); G.showGearList(''); const L = (q) => [...document.querySelectorAll(q)].map((x) => x.textContent).join(); const out = [L('[data-q]'), L('[data-auto]')]; document.querySelector('#glf').click(); out.push([...document.querySelectorAll('.gl-sheet [data-r]')].map((x) => x.dataset.r).join('')); document.querySelector('[data-ok]').click(); return out.join(' / '); }, top);
+    const R3 = await ranks(3), R5 = await ranks(5), R6 = await ranks(6);
+    ok('レア度の選択肢は、手に入れたことのあるものまで', R3 === '★1 まで,★2 まで,★3 まで / なし,★1 まで,★2 まで,★3 まで / 123' && R5.endsWith('★5 まで / 12345') && R6 === R5.replace('12345', '123456'), `${R3}　|　${R5}　|　${R6}`); await p.waitForTimeout(400); await shot(p, 'ranks');
+    ok('自動で泉へ：★5 まで選べて、★6 は残る', await p.evaluate(async () => { const G = await import('/js/gear.js'), C = await import('/js/gear-core.js'), g = window.__save.gear; document.querySelector('[data-auto="5"]').click(); const n = g.list.length, five = JSON.stringify(g.five), r = G.addGear([4, 5, 5, 6].map((k) => ({ ...C.rollGear(['ruby'], 9, 6, { rank: k }), s: 'ring' }))); const good = g.auto === 5 && r.sunk.length === 3 && g.list.length === n + 1 && g.list.at(-1).r === 6 && JSON.stringify(g.five) !== five; g.auto = 0; g.list.pop(); return good; }));
     await p.close();
   };
   // おまかせ編成：答えの決まっている持ち物で、4 つの組み方が正解を選ぶか。裏でゲームを動かしたあとに、何も変わっていないか。押すと着替わるか

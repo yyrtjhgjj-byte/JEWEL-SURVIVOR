@@ -772,6 +772,9 @@ export function showStageSelect() {
     const a2 = $('#artsel2', root);
     if (a2) a2.onclick = () => { audio.tap(); pickArtifact(arts.filter((x) => x !== save.artSel), (id) => { save.artSel2 = id; persist(); again(); }, true); };
   };
+  // 子竜を連れて行くか（通常のステージ・BOSS モード・竜の呼び出しで共通。かえってから出す）◆
+  const petHTML = (css) => (save.whelp && save.whelp.lv ? `<div class="toggle-row" style="${css}"><span>子竜を連れて行く</span><button class="switch ${save.whelp.off ? '' : 'on'}" id="pet"></button></div>` : '');
+  const petWire = (again, root = node) => { const b = $('#pet', root); if (b) b.onclick = () => { save.whelp.off = !save.whelp.off; audio.tap(); persist(); again(); }; };
   // BOSS モードの最高記録と、1 周のボスの数
   const rushBest = (id) => (id && (save.bossRush || {})[id]) || 0;
   const rushPer = (id) => STAGE_BY_ID[id].events.filter((e) => e.type === 'boss').length;
@@ -788,7 +791,7 @@ export function showStageSelect() {
     app.prepStage(rsel, true);
     const best = rushBest(rsel);
     const lap = best ? Math.floor(best / rushPer(rsel)) : 0;
-    setHTML($('#opts', node), `${artHTML()}
+    setHTML($('#opts', node), `${artHTML()}${petHTML('margin-bottom:10px')}
       ${best ? `<div class="toggle-row" style="margin-bottom:10px"><span>CHECKPOINT<small>最高記録の ${best + 1} 体目（${lap + 1} 周目${lap ? ` ×${rushStep(STAGE_BY_ID[rsel]) ** lap}` : ''}）から。BOSS TREASURE ×${best + 1} を開けた状態で始める</small></span><button class="switch ${save.rushFromBest ? 'on' : ''}" id="rfrom"></button></div>` : ''}
       <div class="rp-head"><span>WEAPON</span><b>${stone ? '1 / 1' : `${lo.w.length} / ${MAX_WEAPONS}`}</b></div>
       <div class="rush-pick">${stone ? pickHTML([PHILOS.id], [PHILOS.id], 1, 'w') : pickHTML(WEAPON_IDS, lo.w, MAX_WEAPONS, 'w')}</div>
@@ -806,7 +809,7 @@ export function showStageSelect() {
       persist();
       renderRush();
     }));
-    artWire(renderRush);
+    artWire(renderRush); petWire(renderRush);
     const rf = $('#rfrom', node);
     if (rf) rf.onclick = () => { save.rushFromBest = !save.rushFromBest; rf.classList.toggle('on', save.rushFromBest); audio.tap(); persist(); };
     $('#go', node).disabled = !rsel || !(stone || lo.w.length);
@@ -982,6 +985,7 @@ export function showStageSelect() {
     } else if (!chips.length) {
       chips.push('<span class="sb-c muted">出撃設定なし</span>');
     }
+    if (save.whelp && save.whelp.lv && save.whelp.off && !(rec.cleared && save.intended)) chips.push('<span class="sb-c muted">子竜 なし</span>');
     setHTML(bar, `<span class="sb-chips">${chips.join('')}</span><span class="sb-go">設定 ›</span>`);
     bar.onclick = () => {
       audio.tap();
@@ -1007,7 +1011,7 @@ export function showStageSelect() {
             <div class="heat-ctl"><button class="iconbtn" id="hm" ${h <= 0 ? 'disabled' : ''}>−</button><b class="heat-val h${Math.min(h, HEAT_FULL)}">${h}</b><button class="iconbtn" id="hp" ${h >= maxHeat ? 'disabled' : ''}>＋</button></div></div>
           ${maxHeat >= 10 ? `<div class="heat-q ${maxHeat >= 1000 ? 'wide' : ''} ${maxHeat >= 10000 ? 'w5' : ''}">${heatSteps(maxHeat).map((v) => `<button class="btn small" data-hq="${v}" ${(v < 0 ? h <= 0 : h >= maxHeat) ? 'disabled' : ''}>${v === HEAT_MAX ? `最大 ${maxHeat}` : v === -HEAT_MAX ? '0' : `${v < 0 ? '−' : '＋'}${Math.abs(v)}`}</button>`).join('')}</div>` : ''}
           ${MODES.filter(([k]) => rec.cleared && gateOpen(save, k) && modeFor(st, k)).map(([k, id, t]) => `<div class="toggle-row" style="margin-top:10px"><span>${k.toUpperCase()}<small>${t}</small></span><button class="switch ${save[k] ? 'on' : ''}" id="${id}"></button></div>`).join('')}
-          ${rec.cleared && chaosOpen() ? `<div class="toggle-row" style="margin-top:10px"><span>CHAOS<small>全装備で開始<br>強化・宝箱・敵の強さ ×${CHAOS}${sideNote('chaosRec', sel)}</small></span><button class="switch ${save.chaos ? 'on' : ''}" id="ch"></button></div>` : ''}</div>
+          ${rec.cleared && chaosOpen() ? `<div class="toggle-row" style="margin-top:10px"><span>CHAOS<small>全装備で開始<br>強化・宝箱・敵の強さ ×${CHAOS}${sideNote('chaosRec', sel)}</small></span><button class="switch ${save.chaos ? 'on' : ''}" id="ch"></button></div>` : ''}${petHTML('margin-top:10px')}</div>
           ${rec.cleared ? `<div class="toggle-row" style="margin-top:10px"><span>INTENDED<small>ステージごとに決まった強さで遊ぶ<br>上の設定は使えない${sideNote('intendedRec', sel)}</small></span><button class="switch ${save.intended ? 'on' : ''}" id="in"></button></div>` : ''}
           ${rec.cleared && save.intended ? `<div class="toggle-row" style="margin-top:10px"><span>ボスから開始<small>ランダムな装備で、最終ボスとだけ戦う${((save.intendedRec || {})[sel] || {}).boss ? '<br>記録：クリア' : ''}</small></span><button class="switch ${save.intendedBoss ? 'on' : ''}" id="ib"></button></div>` : ''}
           ${rec.cleared && save.intended && save.intendedBoss && st.stg ? `<div class="toggle-row" style="margin-top:10px"><span>STG風モード<small>ウェポンとチャームの代わりに、<br>針と四角弾を撃つ${((save.intendedRec || {})[sel] || {}).stg ? '<br>記録：クリア' : ''}</small></span><button class="switch ${save.intendedStg ? 'on' : ''}" id="is"></button></div>` : ''}`);
@@ -1015,7 +1019,7 @@ export function showStageSelect() {
         $('#hm', body).onclick = () => { hs[sel] = Math.max(0, h - 1); audio.tap(); sync(); };
         $('#hp', body).onclick = () => { hs[sel] = Math.min(maxHeat, h + 1); audio.tap(); sync(); };
         body.querySelectorAll('[data-hq]').forEach((b) => (b.onclick = () => { hs[sel] = Math.max(0, Math.min(maxHeat, h + +b.dataset.hq)); audio.tap(); sync(); }));
-        artWire(sync, body);
+        artWire(sync, body); petWire(sync, body);
         const en = $('#en', body);
         if (en) en.onclick = () => { save.endless = !save.endless; audio.tap(); sync(); };
         for (const [id, k] of [['#hy', 'hyper'], ['#hu', 'hurry'], ['#ch', 'chaos'], ['#in', 'intended'], ['#ib', 'intendedBoss'], ['#is', 'intendedStg']]) {

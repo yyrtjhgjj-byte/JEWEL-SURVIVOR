@@ -144,12 +144,12 @@ button { font-family: inherit; cursor: pointer; color: inherit; }
 .title-screen.intro .logo span { animation: logoDrop 0.5s cubic-bezier(0.2, 1.3, 0.3, 1) both; animation-delay: calc(var(--i) * 35ms + 80ms); }
 @keyframes logoDrop { from { opacity: 0; transform: translateY(-34px) rotate(-12deg); } }
 /* ホーム：照らされた 1 粒。ロゴは小さく 1 行、宝石を真ん中に大きく、上から光、足元に光の輪、名前は中央 */
-.title-hero { position: relative; flex: 1 1 auto; margin: 0 calc(-16px - var(--safe-r)) 0 calc(-16px - var(--safe-l)); min-height: 220px; }
+.title-hero { --u: min(50vw, 25vh, 210px); position: relative; flex: 1 1 auto; margin: 0 calc(-16px - var(--safe-r)) 0 calc(-16px - var(--safe-l)); min-height: 220px; }
 .th-gem {
   position: absolute; left: 50%; aspect-ratio: 1; z-index: 1; animation: thBob 6.8s ease-in-out infinite;
   top: 39%;
-  width: min(50vw, 25vh, 210px);
-  margin: calc(min(50vw, 25vh, 210px) / -2) 0 0 calc(min(50vw, 25vh, 210px) / -2);
+  width: var(--u);
+  margin: calc(var(--u) / -2) 0 0 calc(var(--u) / -2);
 }
 /* 出たときは真っ直ぐ。左右どちらへ先に揺れるかは --dir（ui.js が 1 か -1 を入れる） */
 @keyframes thBob { 0%, 100% { transform: none; } 25% { transform: translateY(-4px) rotate(calc(var(--dir, 1) * 4deg)); } 50% { transform: translateY(-7px); } 75% { transform: translateY(-4px) rotate(calc(var(--dir, 1) * -4deg)); } }
@@ -3422,10 +3422,10 @@ html.lite .sl-marquee::before, html.lite .sl-marquee::after { animation: none; }
 .gl-dir.asc::before { transform: scaleY(-1); }
 .gear-list > .gl-scroll { flex: 1 1 0; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; }
 .gl-parts { display: flex; gap: 5px; }
-.gl-q { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; }
+.gl-q { display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px; }
 .gear-list .gl-q .chip { padding: 8px 0; }
 .gl-foot { display: grid; gap: 8px; padding-top: 9px; border-top: 1px solid var(--line2); }
-.gear-list .gw-auto { grid-template-columns: 1fr; } .gear-list .gw-auto div { display: grid; grid-template-columns: repeat(5, 1fr); } .gear-list .gw-auto .chip { min-height: 32px; padding: 6px 0; }
+.gear-list .gw-auto { grid-template-columns: 1fr; } .gear-list .gw-auto div { display: grid; grid-template-columns: repeat(6, 1fr); } .gear-list .gw-auto .chip { min-height: 32px; padding: 6px 0; }
 .gl-sheet { overflow-y: auto; gap: 8px; max-height: 58vh; }
 .gl-sheet h4 { margin: 8px 0 0; font: 600 12.5px var(--font-jp); color: var(--muted); display: flex; align-items: baseline; gap: 10px; } .gl-sheet h4 small { font: 500 11px var(--font-jp); }
 .gl-sheet .chip { min-height: 38px; padding: 8px 10px; position: relative; }
@@ -3630,10 +3630,11 @@ html.lite .sl-marquee::before, html.lite .sl-marquee::after { animation: none; }
 .hint-card b { font-weight: 700; color: #fff; }
 
 /* ================================================================ 子竜と、竜の呼び出し（whelp-ui.js・whelp-food.js・call-ui.js） */
-/* ホーム：宝石の横に、子竜（始めは卵） */
-.th-whelp { position: absolute; z-index: 2; left: 59%; top: 44%; width: min(154px, 40vw); aspect-ratio: 1; padding: 0; border: 0; background: none; touch-action: manipulation; }
+/* ホーム：宝石の右下に、子竜（始めは、同じ場所に卵）。場所と大きさは、ユーザーが実寸の画面で動かして決めた ◆：375×647 で、宝石の中心から横 127・縦 82、絵の一辺 86。
+   縦と大きさは宝石（--u）に、横は画面の幅に合わせて伸び縮みする */
+.th-whelp { --s: calc(var(--u) * .532); position: absolute; z-index: 2; left: calc(50% + min(33.87vw, 165px)); top: calc(39% + var(--u) * .507); width: var(--s); margin: calc(var(--s) / -2) 0 0 calc(var(--s) / -2); aspect-ratio: 1; padding: 0; border: 0; background: none; touch-action: manipulation; }
 .th-whelp canvas { display: block; width: 100%; height: 100%; animation: whFloat 3.4s ease-in-out infinite; }
-.th-whelp.egg { left: 62%; top: 46%; width: min(128px, 33vw); transform-origin: 50% 74%; animation: whRock 3.8s ease-in-out infinite; }
+.th-whelp.egg { --s: calc(var(--u) * .454); transform-origin: 50% 74%; animation: whRock 3.8s ease-in-out infinite; }
 .th-whelp.egg canvas { animation: none; }
 .th-whelp:active { transform: scale(.96); }
 @keyframes whRock { 0%, 70%, 100% { rotate: 0deg; } 74% { rotate: -5deg; } 79% { rotate: 4deg; } 84% { rotate: -3deg; } 89% { rotate: 1.5deg; } }

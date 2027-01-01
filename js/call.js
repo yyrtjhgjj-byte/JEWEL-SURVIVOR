@@ -35,7 +35,7 @@ export function settleCall(W, { id, n }, won, gems) {
   return { up: true, trick: P.trick };
 }
 
-// 道中の代わりに、Lv を上げて選ぶのも（オートコレクトと同じ選び方）、宝箱も、進化も、始める前に済ませて、竜の来る直前の時刻にする
+// 道中の代わりに、Lv を上げて選ぶのも（オートコレクトと同じ選び方）、宝箱も、進化も、始める前に済ませて、竜の来る時刻にする
 export function beginCall(g) {
   while (g.level < CALL_LV) { g.addLevel(); const cs = g.rollChoices(); if (cs.length) g.applyChoice(g.autoChoice(cs)); }
   for (let i = 0; i < 10; i++) g.rollChest(false, 0, 6);
@@ -43,5 +43,7 @@ export function beginCall(g) {
   g.computeStats();
   g.coins = g.modalQueue.length = g.pendingLevels = g.fx.texts.length = 0;
   g.hazards.s.tut = 99; g.player.hp = g.player.maxHp;
-  g.time = g.stageTime - 1.2;
+  // 道中は無い：最初のコマから、竜の現れる場面へ（雑魚も出来事も出さない。game.js の director）
+  g.time = g.stageTime;
+  g.hazards.gm.arrive(g.hazards);
 }
