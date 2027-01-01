@@ -6,10 +6,10 @@ import { save } from './save.js';
 import { audio } from './audio.js';
 import { isRed, setRed } from './red.js';
 import { Game } from './game.js';
-import { CHARACTERS, PHILOS, WEAPON_IDS, WEAPON_MAX, MAX_WEAPONS, AREA_CAP, areaEff, CRIT_MUL } from './data.js';
+import { CHARACTERS, CHAR_IDS, PHILOS, WEAPON_IDS, WEAPON_MAX, MAX_WEAPONS, AREA_CAP, areaEff, CRIT_MUL } from './data.js';
 import { STAGES, STAGE_BY_ID, heatTop } from './stages.js';
 import { GEAR_SLOTS, gearTotal, gearApply, gearCaps } from './gear-core.js';
-import { whelpOf, whelpAt } from './whelp.js';
+import { whelpAt } from './whelp.js';
 
 // 描かないゲームに渡すもの：キャンバスの代わりと、何もしない画面の窓口
 const NO_CANVAS = { width: 0, height: 0, getContext: () => null }, NO_HOOKS = new Proxy({}, { get: () => () => {} });
@@ -76,13 +76,7 @@ function wear(b, t) {
 // 生存は、倒れるまでの発数。同じ発数なら火力の高いほう（HEAT が高く、どの 1 発も上限に当たるときは、早く倒すのがいちばん安全）。
 // どれも、ほぼ同じ点なら、ほかの値打ちが高いほうを取る
 const power = (s) => (s.might * (1 + s.crit * (CRIT_MUL * (1 + (s.critDmg || 0)) - 1)) * areaEff(s.area) ** 0.3 * s.duration ** 0.05) / s.cooldown ** 0.6;
-// 戦闘力（ユーザーランクの札に出す数）◆：出撃した瞬間の 火力 × 耐久 × 命の数 × 子竜。選んでいるジュエル・秘宝・着けているもので決まる。
-// はじめてのデータが 5 になるように、そのときの火力（1.275）と最大 HP（100）で割る。耐久の 0.87 乗は、実際に耐える数に合わせたもの
-export function combatPower() {
-  const pet = whelpOf(save), { s, lives } = hidden((save.gear || {}).on, () => { const g = new Game(NO_CANVAS, NO_HOOKS, { charId: save.selected, stageId: STAGES[0].id, noRender: true, ...arts() }); return { s: g.stats, lives: 1 + g.revives }; });
-  const fire = (power(s) * (1 + (s.dmgUp || 0)) * (1 + 0.25 * (s.amount || 0))) / 1.275, body = (s.maxHp * (1 + (s.ward || 0))) / (1 - (s.guard || 0)) / 100;
-  return Math.round(5 * fire * body ** 0.87 * lives * (pet ? 1 + whelpAt(pet.lv).share : 1));
-}
+const fireOf = (s) => power(s) * (1 + (s.dmgUp || 0)) * (1 + 0.25 * (s.amount || 0)), bodyOf = (s) => (s.maxHp * (1 + (s.ward || 0))) / (1 - (s.guard || 0));
 const earn = (s, b) => s.greed * (0.6 + (0.4 * s.luck) / b.s.luck);
 const hitsOf = (s, b) => Math.ceil(s.maxHp / b.bite(s));
 const SCORE = {
@@ -155,4 +149,23 @@ export async function tryOut(all, step) {
   if (q[0] >= q[i] * 0.99) i = 0;
   // 倒す速さ：式と試し斬りの間（掛けて、平方根）。実戦では攻撃の通らない間がある分、差が縮む
   return { on: all[i].on, a: 1, z: (p[i] / p[0]) ** (0.5 * 0.85) };
+}
+
+// 戦闘力（ユーザーランクの画面に出す数。遊び心のもので、遊びには影響しない）◆：持っているものを全部使って出せる、最大の火力 × 最大の耐久 × 命の数 × 子竜。
+// 選んでいるジュエル・着けているもの・秘宝・子竜を連れて行くかには左右されない（着替えただけで下がると、強さの目安にならない）。はじめてのデータが 5
+const FIRST = { fire: 1.275, body: 120 };
+export function combatPower() {
+  const G = save.gear || {}, by = GEAR_SLOTS.map((s) => (G.list || []).filter((x) => x.s === s)), ids = CHAR_IDS.filter((id) => save.unlocked[id]), pet = (save.whelp || {}).lv;
+  const B = hidden({}, () => ids.map((id) => { const g = new Game(NO_CANVAS, NO_HOOKS, { charId: id, stageId: STAGES[0].id, noRender: true }); return { id, lives: 1 + g.revives, s: { ...g.stats, maxHp: g.stats.maxHp / (1 - g.hpEaten) } }; }));
+  // f の点が最大になる 3 つを、部位ごとに良いものへ替えながら探す。替える相手は、1 つだけ着けたときに良かった 12 個と、そのジュエルと共鳴するもの
+  const most = (f) => {
+    const of = (b, on) => f(wear(b.s, gearTotal(on.filter(Boolean), b.id))), keep = by.map((L) => new Set(L.map((x) => [of(B[0], [x]), x]).sort((p, q) => q[0] - p[0]).slice(0, 12).map((x) => x[1])));
+    return Math.max(...B.map((b) => {
+      const on = [null, null, null];
+      let top = of(b, on);
+      for (let r = 0; r < 2; r++) by.forEach((L, i) => { for (const x of L) { if (!keep[i].has(x) && x.g !== b.id) continue; const was = on[i]; on[i] = x; const v = of(b, on); if (v > top) top = v; else on[i] = was; } });
+      return top;
+    }));
+  };
+  return Math.round(5 * (most(fireOf) / FIRST.fire) * (most(bodyOf) / FIRST.body) * Math.max(...B.map((b) => b.lives)) * (pet ? 1 + whelpAt(pet).share : 1));
 }
