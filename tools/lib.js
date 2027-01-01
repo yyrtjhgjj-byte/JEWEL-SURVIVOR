@@ -72,6 +72,18 @@ async function open(b, q = '', { size = [390, 844], init = [], context = {}, bas
   return p;
 }
 
+// 動く場面を等間隔のコマに撮る：act() で始めて、ms の間を n 枚に分け、out_00.jpg… に残す（始まりと終わりの画像には、途中の崩れが写らない）
+async function film(p, out, ms, n, act = () => {}) {
+  const c = await p.context().newCDPSession(p), F = [];
+  c.on('Page.screencastFrame', (f) => { F.push([Date.now(), f.data]); c.send('Page.screencastFrameAck', { sessionId: f.sessionId }).catch(() => {}); });
+  await c.send('Page.startScreencast', { format: 'jpeg', quality: 85 });
+  await act();
+  const t0 = Date.now();
+  await p.waitForTimeout(ms);
+  await c.send('Page.stopScreencast');
+  for (let i = 0; i < n; i++) { const t = t0 + ((i + 0.5) * ms) / n, f = F.reduce((a, q) => (Math.abs(q[0] - t) < Math.abs(a[0] - t) ? q : a)); fs.writeFileSync(`${out}_${String(i).padStart(2, '0')}.jpg`, Buffer.from(f[1], 'base64')); }
+}
+
 // 仕事を n 個ずつ同時に回す
 const pool = (list, n, fn) => { const q = [...list]; return Promise.all(Array.from({ length: Math.min(n, q.length) }, async (_, i) => { while (q.length) await fn(q.shift(), i); })); };
 
@@ -87,4 +99,4 @@ function tally() {
   };
 }
 
-module.exports = { ROOT, git, serve, here, prevDir, launch, open, hear, still, seeded, pool, tally };
+module.exports = { ROOT, git, serve, here, prevDir, launch, open, hear, film, still, seeded, pool, tally };
