@@ -111,6 +111,27 @@ export function pickAll(list, now, tries = TRY) {
   }
   return out;
 }
+// 1 つずつが、目的ごとに、同じ部位の中で何位か（★6 の選別。whelp-food.js）。その品を入れて組める、いちばん強い組の点で比べる
+// （いまの最強の組に差し替えるだけで比べると、別の相方となら生きる品や、両立する品を見落とす）。
+// 目的は PICKS の 4 つと、両立の 3 つ（2 つの点を掛ける。攻撃×コインは、時間あたりの稼ぎ）。番号 → { n: 目的ごとの順位, top いちばん良い順位, by それがどれか }
+export const PAIRS = { atkCoin: ['atk', 'coin'], atkLuck: ['atk', 'luck'], coinLuck: ['coin', 'luck'] };
+const MATE = 4;
+// 10 万組ほど計算するので、点に使う項目だけを写しておく（全部のステータスを毎回写すと、画面を開くときに固まる）
+const USED = ['maxHp', 'area', 'duration', 'moveSpeed', 'growth', 'greed', 'luck', 'crit', 'critDmg', 'breakUp', 'healUp', 'cooldown', 'guard', 'might', 'capIn', 'areaIn', 'mightIn', 'mightOut'];
+export function rankAll(list) {
+  const b = bare(), lite = { s: Object.fromEntries(USED.map((k) => [k, b.s[k]])) }, aims = ['atk', 'coin', 'luck', ...Object.keys(PAIRS)], L = GEAR_SLOTS.map((s) => list.filter((x) => x.s === s)), V = new Map(list.map((x) => [x.i, {}])), own = new Map(list.map((x) => [x, gearTotal([x], save.selected)]));
+  // x に、相方 2 つの合計 t を足した点
+  const val = (x, t = {}) => { const q = { ...t }, o = own.get(x), v = {}; for (const k in o) q[k] = (q[k] || 0) + o[k]; const s = wear(lite.s, q); for (const k of aims) v[k] = PAIRS[k] ? v[PAIRS[k][0]] * v[PAIRS[k][1]] : SCORE[k](s, lite); return v; };
+  // 相方の候補：1 つだけ着けたとき、どれかの目的で上位のもの
+  const mates = L.map((l) => { const P = l.map((x) => [x, val(x)]); return P.length ? [...new Set(aims.flatMap((k) => P.sort((p, q) => q[1][k] - p[1][k]).slice(0, MATE).map((p) => p[0])))] : [null]; });
+  L.forEach((l, i) => { const [A, B] = mates.filter((_, j) => j !== i); for (const y of A) for (const z of B) { const yz = gearTotal([y, z], save.selected); for (const x of l) { const v = val(x, yz), o = V.get(x.i); for (const k of aims) if (!(o[k] >= v[k])) o[k] = v[k]; } } });
+  // 生存は 1 発ごとの計算が重いので、生存の最強の組に差し替えて比べる
+  const safe = best('life', b, list, 1)[0] || [];
+  for (const x of list) V.get(x.i).life = SCORE.life(wear(b.s, gearTotal([...safe.filter((y) => y.s !== x.s), x], save.selected)), b);
+  const out = new Map(list.map((x) => [x.i, { n: {}, top: Infinity, by: '' }]));
+  for (const k of [...PICKS, ...Object.keys(PAIRS)]) for (const l of L) l.slice().sort((p, q) => V.get(q.i)[k] - V.get(p.i)[k]).forEach((x, i) => { const o = out.get(x.i); o.n[k] = i + 1; if (i + 1 < o.top) { o.top = i + 1; o.by = k; } });
+  return out;
+}
 // 試し斬りをして、攻撃の 1 組を決める。1 組ごとに画面へ手を返し、step(済んだ数, 全部の数) で進み具合を知らせる。step が false を返したらやめる
 export async function tryOut(all, step) {
   const p = [], next = () => step(p.length, all.length) !== false;

@@ -1,5 +1,5 @@
 // アクセサリー（指輪・首飾り・耳飾り）の画面：3 つの枠と真ん中の泉（入口）、一覧（着替え・泉に投げる）、祈願（ガチャ）、鑑定。中身の計算は gear-core.js
-import { GEAR_SLOTS, GEAR_SLOT_NAME, GEAR_FX, GEAR_MAX, RESONANCE, gearLevel, gearOdds, gearTotal, wornOf, trimGear, fiveDone, wellGain, gearVal, gearSorter, gearMatch, filterCount, viewDefault, SET_MAX, setIds, sameOn, WISH, wishOdds, wishRoll } from './gear-core.js';
+import { GEAR_SLOTS, GEAR_SLOT_NAME, GEAR_FX, GEAR_MAX, RESONANCE, gearLevel, gearOdds, gearTotal, wornOf, trimGear, fiveDone, wellGain, gearVal, gearSorter, gearMatch, filterCount, viewDefault, SET_MAX, setIds, sameOn, WISH, wishOdds, wishRoll, sixGot } from './gear-core.js';
 import { GEMS } from './data.js';
 import { save, persist } from './save.js';
 import { gateOpen, stageTag } from './stages.js';
@@ -34,6 +34,7 @@ export function addGear(items) {
     it.i = ++g.n;
     g.top = Math.max(g.top, it.r);
     if (it.r === 5) g.five[it.s] = (g.five[it.s] || 0) + 1;
+    if (it.r === 6) g.n6 = sixGot(g) + 1;
     (it.r <= g.auto ? sunk : g.list).push(it);
   }
   sunk.push(...trimGear(g));
@@ -62,7 +63,7 @@ export const gearImg = (it) => imgUrl(`img/gear/${it.s}_${it.g}_${it.m}.webp`);
 const gearName = (it) => `<span class="nw">${GEMS[it.g].jp}の</span><wbr><span class="nw">${GEAR_SLOT_NAME[it.s]}</span>`;
 const pct = (v) => `${v < 0 ? '−' : '+'}${(Math.abs(v) * 100).toFixed(1)}%`;
 const sign = (v) => (v < 0 ? 'dn' : 'up');
-const stars = (r) => `<span class="gs r${r}">${'★'.repeat(r)}</span>`;
+const stars = (r) => `<span class="gs r${r}">${r > 6 ? '極上' : '★'.repeat(r)}</span>`;
 const pic = (it) => `<img src="${gearImg(it)}" alt="" decoding="async">`;
 const FX = Object.keys(GEAR_FX);
 // 並べ替えと絞り込みに出す効果：もう出ないものは、持っているときだけ
@@ -423,7 +424,7 @@ function filterSheet(v, match, pool, done) {
     const draw = () => {
       const P = pool(), gems = Object.keys(GEMS).map((id) => [id, P.filter((x) => x.g === id).length]).filter(([, n]) => n), top = sh.querySelector('.gl-sheet') ? sh.querySelector('.gl-sheet').scrollTop : 0;
       setHTML(sh, `<div class="sht-head"><div class="sht-name">絞り込み</div></div>
-        <div class="sht-body gl-sheet"><h4>レア度</h4><div class="gl-row">${[1, 2, 3, 4, 5, 6].filter((r) => r < 6 || P.some((x) => x.r === 6)).map((r) => `<button class="chip r${r} ${f.r.includes(r) ? 'on' : ''}" data-r="${r}">★${r}</button>`).join('')}</div>
+        <div class="sht-body gl-sheet"><h4>レア度</h4><div class="gl-row">${[1, 2, 3, 4, 5, 6, 7].filter((r) => r < 6 || P.some((x) => x.r === r)).map((r) => `<button class="chip r${r} ${f.r.includes(r) ? 'on' : ''}" data-r="${r}">${r > 6 ? '極上' : `★${r}`}</button>`).join('')}</div>
           <h4>効果</h4><div class="gl-two">${fxShown().map((k) => `<button class="chip ${f.fx.includes(k) ? 'on' : ''}" data-fx="${k}">${GEAR_FX[k].t}</button>`).join('')}</div>
           ${f.fx.length > 1 ? `<div class="gl-need"><span>選んだ効果のうち</span>${f.fx.slice(0, 5).map((_, i) => `<button class="chip ${Math.min(f.need, f.fx.length) === i + 1 ? 'on' : ''}" data-need="${i + 1}">${i + 1 === f.fx.length ? 'すべて' : `${i + 1} つ以上`}</button>`).join('')}</div>` : ''}
           <h4>状態</h4><div class="gl-two">${[['lock', 1, '鍵をかけた'], ['lock', 2, '鍵なし'], ['worn', 1, '着用中'], ['worn', 2, '着用していない']].map(([k, n, t]) => `<button class="chip ${f[k] === n ? 'on' : ''}" data-st="${k}" data-n="${n}">${t}</button>`).join('')}</div>
@@ -491,7 +492,7 @@ export function revealGear(got, done = () => {}) {
   if (got.lost && got.lost.length) return loseGear(got, done);
   const lost = new Set(sunk.map((x) => x.i)), many = items.length > MANY;
   const top = items.slice().sort((a, b) => b.r - a.r).slice(0, MANY), best = top.length ? top[0].r : 0;
-  const count = [6, 5, 4, 3, 2, 1].map((r) => [r, items.filter((x) => x.r === r).length]).filter(([, n]) => n);
+  const count = [7, 6, 5, 4, 3, 2, 1].map((r) => [r, items.filter((x) => x.r === r).length]).filter(([, n]) => n);
   const big = new Set(best >= 5 ? top.filter((x) => x.r === best).slice(0, SHOW_MAX).map((x) => x.i) : []);
   const ov = el(`<div class="screen dim at-over gw-rev"><div class="gw-rt"><b>鑑定</b><span>${fmt(items.length)} 個</span>${got.cleared && won.size ? `<em>討伐ボーナス +${won.size}</em>` : ''}</div>
     ${many ? `<div class="gw-counts">${count.map(([r, n]) => `<div class="r${r}">${stars(r)}<b>×${fmt(n)}</b></div>`).join('')}</div>` : ''}
@@ -564,7 +565,7 @@ function showcase(ov, it, fine) {
     const six = it.r >= 6, mine = gearTotal([it], save.selected);
     const s = el(`<div class="gw-show r${it.r} ${six ? 'six' : ''}"><i class="ry"></i><i class="glow"></i>
       <div class="gw-big">${caseImg(0, fine)}<i class="seam"></i>${caseImg(1, fine)}<i class="beam"></i><i class="pop"></i><span class="it">${pic(it)}<i class="glint" style="--m:url('${new URL(gearImg(it), document.baseURI).href}')"></i></span></div>
-      <div class="gw-st">${'<b>★</b>'.repeat(it.r)}</div><div class="gw-nm">${gearName(it)}</div>
+      <div class="gw-st">${it.r > 6 ? '<b>極</b><b>上</b>' : '<b>★</b>'.repeat(it.r)}</div><div class="gw-nm">${gearName(it)}</div>
       <div class="gw-ls">${it.fx.map(([k]) => `<div><span>${GEAR_FX[k].t}</span><b data-k="${k}">+0.0%</b></div>`).join('')}</div><div class="gw-tap">画面を押すと次へ</div></div>`);
     ov.appendChild(s);
     let fast = false, over = false;

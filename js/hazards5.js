@@ -605,6 +605,7 @@ const NEST = {
   },
   // 竜を倒した：体からケースが飛び出す（赤い竜は、偽の撃破 draco-feint.js でも）
   spoils(h, e) {
+    if (h.g.call) return;
     const g = h.g, n = winGear(g.heat), gap = Math.min(0.9, 5.2 / n);
     for (let i = 0; i < n; i++) {
       const it = g.gainGear(WIN_ROLLS), a = Math.PI / 2 + (i - (n - 1) / 2) * gap;

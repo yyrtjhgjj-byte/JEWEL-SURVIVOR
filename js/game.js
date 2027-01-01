@@ -16,6 +16,7 @@ import { LEGEND_DMG, legendsDone } from './legends-data.js';
 import { rollGear, bestGear, gearLevel, gearCap, gearCaps, gearTotal, gearApply, wornOf } from './gear-core.js';
 import { ARTIFACT_BY_ID, ARTIFACT_MAX, unlockedArtifacts } from './artifacts.js';
 import { FX } from './fx.js';
+import { newWhelp, stepWhelp, drawWhelp } from './whelp.js';
 import { rankCoinMul } from './rank.js';
 import { bossStart, intendedPlan, intendedRun, paced, ripeGear, INTENDED_CAP, INTENDED_REVIVES, STG_FOE, STG_HP } from './intended.js';
 const CAM_SCALE = +new URLSearchParams(location.search).get('cam') || 1; // 試し用：?cam=0.8
@@ -364,6 +365,8 @@ export class Game {
     this.nextEndlessEvent = Math.max(this.stageTime, this.time) + 45;
     this.rerolls = 0;
     this.player = { x: 0, y: 0, r: 12, hp: 100, maxHp: 100, face: 1, dirX: 1, dirY: 0, moving: false, hurtT: 0, iT: 0, slowT: 0, slowMul: 1 };
+    this.call = opts.call || null; // 呼び出した竜との戦い（call.js）：{ id, n 強さ }。経験値もふだんの戦利品も出ない
+    this.whelp = opts.whelp ? newWhelp(this, opts.whelp) : null; // 連れている子竜（whelp.js）
     this.computeStats();
     this.player.hp = this.stats.maxHp;
     this.rerolls = this.stats.reroll;
@@ -404,7 +407,7 @@ export class Game {
     if (this.stats.art2 && opts.artifact2 && ARTIFACT_BY_ID[opts.artifact2]) this.addArtifact(opts.artifact2, true);
     // 上位工房「初期強化」：開始時のレベルアップ
     // （BOSS モードでは石を宝箱でしか強化しないので、なし）
-    if (!this.rush && !this.train && !this.bossOnly) for (let i = 0; i < this.stats.startLv; i++) { this.level++; this.pendingLevels++; this.modalQueue.push({ type: 'level' }); }
+    if (!this.rush && !this.train && !this.bossOnly && !this.call) for (let i = 0; i < this.stats.startLv; i++) { this.level++; this.pendingLevels++; this.modalQueue.push({ type: 'level' }); }
     this.xpNext = xpFor(this.level);
     if (opts.build) this.debugBuild(opts.build);
     this.resize();
@@ -833,6 +836,7 @@ export class Game {
     this.updateEnemies(dt);
     this.updateBullets(dt);
     this.updateLasers(dt);
+    if (this.whelp) stepWhelp(this, dt);
     this.updatePickups(dt);
     this.fx.update(dt);
 
@@ -2092,7 +2096,7 @@ export class Game {
     this.comboT = 1.5;
     if (this.combo > this.maxCombo) this.maxCombo = this.combo;
     // BOSS モードにフィーバーはない
-    if (this.feverT <= 0 && !this.rush && !this.train && !this.bossOnly && !this.won()) {
+    if (this.feverT <= 0 && !this.rush && !this.train && !this.bossOnly && !this.call && !this.won()) {
       this.feverGauge += e.boss ? 60 : e.elite ? 15 : 1;
       if (this.feverGauge >= this.feverNeed) this.startFever();
     }
@@ -2169,11 +2173,12 @@ export class Game {
       // ランが終わるので宝箱は出さず、中のコインだけリザルトで足す。順番を待っていた画面も、宝箱のコインだけ入れて閉じる
       this.clearCoins = this.chestCoins(true, this.chestCount(true));
       for (const m of this.modalQueue) if (m.type === 'chest') this.clearCoins += this.chestCoins(m.big, this.chestCount(m.big));
+      if (this.call) this.clearCoins = 0;
       this.modalQueue.length = this.pendingLevels = 0;
     } else this.dropPickup('bigchest', e.x, e.y);
     if (e.artChest && this.arts.length < this.artMax && this.artifactChoices().length) this.modalQueue.push({ type: 'artifact' });
-    if (!this.rush) this.dropPickup('rough', e.x, e.y, upgradeTier(bossDrop(e.type === this.stage.finalBoss, this.heat), this.stage.no, this.heat, this.stats.roughUp));
-    this.bossShower(e);
+    if (!this.rush && !this.call) this.dropPickup('rough', e.x, e.y, upgradeTier(bossDrop(e.type === this.stage.finalBoss, this.heat), this.stage.no, this.heat, this.stats.roughUp));
+    if (!this.call) this.bossShower(e);
     // ランが終わるときは、ボスの曲をリザルトまで流し続ける。hymn：決着の演出の曲を、終わりの和音まで鳴らす（赤い竜）
     if (this.state !== 'over' && !other && !this.rush && !this.won() && !(this.duel && this.duel.hymn)) audio.playBgm(this.stage.bgm, true);
     // BOSS モード：撃破数を数えて、RUSH_GAP 秒後に次のボス（クリアにはしない）
@@ -2474,7 +2479,7 @@ export class Game {
 
   // ---------------------------------------------------------------- アイテム
   dropXp(x, y, v) {
-    if (this.rush || this.train || this.bossOnly) return; // BOSS モード・トレーニング・ボスから開始は経験値なし（石は宝箱でだけ強化する）
+    if (this.rush || this.train || this.bossOnly || this.call) return; // BOSS モード・トレーニング・ボスから開始・呼び出した竜は経験値なし（石は宝箱でだけ強化する）
     // おおすぎたら まとめる
     if (this.pickups.length > 380) {
       let best = null, bd = Infinity;
@@ -2942,7 +2947,7 @@ export class Game {
       weapons: this.weapons.map((w) => ({ id: w.id, level: w.level, evolved: w.evolved, lb: w.lb, lbN: w.lbN, ...(w.live ? { bag: stoneBag(w) } : {}) })),
       passives: this.passives.map((x) => ({ id: x.id, level: x.level, lbN: x.lbN })),
       arts: [...this.arts], revives: this.revives, revBuff: this.revBuff, rerolls: this.rerolls, skips: this.skips, banishes: this.banishes, banished: [...this.banished], spent: [...this.spent], autoPick: this.autoPick,
-      roughGot: { ...this.roughGot }, gearGot: this.gearGot.map((x) => ({ ...x })), gearWin: this.gearWin, healedTotal: this.healedTotal, moved: this.moved, charmed: this.charmed || 0, milestoneIdx: this.milestoneIdx,
+      roughGot: { ...this.roughGot }, gearGot: this.gearGot.map((x) => ({ ...x })), gearWin: this.gearWin, ...(this.whelp ? { whelpDmg: this.whelp.dmg } : {}), healedTotal: this.healedTotal, moved: this.moved, charmed: this.charmed || 0, milestoneIdx: this.milestoneIdx,
       hp: p.hp, modals: modals.map((m) => ({ type: m.type, big: !!m.big, ...(m.plus ? { plus: m.plus } : {}), ...(m.pick ? { pick: m.pick } : {}) })),
       nextEndlessBoss: this.nextEndlessBoss, nextEndlessEvent: this.nextEndlessEvent, lodestoneNext: this.lodestoneNext, hopeNext: this.hopeNext,
       endlessBoss: this.endlessBoss || null, cleared: this.cleared, hurt: this.hurt, rushKills: this.rushKills, rushNextT: this.rushNextT, rushFrom: this.rushFrom, rushDone: this.rushDone, rushSkip: this.rushSkip, rushSlow: this.rushSlow, finalT: this.finalT, finalPace: this.finalPace,
@@ -2962,6 +2967,7 @@ export class Game {
     for (const id of s.arts) this.addArtifact(id, true);
     for (const k of S) if (s[k] !== undefined) this[k] = s[k];
     if (s.rushDone === undefined) this.rushDone = this.rushKills;
+    if (this.whelp && s.whelpDmg) this.whelp.dmg = s.whelpDmg;
     // カウントダウンのステージは、画面の時計と実際の秒数がずれている（生存時間は実際の秒数）
     if (this.stage.count && s.clock > 0) this.clock = s.clock;
     if (s.gm && this.hazards.gm && this.hazards.gm.load) this.hazards.gm.load(this.hazards, s.gm);
@@ -3021,7 +3027,7 @@ export class Game {
       // カウントダウンのステージの時間は、実際にかかった秒数（倒したらその時刻）
       time: (this.stage.count ? this.wonAt || this.clock : this.time) - this.t0, ...(this.stage.count && !this.rush ? { boxes: this.hazards.s.opens } : {}), kills: this.kills, level: this.level, coins: this.coins + this.clearCoins, damage: this.totalDmg,
       roughGot: { ...this.roughGot }, gear: this.gearGot.map((x) => ({ ...x })), gearWin: this.gearWin, hyper: this.hyper, hurry: this.hurry, chaos: this.chaos, intended: this.intended, bossOnly: this.bossOnly, stgMode: this.stgMode, arts: [...this.arts], healed: this.healedTotal, moved: this.moved, maxCombo: this.maxCombo, fevers: this.fevers, evolved: this.evolvedCount, bosses: this.bosses,
-      miracles: this.miracles, weaponCount: this.weapons.length, cleared: this.cleared, dmgBy: { ...this.dmgBy },
+      miracles: this.miracles, weaponCount: this.weapons.length, cleared: this.cleared, dmgBy: { ...this.dmgBy }, ...(this.whelp ? { whelp: { lv: this.whelp.lv, dmg: this.whelp.dmg } } : {}), ...(this.call ? { call: this.call } : {}),
       weapons: this.weapons.map((w) => ({ id: w.id, level: w.level, evolved: w.evolved })),
       passives: this.passives.map((p) => ({ id: p.id, level: p.level })),
       timeline: this.timeline, bossLog: this.bossLog,
@@ -3417,6 +3423,7 @@ export class Game {
     // アメジストが敵に育てた結晶（敵の絵に隠れないよう、敵の上に描く）
     { const w = this.formOf('amethyst'); if (w) { if (thin) veil(ctx, TH); LOGIC.amethyst.drawMarks(this, w, w.s, ctx); if (thin) veil(ctx); } }
 
+    if (this.whelp) drawWhelp(ctx, this);
     // プレイヤー（いちばん うえ）
     if (this.state !== 'dying' && this.state !== 'over') {
       if (p.iT > 0 && Math.floor(this.clock * 20) % 2 === 0) ctx.globalAlpha = 0.5;

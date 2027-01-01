@@ -60,7 +60,7 @@
 - **仕掛けを飛ばす最後の段は `floor` を 0 にする**（1 のままだと、HP 1 で止まって倒れない）。
 - 絵は 1 体ごとに大きいので、いまの竜と次の竜の分だけを持つ（`warmList` の `k`・`hooks.rushArt`）。
 
-**竜を足すとき**：`stages.js`（定義と `RUN`）・`intended.js` の `PACE`・`data.js`（`ENEMIES` に `duel: true`、実績）・`DRAGON`／`AI`・絵（`art.md`）・`rubble.js` の `KINDS`・曲（`audio.md`）・`tips` の説明・`loot.js`（章の終わりなら）・README の表。点検は `node tools/check.js bosses:<id>,finale5`、強さは `node tools/measure/dragons.js`。
+**竜を足すとき**：`call.js` の `CALLS`（呼び出し。`whelp.md`）・`stages.js`（定義と `RUN`）・`intended.js` の `PACE`・`data.js`（`ENEMIES` に `duel: true`、実績）・`DRAGON`／`AI`・絵（`art.md`）・`rubble.js` の `KINDS`・曲（`audio.md`）・`tips` の説明・`loot.js`（章の終わりなら）・README の表。点検は `node tools/check.js bosses:<id>,finale5`、強さは `node tools/measure/dragons.js`。
 
 ## 竜ごとの決めごと
 

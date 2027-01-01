@@ -36,7 +36,7 @@ const play = async ([boss, endless, dragon]) => {
       if (cuts.length && b.hp / b.maxHp <= cuts[0]) { cuts.shift(); trip(); continue; }
       // 1 秒に最大 HP の 6% ずつ削る（武器の分に上乗せ）。境目で止まるボスは damage が止める
       if (frames % 6 === 0) try { g.damage(b, b.maxHp * 0.006, {}); } catch (e) { err(e); }
-      if (dragon && b.hitOn && b.hp <= Math.max(1, b.maxHp * 0.001) && !b.decided && !(g.duel && (g.duel.cine || g.duel.show)) && !g.feint) zero += 1 / 60;
+      if (dragon && b.hitOn && b.hp <= Math.max(1, Math.min(b.floor || 0, b.maxHp * 0.001)) && !b.decided && !(g.duel && (g.duel.cine || g.duel.show)) && !g.feint) zero += 1 / 60;
     }
     step(1);
     if (frames % 30 === 0) try { g.render(); } catch (e) { err(e); }
@@ -52,7 +52,7 @@ const play = async ([boss, endless, dragon]) => {
   return { log, errs, bad };
 };
 
-// BOSS モードで、火力 K 倍で倒す。体力がほぼ 0 のまま生きている秒数（決着の場面は除く）
+// BOSS モードで、火力 K 倍で倒す。体力を削りきった（1 か、段の下限 floor で止まっている）のに生きている秒数。決着の場面と、わずかに残ったまま画面の外を飛んでいて当たらないだけの間は数えない
 const rush = async ([id, K]) => {
   let sd = 777;
   Math.random = () => (sd = (sd * 48271) % 2147483647) / 2147483647;
@@ -73,7 +73,7 @@ const rush = async ([id, K]) => {
     if (cur && !cur.alive && !cur.counted) { cur.counted = true; k++; }
     if (!e || !e.alive || !e.hitOn) continue;
     r.all += 1 / 60;
-    if (e.hp <= Math.max(1, e.maxHp * 0.001) && !e.decided && !(g.duel && (g.duel.cine || g.duel.show)) && !g.feint) r.zero += 1 / 60;
+    if (e.hp <= Math.max(1, Math.min(e.floor || 0, e.maxHp * 0.001)) && !e.decided && !(g.duel && (g.duel.cine || g.duel.show)) && !g.feint) r.zero += 1 / 60;
   }
   return { ok: k >= n && R.every((x) => x.zero <= 1), text: R.map((x) => `${x.type} ${x.all.toFixed(0)} 秒${x.zero > 0.5 ? `（尽きてから ${x.zero.toFixed(1)} 秒残る）` : ''}`).join('・') + (k < n ? ' 倒しきれない' : '') };
 };

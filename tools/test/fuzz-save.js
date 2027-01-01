@@ -1,5 +1,5 @@
 // 欠けたセーブ：育ったセーブから項目を 1 つずつ欠けさせて読み込み（移行も通す）、全画面を開いて短いランまで通す
-//@ manual: 10 分（セーブに項目を足したとき。PART=1/4 のように分けて並べられる）
+//@ manual: 10 分（セーブに項目を足したとき。PART=1/4 のように分けて並べられる。ONLY=whelp,gear で、その名前のものだけ）
 // 経営の中の項目は migrateBiz2 が見るので、欠けさせない
 const { here, hear, launch } = require('../lib.js');
 const BASE = here();
@@ -19,6 +19,8 @@ const BASE = here();
       shopPaid: { front: 100000, upper: 5000000 }, artSel: 'grail', endless: true, hyper: true, chaos: true, heatSels: { wastes: 3 }, rushLoadout: { w: ['ruby', 'opal'], p: ['topaz'] },
       trainCfg: { target: 'dummy', stage: 3, crowdHp: 1500, low: false, chaos: true, w: [{ id: 'ruby', lv: 8, evo: true, lb: 3 }], p: [{ id: 'topaz', lv: 5, lb: 1 }] },
     });
+    s.whelp = { lv: 105, xp: 2, ate: 760, on: ['flame', 'slash'], got: ['ball', 'flame', 'slash'], won: { otoshi: 2 }, keep: 3 };
+    if (s.stages.otoshi) s.stages.otoshi.heat = 99999;
     persist();
     // いくつかの画面を一度開いて、その画面が作るデータ（経営・オークション・スロット・伝説）を入れる
     (await import('/js/biz-ui.js')).showBiz();
@@ -49,7 +51,7 @@ const BASE = here();
   }
   console.log(`base save ${JSON.stringify(base).length} bytes, ${muts.length} mutations`);
   const [part, parts] = (process.env.PART || '1/1').split('/').map(Number);
-  const mine = muts.filter((_, i) => i % parts === part - 1);
+  const only = (process.env.ONLY || '').split(',').filter(Boolean), mine = muts.filter(([name]) => !only.length || only.some((k) => name.includes(k))).filter((_, i) => i % parts === part - 1);
   const found = new Map();
   let n = 0;
   for (const [name, fn] of mine) {
@@ -81,6 +83,8 @@ const BASE = here();
         for (const c of ['power', 'jewel', 'archive', 'more']) await visit('hub:' + c, () => M.showHub(c));
         for (const t of ['polish', 'auction', 'collection', 'beasts']) await visit('atelier:' + t, () => AT.showAtelier(t));
         for (const k of ['', 'ring', 'neck', 'ear']) await visit('gear:' + k, async () => { const G = await import('/js/gear.js'); G.showGear(); G.showGearList(k); });
+        await visit('whelp', async () => { UI.showTitle(); const w = document.querySelector('.th-whelp'); if (w) { w.click(); document.querySelector('#whfeed').click(); await sleep(260); } });
+        await visit('call', async () => (await import('/js/call-ui.js')).showCall('otoshi'));
         await visit('biz', async () => (await import('/js/biz-ui.js')).showBiz());
         await visit('rebirth', async () => (await import('/js/rebirth.js')).showRebirth(() => {}));
         await visit('slot', async () => (await import('/js/slot.js')).showSlot(() => {}));

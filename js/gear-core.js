@@ -26,7 +26,7 @@ export const GEAR_FX = {
   luck: { t: '幸運', v: 0.4 },
 };
 const FX_IDS = Object.keys(GEAR_FX).filter((k) => !GEAR_FX[k].off);
-// レア度 1〜6：w 出やすさ、n 効果の数、k 値の大きさ、lo 値の下限（上限を 1 として）、drop 泉に投げたときに増える恵み
+// レア度 1〜6 と、極上（7。抽選では出ない。呼んだ竜のごほうびだけで、値は必ず最大）：w 出やすさ、n 効果の数、k 値の大きさ、lo 値の下限（上限を 1 として）、drop 泉に投げたときに増える恵み
 const GEAR_RANKS = [
   { w: 40, n: 1, k: 0.2, lo: 0.55, drop: 1 },
   { w: 30, n: 2, k: 0.34, lo: 0.55, drop: 3 },
@@ -34,6 +34,7 @@ const GEAR_RANKS = [
   { w: 9, n: 4, k: 0.72, lo: 0.55, drop: 40 },
   { w: 2, n: 4, k: 1, lo: 0.8, drop: 200 },
   { w: 0.05, n: 5, k: 1.25, lo: 0.8, drop: 3000 },
+  { w: 0, n: 5, k: 1.25, lo: 1, drop: 3000 },
 ];
 // 出やすさの段：HEAT は桁ごと。幸運（ステータスの値。1 が +0%）は 2 倍ごと、泉は桁ごと。幸運 +140% と泉の恵み 1 万の両方で、★6 が 3 倍ほど出やすくなる強さ（ユーザーが選んだ値）。STEP^(レア度 × 段) を重みに掛ける
 const STEP = 1.2, LUCK_K = 0.8, WELL_K = 0.5;
@@ -77,6 +78,8 @@ export function gearTotal(items, gem) {
 // ★6 の存在がわかる条件：★5 を、部位を問わず合わせて FIVE_NEED 個手に入れた（部位ごとの数にすると、偏ったときにいつまでも開かない。ユーザーの指定）
 export const FIVE_NEED = 40;
 export const fiveDone = (G) => GEAR_SLOTS.reduce((a, s) => a + (((G || {}).five || {})[s] || 0), 0) >= FIVE_NEED;
+// これまでに手に入れた★6 の数（子竜の卵の条件）。数え始める前のセーブは、いま持っている分から
+export const sixGot = (G) => Math.max((G || {}).n6 || 0, ((G || {}).list || []).filter((x) => x.r === 6).length);
 // 着けているもの。G：save.gear（まだ無ければ undefined）
 export const wornOf = (G) => (G && Array.isArray(G.list) ? GEAR_SLOTS.map((s) => G.list.find((x) => x.i === (G.on || {})[s])).filter(Boolean) : []);
 // 第5章の竜の討伐（ユーザーの指定）：倒すと winGear(HEAT) 個もらえる（HEAT 0〜9 で WIN_GEAR 個、桁が 1 つ増えるごとに 1 個多い）。この分は、1 個につき WIN_ROLLS 回引いて良いほうになる。
@@ -111,8 +114,8 @@ export function gearCaps(s) {
   if (s.crit > 1) { over += s.crit - 1; s.crit = 1; }
   return over;
 }
-// レア度の色（style.css の .r1〜.r6 と同じ）
-export const GEAR_COLORS = ['#8d93a8', '#6fdca0', '#6fb8ff', '#c38bff', '#f0c252', '#ff5d68'];
+// レア度の色（style.css の .r1〜.r7 と同じ）
+export const GEAR_COLORS = ['#8d93a8', '#6fdca0', '#6fb8ff', '#c38bff', '#f0c252', '#ff5d68', '#eaf2ff'];
 // 2 つの人生のアクセサリーを合わせる（転生の合流）。N の番号は P の続きに振り直す。着けているものと画面の設定は N を優先。
 // 返す back は、★6 の解放を両方で買っていたときに戻すコイン
 export function mergeGear(P, N) {
@@ -126,6 +129,7 @@ export function mergeGear(P, N) {
   for (const k in b.five || {}) g.five[k] = num(g.five[k]) + num(b.five[k]);
   if (a.six) g.six = true;
   g.top = Math.max(num(a.top), num(b.top));
+  g.n6 = sixGot(a) + sixGot(b);
   const cut = trimGear(g);
   g.tossed = num(a.tossed) + num(b.tossed) + cut.length;
   g.well += wellGain(cut);

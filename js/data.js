@@ -828,7 +828,7 @@ export const upperBefore = (s, it) => UPPER_SHOP.find((x) => x.id === it.after &
 //  実績
 // ---------------------------------------------------------------------
 // BOSS モードの最高記録（倒したボスの数）を、何周ぶんかに直す
-const gearOf = (s) => s.gear || {};
+const gearOf = (s) => s.gear || {}, whelpIn = (s) => s.whelp || {};
 const rushLaps = (s, id) => Math.floor(((s.bossRush || {})[id] || 0) / STAGE_BY_ID[id].events.filter((e) => e.type === 'boss').length);
 export const ACHIEVEMENTS = [
   // 並び順がそのまま実績の画面の順。同じ系統をまとめて、易しい順に並べる
@@ -997,6 +997,13 @@ export const ACHIEVEMENTS = [
   { id: 'gear500', m: 2, meta: true, need: 'gear', name: 'ドラゴンズ・ホード', t: 'アクセサリーを500個手に入れる', check: (r, s) => gearOf(s).n >= 500 },
   { id: 'gearFive', m: 2, meta: true, need: 'gear', name: 'プラス・ヴァンドーム', t: `★5 を${FIVE_NEED}個手に入れる`, check: (r, s) => fiveDone(gearOf(s)) },
   { id: 'gear6', m: 3, meta: true, need: 'six', name: 'アンドヴァラナウト', t: '★6 のアクセサリーを手に入れる', coins: 100000, check: (r, s) => gearOf(s).top >= 6 },
+  // 子竜と、竜の呼び出し。need：whelp 卵が現れるまで ／ call 呼び出せる竜ができるまで
+  { id: 'whelp1', m: 1, meta: true, need: 'whelp', name: 'ハッチング', t: '竜の卵を孵化させる', check: (r, s) => whelpIn(s).lv >= 1 },
+  { id: 'whelp30', m: 2, meta: true, need: 'whelp', name: 'ジェム・イーター', t: '子竜をLv30にする', check: (r, s) => whelpIn(s).lv >= 30 },
+  { id: 'whelp100', m: 3, meta: true, need: 'whelp', name: 'ドラゴン・ライダー', t: '子竜をLv100にする', check: (r, s) => whelpIn(s).lv >= 100 },
+  { id: 'call1', m: 2, meta: true, need: 'call', name: 'サモナー', t: '呼び出した竜を倒す', check: (r, s) => Object.keys(whelpIn(s).won || {}).length >= 1 },
+  { id: 'call8', m: 3, meta: true, need: 'call', name: 'ドラゴン・ロード', t: '8体の竜をすべて呼び出して倒す', check: (r, s) => Object.keys(whelpIn(s).won || {}).length >= 8 },
+  { id: 'fineSet', m: 3, meta: true, need: 'call', name: 'レガリア', t: '極上のアクセサリーを3つとも着ける', check: (r, s) => { const w = wornOf(s.gear); return w.length >= 3 && w.every((x) => x.r >= 7); } },
   // オークション
   { id: 'auction1', m: 1, meta: true, name: 'ハンマー・プライス', t: 'オークションで落札する', check: (r, s) => (s.stats.auctionWins || 0) >= 1 },
   { id: 'auction10', m: 2, meta: true, name: 'コレクターズ・アイ', t: 'オークションで10回落札する', check: (r, s) => (s.stats.auctionWins || 0) >= 10 },
