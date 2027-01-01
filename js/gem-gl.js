@@ -81,7 +81,7 @@ export const GEM_LOOK = {
   lg_hope: T('lgHope', 2.42, 0.044, [0.26, 0.42, 0.74], 1.25, { exp: 0.85, fire: 0.5, env: 'diamond' }),
   lg_cullinan: T('lgCullinan', 2.42, 0.044, [0.99, 0.992, 1.0], 1, { exp: 0.6, fire: 0.7, env: 'diamond', spin0: 180 }),
   lg_mughal: { mode: 'slab', ri: 1.58, tilt0: 10, exp: 0.86 },
-  lg_sunrise: T('lgSunrise', 1.77, 0.018, [0.96, 0.04, 0.12], 1.3),
+  lg_sunrise: T('lgSunrise', 1.77, 0.018, [0.96, 0.04, 0.12], 1.3, { fill: 4 }),
   lg_pinkstar: T('lgPink', 2.42, 0.044, [1.0, 0.5, 0.69], 0.95, { exp: 0.66, fire: 0.6, env: 'diamond', fill: 4 }),
   // 賢者の石：正八面体を立てて置く（tilt0：手前へ傾ける角度。stand：揺れるとき、立ったまま縦の軸まわりに向きを変える。face：もとの向き［横・縦の度］。真正面だと証明写真のように見える）
   // 屈折率を低め・分散を強めにして、正面から見ても中の面が見え、縁に虹色が出るようにする（ユーザーが試作で選んだ見た目）
@@ -162,20 +162,20 @@ function numeric(f0) {
   };
 }
 const plane = (nx, ny, nz, px, py, pz) => { const l = Math.hypot(nx, ny, nz); nx /= l; ny /= l; nz /= l; return [nx, ny, nz, nx * px + ny * py + nz * pz]; };
+// 3 点を通る平面（石の外を向ける）
+const through = (a, b, c) => {
+  const u = b.map((v, i) => v - a[i]), w = c.map((v, i) => v - a[i]);
+  const p = plane(u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0], ...a);
+  return p[3] < 0 ? p.map((v) => -v) : p;
+};
 // ブリリアント系のカット（面の角どうしが 1 点で合う、本物の割り方）。at は輪郭、mains はメインの面の向き（度）。
 // メインの面は縁の点とテーブルの角（底は先の点）を通る平面にし、その交わりにスターと上下の細い面の角を合わせる。
 //   ta テーブルの広さ（数を並べるとメインの番号ごとに順に使う）、ch・pd 上と底の深さ、low 底の細い面の長さ、cu 底の先の平らな所の広さ、
 //   star 底の先のまわりにもスターを付ける、halves となりのメインとの継ぎ目（度。省くと真ん中）、oy 中心の縦のずれ
-//   top・bottom 段（ステップ）にするとき：外から順に [広さ, 高さ, 面の数]
+//   top 表を段（ステップ）にするとき：外から順に [広さ, 高さ, 面の数]、bottom 裏の面をほかで組んで渡すとき（stepBack）
 // 底の深さは屈折率に合わせる（浅いと光が底から抜けて、真ん中が暗くなる）
 function meetCut(at, o) {
   const N = o.mains.length, g = 0.05, oy = o.oy || 0, cu = o.cu || 0, zc = -g - o.pd;
-  // 3 点を通る平面（石の外を向ける）
-  const through = (a, b, c) => {
-    const u = b.map((v, i) => v - a[i]), w = c.map((v, i) => v - a[i]);
-    const p = plane(u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0], ...a);
-    return p[3] < 0 ? p.map((v) => -v) : p;
-  };
   // 2 枚の平面が高さ z で交わる点
   const cross = (p, q, z) => { const D = p[0] * q[1] - p[1] * q[0], a = p[3] - p[2] * z, b = q[3] - q[2] * z; return [(a * q[1] - b * p[1]) / D, (p[0] * b - q[0] * a) / D, z]; };
   // 輪郭の点を中心へ r 倍に縮めて高さ z に置いた点と、その点を通って縁に沿う点
@@ -198,16 +198,33 @@ function meetCut(at, o) {
       if (star) P.push(through(a.T, b.T, S));
     });
   };
-  const steps = (z0, rows) => {
-    let r0 = 1, z = z0;
+  const steps = (rows) => {
+    let r0 = 1, z = 0;
     for (const [r, z1, n] of rows) {
       for (let k = 0; k < n; k++) { const q = at((k / n) * TAU), a = inner(q, r0, z); P.push(through(a, along(q, a), inner(q, r, z1))); }
       r0 = r;
       z = z1;
     }
   };
-  if (o.top) steps(0, o.top); else side(o.ta, 0, o.ch, 0.5, true);
-  if (o.bottom) steps(-g, o.bottom); else side(cu, -g, zc, o.low || 0.75, o.star);
+  if (o.top) steps(o.top); else side(o.ta, 0, o.ch, 0.5, true);
+  if (o.bottom) P.push(...o.bottom); else side(cu, -g, zc, o.low || 0.75, o.star);
+  return P;
+}
+// 丸い輪郭の石の裏を、8 方向の段で組む（サンライズ・ルビー）。rows：外から、段の内側の境目までの [長さ, 幅, 角, 高さ]。最後の境目が、底の小さな平らな面になる。
+// どの面も上下の境目の線を通るので、角が 1 点で合う。縁の段だけは、となりの面との間に三角の面を入れて丸い縁に沿わせる
+function stepBack(at, rows) {
+  const T = [0, 22, 38, 59, 90, 121, 142, 158, 180, 202, 218, 239, 270, 301, 322, 338].map((a) => at(a * D2R)), M = T.filter((_, i) => i % 2 === 0), P = [];
+  let H = M.map((q) => q.x * q.mx + q.y * q.my), z = -0.05;
+  rows.forEach(([len, wid, cor, z1], j) => {
+    const h = [len, cor, wid, cor, len, cor, wid, cor];
+    M.forEach((q, k) => P.push(plane(q.mx * (z - z1), q.my * (z - z1), h[k] - H[k], q.mx * H[k], q.my * H[k], z)));
+    if (!j) M.forEach((q, k) => {
+      const n = (k + 1) % 8, r = M[n], D = q.mx * r.my - q.my * r.mx, e = T[2 * k + 1];
+      P.push(through([e.x, e.y, z], [e.x - e.my, e.y + e.mx, z], [(h[k] * r.my - h[n] * q.my) / D, (h[n] * q.mx - h[k] * r.mx) / D, z1]));
+    });
+    H = h; z = z1;
+  });
+  P.push([0, 0, -1, -z]);
   return P;
 }
 // 円を 8 等分したメインの向きと、ラウンド（pav は底の角度）
@@ -312,7 +329,8 @@ export const CUTS = {
   // 伝説の宝石：実物の縦横の比（Wikipedia の寸法）に合わせる
   // コ・イ・ヌール 36.0×31.9×13.04mm（66 面。底の先のまわりにもスターが 8 枚）、リージェント 30.5×28.9×20.3mm、
   // ホープ 25.6×21.78×12.0mm（60 面。底に 2 枚多い）、カリナン I 58.9×45.4×27.7mm（74 面。先は小さく切ってある）、
-  // サンライズ 17.66×15.07×10.47mm（上はブリリアント、底は段）、ピンク・スター 26.93×20.64×13.68mm（上は段、底はブリリアント）
+  // サンライズ 17.66×15.07×10.47mm（上はブリリアント、底は段。図面が無いので、テーブルの縦横と裏の段の境目は、正面の写真から読み取った）、
+  // ピンク・スター 26.93×20.64×13.68mm（上は段、底はブリリアント）
   lgKoh: () => meetCut(OUT.cushion(1, 0.886, 2.15), { mains: EIGHT, ta: 0.61, ch: 0.135, pd: 0.539, cu: 0.09, low: 0.8, star: true }),
   lgRegent: () => meetCut(OUT.cushion(1, 0.948, 3), { mains: EIGHT, ta: 0.52, ch: 0.4, pd: 0.881, cu: 0.1, low: 0.72 }),
   lgHope: () => {
@@ -325,7 +343,10 @@ export const CUTS = {
     const at = (t) => { const q = f(t); return { ...q, x: q.x + q.mx * 0.05, y: q.y + q.my * 0.05 }; };
     return meetCut(at, { oy: 0.12, mains: [-90, -46, -8, 30, 70, 110, 150, 188, 226], ta: 0.54, ch: 0.23, pd: 0.66, cu: 0.12, star: true });
   },
-  lgSunrise: () => meetCut(OUT.cushion(1, 0.853, 2.6), { mains: EIGHT, ta: 0.58, ch: 0.29, pd: 0.846, bottom: [[0.8, -0.36, 12], [0.5, -0.68, 12], [0, -0.896, 12]] }),
+  lgSunrise: () => {
+    const at = OUT.cushion(1, 0.853, 2.6);
+    return meetCut(at, { mains: EIGHT, ta: [0.6, 0.57, 0.54, 0.57], ch: 0.29, bottom: stepBack(at, [[0.82, 0.68, 0.811, -0.3], [0.54, 0.42, 0.525, -0.566], [0.31, 0.185, 0.29, -0.768], [0.083, 0.035, 0.0855, -0.896]]) });
+  },
   lgPink: () => meetCut(OUT.cushion(1, 0.766, 2.1), { mains: EIGHT, ch: 0.27, pd: 0.696, low: 0.8, top: [[0.87, 0.13, 16], [0.7, 0.235, 16], [0.6, 0.27, 8]] }),
 };
 export const PORTRAIT = ['oval', 'step', 'stepDeep', 'baguette', 'cabOval'];

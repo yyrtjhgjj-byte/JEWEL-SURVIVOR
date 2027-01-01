@@ -94,7 +94,7 @@
 | リージェント | 30.50 × 28.90 × 20.30 | 58 面 | 同上 |
 | ホープ | 25.60 × 21.78 × 12.00 | 60 面。底に 2 枚多い | 同上 |
 | カリナン I | 58.9 × 45.4 × 27.7 | 74 面。並びの図は見つからず、9 つに分けた割り方（37 + 37）は推定 | 同上 |
-| サンライズ・ルビー | 17.66 × 15.07 × 10.47 | 上はブリリアント、下は段。面数の記録は見つからず | [サザビーズの目録](https://archive.org/download/TheSunriseRuby/The%20Sunrise%20Ruby.pdf) |
+| サンライズ・ルビー | 17.66 × 15.07 × 10.47 | 鑑定書 2 通とも「ブリリアント／ステップ」とだけあり、図面と面数の記録は無い。テーブルの縦横と裏の割り方（細長い小さな底と、8 方向の段）は、正面の写真から読み取った | [サザビーズの目録（鑑定書つき）](https://archive.org/download/TheSunriseRuby/The%20Sunrise%20Ruby.pdf)・[クリスティーズの写真](https://veryimportantlot.com/en/lot/view/39the-sunrise-ruby39-sensational-cartier-rub-959342) |
 | ピンク・スター | 26.93 × 20.64 × 13.68 | 上は段、下はブリリアント。面数の記録は見つからず | [サザビーズ](https://www.sothebys.com/en/auctions/ecatalogue/2013/magnificent-jewels-ge1305/lot.372.html) |
 | ムガル・エメラルド | 52 × 40 × 12 | 表に祈りの言葉、裏にロゼットとケシ、縁に斜めの格子 | [クリスティーズの解説の転載と写し](https://franpritchett.com/00fwp/islam_course/carvedemerald.html) |
 
