@@ -4,6 +4,11 @@ import {
   ACHIEVEMENTS, GACHA_COST, GACHA10_COST, GACHA_BULK, gachaPull, gachaBulk, EXCHANGE, LIMIT_BREAK, charmLbText, charmLbMax,
 } from './data.js';
 import { gemIcon, chestIcon, coinIcon, roughIcon, artifactIcon, enemyImg, setEnemyImg, fillEnemyIcons, shopIcon, pickaxeIcon, warmIcons } from './render.js';
+import { whelpPic, whelpColor } from './whelp-art.js';
+import { whelpAt, eggReady } from './whelp.js';
+import { CALLS, canCall } from './call.js';
+import { showCall } from './call-ui.js';
+import { homeWhelp, showLearned } from './whelp-ui.js';
 import { mountLiveGem, liveId, GEM_LOOK } from './gem-gl.js';
 import { diagCrashes, diagLaunches, diagNotes, clearDiag, diagNote, diagNow } from './diag.js';
 import { ARTIFACTS, ARTIFACT_BY_ID, artifactUnlocked, unlockedArtifacts, artifactByAch, artNew, artSeen } from './artifacts.js';
@@ -520,6 +525,8 @@ export function showTitle() {
       </div>
     </div>`);
   titleIntro = false;
+  // 宝石の横に、子竜（始めは卵）◆
+  { const w = homeWhelp(cid); if (w) $('.title-hero', node).append(w); }
   show(node);
   fitLine(node, '.title-hero .word b', 16);
   const tap = (id, fn) => $(id, node).addEventListener('click', () => { audio.unlock(); audio.tap(); fn(); });
@@ -1135,8 +1142,9 @@ export function showStageSelect() {
         <div class="st-name">${open ? st.name : '？？？'}${open && !st.tut ? `<span class="en"${st.lang ? ` lang="${st.lang}"` : ''}>${st.en}</span>` : ''}</div>
         ${open && !st.desc ? '' : `<div class="st-desc">${open ? st.desc : '🔒 前のステージをクリアで解放'}</div>`}
         ${open ? `<div class="st-meta"><span>${st.hazardText}</span><span>${fmtTime(st.time)}</span>${bestText(rec) ? `<span>${bestText(rec)}</span>` : ''}</div>` : ''}
+        ${canCall(save, st.id) ? '<div class="st-call"><i data-call>竜を呼び出す ›</i></div>' : ''}
       </button>`);
-      if (open) card.onclick = () => { sel = st.id; audio.cardFlip(st.no); markSel(card); renderOpts(); };
+      if (open) card.onclick = (e) => { if (e.target.closest('[data-call]')) { audio.tap(); showCall(st.id); return; } sel = st.id; audio.cardFlip(st.no); markSel(card); renderOpts(); if (canCall(save, st.id)) pageTip(node, 'call'); };
       if (open) scenes.push([card, st]);
       list.appendChild(card);
     }
@@ -1144,6 +1152,7 @@ export function showStageSelect() {
   };
   render();
   renderOpts();
+  if ($('.stage-card.sel [data-call]', node)) pageTip(node, 'call');
   // 選んでいるステージのカードが、下のボタンの裏に隠れたまま開かないように
   { const lit = $('.stage-card.sel', list), over = lit ? lit.getBoundingClientRect().bottom - $('.stg-dock', node).getBoundingClientRect().top + 12 : 0; if (over > 0) node.scrollTop += over; }
   $('#go', node).onclick = () => {
@@ -1950,7 +1959,7 @@ export function achGain(a, art = true) {
 }
 // 実績の画面に並べるもの：まだ現れていない百獣（beast_宝石の id）・アクセサリー・★6（need）の実績は、数にも入れない（取ってあるものは出す）
 export const achList = () => {
-  const pack = beastIds(save), need = { gear: gearOpen(), six: gearOpen() && (sixReady() || !!save.gear.six) };
+  const pack = beastIds(save), need = { gear: gearOpen(), six: gearOpen() && (sixReady() || !!save.gear.six), whelp: eggReady(save), call: Object.keys(CALLS).some((id) => canCall(save, id)) };
   return ACHIEVEMENTS.filter((a) => save.achievements[a.id] || (a.id.startsWith('beast_') ? pack.includes(a.id.slice(6)) : !a.need || need[a.need]));
 };
 // 実績のメダル（data.js の ACHIEVEMENTS の m の順）
@@ -3008,10 +3017,10 @@ export function resumePrompt(res, onResume, onSettle) {
       <div class="big-title prism-text">RESUME</div>
       <div class="sub-title">中断したランがあります</div>
       <div class="panel" style="min-width:260px">
-        <div class="rrow"><span>ステージ</span><b>${res.rush ? `BOSS ・ ${stageTag(st)}` : st.name}${res.heat ? `　HEAT ${res.heat}` : ''}${res.chaos ? '　CHAOS' : ''}${intendedTag(res)}</b></div>
+        ${res.call ? `<div class="rrow"><span>呼び出し</span><b>${CALLS[res.call.id].name}　強さ ${res.call.n}</b></div>` : `<div class="rrow"><span>ステージ</span><b>${res.rush ? `BOSS ・ ${stageTag(st)}` : st.name}${res.heat ? `　HEAT ${res.heat}` : ''}${res.chaos ? '　CHAOS' : ''}${intendedTag(res)}</b></div>`}
         <div class="rrow"><span>ジュエル</span><b>${GEMS[res.charId].jp}</b></div>
-        <div class="rrow"><span>経過時間</span><b>${fmtTime(res.bossOnly ? res.time : r.time)}</b></div>
-        ${res.bossOnly ? '' : res.rush ? `<div class="rrow"><span>倒したボス</span><b>${res.rush.kills} 体</b></div>` : `<div class="rrow"><span>レベル</span><b>LV ${r.level}</b></div>`}
+        <div class="rrow"><span>経過時間</span><b>${fmtTime(res.bossOnly || res.call ? res.time : r.time)}</b></div>
+        ${res.bossOnly || res.call ? '' : res.rush ? `<div class="rrow"><span>倒したボス</span><b>${res.rush.kills} 体</b></div>` : `<div class="rrow"><span>レベル</span><b>LV ${r.level}</b></div>`}
       </div>
       ${lossNote(st, res.cleared, res.gear).replace('手に入れた', '精算すると、手に入れた')}
       <div class="rbtns">
@@ -3078,24 +3087,27 @@ const HINTS = [
 const hintCard = () => el(`<div class="panel hint-card"><div class="hint-h">攻略のヒント</div><ul>${HINTS.filter(([on]) => on()).map(([, t]) => `<li>${t.replace(/『[^』]+』/g, '<b>$&</b>')}</li>`).join('')}</ul></div>`);
 export function results(res, cleared, extra) {
   audio.playBgm('result');
+  // 呼び出した竜との戦い（call.js）：ステージの代わりに、竜と強さを出す。コインは出ない
+  const call = res.call;
   const node = el(`
     <div class="screen dim result-screen">
       <div class="rays"></div>
       <div class="result-head">
-        ${res.rush ? '<div class="big-title prism-text">BOSS RUSH</div>' : cleared ? '<div class="big-title prism-text">STAGE CLEAR</div>' : '<div class="big-title lose">GAME OVER</div>'}
-        <div class="sub-title" style="margin-top:6px">${res.rush ? 'BOSS ・ ' : ''}${stageTag(STAGE_BY_ID[res.stageId])}　${STAGE_BY_ID[res.stageId].name}${res.heat ? `　HEAT ${res.heat}` : ''}${res.endless ? '　ENDLESS' : ''}${res.hyper ? '　HYPER' : ''}${res.hurry ? '　HURRY' : ''}${res.chaos ? '　CHAOS' : ''}${intendedTag(res)}</div>
+        ${res.rush ? '<div class="big-title prism-text">BOSS RUSH</div>' : cleared ? `<div class="big-title prism-text">${call ? 'VICTORY' : 'STAGE CLEAR'}</div>` : '<div class="big-title lose">GAME OVER</div>'}
+        <div class="sub-title" style="margin-top:6px">${res.rush ? 'BOSS ・ ' : ''}${call ? `${CALLS[call.id].name}　強さ ${call.n}` : `${stageTag(STAGE_BY_ID[res.stageId])}　${STAGE_BY_ID[res.stageId].name}`}${res.heat ? `　HEAT ${call ? kmb(res.heat) : res.heat}` : ''}${res.endless ? '　ENDLESS' : ''}${res.hyper ? '　HYPER' : ''}${res.hurry ? '　HURRY' : ''}${res.chaos ? '　CHAOS' : ''}${intendedTag(res)}</div>
         ${extra.sideBest ? `<div class="hint" style="margin-top:6px;color:#ffe39a">${extra.sideBest} の${STAGE_BY_ID[res.stageId].count ? '最速' : '最長'}記録を更新</div>` : ''}
+        ${extra.call && extra.call.up ? `<div class="hint" style="margin-top:6px;color:#ffe39a">強さ ${call.n + 1} を解放</div>` : ''}
         ${extra.heatOpen ? `<div class="hint" style="margin-top:6px;color:#ffe39a">HEAT ${extra.heatOpen} まで解放（最終ボス ${res.finalT.toFixed(1)} 秒）</div>` : ''}
         ${extra.firstClear ? `<div class="hint" style="margin-top:6px;color:#ffe39a">${firstGains(res.stageId, extra).map((t, i, a) => `<span class="nw">${t}${i < a.length - 1 ? ' ／' : ''}</span>`).join(' ')}</div>` : ''}
       </div>
       <div class="panel" id="rows"></div>
-      <div class="rcoins" style="--n:${fmt(extra.coinsEarned || 0).length + 1}">${coinIco}<span id="rc">+0</span></div>
+      <div class="rcoins ${call ? 'hidden' : ''}" style="--n:${fmt(extra.coinsEarned || 0).length + 1}">${coinIco}<span id="rc">+0</span></div>
       ${extra.rankUp ? `<div class="rrank" id="rrank" style="--rk:${rankColor(extra.rankUp.from.lv)}"><span class="rk-l">RANK <b id="rkl">${extra.rankUp.from.lv}</b></span><div class="rk-bar"><i style="width:${(extra.rankUp.from.xp / rankNeed(extra.rankUp.from.lv)) * 100}%"></i></div><span class="rk-e">+${fmt(extra.rankUp.exp)} EXP</span></div>` : ''}
       ${roughResultHTML(res.roughGot)}
       <div class="panel newach hidden" id="ach"></div>
       <div class="panel" id="dmg"><div class="label" style="margin-bottom:4px">DAMAGE BY WEAPON</div></div>
       <div class="rbtns res-btns">
-        <button class="btn big primary" id="again">RETRY</button>
+        <button class="btn big primary" id="again">${call ? '竜を呼び出す' : 'RETRY'}</button>
         <button class="btn" id="stage">STAGE</button>
         <button class="btn" id="home">TITLE</button>
       </div>
@@ -3104,7 +3116,7 @@ export function results(res, cleared, extra) {
   if (extra.gear) $('#rows', node).before(gearStrip(extra.gear.items));
   show(node);
   // 鑑定は必ず先に見せる（ユーザーの指定）：リザルトの上に開き、終わるまで先へ進めない
-  const seen = extra.gear && new Promise((ok) => revealGear(extra.gear, ok));
+  const seen = (extra.gear && new Promise((ok) => revealGear(extra.gear, ok))) || (extra.call && extra.call.trick && new Promise((ok) => showLearned(extra.call.trick, ok)));
   guard($('.rbtns', node), 1500);
   // 初めて開いた画面・モードがあれば、押した先へ行く前に見せる
   const leave = (go) => {
@@ -3115,6 +3127,7 @@ export function results(res, cleared, extra) {
   };
   $('#again', node).onclick = () => { audio.select(); leave(() => app.startGame(res.charId, { stageId: res.stageId, heat: res.heat, endless: res.endless, hyper: res.hyper, hurry: res.hurry, chaos: res.chaos, intended: res.intended, bossOnly: res.bossOnly, stgMode: res.stgMode, rush: res.rush ? { w: res.rush.w, p: res.rush.p, from: save.rushFromBest ? (save.bossRush || {})[res.stageId] || 0 : 0 } : null, artifact: save.artSel || null, artifact2: upperLv('art2') ? save.artSel2 : null })); };
   $('#stage', node).onclick = () => { audio.tap(); leave(() => app.toStageSelect(res)); };
+  if (call) { $('#again', node).onclick = () => { audio.select(); leave(() => app.toCall(call.id)); }; }
   $('#home', node).onclick = () => { audio.tap(); leave(() => app.toTitle()); };
   const rowsEl = $('#rows', node);
   const rows = [
@@ -3123,21 +3136,22 @@ export function results(res, cleared, extra) {
     ...(res.rush && res.rush.from ? [['開始', `${res.rush.from + 1} 体目から`]] : []),
     ...(res.rush && res.rush.skip ? [['飛び級', `${res.rush.skip} 周`]] : []),
     [(STAGE_BY_ID[res.stageId].count || res.bossOnly) && cleared ? 'クリアタイム' : '生存時間', fmtTime(res.time), extra.newBest.time],
-    ...(res.boxes !== undefined && !res.bossOnly ? [['金の宝箱', `${res.boxes} 個`, false]] : []),
-    ['撃破数', fmt(res.kills), extra.newBest.kills],
-    ...(res.rush || res.bossOnly ? [] : [['レベル', 'LV ' + res.level, extra.newBest.level]]),
+    ...(res.boxes !== undefined && !res.bossOnly && !call ? [['金の宝箱', `${res.boxes} 個`, false]] : []),
+    ...(call ? [] : [['撃破数', fmt(res.kills), extra.newBest.kills]]),
+    ...(res.rush || res.bossOnly || call ? [] : [['レベル', 'LV ' + res.level, extra.newBest.level]]),
     ['総ダメージ', fmt(res.damage), extra.newBest.damage],
     ['最大コンボ', fmt(res.maxCombo), false],
-    ...(res.rush || res.bossOnly ? [] : [['フィーバー', String(res.fevers), false]]),
+    ...(res.rush || res.bossOnly || call ? [] : [['フィーバー', String(res.fevers), false]]),
   ];
-  rows.forEach(([k, v, nb]) => rowsEl.appendChild(el(`<div class="rrow"><span>${k}</span><b>${v}${nb ? '<span class="new">NEW RECORD</span>' : ''}</b></div>`)));
+  rows.forEach(([k, v, nb]) => rowsEl.appendChild(el(`<div class="rrow ${v.length > 10 ? 'long' : ''}" style="--n:${v.length};--w:${nb ? 228 : 148}px"><span>${k}</span><b>${v}${nb ? '<span class="new">NEW RECORD</span>' : ''}</b></div>`)));
   const dmgEl = $('#dmg', node);
-  const total = Math.max(1, ...Object.values(res.dmgBy));
-  const sorted = Object.entries(res.dmgBy).filter(([id]) => WEAPONS[id]).sort((a, b) => b[1] - a[1]);
+  // 連れている子竜の分も、ウェポンと並べる
+  const wh = res.whelp && res.whelp.dmg > 0 ? { img: whelpPic(0, res.charId, whelpAt(res.whelp.lv).look, 120).toDataURL(), name: '子竜', c: whelpColor(res.charId).glow } : null;
+  const sorted = [...Object.entries(res.dmgBy).filter(([id]) => WEAPONS[id]), ...(wh ? [['whelp', res.whelp.dmg]] : [])].sort((a, b) => b[1] - a[1]), total = Math.max(1, ...sorted.map((x) => x[1]));
   dmgEl.classList.toggle('hidden', !sorted.length);
   for (const [id, v] of sorted) {
-    const c = gemColor(WEAPONS[id].gem);
-    const r = el(`<div class="dmgrow"><img src="${gemIcon(WEAPONS[id].gem, 48)}"><div class="dn">${GEMS[WEAPONS[id].gem].jp}</div><div class="num">${fmt(v)}</div><div class="bar"><i style="background:${c};box-shadow:0 0 8px ${c}"></i></div></div>`);
+    const own = id === 'whelp', gem = own ? null : WEAPONS[id].gem, c = own ? wh.c : gemColor(gem);
+    const r = el(`<div class="dmgrow"><img src="${own ? wh.img : gemIcon(gem, 48)}"><div class="dn">${own ? wh.name : GEMS[gem].jp}</div><div class="num">${fmt(v)}</div><div class="bar"><i style="background:${c};box-shadow:0 0 8px ${c}"></i></div></div>`);
     dmgEl.appendChild(r);
     setTimeout(() => ($('.bar i', r).style.width = (v / total) * 100 + '%'), 300);
   }
@@ -3149,7 +3163,7 @@ export function results(res, cleared, extra) {
       audio.cardFlip(2);
     }
     await wait(250);
-    await countUp($('#rc', node), extra.coinsEarned, Math.min(2000, 500 + extra.coinsEarned * 2), (v) => '+' + fmt(v));
+    if (!call) await countUp($('#rc', node), extra.coinsEarned, Math.min(2000, 500 + extra.coinsEarned * 2), (v) => '+' + fmt(v));
     audio.bigWin();
     haptic();
     if (extra.rankUp) await rankAnim($('#rrank', node), extra.rankUp);

@@ -14,6 +14,9 @@ import { save } from './save.js';
 import { SLOT_RIG, jpOdds } from './slot-core.js';
 import { GEAR_MAX, GEAR_GATE, WIN_GEAR, WISH, winGear } from './gear-core.js';
 import { imgUrl, kmb } from './util.js';
+import { CALLS, CALL_LV, canCall } from './call.js';
+import { SLOT2 } from './whelp.js';
+import { whelpPic } from './whelp-art.js';
 
 // レア度・品質の色の並び（良い順）。遊び方とレベルアップ画面で使う
 export const RARITY_ORDER = `<span class="rar-order"><b class="prism-text">虹</b> › <b style="color:#f0c252">金</b> › <b style="color:#c792ff">紫</b> › <b style="color:#7fd0ff">青</b> › <b style="color:#5be0a4">緑</b> › <b style="color:#e8e6f2">白</b></span>`;
@@ -55,7 +58,7 @@ export const HOWTO_LOOP = [
 export const HELP_GROUPS = [
   { id: 'run', en: 'RUN', jp: 'ラン', ids: ['basics', 'levelup', 'gear', 'elements', 'items', 'flow', 'fever', 'artifacts'] },
   { id: 'stage', en: 'STAGE', jp: 'ステージ', ids: ['jewels', 'stages', 'bossrush', 'training'] },
-  { id: 'power', en: 'POWER', jp: '強化', ids: ['workshop', 'accessory'] },
+  { id: 'power', en: 'POWER', jp: '強化', ids: ['workshop', 'accessory', 'whelp'] },
   { id: 'jewel', en: 'JEWEL', jp: '宝石', ids: ['polish', 'mining', 'collection', 'beasts', 'auction', 'legends', 'slot'] },
   { id: 'biz', en: 'BUSINESS', jp: '経営', ids: ['biz'] },
   { id: 'more', en: 'ARCHIVE', jp: '記録・その他', ids: ['records', 'save', 'rebirth'] },
@@ -63,7 +66,8 @@ export const HELP_GROUPS = [
 
 // 初めて手に入れるまで、存在を見せない項目
 const gotGear = () => !!save.gear && save.gear.n > 0;
-export const helpIds = (g) => g.ids.filter((id) => id !== 'accessory' || gotGear());
+const SHY = { accessory: gotGear, whelp: () => !!(save.whelp && save.whelp.lv) };
+export const helpIds = (g) => g.ids.filter((id) => !SHY[id] || SHY[id]());
 
 // つながりの図（HOW TO PLAY の「くわしく」の先頭）：ランで得たものが、どこで何に変わり、どう強くなるか
 export function flowMapHTML() {
@@ -85,11 +89,11 @@ export function flowMapHTML() {
 }
 
 // 項目の中身。part は { id, h, p（文）, steps（手順）, rows（[絵, 名前, 説明]）, list（短い箇条）, html } を上から順に出す
-// 絵や数値を使うので、初めて開いたときに作る。開くまで見せないもの（祈願・★6）の様子が変わったら作り直す
+// 絵や数値を使うので、初めて開いたときに作る。開くまで見せないもの（祈願・★6・竜の呼び出し）の様子が変わったら作り直す
 let topics = null, made = '';
 export function helpTopics() {
   // twice：赤い竜を倒したか（偽の撃破の分ももらえることは、倒すまで書かない）
-  const wish = gateOpen(save, 'wish'), six = !!(save.gear || {}).six, twice = !!(save.stages.patmos || {}).cleared, key = `${wish}${six}${twice}`;
+  const wish = gateOpen(save, 'wish'), six = !!(save.gear || {}).six, twice = !!(save.stages.patmos || {}).cleared, call = Object.keys(CALLS).some((id) => canCall(save, id)), key = `${wish}${six}${twice}${call}`;
   if (topics && made === key) return topics;
   made = key;
   topics = {
@@ -391,6 +395,18 @@ export function helpTopics() {
         { h: 'マイセット', p: '着けている 3 つを、名前を付けて保存できます。一覧からセットを選ぶと、まとめて着替えます。' },
         { h: 'おまかせ編成', p: 'マイセットの画面から開きます。手持ちのアクセサリーから、攻撃・生存・コイン・幸運のそれぞれに向いた 3 つを組み、押すと着替えます。選んでいるジュエル・秘宝・ステージ・HEAT に合わせて組みます。' },
         { h: '泉', p: `要らないアクセサリーを投げると、良いものが少しずつ出やすくなります。レア度の高いものほど効きます。着けているもの・鍵をかけたもの・マイセットに入っているものは投げられません。${GEAR_MAX} 個を超えた分は、レア度の低いものから泉に落ちます。` },
+      ],
+    },
+    whelp: {
+      en: 'WHELP', jp: '子竜', icon: () => whelpPic(0, 'ruby', 1, 200).toDataURL(),
+      lead: '★6 のアクセサリーを食べさせて育てる仲間です。ホームの宝石の横にいて、押すと画面が開きます。',
+      parts: [
+        { h: '食べさせる', p: '食べさせた数だけ Lv が上がり、火力と、弾を食べる速さが伸びます。', steps: ['「食べさせる」を押すと、取っておくほうがよいものを残して、ほかが選ばれています', '何位まで残すかを選びます。順位は、攻撃・生存・コイン・幸運と、その両立で付きます', '1 つずつ変えるときは、押すと入れ替わります。横になぞると、まとめて選べます'],
+          note: '鍵をかけたものは必ず残り、着けているものとマイセットに入っているものは出てきません。直前に食べさせた 1 回分は、次に食べさせるか戦いに出るまで取り消せます。' },
+        { h: '戦い', p: '自機のそばを飛んで弾を吐き、自機に向かってくる敵の弾を食べます。与えるダメージは、自機の火力に合わせて上がります。INTENDED・トレーニング・チュートリアルには付いてきません。' },
+        { h: '技', p: `吐く弾の形を、画面の「技」で選びます。Lv ${SLOT2} からは 2 つ付けられます。${call ? '技は、呼び出した竜を倒すと増えます。' : ''}` },
+        ...(call ? [{ h: '竜の呼び出し', steps: [`第5章のステージを HEAT ${HEAT_MAX} でクリアすると、ステージ選択にその竜の「竜を呼び出す」が出ます`, `道中はなく、LV ${CALL_LV} から竜と戦います。ステージより強い姿です`, '勝つと、次の強さが開きます'],
+          note: '報酬は、その強さに初めて勝ったときだけです。強さ 1 は子竜の技、強さ 2 からは「極上」のアクセサリー（効果の値が必ず最大）です。コインや経験値は手に入りません。' }] : []),
       ],
     },
     slot: {

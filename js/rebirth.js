@@ -8,6 +8,7 @@ import { refundCut, splitMine } from './data.js';
 import { beastPaid, recountBeasts } from './beasts.js';
 import { STAGES, openedBefore } from './stages.js';
 import { mergeGear } from './gear-core.js';
+import { mergeWhelp } from './whelp.js';
 import { fmt } from './util.js';
 import { isBiz2, refundLegend } from './biz.js';
 import { audio } from './audio.js';
@@ -95,6 +96,8 @@ export function mergeLives(P, N) {
   const G = mergeGear(P.gear, N.gear);
   if (G.gear) R.gear = G.gear;
   R.coins += G.back;
+  const W = mergeWhelp(P.whelp, N.whelp);
+  if (W) R.whelp = clone(W);
   R.migrated = orMap(P.migrated, N.migrated);
   const seen = R.seen || (R.seen = {});
   for (const k in N.seen || {}) {

@@ -498,15 +498,18 @@ button { font-family: inherit; cursor: pointer; color: inherit; }
 .result-screen .rays { position: fixed; width: 130vmax; height: 130vmax; margin: -65vmax 0 0 -65vmax; }
 .result-head { text-align: center; margin-top: 10px; }
 .result-head .lose { color: #cfcbe6; animation: titleIn 0.5s both; filter: drop-shadow(0 0 12px rgba(255,45,85,0.6)); }
-.rrow { display: flex; justify-content: space-between; align-items: center; padding: 8px 2px; border-bottom: 1px solid var(--line); opacity: 0; transform: translateX(-12px); }
+.rrow { --fs: 20px; display: flex; justify-content: space-between; align-items: center; padding: 8px 2px; border-bottom: 1px solid var(--line); opacity: 0; transform: translateX(-12px); }
 .rrow:last-child { border-bottom: none; }
 .rrow span { font-family: var(--font-jp); font-size: 13px; color: var(--muted); }
-.rrow b { font-size: 20px; font-weight: 700; letter-spacing: 0.05em; }
+.rrow b { font-size: var(--fs); font-weight: 700; letter-spacing: 0.05em; }
+.rrow span { white-space: nowrap; }
+/* 桁の多い数は、1 行に収まる大きさにする（--n 文字の数、--w 見出しと NEW RECORD の幅） */
+.rrow.long b { font-size: min(var(--fs), calc((100vw - var(--w)) / (var(--n) * 0.6))); letter-spacing: 0; white-space: nowrap; }
 .rrow.show { animation: rowIn 0.3s cubic-bezier(.2,1.2,.4,1) forwards; }
 @keyframes rowIn { to { opacity: 1; transform: none; } }
 .rrow .new { font-size: 9px; letter-spacing: 0.15em; padding: 1px 5px; margin-left: 6px; vertical-align: middle; }
 /* 低い画面では表を詰めて、獲得コインが下のボタンに隠れないようにする */
-@media (max-height: 700px) { .result-head { margin-top: 2px; } .rrow { padding: 5px 2px; } .rrow b { font-size: 17px; } }
+@media (max-height: 700px) { .result-head { margin-top: 2px; } .rrow { --fs: 17px; padding: 5px 2px; } }
 /* --n は字の数（results が入れる）。桁が多いときは、画面の幅に収まるまで小さくする */
 .rcoins { display: flex; align-items: center; gap: 10px; font-size: min(38px, calc((100vw - 76px) / (var(--n, 8) * 0.6))); font-weight: 700; text-shadow: none; color: #f8de8e; }
 /* 名前と数字を上の段、棒は下の段に横いっぱい（数字の桁が増えても棒の長さがそろう） */
@@ -3320,7 +3323,7 @@ html.lite .sl-marquee::before, html.lite .sl-marquee::after { animation: none; }
 
 /* ---------------------------------------------------------------- アクセサリー（gear.js） */
 #mnav button.gone { display: none; }
-.r1 { --rc: #8d93a8; } .r2 { --rc: #6fdca0; } .r3 { --rc: #6fb8ff; } .r4 { --rc: #c38bff; } .r5 { --rc: #f0c252; } .r6 { --rc: #ff5d68; }
+.r1 { --rc: #8d93a8; } .r2 { --rc: #6fdca0; } .r3 { --rc: #6fb8ff; } .r4 { --rc: #c38bff; } .r5 { --rc: #f0c252; } .r6 { --rc: #ff5d68; } .r7 { --rc: #eaf2ff; }
 .gs { color: var(--rc); letter-spacing: 0.04em; line-height: 1; white-space: nowrap; font: 700 9px/1 var(--font-jp); }
 .gear-screen { overflow: clip; }
 .gear-screen > * { flex-shrink: 0; width: 100%; max-width: 520px; }
@@ -3532,7 +3535,7 @@ html.lite .sl-marquee::before, html.lite .sl-marquee::after { animation: none; }
 @keyframes gwRise { 0% { transform: translateY(26px) scale(0.25); filter: brightness(3); } 55% { transform: translateY(-9px) scale(1.14); filter: brightness(1.35); } 100% { transform: none; filter: none; } }
 .gw-card.open .ft .gs, .gw-card.open .ft small { animation: gwIn 0.35s 0.32s ease-out backwards; }
 @keyframes gwIn { 0% { opacity: 0; transform: translateY(5px); } 100% { opacity: 1; transform: none; } }
-.gw-card.r4.open::after, .gw-card.r5.open::after, .gw-card.r6.open::after { content: ''; position: absolute; inset: 12%; border: 1.5px solid var(--rc); transform: rotate(45deg); opacity: 0; animation: gwRing 0.6s ease-out; }
+.gw-card.r4.open::after, .gw-card.r5.open::after, .gw-card.r6.open::after, .gw-card.r7.open::after { content: ''; position: absolute; inset: 12%; border: 1.5px solid var(--rc); transform: rotate(45deg); opacity: 0; animation: gwRing 0.6s ease-out; }
 @keyframes gwRing { 0% { transform: rotate(45deg) scale(0.3); opacity: 1; } 100% { transform: rotate(45deg) scale(1.7); opacity: 0; } }
 .gw-card.still, .gw-card.still * { animation: none !important; }
 .gw-card.away { opacity: 0.2; }
@@ -3625,3 +3628,162 @@ html.lite .sl-marquee::before, html.lite .sl-marquee::after { animation: none; }
 .hint-card li { position: relative; padding-left: 14px; font: 500 13px/1.55 var(--font-jp); color: #f6e4e7; }
 .hint-card li::before { content: ''; position: absolute; left: 1px; top: 0.62em; width: 5px; height: 5px; background: #ff6f80; transform: rotate(45deg); }
 .hint-card b { font-weight: 700; color: #fff; }
+
+/* ================================================================ 子竜と、竜の呼び出し（whelp-ui.js・whelp-food.js・call-ui.js） */
+/* ホーム：宝石の横に、子竜（始めは卵） */
+.th-whelp { position: absolute; z-index: 2; left: 59%; top: 44%; width: min(154px, 40vw); aspect-ratio: 1; padding: 0; border: 0; background: none; touch-action: manipulation; }
+.th-whelp canvas { display: block; width: 100%; height: 100%; animation: whFloat 3.4s ease-in-out infinite; }
+.th-whelp.egg { left: 62%; top: 46%; width: min(128px, 33vw); transform-origin: 50% 74%; animation: whRock 3.8s ease-in-out infinite; }
+.th-whelp.egg canvas { animation: none; }
+.th-whelp:active { transform: scale(.96); }
+@keyframes whRock { 0%, 70%, 100% { rotate: 0deg; } 74% { rotate: -5deg; } 79% { rotate: 4deg; } 84% { rotate: -3deg; } 89% { rotate: 1.5deg; } }
+/* 子竜の画面 */
+.wh { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; overflow: hidden; background: radial-gradient(110% 56% at 50% 40%, color-mix(in srgb, var(--acc) 15%, #07080c) 0, #07080c 78%); }
+.wh > * { flex: none; }
+.wh > :not(.topbar) { width: min(430px, 100%); align-self: center; }
+.wh .topbar { margin-bottom: 0; }
+.wh-stage { position: relative; display: grid; place-items: center; }
+.wh > .wh-stage { flex: 1 1 0; min-height: 0; }
+.wh-pet { position: relative; height: min(100%, 94vw, 400px); aspect-ratio: 1; }
+.wh-floor { position: absolute; left: 50%; bottom: 11%; width: 84%; aspect-ratio: 3.6; transform: translateX(-50%); border: 1px solid color-mix(in srgb, var(--acc) 40%, transparent); border-radius: 50%; }
+.wh-floor::after { content: ''; position: absolute; inset: 13% 11%; border: 1px solid color-mix(in srgb, var(--acc) 20%, transparent); border-radius: 50%; }
+.wh-body { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; background: none; transform-origin: 50% 74%; transition: filter .38s; touch-action: manipulation; }
+.wh-body canvas { position: absolute; inset: 0; width: 100%; height: 100%; visibility: hidden; animation: whFloat 3.4s ease-in-out infinite; }
+.egg .wh-body canvas { visibility: visible; animation: none; }
+.wh-shell { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+@keyframes whFloat { 50% { transform: translateY(-1.4%); } }
+.wh-body[data-f="0"] canvas:nth-child(1), .wh-body[data-f="1"] canvas:nth-child(2), .wh-body[data-f="2"] canvas:nth-child(3) { visibility: visible; }
+.wh-body.lit { filter: brightness(3) drop-shadow(0 0 26px var(--acc)); }
+.wh-info { padding-top: 10px; text-align: left; }
+.wh-line { display: flex; justify-content: space-between; align-items: baseline; }
+.wh-lv { width: max-content; font: 700 17px/1 var(--font-mono); color: #aab0c4; transform-origin: 0 80%; }
+.wh-lv b { margin-left: 8px; font-size: 31px; letter-spacing: -.03em; color: #fff; }
+.wh-bar { height: 4px; margin: 11px 0 13px; background: rgba(255,255,255,.13); overflow: hidden; }
+.wh-bar i { display: block; height: 100%; background: var(--acc); transform-origin: 0 0; transition: transform .16s ease-out; }
+.wh-st { display: flex; gap: 16px; }
+.wh-st span { font: 500 13px/1 var(--font-jp); color: #aab0c4; white-space: nowrap; }
+.wh-st b { margin-left: 7px; font: 700 16px/1 var(--font-mono); letter-spacing: -.03em; color: #fff; }
+/* 付けている技 */
+.wh-on { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.wh-on > * { display: flex; align-items: center; gap: 9px; height: 56px; padding: 0 12px 0 8px; border: 1px solid color-mix(in srgb, var(--acc) 45%, #2a2f3e); background: rgba(255,255,255,.04); }
+.wh-on img { width: 42px; height: 42px; }
+.wh-on b { font: 700 16px/1 var(--font-jp); color: #fff; white-space: nowrap; }
+.wh-on .add { margin: auto; font-size: 22px; color: var(--acc); }
+.wh-on .lock { justify-content: center; padding: 0; border: 1px dashed #333b4c; background: none; font: 600 15px/1 var(--font-mono); color: #8a91a6; }
+.wh-tr { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.wh-tr button { display: grid; justify-items: center; gap: 6px; padding: 10px 2px 13px; border: 1px solid #2a2f3e; background: #0c0d14; }
+.wh-tr button[aria-pressed="true"] { border-color: var(--acc); background: color-mix(in srgb, var(--acc) 14%, #0c0d14); }
+.wh-tr img { width: 62px; height: 62px; }
+.wh-tr b { font: 700 14.5px/1 var(--font-jp); color: #fff; white-space: nowrap; }
+.wh .btn { width: 100%; margin: 14px 0 0; padding: 15px 4px; font-size: 16px; }
+.wh .wh-hatch { display: none; }
+.wh-undo.chip { margin-right: 10px; padding: 9px 11px; }
+.wh .gw-count { font: 700 13px/1 var(--font-jp); color: #ff5d68; } .wh .gw-count b { margin-left: 7px; }
+/* 卵の間は、ボタン 1 つだけ。かえると、下の欄が出てくる */
+.egg .wh-hatch { display: block; }
+.egg .wh-feed { display: none; }
+.egg .wh-info { visibility: hidden; }
+.born .wh-info, .born .wh-feed { animation: whIn .4s ease-out; }
+@keyframes whIn { from { opacity: 0; transform: translateY(14px); } }
+.wh-fly { position: fixed; z-index: 60; pointer-events: none; }
+.wh-crumb { position: absolute; width: 7px; height: 7px; pointer-events: none; z-index: 5; }
+.wh-new { display: grid; justify-items: center; gap: 10px; padding: 26px 0 22px; } .wh-new img { width: 128px; height: 128px; } .wh-new b { font: 700 24px/1 var(--font-jp); } .wh-new span { font: 500 14px/1 var(--font-jp); color: #aab0c4; }
+/* 食べさせるものを選ぶ */
+.wf { display: grid; grid-template: auto auto auto minmax(0, 1fr) auto / minmax(0, 1fr); align-items: stretch; align-content: stretch; gap: 0; padding: calc(12px + var(--safe-t)) 16px calc(14px + var(--safe-b)); background: #0a0b11; text-align: left; overflow: hidden; animation: wfIn .2s ease-out; }
+.wf.out { opacity: 0; transform: translateY(16px); transition: .2s ease-in; }
+@keyframes wfIn { from { opacity: 0; transform: translateY(22px); } }
+.wf > * { width: min(460px, 100%); margin: 0 auto; }
+.wf-top { display: flex; align-items: center; gap: 12px; }
+.wf-top > b { flex: 1; font: 700 18px/1 var(--font-jp); }
+.wf-top .gw-count b { margin: 0 3px 0 7px; }
+.wf-info { position: relative; display: grid; grid-template-columns: 76px minmax(0, 1fr); align-items: center; gap: 14px; min-height: 136px; margin-top: 10px; padding: 8px 0; border-top: 1px solid var(--line2); border-bottom: 1px solid var(--line2); }
+.wf-info > img { width: 76px; height: 76px; }
+.wf-info b { display: flex; align-items: center; height: 30px; padding-right: 40px; font: 700 15px/1.2 var(--font-jp); white-space: nowrap; }
+.wf-info .gw-lock { top: 8px; transform: scale(.8); transform-origin: 100% 0; }
+.wf-two { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 20px; }
+.wf-fx, .wf-rk { display: grid; align-content: start; gap: 2px; }
+.wf-two span { display: flex; justify-content: space-between; gap: 8px; font: 500 11.5px/16px var(--font-jp); color: #c9cddb; white-space: nowrap; }
+.wf-two i { font: 700 12px/16px var(--font-mono); font-style: normal; letter-spacing: -.03em; color: #fff; }
+.wf-rk span, .wf-rk i { color: #8a91a6; }
+.wf-rk .hi, .wf-rk .hi i { color: var(--gold); }
+.wf-keep { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 12px; padding: 10px 0; }
+.wf-keep > span { font: 700 14px/1 var(--font-jp); }
+.wf-keep > div { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; }
+.wf-keep button { height: 40px; margin-left: -1px; padding: 0; border: 1px solid #333b4c; background: none; color: #c9cddb; font: 600 13.5px var(--font-jp); white-space: nowrap; }
+.wf-keep button[aria-pressed="true"] { background: #fff; color: #0b0c12; }
+.wf-scroll { min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+.wf .gw-grid { touch-action: pan-y; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.wf-c img { pointer-events: none; -webkit-user-drag: none; }
+.wf-c em { font: 700 10.5px/1 var(--font-jp); letter-spacing: -.04em; color: var(--gold); }
+.wf-c .gw-k { display: none; }
+.wf-c.lock .gw-k { display: block; }
+/* 食べさせるもの：沈ませて、印を付ける */
+.wf-c.eat { --bc: #232734; background: #0b0c12; }
+.wf-c.eat img { opacity: .36; }
+.wf-c.eat em { color: #767d92; }
+.wf-c.eat::after { content: ''; position: absolute; right: 5px; top: 5px; width: 15px; height: 15px; border-radius: 50%; background: #fff; }
+.wf-c.eat::before { content: ''; position: absolute; z-index: 1; right: 9.5px; top: 7.5px; width: 4px; height: 7px; border: solid #0b0c12; border-width: 0 2px 2px 0; transform: rotate(42deg); }
+.wf-c.cur { outline: 2px solid #fff; outline-offset: -2px; }
+.wf-go { padding-top: 10px; }
+.wf-go .btn { width: 100%; margin: 0; padding: 15px 6px; font-size: 16px; }
+.wf-up { display: flex; justify-content: center; gap: 30px; padding: 2px 0 11px; }
+.wf-up span { display: flex; align-items: baseline; font: 500 13px/1 var(--font-jp); color: #aab0c4; }
+.wf-up i { margin-left: 8px; font: 600 15px/1 var(--font-mono); font-style: normal; color: #8a91a6; }
+.wf-up b { margin-left: 20px; position: relative; font: 700 25px/.9 var(--font-mono); letter-spacing: -.03em; color: #7be0a4; }
+.wf-up b::before { content: ''; position: absolute; left: -14px; top: 50%; width: 6px; height: 6px; border: solid #7be0a4; border-width: 2px 2px 0 0; transform: translateY(-50%) rotate(45deg); }
+/* 竜を呼び出す：ホームと同じ組み立て（主役・細い円と目盛り・名前・ボタン 1 つ） */
+.cl { --dc: #ff6a2a; z-index: 30; display: flex; flex-direction: column; align-items: center; gap: 0; padding: calc(12px + var(--safe-t)) 16px calc(16px + var(--safe-b)); background: #07080c; overflow: hidden; animation: wfIn .2s ease-out; }
+.cl-x { position: absolute; z-index: 5; left: 16px; top: calc(12px + var(--safe-t)); }
+.cl.out { opacity: 0; transform: translateY(16px); transition: .2s ease-in; }
+.cl-scene { position: relative; flex: 1 1 0; min-height: 0; align-self: stretch; margin: 0 -16px; touch-action: pan-y; }
+.cl-aim { position: absolute; left: 50%; top: 43%; width: min(104vw, 440px); aspect-ratio: 1; transform: translate(-50%, -50%); background: var(--reticle) center / contain no-repeat; opacity: .75; }
+/* 足元の輪と、そこからの光 */
+.cl-ring { position: absolute; z-index: 1; left: 50%; bottom: 15.5%; width: min(80vw, 340px); aspect-ratio: 4; transform: translateX(-50%); border: 1px solid color-mix(in srgb, var(--dc) 62%, transparent); border-radius: 50%; background: radial-gradient(closest-side, color-mix(in srgb, var(--dc) 20%, transparent), transparent); }
+.cl-ring::after { content: ''; position: absolute; inset: -9% -6%; border: 1px solid color-mix(in srgb, var(--dc) 22%, transparent); border-radius: 50%; }
+/* 竜は闇の中：下からの光だけが当たっている。--lit 0〜1 で照らす */
+.cl-pic { --lit: 0; --z: 1; position: absolute; z-index: 2; left: 50%; bottom: 17%; height: min(78%, 108vw, 480px); aspect-ratio: 1; transform: translate(-50%, var(--y, 0)) scale(var(--z)); transform-origin: 50% 100%; }
+.cl-pic img { width: 100%; height: 100%; object-fit: contain; filter: brightness(calc(.42 + .62 * var(--lit))) contrast(calc(1.24 - .2 * var(--lit))); }
+.cl-pic i { position: absolute; inset: 0; background: linear-gradient(0deg, var(--dc) 2%, transparent 58%); opacity: calc(.42 - .3 * var(--lit)); mix-blend-mode: color-dodge; -webkit-mask: var(--m) 50% 50% / contain no-repeat; mask: var(--m) 50% 50% / contain no-repeat; }
+.cl-word { position: absolute; z-index: 3; left: 0; right: 0; bottom: 0; padding-top: 40px; text-align: center; background: linear-gradient(transparent, #07080c 62%); pointer-events: none; }
+.cl-word b { display: block; padding-left: .1em; font: 700 min(8.6vw, 34px)/1.15 var(--font-jp); letter-spacing: .1em; white-space: nowrap; }
+.cl-word small { display: block; margin-top: 8px; padding-left: .3em; font: 500 11.5px/1 var(--font-mono); letter-spacing: .3em; color: var(--muted); }
+.cl-nav { position: absolute; z-index: 4; left: 6px; top: 46%; width: 44px; height: 64px; padding: 0; border: 0; background: none; }
+.cl-nav::before { content: ''; position: absolute; left: 18px; top: 25px; width: 13px; height: 13px; border: solid #c9cddb; border-width: 0 0 1.5px 1.5px; transform: rotate(45deg); }
+.cl-nav.r { left: auto; right: 6px; } .cl-nav.r::before { left: 12px; transform: rotate(-135deg); }
+.cl-lv { display: grid; justify-items: center; gap: 4px; margin-top: 22px; }
+.cl-now { display: flex; align-items: baseline; font: 500 13px/1 var(--font-jp); color: #aab0c4; }
+.cl-now b { margin: 0 16px 0 9px; font: 700 25px/1 var(--font-mono); color: #fff; } .cl-now span { font: 600 13.5px/1 var(--font-mono); letter-spacing: .02em; }
+/* 段：倒した段は塗り、いま挑む段は枠、その先は点 */
+.cl-line { position: relative; display: flex; }
+.cl-line::before { content: ''; position: absolute; left: 21px; right: 21px; top: 50%; height: 1px; background: rgba(255,255,255,.16); }
+.cl-line button { position: relative; width: 42px; height: 34px; padding: 0; border: 0; background: none; }
+.cl-line button::before { content: ''; position: absolute; left: 50%; top: 50%; width: 9px; height: 9px; transform: translate(-50%, -50%) rotate(45deg); border: 1.5px solid #c9cddb; background: #07080c; }
+.cl-line .won::before { border-color: var(--dc); background: var(--dc); }
+.cl-line .far::before { width: 3px; height: 3px; border: 0; background: #565d70; }
+.cl-line .on::before { width: 15px; height: 15px; border-color: #fff; } .cl-line .on.won::before { background: var(--dc); }
+.cl-get { display: flex; align-items: center; gap: 14px; min-height: 40px; margin: 6px 0 14px; font: 500 13px/1 var(--font-jp); color: #aab0c4; }
+.cl-get div { display: flex; align-items: center; gap: 8px; } .cl-get img { width: 32px; height: 32px; } .cl-get b { font: 700 15px/1 var(--font-jp); color: #fff; }
+.cl-get .got { color: #8a91a6; font-weight: 500; }
+.cl-get .gs.r7 { padding: 5px 7px; font-size: 13px; }
+.cl > .btn { width: min(100%, 420px); margin: 0; }
+/* 呼び出している間は、場面だけにする */
+.cl-word, .cl-lv, .cl-get, .cl > .btn, .cl-nav { transition: opacity .35s; }
+.cl.rite .cl-word, .cl.rite .cl-lv, .cl.rite .cl-get, .cl.rite > .btn, .cl.rite .cl-x, .cl.rite .cl-nav { opacity: 0; pointer-events: none; }
+.cl-scene { transition: translate .7s cubic-bezier(.3,0,.3,1); } .cl.rite .cl-scene { translate: 0 13vh; }
+.cl-wave { position: absolute; z-index: 1; left: 50%; bottom: 15.5%; width: min(80vw, 340px); aspect-ratio: 4; transform: translateX(-50%); border: 1.5px solid var(--dc); border-radius: 50%; animation: clWave 1s cubic-bezier(.1,.6,.4,1) forwards; }
+@keyframes clWave { to { transform: translateX(-50%) scale(2.1); opacity: 0; } }
+.cl.woke .cl-scene { animation: clWake 1.25s cubic-bezier(.3,.1,.5,1) forwards; }
+@keyframes clWake { 0% { transform: none; } 9% { transform: scale(1.05) translate(-5px, 2px); } 16% { transform: scale(1.07) translate(6px, -2px); } 24% { transform: scale(1.08) translate(-4px, 1px); } 32% { transform: scale(1.09) translate(2px, 0); } 55% { transform: scale(1.12); opacity: 1; } 100% { transform: scale(1.9); opacity: 0; } }
+/* 極上 */
+.gs.r7 { display: inline-block; padding: 2px 5px; background: #eaf2ff; color: #0b0c12; font: 700 11px/1 var(--font-jp); letter-spacing: .08em; }
+.gw-cell .gs.r7 { width: max-content; margin: 0 auto; padding: 2px 4px; font-size: 9.5px; }
+/* 技を選ぶ：まだ覚えていないものは沈ませて、教わる竜のステージを出す */
+.wh-tr button:disabled > img { opacity: .34; } .wh-tr button:disabled b { opacity: .6; } .wh-tr button i { font: 600 11px/1 var(--font-mono); font-style: normal; letter-spacing: -.01em; color: #8a91a6; }
+/* ステージ選択：HEAT の上限で倒した竜のカード */
+.st-call { display: none; margin-top: 10px; text-align: right; } .stage-card.sel .st-call { display: block; }
+.st-call i { display: inline-block; padding: 9px 12px; background: var(--sc); color: #07080c; font: 700 13px/1 var(--font-jp); font-style: normal; }
+@media (max-height: 700px) {
+  .wh-info { padding-top: 2px; } .wh-lv b { font-size: 27px; } .wh-bar { margin: 8px 0 9px; } .wh-on > * { height: 48px; } .wh-on img { width: 36px; height: 36px; } .wh-tr img { width: 54px; height: 54px; } .wh-tr button { padding: 7px 2px 10px; } .wh .btn { margin-top: 10px; padding: 12px 4px; }
+  .wf { padding-top: calc(8px + var(--safe-t)); padding-bottom: calc(10px + var(--safe-b)); } .wf-info { min-height: 126px; margin-top: 6px; padding: 4px 0; } .wf-info .gw-lock { top: 4px; } .wf-keep { padding: 8px 0; } .wf-keep button { height: 36px; } .wf-go .btn { padding: 12px 6px; }
+  .cl { padding-bottom: calc(10px + var(--safe-b)); } .cl-lv { margin-top: 14px; } .cl-get { margin: 0 0 8px; } .cl-word b { font-size: 29px; }
+}
