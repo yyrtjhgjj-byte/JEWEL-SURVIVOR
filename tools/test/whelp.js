@@ -2,7 +2,7 @@
 //@ on: js/whelp*.js js/call*.js js/gear-pick.js js/gear-core.js js/main.js js/rebirth.js
 //@ sec: 40
 // 使い方：node tools/test/whelp.js [画像を残すフォルダ]
-const { here, hear, launch, tally } = require('../lib.js');
+const { here, hear, launch, film, tally } = require('../lib.js');
 const BASE = here(), DIR = process.argv[2], T = tally(), ok = (name, v, note) => T.ok(name, v, note);
 (async () => {
   const b = await launch('fast');
@@ -39,8 +39,10 @@ const BASE = here(), DIR = process.argv[2], T = tally(), ok = (name, v, note) =>
     ok('30 個目で、ホームに卵が現れる', await q.evaluate(() => !!document.querySelector('.th-whelp.egg') && window.__save.gear.n6 === 30));
     await q.context().close();
     const p = await open();
+    // 動く場面：飛び散るかけらが小さい粒か（画面の部品の幅が効くと、横長の棒になる）。画像を残すときは、途中のコマも撮る
+    const move = async (n, name, act) => { const c = p.waitForFunction(() => { const L = [...document.querySelectorAll('.wh-crumb')]; return L.length > 0 && Math.max(...L.flatMap((x) => [x.offsetWidth, x.offsetHeight])); }, null, { polling: 16 }); await (DIR ? film(p, `${DIR}/${n}`, 4200, 14, act) : act()); const w = await (await c).jsonValue(); ok(`${name}のかけらは、小さい粒`, w < 12, `${w}px`); };
     await p.click('.th-whelp'); await p.waitForTimeout(500); await shot(p, 'egg');
-    await p.click('#whhatch'); await p.waitForSelector('.wh.born', { timeout: 9000 });
+    await move('hatch', '卵', () => p.click('#whhatch')); await p.waitForSelector('.wh.born', { timeout: 9000 });
     ok('孵化すると Lv1', (await st(p)).lv === 1);
     await p.click('#whfeed'); await p.waitForSelector('.wf-c'); await shot(p, 'food');
     const count = () => p.evaluate(() => [...document.querySelectorAll('.wf-c')].map((c) => +c.classList.contains('eat')).join('')), base = await count();
@@ -54,7 +56,7 @@ const BASE = here(), DIR = process.argv[2], T = tally(), ok = (name, v, note) =>
     await drag(await at(1), await at(4)); ok('横になぞると、まとめて選べる', (await count()).slice(0, 6) === '011110', (await count()).slice(0, 6));
     const was = await count(), A = await at(12); await drag(A, [A[0] + 3, A[1] - 120]); ok('縦に動かすと、選ばずに送る', (await count()) === was && await p.evaluate(() => document.querySelector('#wfscroll').scrollTop > 40));
     await p.click('[data-keep="0"]'); ok('「全部」で、何も選ばれていない', !(await count()).includes('1') && await p.evaluate(() => document.querySelector('.wf [data-go]').disabled));
-    await p.click('[data-keep="3"]'); const n = (await count()).split('1').length - 1; await p.click('.wf [data-go]');
+    await p.click('[data-keep="3"]'); const n = (await count()).split('1').length - 1; await move('eat', '食べたとき', () => p.click('.wf [data-go]'));
     await p.waitForFunction((n) => window.__save.whelp.ate === n && !document.querySelector('#whundo').classList.contains('hidden'), n, { timeout: 9000 });
     const s1 = await st(p); ok('食べた数だけ減って、育つ', s1.six === 60 - n && s1.lv > 5 && s1.last === n, JSON.stringify(s1)); await shot(p, 'fed');
     await p.click('#whundo'); await p.waitForTimeout(2400); const s2 = await st(p); ok('取り消すと、元のとおり', s2.six === 60 && s2.lv === 1 && s2.ate === 0 && s2.last === 0, JSON.stringify(s2));
@@ -104,8 +106,8 @@ const BASE = here(), DIR = process.argv[2], T = tally(), ok = (name, v, note) =>
       step(90);
       // 自機へ向かう弾を 1 つ：食べて消える
       w.biteT = 0; const p0 = g.player, b0 = { x: p0.x + 150, y: p0.y, vx: -260, vy: 0, r: 8, dmg: 1, life: 6 }; g.ebullets.push(b0); step(40); out.ate = w.ate === 1 && b0.life <= 0;
-      // 斬撃が 1 列に並んだ 4 体を貫く：2 体目から弱まる
-      g.enemies.length = 0; const hits = [], f = g.damage; for (let i = 0; i < 4; i++) { const e = g.spawnEnemy(g.stage.waves[0][1][0], p0.x - 90 - i * 46, p0.y + 9); e.hp = e.maxHp = 1e12; e.speed = 0; } g.damage = function (e, v, o) { if (o && o.silent) hits.push(Math.round(v)); return f.call(this, e, v, o); }; w.ate = 0; for (let i = 0; i < 300 && hits.length < 4; i++) { w.dps = 1e4; w.biteT = 9; step(1); } g.damage = f; out.hits = hits.join(); out.fade = hits.length >= 3 && hits[1] < hits[0] * 0.6 && hits[2] < hits[1];
+      // 斬撃が 1 列に並んだ 4 体を貫く：2 体目から弱まる（先に飛んでいた分は、数えないように片づけてから）
+      g.enemies.length = w.shots.length = w.acts.length = 0; const hits = [], f = g.damage; for (let i = 0; i < 4; i++) { const e = g.spawnEnemy(g.stage.waves[0][1][0], p0.x - 90 - i * 46, p0.y + 9); e.hp = e.maxHp = 1e12; e.speed = 0; } g.damage = function (e, v, o) { if (o && o.silent) hits.push(Math.round(v)); return f.call(this, e, v, o); }; w.ate = 0; for (let i = 0; i < 300 && hits.length < 4; i++) { w.dps = 1e4; w.biteT = 9; step(1); } g.damage = f; out.hits = hits.join(); out.fade = hits.length >= 3 && hits[1] < hits[0] * 0.6 && hits[2] < hits[1];
       w.dmg = 12345; const snap = JSON.parse(JSON.stringify(g.snapshot())); out.res = g.results().whelp.dmg === 12345; const g2 = go({ stageId: 'wastes', heat: 0, resume: snap }); out.resume = g2.whelp.dmg === 12345;
       const m = W.mergeWhelp({ lv: 10, xp: 0, ate: 12, on: ['flame'], got: ['ball', 'flame'], won: { puchai: 3, otoshi: 1 } }, { lv: 0, xp: 0, ate: 0, on: ['ball'], got: ['ball'], won: { puchai: 1 } }); out.merge = m.ate === 12 && m.lv === W.grown({ lv: 1, xp: 0 }, 12).lv && m.on.join() === 'flame' && m.won.puchai === 3 && m.won.otoshi === 1;
       const L = R.mergeLives({ ...JSON.parse(JSON.stringify(window.__save)), whelp: { lv: 5, xp: 0, ate: 4, on: ['ball'], got: ['ball'], won: {} } }, { ...JSON.parse(JSON.stringify(window.__save)), whelp: { lv: 3, xp: 0, ate: 2, on: ['ball'], got: ['ball'], won: { otoshi: 2 } } }); out.lives = L.whelp.ate === 6 && L.whelp.won.otoshi === 2;
