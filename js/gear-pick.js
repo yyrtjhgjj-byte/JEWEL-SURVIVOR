@@ -9,13 +9,14 @@ import { Game } from './game.js';
 import { CHARACTERS, PHILOS, WEAPON_IDS, WEAPON_MAX, MAX_WEAPONS, AREA_CAP, areaEff, CRIT_MUL } from './data.js';
 import { STAGES, STAGE_BY_ID, heatTop } from './stages.js';
 import { GEAR_SLOTS, gearTotal, gearApply, gearCaps } from './gear-core.js';
+import { whelpOf, whelpAt } from './whelp.js';
 
 // 描かないゲームに渡すもの：キャンバスの代わりと、何もしない画面の窓口
 const NO_CANVAS = { width: 0, height: 0, getContext: () => null }, NO_HOOKS = new Proxy({}, { get: () => () => {} });
 // 裏でゲームを動かす間だけ、着けているものを on にする。音は鳴らさず、乱数は毎回同じ並び（音の間引きは実時間を見るので、通すと並びがずれる）。
 // 見た記録・攻撃の色も、終わったら必ず元に戻す
 function hidden(on, fn) {
-  const G = save.gear, was = G.on, ready = audio.ready, red = isRed(), rnd = Math.random;
+  const G = save.gear || {}, was = G.on, ready = audio.ready, red = isRed(), rnd = Math.random;
   const seen = ['weapons', 'passives', 'evos', 'enemies'].map((k) => [k, { ...save.seen[k] }]);
   let sd = 20270101;
   try {
@@ -75,6 +76,13 @@ function wear(b, t) {
 // 生存は、倒れるまでの発数。同じ発数なら火力の高いほう（HEAT が高く、どの 1 発も上限に当たるときは、早く倒すのがいちばん安全）。
 // どれも、ほぼ同じ点なら、ほかの値打ちが高いほうを取る
 const power = (s) => (s.might * (1 + s.crit * (CRIT_MUL * (1 + (s.critDmg || 0)) - 1)) * areaEff(s.area) ** 0.3 * s.duration ** 0.05) / s.cooldown ** 0.6;
+// 戦闘力（ユーザーランクの札に出す数）◆：出撃した瞬間の 火力 × 耐久 × 命の数 × 子竜。選んでいるジュエル・秘宝・着けているもので決まる。
+// はじめてのデータが 5 になるように、そのときの火力（1.275）と最大 HP（100）で割る。耐久の 0.87 乗は、実際に耐える数に合わせたもの
+export function combatPower() {
+  const pet = whelpOf(save), { s, lives } = hidden((save.gear || {}).on, () => { const g = new Game(NO_CANVAS, NO_HOOKS, { charId: save.selected, stageId: STAGES[0].id, noRender: true, ...arts() }); return { s: g.stats, lives: 1 + g.revives }; });
+  const fire = (power(s) * (1 + (s.dmgUp || 0)) * (1 + 0.25 * (s.amount || 0))) / 1.275, body = (s.maxHp * (1 + (s.ward || 0))) / (1 - (s.guard || 0)) / 100;
+  return Math.round(5 * fire * body ** 0.87 * lives * (pet ? 1 + whelpAt(pet.lv).share : 1));
+}
 const earn = (s, b) => s.greed * (0.6 + (0.4 * s.luck) / b.s.luck);
 const hitsOf = (s, b) => Math.ceil(s.maxHp / b.bite(s));
 const SCORE = {
