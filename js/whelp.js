@@ -16,7 +16,7 @@ export const whelpAt = (lv) => ({ share: 0.08 * lv ** 0.3 * (lv >= SLOT2 ? 1.3 :
 export const needOf = (lv) => 1 + Math.floor(lv / 8);
 // n 個食べたあとの育ち
 export function grown({ lv, xp }, n) { xp += n; while (xp >= needOf(lv)) { xp -= needOf(lv); lv++; } return { lv, xp }; }
-// セーブ save.whelp：lv 育ち（0 は卵）・xp 次の Lv までに食べた数・ate 食べた数の合計・on 付けている技・got 覚えた技・won 呼び出した竜に勝った強さ（ステージ → 段。call.js）・keep 食べさせるときに何位まで残すか・last 直前に食べさせた分（取り消し用）
+// セーブ save.whelp：lv 育ち（0 は卵）・xp 次の Lv までに食べた数・ate 食べた数の合計・on 付けている技・got 覚えた技・won 呼び出した竜に勝った強さ（ステージ → 段。call.js）・off 連れて行かない・keep 食べさせるときに何位まで残すか・last 直前に食べさせた分（取り消し用）
 export function whelpState(s) {
   const W = s.whelp && typeof s.whelp === 'object' ? s.whelp : (s.whelp = {}), D = { lv: 0, xp: 0, ate: 0, on: ['ball'], got: ['ball'], won: {} };
   for (const k in D) if (typeof W[k] !== typeof D[k] || Array.isArray(W[k]) !== Array.isArray(D[k])) W[k] = D[k];
@@ -27,13 +27,13 @@ export function mergeWhelp(P, N) {
   if (!P || !N) return P || N;
   const a = whelpState({ whelp: { ...P } }), b = whelpState({ whelp: { ...N } }), ate = a.ate + b.ate, got = [...new Set([...a.got, ...b.got])], won = { ...a.won };
   for (const k in b.won) won[k] = Math.max(won[k] || 0, b.won[k]);
-  return { ...(a.lv || b.lv ? grown({ lv: 1, xp: 0 }, ate) : { lv: 0, xp: 0 }), ate, on: (b.lv ? b : a).on.filter((x) => got.includes(x)), got, won, keep: b.keep ?? a.keep };
+  return { ...(a.lv || b.lv ? grown({ lv: 1, xp: 0 }, ate) : { lv: 0, xp: 0 }), ate, on: (b.lv ? b : a).on.filter((x) => got.includes(x)), got, won, keep: b.keep ?? a.keep, off: !!(b.lv ? b : a).off };
 }
 // 卵が現れる条件：★6 をこれだけ手に入れた ◆。ホームの宝石の横に置かれる
 const EGG = 30;
 export const eggReady = (s) => sixGot(s.gear) >= EGG || !!(s.whelp && s.whelp.lv);
-// ランに連れて行く子竜（まだ卵なら無し）
-export function whelpOf(s) { if (!s.whelp || !s.whelp.lv) return null; const { lv, on } = whelpState(s); return { lv, on: on.slice(0, whelpAt(lv).slots) }; }
+// ランに連れて行く子竜（まだ卵・出撃設定で「連れて行く」を切っているなら無し）
+export function whelpOf(s) { if (!s.whelp || !s.whelp.lv || s.whelp.off) return null; const { lv, on } = whelpState(s); return { lv, on: on.slice(0, whelpAt(lv).slots) }; }
 
 const FLY = 0.18; // 弾まで飛ぶ秒数
 export function newWhelp(g, { lv, on }) {

@@ -212,7 +212,7 @@ export function beginDuel(g, spawn) {
   g.hooks.duel('cine');
   audio.stopBgm();
   audio.bomb(true);
-  g.fx.screenFlash(0.5, '#ff9a3d');
+  if (!g.call) g.fx.screenFlash(0.5, '#ff9a3d');
   g.fx.shake(14);
   // ポーズの間は数えない（「再開」を押した指で飛ばさないように）。場面の途中でランをやめたときは、次に押したときに外す
   const c = d.cine, tap = () => { if (g.state === 'over') c.off(); else if (seen && g.state === 'play' && c.t > 0.7) c.tap = true; };

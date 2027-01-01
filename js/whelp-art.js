@@ -110,14 +110,14 @@ const POSE = [{ wing: 2 }, { wing: 2, shut: 1 }, { wing: 2, open: 1 }, {}, { win
 // 正方形の絵。1 辺を 1 としたとき、体の半径は R、体の横幅は WIDE、口は MOUTH（まんなかからの差。左向き）
 const R = 0.205;
 export const WIDE = 3.3 * R, MOUTH = [-1.33 * R, 0.17 * R];
-// f コマ・gem ジュエル・deco 飾り・px 1 辺の画素数
+// c に、1 辺 S 画素で描く（大きく見せる絵は、線を少し太く）。f コマ・gem ジュエル・deco 飾り
+export function drawPet(c, S, f, gem, deco) { c.width = c.height = S; const x = c.getContext('2d'); x.translate(S * (0.5 - 0.35 * R), S * (0.5 + 0.2 * R)); paint(x, S * R, whelpColor(gem), { ...POSE[f], deco }, S > 300 ? 1.2 : 1); return c; }
+// ためておく絵。px は見せる大きさの画素数
 export function whelpPic(f, gem, deco, px) {
   const S = px > 260 ? 840 : 260, key = `${f}:${gem}:${deco}:${S}`;
-  let c = cache.get(key);
-  if (c) return c;
+  if (cache.has(key)) return cache.get(key);
   if (cache.size > 40) cache.clear();
-  c = document.createElement('canvas'); c.width = c.height = S;
-  const x = c.getContext('2d'); x.translate(S * (0.5 - 0.35 * R), S * (0.5 + 0.2 * R)); paint(x, S * R, whelpColor(gem), { ...POSE[f], deco }, S > 300 ? 1.2 : 1);
+  const c = drawPet(document.createElement('canvas'), S, f, gem, deco);
   cache.set(key, c);
   return c;
 }

@@ -1,4 +1,4 @@
-// 子竜と竜の呼び出し：卵の現れる条件・孵化・選別と順位・食べさせた数と取り消し・技・戦い（弾を食べる・群れで弱まる・途中保存）・呼び出しの条件と報酬・転生の合流
+// 子竜と竜の呼び出し：卵の現れる条件・孵化・選別と順位・食べさせた数と取り消し・技・連れて行くかの切り替え・戦い（弾を食べる・群れで弱まる・途中保存）・呼び出しの条件と報酬・転生の合流
 //@ on: js/whelp*.js js/call*.js js/gear-pick.js js/gear-core.js js/main.js js/rebirth.js
 //@ sec: 40
 // 使い方：node tools/test/whelp.js [画像を残すフォルダ]
@@ -82,17 +82,28 @@ const BASE = here(), DIR = process.argv[2], T = tally(), ok = (name, v, note) =>
     await q.context().close();
     const p = await open({ whelp: born });
     const win = async (n, won = true) => {
-      await p.evaluate(({ n, won }) => { document.querySelectorAll('#screens > *').forEach((x) => x.remove()); return import('/js/ui.js').then((U) => { U.getApp().startGame('ruby', { call: { id: 'puchai', n } }); const g = window.__game; window.__at = [g.level, g.heat, !!g.whelp, g.coins]; const K = setInterval(() => { const e = g.boss; if (g.duel && g.duel.cine) g.duel.cine.tap = true; if (!won) { if (g.clock > 3) { clearInterval(K); g.state = 'over'; g.hooks.gameOver(g.results(), false); } return; } g.player.hp = g.player.maxHp; if (e && !(e.invulnT > 0)) g.damage(e, e.maxHp * 0.3, { fixed: true }); if (g.cleared) clearInterval(K); }, 60); }); }, { n, won });
-      await p.waitForSelector('.result-screen', { timeout: 30000 }); await p.waitForTimeout(600); return p.evaluate(() => ({ at: window.__at, gear: document.querySelectorAll('.gw-rev .gw-card').length, learned: (document.querySelector('.wh-new b') || {}).textContent, up: document.querySelector('.result-head').textContent.includes('解放') }));
+      await p.evaluate(({ n, won }) => { document.querySelectorAll('#screens > *').forEach((x) => x.remove()); return import('/js/ui.js').then((U) => { U.getApp().startGame('ruby', { call: { id: 'puchai', n } }); const g = window.__game; window.__at = [g.level, g.heat, !!g.whelp, g.coins]; window.__mess = new Set(); const K = setInterval(() => { const e = g.boss; if (!g.duel) window.__mess.add('道中'); if (g.modalQueue.length || g.state === 'modal') window.__mess.add('画面待ち'); if (g.pickups.some((x) => /chest/.test(x.kind))) window.__mess.add('宝箱'); if (g.duel && g.duel.cine) g.duel.cine.tap = true; if (!won) { if (g.clock > 3) { clearInterval(K); g.state = 'over'; g.hooks.gameOver(g.results(), false); } return; } g.player.hp = g.player.maxHp; if (e && !(e.invulnT > 0)) g.damage(e, e.maxHp * 0.3, { fixed: true }); if (g.cleared) clearInterval(K); }, 60); }); }, { n, won });
+      await p.waitForSelector('.result-screen', { timeout: 30000 }); await p.waitForTimeout(600); return p.evaluate(() => ({ at: window.__at, mess: [...window.__mess].join(), gear: document.querySelectorAll('.gw-rev .gw-card').length, learned: (document.querySelector('.wh-new b') || {}).textContent, up: document.querySelector('.result-head').textContent.includes('解放') }));
     };
     await p.evaluate(async () => { const U = await import('/js/ui.js'); window.__save.selectedStage = 'puchai'; U.showStageSelect(); }); await p.click('.stage-card.sel [data-call]'); await p.waitForSelector('.cl'); await p.waitForTimeout(300); await shot(p, 'call');
     ok('HEAT 99999 で倒した竜だけ呼び出せる', await p.evaluate(() => document.querySelector('#clname').textContent === 'ズメイ' && !document.querySelector('.cl-nav')));
-    const s0 = await st(p), r0 = await win(1, false); ok('Lv 200・HEAT 500K で始まり、子竜も来る', r0.at.join() === '200,500000,true,0', r0.at.join()); ok('負けると、何も変わらない', JSON.stringify(await st(p)) === JSON.stringify(s0) && !r0.learned && !r0.gear);
-    const r1 = await win(1), s1 = await st(p); ok('強さ 1 に勝つと、技を覚える', r1.learned === '3方向' && r1.up && s1.got === 'ball,three' && s1.won === '{"puchai":1}' && !r1.gear, JSON.stringify([r1, s1]));
+    const s0 = await st(p), r0 = await win(1, false); ok('Lv 200・HEAT 500K で始まり、子竜も来る', r0.at.join() === '200,500000,true,0', r0.at.join()); ok('すぐ竜の場面から始まり、雑魚の時間も宝箱の画面も無い', r0.mess === '', r0.mess); ok('負けると、何も変わらない', JSON.stringify(await st(p)) === JSON.stringify(s0) && !r0.learned && !r0.gear);
+    const r1 = await win(1), s1 = await st(p); ok('強さ 1 に勝つと、技を覚える', !r1.mess && r1.learned === '3方向' && r1.up && s1.got === 'ball,three' && s1.won === '{"puchai":1}' && !r1.gear, JSON.stringify([r1, s1]));
     const r2 = await win(2), s2 = await st(p); ok('強さ 2 に勝つと、極上が 1 個', r2.gear === 1 && s2.fine === 1 && s2.won === '{"puchai":2}', JSON.stringify([r2, s2]));
     const r3 = await win(2), s3 = await st(p); ok('同じ強さにもう一度勝っても、報酬は無い', !r3.gear && !r3.learned && !r3.up && s3.fine === 1);
     ok('コイン・原石・ステージの記録は変わらない', ['coins', 'heat', 'fast', 'rough', 'runs', 'six'].every((k) => s3[k] === s0[k]), JSON.stringify([s0, s3]));
     ok('極上の値は、どれも最大', await p.evaluate(async () => { const C = await import('/js/gear-core.js'), x = window.__save.gear.list.find((q) => q.r === 7); return x.fx.length === 5 && x.fx.every(([k, v]) => Math.abs(v - C.GEAR_FX[k].v * 1.25) < 0.001); }));
+    await p.context().close();
+  };
+  // ---- 出撃設定の「子竜を連れて行く」：かえってから出る。切ると、ステージ・BOSS モード・呼び出しのどれにも付いてこない
+  const toggle = async () => {
+    const egg = await open({ n6: 60 }), sheet = (q) => q.evaluate(async () => { const U = await import('/js/ui.js'); window.__save.selectedStage = 'puchai'; window.__save.stageTab = null; U.showStageSelect(); document.querySelector('#stg-opt-btn').click(); });
+    await sheet(egg); await egg.waitForSelector('#stg-sht-body .toggle-row'); ok('卵のうちは、切り替えを出さない', await egg.evaluate(() => !document.querySelector('#pet'))); await egg.context().close();
+    const p = await open({ whelp: born }), joins = () => p.evaluate(async () => { const U = await import('/js/ui.js'), out = []; for (const o of [{ stageId: 'wastes', heat: 0 }, { stageId: 'wastes', rush: { w: ['ruby'], p: [] } }, { call: { id: 'puchai', n: 1 } }]) { document.querySelectorAll('#screens > *').forEach((x) => x.remove()); U.getApp().startGame('ruby', o); out.push(+!!window.__game.whelp); window.__game.state = 'over'; } return out.join(''); });
+    ok('始めは、連れて行く', await joins() === '111');
+    await sheet(p); await p.waitForSelector('#pet.on'); await p.waitForTimeout(400); await shot(p, 'toggle'); await p.click('#pet');
+    ok('切ると、設定の帯に出る', await p.evaluate(() => window.__save.whelp.off && !document.querySelector('#pet.on') && document.querySelector('#stg-opt-btn').textContent.includes('子竜 なし'))); ok('切ると、どこにも付いてこない', await joins() === '000');
+    await p.evaluate(async () => { const U = await import('/js/ui.js'); document.querySelectorAll('#screens > *').forEach((x) => x.remove()); window.__save.stageTab = 'boss'; window.__save.rushStage = 'puchai'; U.showStageSelect(); }); await p.click('#opts #pet'); ok('BOSS モードの設定からも入れられる', await p.evaluate(() => !window.__save.whelp.off && !!document.querySelector('#opts #pet.on')) && await joins() === '111');
     await p.context().close();
   };
   // ---- ふだんの戦い：付いてくる・弾を食べる・群れで弱まる・途中保存。INTENDED には付いてこない。転生の合流
@@ -109,14 +120,14 @@ const BASE = here(), DIR = process.argv[2], T = tally(), ok = (name, v, note) =>
       // 斬撃が 1 列に並んだ 4 体を貫く：2 体目から弱まる（先に飛んでいた分は、数えないように片づけてから）
       g.enemies.length = w.shots.length = w.acts.length = 0; const hits = [], f = g.damage; for (let i = 0; i < 4; i++) { const e = g.spawnEnemy(g.stage.waves[0][1][0], p0.x - 90 - i * 46, p0.y + 9); e.hp = e.maxHp = 1e12; e.speed = 0; } g.damage = function (e, v, o) { if (o && o.silent) hits.push(Math.round(v)); return f.call(this, e, v, o); }; w.ate = 0; for (let i = 0; i < 300 && hits.length < 4; i++) { w.dps = 1e4; w.biteT = 9; step(1); } g.damage = f; out.hits = hits.join(); out.fade = hits.length >= 3 && hits[1] < hits[0] * 0.6 && hits[2] < hits[1];
       w.dmg = 12345; const snap = JSON.parse(JSON.stringify(g.snapshot())); out.res = g.results().whelp.dmg === 12345; const g2 = go({ stageId: 'wastes', heat: 0, resume: snap }); out.resume = g2.whelp.dmg === 12345;
-      const m = W.mergeWhelp({ lv: 10, xp: 0, ate: 12, on: ['flame'], got: ['ball', 'flame'], won: { puchai: 3, otoshi: 1 } }, { lv: 0, xp: 0, ate: 0, on: ['ball'], got: ['ball'], won: { puchai: 1 } }); out.merge = m.ate === 12 && m.lv === W.grown({ lv: 1, xp: 0 }, 12).lv && m.on.join() === 'flame' && m.won.puchai === 3 && m.won.otoshi === 1;
+      const m = W.mergeWhelp({ lv: 10, xp: 0, ate: 12, on: ['flame'], got: ['ball', 'flame'], won: { puchai: 3, otoshi: 1 } }, { lv: 0, xp: 0, ate: 0, on: ['ball'], got: ['ball'], won: { puchai: 1 } }); out.merge = m.ate === 12 && m.off === false && m.lv === W.grown({ lv: 1, xp: 0 }, 12).lv && m.on.join() === 'flame' && m.won.puchai === 3 && m.won.otoshi === 1;
       const L = R.mergeLives({ ...JSON.parse(JSON.stringify(window.__save)), whelp: { lv: 5, xp: 0, ate: 4, on: ['ball'], got: ['ball'], won: {} } }, { ...JSON.parse(JSON.stringify(window.__save)), whelp: { lv: 3, xp: 0, ate: 2, on: ['ball'], got: ['ball'], won: { otoshi: 2 } } }); out.lives = L.whelp.ate === 6 && L.whelp.won.otoshi === 2;
       return out;
     });
     ok('INTENDED には付いてこない', r.intended); ok('自機に向かう弾を食べる', r.ate); ok('貫通する技は、2 体目から弱まる', r.fade, r.hits); ok('リザルトに与えた分が入る', r.res); ok('途中から再開しても、与えた分が続く', r.resume); ok('転生の合流：食べた数は足し、勝った強さは良いほう', r.merge && r.lives);
     await p.context().close();
   };
-  await Promise.all([screen(), ranks(), calls(), fights()]);
+  await Promise.all([screen(), ranks(), calls(), fights().then(toggle)]);
   await b.close();
   T.end();
 })();

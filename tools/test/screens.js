@@ -1,7 +1,8 @@
 // 画面の見た目：全部の画面・シート・ラン中の画面を開き、文字の切れ・はみ出し・重なり・1〜2 文字だけの行・単語の途中の折れ・横に動く画面を拾う
 //@ on: css/style.css index.html js/ui.js js/*-ui.js js/menu.js js/gear.js js/howto.js js/gem-spec.js js/slot.js js/legends.js js/rebirth.js js/jukebox.js js/tips.js
 //@ sec: 60
-// 使い方：node tools/test/screens.js [画面の名前,…（省くと全部）]   SIZES=375x667,375x600,390x844,430x932（既定は 375x667）・OUT=フォルダ で画像も残す
+// 使い方：node tools/test/screens.js [画面の名前,…（省くと全部）]   SIZES=375x647+20,375x600,390x844+47,430x932+59・OUT=フォルダ で画像も残す
+// 大きさは 幅x高さ+ステータスバー。既定の 375x647+20 は、ホームボタンのある iPhone で、ホーム画面に追加したアプリを開いたとき（高さ 667 のうち使えるのは 647、上の 20 にステータスバーが重なる）
 const fs = require('fs'), path = require('path');
 const { launch, open, pool, tally } = require('../lib.js');
 
@@ -29,6 +30,9 @@ const SCREENS = [
 // 上の画面から開くもの・上の画面の違う様子
 const MORE = [
   ['home-alexandrite', home('alexandrite')], ['home-rhodochrosite', home('rhodochrosite')],
+  ['home-philos', `(async()=>{const s=window.__save;s.unlocked.philos=true;s.selected='philos';(await import('/js/ui.js')).showTitle();s.selected='ruby';})()`],
+  ['whelp', then(home('ruby'), '.th-whelp')], ['whelp-food', then(then(home('ruby'), '.th-whelp'), '#whfeed')], ['whelp-trick', then(then(home('ruby'), '.th-whelp'), '[data-slot]')],
+  ['call', `(async()=>{window.__save.stages.puchai.heat=99999;(await import('/js/call-ui.js')).showCall('puchai');})()`],
   ['shop-sheet', then(js('ui', 'showShop', false), '.lrow')], ['ach-sheet', then(js('ui', 'showZukan', 'trophy'), '.arow')], ['gear-sheet', then(js('gear', 'showGear'), '#gwsum')], ['gear-wish', then(js('gear', 'showGear'), '#gwwish')], ['gear-sets', then(js('gear', 'showGear'), '#gwsets')], ['gear-auto', then(then(js('gear', 'showGear'), '#gwsets'), '[data-auto]')], ['gear-help', js('ui', 'openHelp', 'accessory')],
   ['auction-after', `(async()=>{(await import('/js/atelier-ui.js')).showAtelier('auction');for(let i=0;i<2;i++){await new Promise((r)=>setTimeout(r,300));document.querySelector('#auc-pass')?.click();}})()`],
   ['biz-find', then(BIZ, '.bx-pin:not(.vip)')], ['biz-vip', then(BIZ, '.bx-pin.vip')], ['biz-partner', then(then(BIZ, '.bx-tabs [data-tab="mines"]'), '.bx-fac')],
@@ -107,6 +111,9 @@ const probe = () => {
   }
   const w = document.querySelector('.title-hero .word b'), gem = document.querySelector('.th-gem');
   if (w && gem) { const g = box(gem), m = g.width * 0.1; if (over(box(w), { left: g.left + m, right: g.right - m, top: g.top + m, bottom: g.bottom - m }, 4)) out.push('重なる ホームの名前と宝石'); }
+  // 子竜は、絵の中の体の範囲で見る
+  const pet = document.querySelector('.th-whelp');
+  if (w && pet) { const g = box(pet), q = (x, y) => [g.left + g.width * x, g.top + g.height * y], [l, t] = q(0.15, 0.22), [r, d] = q(0.81, 0.76); rg.selectNodeContents(w); if (over(rg.getBoundingClientRect(), { left: l, right: r, top: t, bottom: d }, 1)) out.push('重なる ホームの名前と子竜'); }
   // 横に動いてしまう画面
   for (const s of document.querySelectorAll('#screens > .screen')) if (s.scrollWidth > s.clientWidth + 1 && !/clip|hidden/.test(css(s).overflowX)) out.push(`横に動く ${name(s)}`);
   if (document.documentElement.scrollWidth > vw + 1) out.push('ページが横に動く');
@@ -121,7 +128,7 @@ const probe = () => {
 
 module.exports = { SCREENS };
 if (require.main === module) (async () => {
-  const T = tally(), OUT = process.env.OUT, only = process.argv[2] && process.argv[2].split(','), sizes = (process.env.SIZES || '375x667').split(',').map((s) => s.split('x').map(Number));
+  const T = tally(), OUT = process.env.OUT, only = process.argv[2] && process.argv[2].split(','), sizes = (process.env.SIZES || '375x647+20').split(',').map((s) => s.split(/[x+]/).map(Number));
   if (OUT) fs.mkdirSync(OUT, { recursive: true });
   const b = await launch(), found = new Set(), pick = (l) => l.filter(([n]) => !only || only.includes(n));
   let seen = 0;
@@ -131,8 +138,9 @@ if (require.main === module) (async () => {
     if (OUT) await p.screenshot({ path: path.join(OUT, `${tag}-${name}.png`) });
   };
   const run = async ([size, mode, part]) => {
-    const tag = size.join('x') + (mode === 'fresh' ? '-new' : ''), p = await open(b, mode === 'run' ? '?auto=ruby&god&build=ruby,sapphire,garnet,amber' : '', { size, context: { isMobile: true, hasTouch: true }, onErr: (m) => found.add(`${tag} エラー ${m}`) });
-    const wait = (ms) => p.waitForTimeout(ms), say = (n) => look(p, tag, n);
+    const tag = `${size[0]}x${size[1]}${mode === 'fresh' ? '-new' : ''}`, p = await open(b, mode === 'run' ? '?auto=ruby&god&build=ruby,sapphire,garnet,amber' : '', { size, context: { isMobile: true, hasTouch: true }, onErr: (m) => found.add(`${tag} エラー ${m}`) });
+    const wait = (ms) => p.waitForTimeout(ms), say = (n) => look(p, tag, n), bar = () => size[2] && p.addStyleTag({ content: `:root { --safe-t: ${size[2]}px !important }` });
+    await bar();
     if (mode === 'run') {
       await wait(1200);
       await say('run-hud');
@@ -163,7 +171,7 @@ if (require.main === module) (async () => {
       await wait(3500); await say('result');
     } else {
       await p.evaluate(async (fresh) => { if (!fresh) { await (await import('/tools/test/rich.mjs')).rich(window.__save); window.__save.settings.lite = true; (await import('/js/save.js')).persist(); } }, mode === 'fresh');
-      if (mode !== 'fresh') { await p.reload(); await p.waitForFunction(() => window.__save); }
+      if (mode !== 'fresh') { await p.reload(); await p.waitForFunction(() => window.__save); await bar(); }
       await wait(1200);
       await p.addStyleTag({ content: '#toasts { display: none !important }' });
       for (const [name, js, each] of part) {

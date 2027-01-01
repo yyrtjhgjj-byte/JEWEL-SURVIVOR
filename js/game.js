@@ -895,8 +895,8 @@ export class Game {
   }
 
   director(dt) {
-    // 一対一の間は、雑魚も出来事も出さない
-    if (this.duel) return;
+    // 一対一の間と、呼び出した竜との戦いでは、雑魚も出来事も出さない
+    if (this.duel || this.call) return;
     const t = this.time;
     // イベント
     const EV = this.stage.events;

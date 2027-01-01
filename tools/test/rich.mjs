@@ -18,8 +18,9 @@ export async function rich(s, { shop = 1, upper = false, poor = false } = {}) {
   for (const it of D.SHOP) s.upgrades[it.id] = shop === 1 ? it.max : shop ? Math.max(0, it.max - 1) : 0;
   if (upper) for (const it of D.UPPER_SHOP) s.upgrades2[it.id] = it.max;
   Object.assign(s.seen, { weapons: all(D.WEAPON_IDS), evos: all(D.WEAPON_IDS), passives: all(D.PASSIVE_IDS), enemies: all(Object.keys(D.ENEMIES)), polishTut: true, arts: all(L.ARTIFACTS.map((a) => a.id)), wish: true, six: true });
-  // アクセサリー：60 個（★1〜6）を持ち、3 つ着けている
-  s.gear = { n: 60, list: Array.from({ length: 60 }, (_, i) => ({ ...C.rollGear([gems[(i * 7) % gems.length]], 0, 6, { slot: C.GEAR_SLOTS[i % 3], rank: 1 + (i * 5) % 6 }), i: i + 1 })), on: { ring: 58, neck: 59, ear: 60 }, five: { ring: 12, neck: 11, ear: 10 }, six: true, seen: {}, well: 123456, auto: 0 };
+  // アクセサリー：60 個（★1〜6）を持ち、3 つ着けている。子竜はかえっていて、技を 3 つ覚えている
+  s.whelp = { lv: 45, xp: 2, ate: 130, on: ['ball'], got: ['ball', 'three', 'flame'], won: { puchai: 2 } };
+  s.gear = { n: 60, top: 6, n6: 40, list: Array.from({ length: 60 }, (_, i) => ({ ...C.rollGear([gems[(i * 7) % gems.length]], 0, 6, { slot: C.GEAR_SLOTS[i % 3], rank: 1 + (i * 5) % 6 }), i: i + 1 })), on: { ring: 58, neck: 59, ear: 60 }, five: { ring: 12, neck: 11, ear: 10 }, six: true, seen: {}, well: 123456, auto: 0 };
   s.opened = { ...s.opened, wish: true };
   // 経営：鉱山 12・直営店 3。名石（磨いた石と原石）・宝物庫・来客・留守中のまとめが出る
   const st = B.newBiz2(now - 6 * 3600e3);

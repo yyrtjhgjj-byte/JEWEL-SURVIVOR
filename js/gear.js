@@ -20,6 +20,8 @@ export function gearState() {
   return g;
 }
 export const gearOpen = () => !!(save.gear && save.gear.n > 0);
+// レア度を選ぶ部品（自動で泉へ・まとめて選ぶ・絞り込み）に並べるもの：手に入れたことのあるレア度まで ◆。max はその部品で選べる上限
+const ranksTo = (max) => [1, 2, 3, 4, 5, 6, 7].filter((r) => r <= Math.min(max, gearState().top));
 const byId = (id) => gearState().list.find((x) => x.i === id);
 export const wornGear = () => wornOf(gearState());
 const wornTotal = (gem = save.selected) => gearTotal(wornGear(), gem);
@@ -353,9 +355,9 @@ export function showGearList(slot) {
     if (toss) {
       setHTML($('#glparts', node), [['', 'すべて'], ...GEAR_SLOTS.map((s) => [s, GEAR_SLOT_NAME[s]])].map(([s, t]) => `<button class="chip ${part === s ? 'on' : ''}" data-part="${s}">${t}</button>`).join(''));
       const all = L.length && L.every((x) => picked.has(x.i));
-      setHTML($('#glfoot', node), `<div class="gl-q"><button class="chip ${all ? 'on' : ''}" data-all ${L.length ? '' : 'disabled'}>全部</button>${[1, 2, 3, 4].map((r) => `<button class="chip" data-q="${r}">★${r} まで</button>`).join('')}</div>
+      setHTML($('#glfoot', node), `<div class="gl-q"><button class="chip ${all ? 'on' : ''}" data-all ${L.length ? '' : 'disabled'}>全部</button>${ranksTo(5).map((r) => `<button class="chip" data-q="${r}">★${r} まで</button>`).join('')}</div>
         <button class="btn primary" data-sink ${picked.size ? '' : 'disabled'}>${picked.size ? `${fmt(picked.size)} 個を泉に投げる` : '投げるものを選ぶ'}</button>
-        <div class="gw-auto"><span>手に入れたとき、自動で泉へ</span><div>${[0, 1, 2, 3, 4].map((r) => `<button class="chip ${g.auto === r ? 'on' : ''}" data-auto="${r}">${r ? `★${r} まで` : 'なし'}</button>`).join('')}</div></div>`);
+        <div class="gw-auto"><span>手に入れたとき、自動で泉へ</span><div>${[0, ...ranksTo(5)].map((r) => `<button class="chip ${g.auto === r ? 'on' : ''}" data-auto="${r}">${r ? `★${r} まで` : 'なし'}</button>`).join('')}</div></div>`);
     } else info();
     if (top) $('#glscroll', node).scrollTop = 0;
   };
@@ -424,7 +426,7 @@ function filterSheet(v, match, pool, done) {
     const draw = () => {
       const P = pool(), gems = Object.keys(GEMS).map((id) => [id, P.filter((x) => x.g === id).length]).filter(([, n]) => n), top = sh.querySelector('.gl-sheet') ? sh.querySelector('.gl-sheet').scrollTop : 0;
       setHTML(sh, `<div class="sht-head"><div class="sht-name">絞り込み</div></div>
-        <div class="sht-body gl-sheet"><h4>レア度</h4><div class="gl-row">${[1, 2, 3, 4, 5, 6, 7].filter((r) => r < 6 || P.some((x) => x.r === r)).map((r) => `<button class="chip r${r} ${f.r.includes(r) ? 'on' : ''}" data-r="${r}">${r > 6 ? '極上' : `★${r}`}</button>`).join('')}</div>
+        <div class="sht-body gl-sheet"><h4>レア度</h4><div class="gl-row">${ranksTo(7).map((r) => `<button class="chip r${r} ${f.r.includes(r) ? 'on' : ''}" data-r="${r}">${r > 6 ? '極上' : `★${r}`}</button>`).join('')}</div>
           <h4>効果</h4><div class="gl-two">${fxShown().map((k) => `<button class="chip ${f.fx.includes(k) ? 'on' : ''}" data-fx="${k}">${GEAR_FX[k].t}</button>`).join('')}</div>
           ${f.fx.length > 1 ? `<div class="gl-need"><span>選んだ効果のうち</span>${f.fx.slice(0, 5).map((_, i) => `<button class="chip ${Math.min(f.need, f.fx.length) === i + 1 ? 'on' : ''}" data-need="${i + 1}">${i + 1 === f.fx.length ? 'すべて' : `${i + 1} つ以上`}</button>`).join('')}</div>` : ''}
           <h4>状態</h4><div class="gl-two">${[['lock', 1, '鍵をかけた'], ['lock', 2, '鍵なし'], ['worn', 1, '着用中'], ['worn', 2, '着用していない']].map(([k, n, t]) => `<button class="chip ${f[k] === n ? 'on' : ''}" data-st="${k}" data-n="${n}">${t}</button>`).join('')}</div>
