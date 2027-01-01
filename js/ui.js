@@ -26,6 +26,7 @@ import { syncNav, refreshNav, showHub, NAV } from './menu.js';
 import { gearState, gearOpen, gearImg, wornGear, sixReady, gearStrip, revealGear } from './gear.js';
 import { cardTip, pageTip, tipsAgain } from './tips.js';
 import { GEAR6_COST } from './gear-core.js';
+import { combatPower } from './gear-pick.js';
 import { CURSE } from './fafnir.js';
 import { vatsFor, friendsFor } from './hazards5.js';
 import { stageScene, stageSceneCached } from './scene-art.js';
@@ -348,8 +349,9 @@ export function showRank(from = 'home') {
       ${style === 'rk-crystal' ? `<div class="rkp-bevel">${'<i></i>'.repeat(8)}</div>` : ''}
       <div class="rkp-ring" style="--p:${((r.xp / need) * 100).toFixed(1)}"><b class="rkp-num ${r.lv > 99 ? `d${Math.min(6, String(r.lv).length)}` : ''}">${r.lv}</b></div>
       <div class="rk-next">次のランクまで <b>${fmt(need - r.xp)}</b> EXP</div>
+      <div class="rrow2"><span>戦闘力</span><b>${fmt(combatPower())}</b></div>
       <div class="rrow2"><span>獲得コイン</span><b>+${((rankCoinMul(r.lv) - 1) * 100).toFixed(1)}%</b></div>
-      <div class="rkp-loot"><div class="rkp-lt">戦利品</div>${loot.map((l) => `<button class="loot-slot ${l.got ? '' : 'off'}" data-id="${l.id}"><img src="${imgUrl(lootImg(l.id))}" alt=""></button>`).join('')}</div>
+      <div class="rkp-loot">${loot.map((l) => `<button class="loot-slot ${l.got ? '' : 'off'}" data-id="${l.id}"><img src="${imgUrl(lootImg(l.id))}" alt=""></button>`).join('')}</div>
     </div></div>`);
   show(node);
   $('#back', node).onclick = () => { audio.tap(); if (from === 'home') showTitle(); else showHub(from); };

@@ -1,4 +1,4 @@
-// アクセサリー：箱を開けた数だけ手に入るか・途中保存と再開・鑑定・討伐の成否での増減・解放の演出・ステータスへの掛かり方・転生の合流・マイセット・おまかせ編成・祈願
+// アクセサリー：箱を開けた数だけ手に入るか・途中保存と再開・鑑定・討伐の成否での増減・解放の演出・ステータスへの掛かり方・転生の合流・マイセット・おまかせ編成・祈願・戦闘力
 //@ on: js/gear.js js/gear-core.js js/gear-pick.js js/hazards5.js js/main.js
 //@ sec: 45
 // 使い方：node tools/test/gear.js [画像を残すフォルダ]
@@ -383,7 +383,18 @@ const BASE = here(), DIR = process.argv[2], T = tally(), ok = (name, v, note) =>
     ok('祈願：抽選の中身', await p.evaluate(async () => { const { WISH, wishRoll } = await import('/js/gear-core.js'); for (const cap of [5, 6]) for (const b of WISH.pulls) for (let i = 0; i < 300 / Math.max(1, b.n / 100); i++) { const L = wishRoll(['ruby'], b, 1e4, cap); if (L.length !== b.n || L.some((x) => x.r < 3 || x.r > cap) || (b.sure && L.filter((x) => x.r >= Math.min(cap, b.sure)).length < (b.k || 1))) return false; } return true; }));
     await p.close();
   };
-  await Promise.all([run(), calc(), win(), wish(), reveal(), auto()]);
+  // 戦闘力（ランクの画面に出す数）：はじめてのデータは 5。育ち・アクセサリー・子竜で増える。裏でゲームを動かしても、セーブと乱数は元のまま
+  const might = async () => {
+    const p = await open(), r = await p.evaluate(async () => {
+      const S = await import('/js/save.js'), U = await import('/js/ui.js'), { combatPower } = await import('/js/gear-pick.js'), rnd = Math.random;
+      S.replaceSave(S.defaults()); const first = combatPower(); await (await import('/tools/test/rich.mjs')).rich(window.__save, { upper: true }); const s = window.__save, was = JSON.stringify(s), all = combatPower(), same = JSON.stringify(s) === was && Math.random === rnd;
+      const on = s.gear.on; s.gear.on = {}; const bare = combatPower(); s.gear.on = on; s.whelp.off = true; const alone = combatPower(); s.whelp.off = false; U.showRank(); const row = [...document.querySelectorAll('.rank-plate .rrow2')].map((x) => x.textContent);
+      return { first, all, bare, alone, same, row: row[0] === `戦闘力${all.toLocaleString('en-US')}`, loot: document.querySelectorAll('.rkp-loot > .loot-slot').length };
+    });
+    ok('戦闘力：はじめてのデータは 5 で、育つほど増える', r.first === 5 && r.all > 100 && r.bare < r.all && r.alone < r.all && r.same && r.row && r.loot === 5, JSON.stringify(r));
+    await p.close();
+  };
+  await Promise.all([run(), calc(), win(), wish(), reveal(), auto(), might()]);
   await b.close();
   T.end();
 })();
