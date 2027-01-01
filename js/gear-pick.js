@@ -152,8 +152,9 @@ export async function tryOut(all, step) {
 }
 
 // 戦闘力（ユーザーランクの画面に出す数。遊び心のもので、遊びには影響しない）◆：持っているものを全部使って出せる、最大の火力 × 最大の耐久 × 命の数 × 子竜。
-// 選んでいるジュエル・着けているもの・秘宝・子竜を連れて行くかには左右されない（着替えただけで下がると、強さの目安にならない）。はじめてのデータが 5
-const FIRST = { fire: 1.275, body: 120 };
+// 選んでいるジュエル・着けているもの・秘宝・子竜を連れて行くかには左右されない（着替えただけで下がると、強さの目安にならない）。
+// はじめてのデータが BORN（一般の成人男性を 5 としたときの、闇を祓う精霊の強さ）。FIRST は、そのときの最大の火力と耐久
+const BORN = 10000, FIRST = { fire: 1.275, body: 120 };
 export function combatPower() {
   const G = save.gear || {}, by = GEAR_SLOTS.map((s) => (G.list || []).filter((x) => x.s === s)), ids = CHAR_IDS.filter((id) => save.unlocked[id]), pet = (save.whelp || {}).lv;
   const B = hidden({}, () => ids.map((id) => { const g = new Game(NO_CANVAS, NO_HOOKS, { charId: id, stageId: STAGES[0].id, noRender: true }); return { id, lives: 1 + g.revives, s: { ...g.stats, maxHp: g.stats.maxHp / (1 - g.hpEaten) } }; }));
@@ -167,5 +168,5 @@ export function combatPower() {
       return top;
     }));
   };
-  return Math.round(5 * (most(fireOf) / FIRST.fire) * (most(bodyOf) / FIRST.body) * Math.max(...B.map((b) => b.lives)) * (pet ? 1 + whelpAt(pet).share : 1));
+  return Math.round(BORN * (most(fireOf) / FIRST.fire) * (most(bodyOf) / FIRST.body) * Math.max(...B.map((b) => b.lives)) * (pet ? 1 + whelpAt(pet).share : 1));
 }
